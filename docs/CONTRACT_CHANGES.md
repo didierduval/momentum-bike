@@ -27,6 +27,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Year in review (1.4, D27) | new pure `js/ride/year-review.js` (§5.8), route `#/year` / `data-route="year"` (§8.1), charts.js shares its shell and primitives (§8.4), `js/ui/views/year.js` + `js/ui/year-chart.js` (§8.6). No setting, no stored data. |
 | Ride picture (1.4, D28) | `js/ui/ride-picture-layout.js` (pure model, fitting and layout) + `js/ui/ride-picture.js` (canvas, PNG, Web Share or download); nothing stored (§8.7). |
 | Floating numbers (1.5, ARCHITECTURE §10 D29) | No setting and nothing stored. New modules `js/ui/floating.js` (pure, §5.9) and `js/ui/floating-pip.js` (browser, §8.6); strings `float.*`; CSS `.float-src`, `.list-row--na`. |
+| The plans (4.11, ARCHITECTURE §10 D75) | `ctx.levels` (js/ui/levels.js: `on`, `allows(id, have)`, `standing()`, `offer()`, `test()`, `stop()`), `ctx.endLevelTest()`, the event `levels`, route `#/plan` (`data-route="plan"`), localStorage `momentum.level`, `momentum.plans.try`, `momentum.plans.draft` (admin/). No setting, no stored data of the rider. A page marks what belongs to a level with `data-feat="<id>"`. |
 
 ---
 

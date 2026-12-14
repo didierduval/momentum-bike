@@ -70,6 +70,7 @@ import { wireAutoStart } from './ui/auto-start.js';   // 3.14 pedalling asks wha
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { isFindKey } from './ui/find-key.js';   // 4.6 the search of the whole app (D69)
+import { wireLevels } from './ui/level-test.js';   // 4.11 the plans: Free, Plus, Pro, Family (D75)
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
@@ -79,7 +80,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.10.0';
+export const APP_VERSION = '4.11.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -119,7 +120,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'create',   // 3.5 (D51): the Create tab, #/create — everything you make or change
   'weight',   // D54 weight control, #/weight (UX §7.68); 4.0: the Body tab's first page
   // 4.0 the health app (D61): the start page; Nutrition's pages; Body's (4.7: the measurements, D70); the AI coach
-  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach']);
+  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach',
+  'plan']);   // 4.11 (D75): the plan somebody has, #/plan (UX §7.83)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -152,6 +154,7 @@ const VIEW_MODULES = Object.freeze({
   measures: './ui/views/measures.js',   // 4.7 body measurements and body fat (D70)
   height: './ui/views/height.js',
   coach: './ui/views/coach.js',
+  plan: './ui/views/plan.js',   // 4.11 the plans (D75)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -167,10 +170,12 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'machine',   // 3.13 machines (D55)
   'create',   // 3.5 (D51) the Create tab
   'weight',   // D54 weight control (#/weight)
-  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach']);   // 4.0 (D61)
+  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach',   // 4.0 (D61)
+  'plan']);   // 4.11 (D75)
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
   ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress',
+  plan: null,   // 4.11 (D75): a page of Settings
   settings: null, diagnostics: null,   // 4.0 (D61): Settings left the bar (the gear on every tab's first page)
   stats: '#/progress', summary: null,
   badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
@@ -404,6 +409,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (at) return at;
   if (r?.route === 'detail' || r?.route === 'stats' || r?.route === 'history') return '#/progress';   // 3.0 (D46)
   if (r?.route === 'outdoor' || r?.route === 'machine') return '#/workouts';   // 2.13.0 (D43), 3.13 (D55)
+  if (r?.route === 'plan') return '#/settings';   // 4.11 (D75)
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
@@ -1620,6 +1626,7 @@ async function start() {
     wire();
     startLive();
     wireFind();   // 4.6 (D69)
+    wireLevels(ctx, { live: () => activityActive() || outdoorLive(), tabs: tabsEl });   // 4.11 (D75): before the first view
     if (flags.dev) globalThis.__momentum = ctx;
     applySettings(ctx.settings, null);
     registerServiceWorker();

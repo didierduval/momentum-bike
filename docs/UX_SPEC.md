@@ -2538,6 +2538,7 @@ when it sits below the fold (412 × 430, landscape).
 Settings                                                       .page__head (set.title)
 [i  Update ready                                  Reload]      the §3.11 banner, only while an update waits
 [i-cloud]      Account                                    >    sam@example.com
+[i-crown]      Plan                                       >    Everything is on   (4.11: #/plan, §7.83)
 [i-user]       Profile                                    >    Sam · 78 kg · 45 years
 [i-target]     Goals                                      >    150 min a week · 2 strength days
 [i-bike]       Bike rides                                 >    FTP 150 W · provisional
@@ -6931,7 +6932,7 @@ Reduced motion: no gliding and no scrolling to be seen, the next step is simply 
 **The first tour** starts by itself when the setup closes, also after Look around first. Seven stops: Today's plan (the week,
 while nothing is planned) · eat and drink · the body | starting a workout | progress · search · [?]. It ends on Today.
 
-**The [?]** (`.head-tour`) stands left of the gear on the fifteen pages that have a tour, and shows that page thoroughly. At the
+**The [?]** (`.head-tour`) stands left of the gear on the fifteen pages that have a tour (and at the top of the Plan page, 4.11), and shows that page thoroughly. At the
 end: ✓ Done, or a button with the next page's icon and name; so one can go through the whole app. Never during a ride or a
 workout, and on no page of a single thing (a workout, a settings page).
 
@@ -6945,6 +6946,53 @@ workout, and on no page of a single thing (a workout, a settings page).
 **Settings › Walkthrough** (`i-help`; Help & about has `i-info` now): start the whole tour, start the first tour, short or
 thorough, the ? button, the soft glow (only with the button). Turning the glow on again starts its seven days again. The search
 finds it by tour, help, guide and how to.
+
+### 7.83 The plans: crowns, the sheet, the Plan page, the test (4.11, ARCHITECTURE §10 D75)
+
+What the levels Free, Plus, Pro and Family have comes from config/plans.json. **Until somebody chooses a plan to test, everything is on
+and nothing looks different**; the one new thing is the hub row **Plan** (§5.7), and the same words in the search.
+
+**The crown** (`--lvl-crown`, gold; on round and square buttons on the corner, on rows and wide buttons at the end) stands on what
+the tested plan does not have. A tap on it opens the sheet. A page with own things in it (Fasting, Vitamins, Body measurements, the AI
+coach) keeps a crown on its tab and opens as always: what is there can be read, changed, exported and deleted, and only what makes
+something new is shut. While something runs (a ride, a workout, an outdoor activity, a machine, a fast) nothing of it is shut.
+
+**The sheet** (`.sheet--levels`). Title: what was tapped, else "Plan"; the tag **Test**. Then the promotion's line when one runs
+(tag symbol, its words, "until 31 Jan 2027"), **Month · Year −37%**, four heads (name, price, the price it replaces struck through, people
+with a person symbol, **Now**), and the rows: symbol and name, a tick, a dash, or the number that Free may have. What was tapped is the
+first row and its plan is chosen. **Show everything** adds the rest. Under 560 px a row's name has a line of its own, so four columns
+fit on 320 px. The button: **Try 14 days** and **Choose Pro** where a trial is left, else **Choose Plus**.
+
+**The order**, in the same sheet: the plan, the price large with "/ year", "Renews on …", "Cancel any time", under 18 "a parent buys", the
+field **Code** (says whose it is, that the price is lower already, or that it does not work here), **Buy (test)** and **Back**. Then a crown, "Plus is on", "Only a test:
+nothing is paid.", **Done**. No card, no address, no account.
+
+**The Plan page** (`#/plan`, Back to Settings):
+
+1. Where one stands: "Everything is on", or the plan with "Renews on …", "Ends on …", "14 days left", "Trial over", and the tag **Test**.
+2. The code a link brought: the code, the partner's name, −20 %.
+3. **Compare plans**: the sheet.
+4. After a trial a shield and "All you made stays and works. Only new ones wait.", and what waits, as pictures. Else what the plan has.
+5. **Cancel the plan** · **Keep the plan**.
+6. **Try a plan**: Free, Plus, Pro, Family, Trial running, Trial over; the switch **Promotion**; "Only a test: nothing is paid."; **Set up
+   the plans** (admin/); **End the test**.
+
+**The mark** "Test Free ✕" over the tab bar on every page but this one, and never over a live screen. A tap ends the test: everything is on
+again, with Undo. A test is this device's: it is in no backup and not in the cloud.
+
+**Links** `#/plan?code=…&ref=…` (a partner's QR code) open this page with the code filled in.
+
+**Its tour** (§7.82, six steps: where one stands, compare, try, promotion, set up, end; the fourth and the last only while a test runs) comes from its own
+[?] alone. The whole tour ends after Settings and leads nobody to prices as long as nothing is sold.
+
+**Where an offer can be seen**: in the sheet and its order, and, for a code that a link brought, on the Plan page; nowhere else. Sheet and order open from the Plan page, and from a crown, which there is only in
+a test. A promotion that runs by its dates changes the prices in the sheet, and no other page, whatever the day.
+
+**admin/** (English, for the owner): **Features** (a table, a tap on the first plan that has it; "Before": how many below it), **Prices**
+and the trial, **Promotions** (on, first and last day, percent or a fixed price, code, plans, month or year, the words in three
+languages, the price that comes out), **Partners** (name, code, percent, link, QR code), **File** (save, copy, open, back to the published
+one, what changed). Mistakes stand on top in plain words, and while there is one the file can be neither tried nor saved. **Try on this
+device** gives the draft to the Momentum of this browser at once. **Undo** for every step.
 
 ## 8. Feedback events
 
@@ -10973,6 +11021,75 @@ not. `tour.<page>.<step>` and `tour.<page>.<step>.s`; the first tour is `tour.fi
 | `rel.r4100.2` | At the end of a page you can go on to the next one, through the whole app. | À la fin d’une page, tu peux passer à la suivante, à travers toute l’app. | Am Ende einer Seite geht es auf Wunsch mit der nächsten weiter, durch die ganze App. |
 | `rel.r4100.3` | Short, thorough or off: Settings › Walkthrough. | Courte, complète ou masquée : Réglages › Visite guidée. | Kurz, gründlich oder aus: Einstellungen › Rundgang. |
 
+### 9.76 4.11: the plans
+
+§7.83, the block "4.11 the plans" at the end of js/i18n/en.js, fr.js and de.js. A level is a *formule* in French and a *Tarif* in German,
+so it is never mistaken for a training plan. The names of the levels, the features and the promotions are in config/plans.json,
+in three languages too; admin/ is in English and its words stand in admin/.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `lvl.title` | Plan | Formule | Tarif |
+| `lvl.open` | Everything is on | Tout est activé | Alles ist an |
+| `lvl.compare` | Compare plans | Comparer les formules | Tarife vergleichen |
+| `lvl.choose` | Choose a plan | Choisis une formule | Wähle einen Tarif |
+| `lvl.now` | Now | Actuelle | Jetzt |
+| `lvl.period` | Month or year | Mois ou année | Monat oder Jahr |
+| `lvl.month` | Month | Mois | Monat |
+| `lvl.year` | Year | Année | Jahr |
+| `lvl.yearSaves` | Year −{n}% | Année −{n} % | Jahr −{n} % |
+| `lvl.per.month` | month | mois | Monat |
+| `lvl.per.year` | year | an | Jahr |
+| `lvl.before` | Before | Avant | Vorher |
+| `lvl.people` | {n} people | {n} personnes | {n} Personen |
+| `lvl.no` | no | non | nein |
+| `lvl.upTo` | up to {n} | jusqu’à {n} | bis zu {n} |
+| `lvl.more` | Show everything | Tout afficher | Alles zeigen |
+| `lvl.less` | Show less | Afficher moins | Weniger zeigen |
+| `lvl.until` | until {date} | jusqu’au {date} | bis {date} |
+| `lvl.tryDays` | Try {n} days | Essayer {n} jours | {n} Tage testen |
+| `lvl.take` | Choose {level} | Choisir {level} | {level} wählen |
+| `lvl.order` | Your order | Ta commande | Deine Bestellung |
+| `lvl.renews` | Renews on {date} | Renouvellement le {date} | Verlängert sich am {date} |
+| `lvl.ends` | Ends on {date} | Se termine le {date} | Endet am {date} |
+| `lvl.anytime` | Cancel any time | Résiliable à tout moment | Jederzeit kündbar |
+| `lvl.minor` | Under 18, a parent buys. | Avant 18 ans, un parent achète. | Unter 18 kauft ein Elternteil. |
+| `lvl.code` | Code | Code | Code |
+| `lvl.code.no` | This code does nothing here. | Ce code ne change rien ici. | Dieser Code bringt hier nichts. |
+| `lvl.code.lower` | This price is lower already. | Ce prix est déjà plus bas. | Dieser Preis ist schon niedriger. |
+| `lvl.code.partner` | From {name} | De la part de {name} | Von {name} |
+| `lvl.buyTest` | Buy (test) | Acheter (test) | Kaufen (Test) |
+| `lvl.bought` | {level} is on | {level} est activé | {level} ist an |
+| `lvl.trialOn` | {n} days of Pro | {n} jours de Pro | {n} Tage Pro |
+| `lvl.daysLeft` | {n} days left | Encore {n} jours | Noch {n} Tage |
+| `lvl.daysLeft.one` | 1 day left | Encore {n} jour | Noch 1 Tag |
+| `lvl.keep` | All you made stays and works. Only new ones wait. | Tout ce que tu as créé reste et marche. Seul le nouveau attend. | Alles, was du gemacht hast, bleibt und läuft. Nur Neues wartet. |
+| `lvl.cancel` | Cancel the plan | Résilier la formule | Tarif kündigen |
+| `lvl.again` | Keep the plan | Garder la formule | Tarif behalten |
+| `lvl.offline` | The plans could not be loaded. Try again online. | Les formules n’ont pas pu être chargées. Réessaie en ligne. | Die Tarife konnten nicht geladen werden. Versuch es online noch einmal. |
+| `lvl.test` | Test | Test | Test |
+| `lvl.tryTitle` | Try a plan | Tester une formule | Tarif testen |
+| `lvl.as.trial` | Trial running | Essai en cours | Testzeit läuft |
+| `lvl.as.over` | Trial over | Essai terminé | Testzeit vorbei |
+| `lvl.promo` | Promotion | Promotion | Aktion |
+| `lvl.noMoney` | Only a test: nothing is paid. | Juste un test : rien n’est payé. | Nur ein Test: Es wird nichts bezahlt. |
+| `lvl.admin` | Set up the plans | Régler les formules | Tarife einstellen |
+| `lvl.end` | End the test | Terminer le test | Test beenden |
+| `lvl.ended` | Test over. Everything is on. | Test terminé. Tout est activé. | Test beendet. Alles ist an. |
+| `tour.plan.now` | Your plan now | Ta formule actuelle | Dein Tarif jetzt |
+| `tour.plan.now.s` | What you have, and until when. | Ce que tu as, et jusqu’à quand. | Was du hast, und bis wann. |
+| `tour.plan.compare` | Compare plans | Comparer les formules | Tarife vergleichen |
+| `tour.plan.compare.s` | All plans side by side, with what each one has. | Toutes les formules côte à côte, avec leur contenu. | Alle Tarife nebeneinander, mit dem, was jeder hat. |
+| `tour.plan.try` | Try a plan | Essayer une formule | Einen Tarif ausprobieren |
+| `tour.plan.try.s` | The app then works as on that plan. Crowns mark what waits. | L’app marche alors comme avec elle. Une couronne marque ce qui attend. | Die App läuft dann wie damit. Kronen zeigen, was noch wartet. |
+| `tour.plan.promo` | Promotion | Promotion | Aktion |
+| `tour.plan.promo.s` | Prices as on a day with an offer. | Les prix comme un jour d’offre. | Preise wie an einem Tag mit Angebot. |
+| `tour.plan.admin` | Set up the plans | Régler les formules | Tarife einstellen |
+| `tour.plan.admin.s` | Move features, change prices, add partners. It stays on this device. | Fonctions, prix, partenaires : tout reste sur cet appareil. | Funktionen, Preise, Partner: Es bleibt alles auf diesem Gerät. |
+| `tour.plan.end` | End the test | Terminer le test | Test beenden |
+| `tour.plan.end.s` | One tap, and everything is on again. | Un appui, et tout est de nouveau activé. | Einmal tippen, und alles ist wieder an. |
+| `rel.r4110.1` | New in Settings: Plan. Try Free, Plus, Pro or Family and see what changes. Until you do, everything stays on. | Nouveau dans les Réglages : Formule. Essaie Gratuit, Plus, Pro ou Famille et vois ce qui change. D’ici là, tout reste activé. | Neu in den Einstellungen: Tarif. Probier Gratis, Plus, Pro oder Familie aus und sieh, was sich ändert. Bis dahin bleibt alles an. |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
@@ -11260,6 +11377,8 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-search` (2.0) | a magnifier | the exercise catalogue's search field; 4.6 every search field, and the button of the search (§7.78) |
 | `i-user` (2.1) | a head and shoulders | the Settings hub's Profile row (§5.7) |
 | `i-globe` (2.1) | a globe: a circle with its equator and two meridians | the Settings hub's General row (§5.7; 2.2 its Language row) |
+| `i-crown` (4.11) | a crown | a plan (§7.83), the Settings hub's Plan row |
+| `i-tag` (4.11) | a price tag | a promotion, a code (§7.83) |
 
 Settings rows have no leading icons except the hub's nine rows (2.1: each its page's icon, §5.7) and navigation rows
 (Diagnostics, Help, About, Install).

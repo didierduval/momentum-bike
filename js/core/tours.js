@@ -26,6 +26,7 @@ import { activityOn } from './settings.js';
  * @property {string} hash its address
  * @property {readonly string[]} routes the router's names of it (without a ?section=)
  * @property {(settings: object, now: number) => boolean} [shown] whether the rider has this page (default: always)
+ * @property {boolean} [own] only from its own [?], never on the way through the whole app
  * @property {readonly TourStep[]} steps
  */
 
@@ -147,6 +148,15 @@ export const TOUR_PAGES = Object.freeze([
     step('data', 'download', '[data-page="data"]'),
     step('tour', 'help', '[data-page="tour"]'),
   ]),
+  // 4.11 (D75): a test page for now, so the whole tour leads nobody to prices
+  page('plan', 'crown', 'lvl.title', [
+    step('now', 'crown', '.lvl-now'),
+    step('compare', 'check', '[data-fk="lvl-compare"]'),
+    step('try', 'user', '.lvl-as'),
+    step('promo', 'tag', '.lvl-switch'),
+    step('admin', 'settings', '[data-fk="lvl-admin"]', more),
+    step('end', 'close', '[data-fk="lvl-end"]'),
+  ], { own: true }),
 ]);
 
 /**
@@ -192,7 +202,7 @@ export function stepsOf(id, { settings, now }) {
 /** The page after this one in the whole tour, or null at its end. @param {string} id @param {{ settings: object, now: number }} o */
 export function pageAfter(id, { settings, now }) {
   const at = TOUR_PAGES.findIndex((p) => p.id === id);
-  return at < 0 ? null : TOUR_PAGES.slice(at + 1).find((p) => hasPage(p, settings, now)) ?? null;
+  return at < 0 ? null : TOUR_PAGES.slice(at + 1).find((p) => !p.own && hasPage(p, settings, now)) ?? null;
 }
 
 /** The copy keys of a step: its name and its line. @param {string} id a page, or 'first' @param {{ id: string }} s */

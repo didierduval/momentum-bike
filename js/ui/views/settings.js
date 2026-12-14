@@ -30,6 +30,7 @@ import {
   ACCENT_KEY, AUTO_START_MODES, LIMITS, OPTIONS, THEME_KEY, autoStartPlan, effectiveFtp, effectiveHrZoneMethod,
   effectiveMaxHr, knownHeight, maxHrSource, ageOn, mergeSettings,
 } from '../../core/settings.js';
+import { LEVEL_KEY } from '../levels.js';   // 4.11 the plans (D75)
 import { autoStartLine } from '../auto-start.js';   // 3.14.1 (D56): Bike rides › Start automatically when I pedal
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
 import { eftp, estimatePower, isDemoRide, recomputeRide, suggestFtp } from '../../ride/metrics.js';
@@ -1947,6 +1948,8 @@ function createSettings(root, ctx, params, deps) {
           globalThis.localStorage?.removeItem('momentum.ui');
           globalThis.localStorage?.removeItem(THEME_KEY);   // the theme mirror: the reload paints the default (dark)
           globalThis.localStorage?.removeItem(ACCENT_KEY);   // 3.7: the accent's, so the reload paints the Sunset
+          ctx.levels?.stop();   // 4.11 (D75): a plan being tested
+          globalThis.localStorage?.removeItem(LEVEL_KEY);
         } catch { /* per-device memory is optional */ }
         globalThis.location.reload();
       } catch (err) {
@@ -2630,6 +2633,14 @@ function createSettings(root, ctx, params, deps) {
     hubRows[key] = el;
     return { el, sumEl, sumText, warnIc };
   };
+  /** 4.11 (D75): the plan, right under the account: its page is #/plan, not one of Settings' own. */
+  const planRow = () => {
+    const sub = h('span', { class: 'list-row__sub hub-row__sum' });
+    updaters.push(() => setText(sub, ctx.levels?.on ? t('lvl.test') : t('lvl.open')));
+    return h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: 'plan' }, onClick: () => ctx.router.go('#/plan') },
+      icon('crown', 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('lvl.title')), sub),
+      icon('chevron-right', 'list-row__chev'));
+  };
   const buildHub = () => {
     const made = HUB_PAGES.map(hubRow);
     updaters.push(() => {
@@ -2645,7 +2656,7 @@ function createSettings(root, ctx, params, deps) {
     });
     const titleId = uid('hub');
     const list = h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
-      h('div', { class: 'list hub__list' }, made.map((r) => r.el)));
+      h('div', { class: 'list hub__list' }, [made[0].el, planRow(), made.slice(1).map((r) => r.el)]));
     return h('div', { class: 'page hub' },
       // 4.0 (D61): Settings left the tab bar: a page with a way back
       h('header', { class: 'page__head hub-head--back' }, h('button', { class: 'icon-btn', type: 'button',

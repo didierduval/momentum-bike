@@ -634,7 +634,9 @@ test('view: the hub — twelve rows with their titles and summaries; a tap opens
     const m = await mount({}, { settings: { profile: { name: 'Sam', weightKg: 80 } }, records: [],
       deps: { strengthGoalShown: () => true, equipmentRowValue: () => '2 bands' } });
     assert.equal(m.title(), 'Settings');
-    const hub = m.root.querySelectorAll('.hub-row');
+    const all = m.root.querySelectorAll('.hub-row');
+    assert.equal(titleOf(all[1]), 'Plan');   // 4.11 (D75): under the account, its own page #/plan
+    const hub = all.filter((r) => r.dataset.page !== 'plan');
     assert.equal(hub.length, 12);   // 3.7 Appearance; 3.10 Account; 4.10 Walkthrough
     assert.deepEqual(hub.map(titleOf), PAGE_TITLES);
     const sums = hub.map((r) => r.querySelector('.hub-row__sum').textContent);

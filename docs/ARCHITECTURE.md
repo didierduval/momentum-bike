@@ -127,6 +127,11 @@ dev/film-mock.js        4.4: made-up films of the catalogue's figures, for the t
 js/core/search.js, search-words.js  4.6: the rules of every search of the app, and the words people use for its things in
                         three languages (pure, §10 D69)
 js/ui/search.js, search-index.js  4.6: the sheet of the search (css/search.css), and everything it can find (§10 D69)
+config/plans.json       4.11: the plans: levels, prices, features, trial, promotions, partners (§10 D75)
+js/core/levels.js       4.11: its rules, pure: checkPlans(), allows(), offerFor(), standing(); the training plans are js/core/plans.js
+js/shop/                4.11: the shop's interface and the mock-up behind it (§13)
+js/ui/levels.js, level-*.js, views/plan.js  4.11: ctx.levels, the test, the gate, the sheet, the page #/plan (css/levels.css)
+admin/                  4.11: the page that sets up the plans; not part of the app's shell
 js/ui/settings-map.js   4.6: Settings as data — its pages, their rows, each one's name and when it shows (§10 D39, D69)
 js/ui/find-field.js, find-key.js  4.6: the one search field; the keys that open the search (§10 D69)
 js/ui/exercise-words.js, add-to-workout.js  4.6: what an exercise is found by; "Add to a workout…", for the catalogue and
@@ -2202,6 +2207,32 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   most (`tour.seen`, `tour.hintFrom`). All of it is `settings.tour` (js/core/tour-settings.js), synced field by field (§12), so
   a second device does not begin again. The [?] stands on the pages that have steps and nowhere else: `tourButton(ctx)` in
   js/ui/page-head.js asks the table. tests/tour-4-10.test.mjs holds pages, words, elements and places.
+- **D75 The plans: one file, one gate, a test on this device (4.11).** The rider asked for subscription levels whose features can be
+  set, with promotions, partners and codes, and for now without paying: "just a mockup so i can test the app for different plans".
+  **The one truth** is config/plans.json: the levels with rank, price and people, every feature with its group, symbol, names and the
+  lowest level that has it, `limit` (how many below that level), `always` (never behind a level), `adult` (D60: not shown under 18),
+  `soon` (not in the app yet), the trial, the promotions, the partners. js/core/levels.js (pure) reads it for the app, admin/ and the
+  website alike: `checkPlans()` says what is wrong in words, `allows()`, `offerFor()` (the lowest price of a promotion and a partner, never
+  both), `standing()`, `stepDown()`. An id the file does not have is open, so a new feature is never shut by accident.
+  *Why not js/core/plans.js*: those are the training plans.
+  **Never behind a level**: own data with its export, import and deletion, safety and the health notes, whatever is running,
+  accessibility, privacy. `always` marks them, and checkPlans() refuses a file that moves one.
+  **Nobody loses anything.** Without a test `ctx.levels.on` is false, `allows()` says yes to everything, and neither the file nor the
+  gate is loaded. After a step down what was made stays and works, also more workouts than Free may have; only new ones wait.
+  **The gate** (js/ui/level-gate.js) is one table and one listener, not a question in every view: TARGETS names, for each feature, the
+  `data-fk` its buttons have anyway; a click in the capture phase that hits one opens the sheet, a generated stylesheet draws the crowns,
+  so whatever a view draws later has them, and `ctx.router.go` covers the addresses that make something new. A new page says it
+  itself with `data-feat="friends.videos"`. *Why*: no view knows about levels, so none can forget them, and a level changed in the file needs no
+  code. *What it is not*: a lock. It is a page's own script in the reader's hands; real ones are checked on a server (§13).
+  **The test** is in localStorage (`momentum.level`), never in the settings, a backup or the cloud: another device is not in a test because
+  this one is. `momentum.plans.try` is the whole file admin/ gave this browser; a `storage` event lets an open Momentum follow at once.
+  **The shop** (js/shop/index.js) is an interface of five functions, whoever takes the money; today `mock`. The order shows what stores
+  and law ask for beside the button: plan, full price, period, renewal, how to end it.
+  **admin/** is a page of its own: plain, public, without a secret, because it can change nothing but its own browser and a file that is
+  saved by hand and goes through the repository like any other. English only: it is the owner's. `admin/` and `site/` are not the app's:
+  sw.js leaves them to the browser, and fetches `config/` from the network first (3 s, then the shell's copy).
+  **Links** `#/plan?code=…&ref=…` (`planLink()`, js/core/qr.js draws them) bring a code and a partner's id, kept on the device; nothing
+  counts them yet, because that takes a server. UX §7.83, §9.76. tests/plans-4-11, plans-gate-4-11, plans-admin-4-11.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2434,6 +2465,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | A film of an exercise (4.4) | on a phone two buttons: film now, or choose a video | the same (1.7.0) | a file field on both, as for a photo (§11.3). The app's camera fills a file in the app's own folder, deleted as soon as the page is done with it (app.filmDone); Chrome's may leave the video in the gallery, and the page says so. An app before 1.7.0 has the button that chooses. Following the body, the figure and the words are the page's own on both (D67) |
 | The walkthrough (4.10) | yes | same | the page's own on both sides (D74): Back closes it or goes one step back on both, and no browser feature is needed that Safari lacks |
 | The setup, blood results (4.9) | yes | same | the page's own on both sides (D72). Its reminders go the way of each side: the app posts them and asks once for the permission, Chrome gets one calendar file at the end. Back goes one question back on both: the questions are entries in the history, the only thing the app's Back knows |
+| The plans and admin/ (4.11) | yes | same | the page's own on both sides (D75): the test is in localStorage, which admin/ shares with the app. A file is saved by a download in a browser and copied as text in the app, whose bridge belongs to the app's page. Real buying will differ: each store wants its own (§13) |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
@@ -2689,3 +2721,40 @@ works offline as before and syncs when it can.
   (the newer time wins). Derived changes are kept from this; two people editing one ride offline are not.
 - Two narrow races are left: a local edit made while a round takes the same key can be overwritten, and a token
   refresh in flight during Sign out can sign the device back in.
+
+## 13. Selling the plans: what comes next (4.11)
+
+Nothing is sold yet (D75). This is what the interface in js/shop/ was made for, as of December 2026. Not legal advice; the rules
+change, so each is read again before a shop is built.
+
+### 13.1 The stores
+
+- **App Store.** What unlocks something in an iPhone or iPad app is sold as an in-app purchase (review guideline 3.1.1), and own codes may not
+  unlock it: there the field Code goes away (`ownCodes: false`) and Apple's offer codes take its place. What was bought on the web may be
+  used in the app when the app sells it too (3.1.3(b)). Links out to a web shop are allowed in some countries only, with Apple's
+  permission. A button to restore purchases is needed, a trial is one offer per customer and group, an account made in the app can be
+  deleted in it, and an app that is only a website is refused (4.2).
+- **Google Play.** Play's billing for what is used in the app; other ways depend on the country and on signing up for them. A trial lasts 3
+  days or more, promo codes are Play's own, and the settings need a way to manage and cancel. A subscription is not shared through
+  Google's family group: a Family plan needs own accounts and invitations, on both stores the same.
+- **Both** want beside the button: the plan, the full price as the largest one, the period, that it renews, what a trial costs afterwards,
+  how to cancel, the terms and the privacy policy.
+- **The web, in the EU.** A seller's name and address, terms, 14 days to withdraw with a button for it, and for customers in Germany a
+  button to cancel that needs no sign-in (§ 312k BGB). A payment provider that is the seller of record takes care of the taxes.
+
+Product ids are the same everywhere: `momentum.<level>.<month|year>` (`productId()`).
+
+### 13.2 When it is real
+
+1. **Who has what is decided on the server.** Each shop tells the server about a purchase, a renewal, an end; a table `entitlements` (one row a
+   person: level, until, shop) is written by the server alone and read by its owner. The app keeps the last answer for a few days
+   offline. js/ui/levels.js takes it in place of `momentum.level`; the gate stays as it is, for the eyes.
+2. **admin/ becomes a real admin page** with a table `plans` in the database: everybody may read it, and only the owner's account may write it
+   (a row-level rule on the account's id, as D50's tables have). The page then needs the sign-in that the app has, **Save the file**
+   becomes **Publish**, and the app reads the table first and config/plans.json when it cannot. The page itself stays public: the rule in the database
+   protects it, never a hidden address or a password in the page.
+3. **Partners** are counted by the server: `ref` goes with a purchase, once. On the stores that is their own offers or campaign links.
+4. **The AI.** Today each person uses their own key, so it costs Momentum nothing, and a plan asks for the comfort around it. With a key of
+   Momentum's own every question costs money: it goes through a server that holds the key, knows the level and counts, with a fair number a month and
+   person (also in a Family), said before it is bought; who has an own key may go on using it.
+5. **Under 18** (D60): no offer aimed at them, a parent buys, and what is for adults is not in their comparison.

@@ -28,9 +28,9 @@ const VIEWS = readdirSync(new URL('../js/ui/', import.meta.url), { recursive: tr
 
 // ---- the table ------------------------------------------------------------------------------------------------------
 
-test('fifteen pages, each with steps, an icon of the sprite and a name; no step twice on a page', () => {
+test('sixteen pages, each with steps, an icon of the sprite and a name; no step twice on a page', () => {
   assert.deepEqual(TOUR_PAGES.map((p) => p.id), ['today', 'train', 'create', 'machines', 'outdoor', 'food', 'water', 'fasting',
-    'supplements', 'weight', 'measures', 'height', 'progress', 'coach', 'settings']);
+    'supplements', 'weight', 'measures', 'height', 'progress', 'coach', 'settings', 'plan']);
   const sprite = read('index.html');
   for (const p of TOUR_PAGES) {
     assert.ok(p.steps.length >= 4 || ['measures'].includes(p.id), p.id);
@@ -51,7 +51,7 @@ test('every step has its name and one line in three languages, twelve words at m
     }
   }
   const known = new Set(ALL.flatMap(({ page, s }) => stepKeys(page, s)));
-  const left = Object.keys(EN).filter((k) => /^tour\.(first|today|train|create|machines|outdoor|food|water|fasting|supplements|weight|measures|height|progress|coach|settings)\./.test(k));
+  const left = Object.keys(EN).filter((k) => /^tour\.(first|today|train|create|machines|outdoor|food|water|fasting|supplements|weight|measures|height|progress|coach|settings|plan)\./.test(k));
   assert.deepEqual(left.filter((k) => !known.has(k)), [], 'no words without a step');
 });
 
@@ -200,10 +200,8 @@ test('offline: the engine, its tables and its styles are kept; the page loads th
   assert.match(read('index.html'), /href="css\/tour\.css"/);
 });
 
-test('4.10.0, the newest release: its lines and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.10.0', day: '2026-12-15', lines: 3 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.10\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.10\.0'/);
+test('4.10.0: its lines (the newest release\'s pins moved on to tests/plans-4-11.test.mjs)', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.10.0'), { v: '4.10.0', day: '2026-12-15', lines: 3 });
   for (const D of [EN, FR, DE]) {
     for (const n of [1, 2, 3]) assert.ok(D[`rel.r4100.${n}`]);
     assert.equal(D['rel.r4100.4'], undefined);

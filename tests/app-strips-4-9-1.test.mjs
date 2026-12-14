@@ -1,8 +1,7 @@
 // 4.9.1 (ARCHITECTURE §10 D73, UX §3.4): the Android app keeps the page clear of the phone's status bar, camera and gesture
 // bar by itself, and newer WebViews tell the page about them as well. Both at once left an empty band above and below every
 // page. What must stay so: one place in the styles names the strips, it is 0 inside the app, the page knows before its first
-// paint, and the app hands on as zero what it has taken. Also the newest release's pins (RELEASES[0], APP_VERSION, sw.js
-// VERSION, the APK's number). Run: node --test tests/app-strips-4-9-1.test.mjs
+// paint, and the app hands on as zero what it has taken. Run: node --test tests/app-strips-4-9-1.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

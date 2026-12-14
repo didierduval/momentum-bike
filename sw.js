@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.10.0';
+const VERSION = '4.11.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -45,6 +45,7 @@ const PRECACHE = [
   './css/search.css',              // 4.6 the search (D69)
   './css/setup.css',               // 4.9 the setup (D72)
   './css/tour.css',                // 4.10 the walkthrough (D74)
+  './css/levels.css',              // 4.11 the plans (D75)
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -417,10 +418,32 @@ const PRECACHE = [
   './js/ui/find-field.js',
   './js/ui/find-key.js',
   './js/ui/add-to-workout.js',
+  // 4.11 the plans (D75): the one truth, its rules, the mock-up shop, the test and its gate
+  './config/plans.json',
+  './js/core/levels.js',
+  './js/shop/index.js',
+  './js/shop/mock.js',
+  './js/ui/levels.js',
+  './js/ui/level-test.js',
+  './js/ui/level-gate.js',
+  './js/ui/level-sheets.js',
+  './js/ui/views/plan.js',
 ];
 
 /** The waits before the install asks again for the files that did not arrive whole (4.3.2); after the last it gives up. */
 const ASK_AGAIN_MS = [1000, 4000, 10_000];
+
+/**
+ * 4.11 (D75): folders beside the app, under its address but not of it: the admin page and the website. All of them comes from
+ * the network, never from the app's cache, and offline they get no app page in their place.
+ */
+const OTHER_PAGES = ['admin', 'site'];
+/** The plans file: the newest from the network, the shell's copy when nobody answers within this time. */
+const FRESH_DIR = 'config/';
+const FRESH_MS = 3000;
+
+/** Whether a path under the scope belongs to another page. */
+const isOther = (rel) => OTHER_PAGES.some((dir) => rel === dir || rel.startsWith(`${dir}/`));
 
 /** Same-origin responses under these folders are added to the cache when they were missing from it. */
 const RUNTIME_DIRS = ['js/', 'css/', 'assets/'];
@@ -560,7 +583,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   const rel = scopeRelative(url);
-  if (rel === null) return;
+  if (rel === null || isOther(rel)) return;   // 4.11: the browser fetches it itself
+  if (rel.startsWith(FRESH_DIR)) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
   if (request.mode === 'navigate') {
     event.respondWith(navigation(request, rel));
     return;
@@ -582,6 +609,18 @@ async function navigation(request, rel) {
     if (shell) return shell;
     throw err;
   }
+}
+
+/** Newest first, the shell's copy when the network does not answer in time, with nothing or with an error. Nothing is stored. */
+async function networkFirst(request) {
+  const cached = await caches.match(request, { cacheName: CACHE_NAME, ignoreSearch: true });
+  const fresh = fetch(request).then(async (response) => {
+    if (!response?.ok || !(await response.clone().arrayBuffer()).byteLength) throw new Error('no file');   // 4.3.1: never an empty one
+    return response;
+  });
+  if (!cached) return fresh;
+  const late = new Promise((resolve) => setTimeout(resolve, FRESH_MS, cached));
+  return Promise.race([fresh.catch(() => cached), late]);
 }
 
 async function cachedShell() {
