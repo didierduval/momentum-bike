@@ -6839,15 +6839,17 @@ without a setup of its own goes on with the questions. After 15 seconds one may 
    operation, pain, or none. Where it hurts comes as soon as "pain" is on; with no place ticked the plan spares all of them, and the
    line under it says so. With one of the first five a box says what changes and to ask a doctor first. A line says what is kept (only
    whether the plan is gentle and whether exercises were left out) and that no AI gets it.
-6. **Your goal weight.** − and + in half kilos or pounds, never past the healthy range, a few safe paces, and the day they lead to:
-   "You reach 78 kg around 8 Feb 2027." The pace chosen first leaves room above the lowest calories. **No goal weight** goes on
-   without. At the end of the healthy range there is no goal, and a line says why.
-7. **Your training so far.** How often lately; how well strength training is known; after a break, how long it was.
-8. **When do you want to train?** Seven days and the minutes; **Choose for me** fills in days; "3 days a week, 90 minutes in all."
-9. **What do you like?** Strength, walking, running, cycling outdoors, exercise bike, stretching, yoga, Pilates; then what there is
+6. **Your training so far.** How often lately; how well strength training is known; after a break, how long it was.
+7. **When do you want to train?** Seven days and the minutes; **Choose for me** fills in days; "3 days a week, 90 minutes in all."
+8. **What do you like?** Strength, walking, running, cycling outdoors, exercise bike, stretching, yoga, Pilates; then what there is
    at home, the same equipment as in My equipment. Running is missing, with a line, where the plan has none.
-10. **Your day.** How much one moves on a normal day; work or school with its hours, or shifts; bedtime and getting up, with the length of
-    the night against what is advised for the age.
+9. **Your day.** How much one moves on a normal day; work or school with its hours, or shifts; bedtime and getting up, with the length of
+   the night against what is advised for the age.
+10. **Your goal weight.** − and + in half kilos or pounds, never past the healthy range, a few safe paces, and the day they lead to:
+    "You reach 78 kg around 8 Feb 2027." The pace chosen first leaves room above the lowest calories; that depends on how much one
+    moves, so this question comes after the day. What was not tapped is suggested anew when an answer before it changes; what was tapped
+    stays. A goal of before stands there with its pace; one with a date keeps it, with no pace chosen, as long as the date asks for a
+    safe one. **No goal weight** goes on without. At the end of the healthy range there is no goal, and a line says why.
 11. **Eating.** The way of eating (vegan: a line about vitamin B12); fasting No · 12 · 14 · 16 hours. With a plan chosen, the
     safety notes of the Fasting page. Not offered to who should ask a doctor first.
 12. **Vitamins and blood results.** What is in the list already, then common ones as chips and the part of the day. Blood results:
@@ -6857,8 +6859,9 @@ without a setup of its own goes on with the questions. After 15 seconds one may 
 value large, one line why, a switch and **Change**:
 
 - **Weekly goal**: the minutes and the strength days this week counts.
-- **Your training week**: "3 workouts, about 85 min in all" and the days with workout and minutes; a tap shows its exercises. Change makes each day a
-  choice, and leads to days and likes. Adults with an AI key: **Ask the AI for a week**; without one a quiet line.
+- **Your training week**: "3 workouts, about 85 min in all" and the days with workout and minutes; a tap shows its exercises, also when
+  the workout is in the rider's list already. Change makes each day a choice, and leads to days and likes. Adults with an AI key: **Ask
+  the AI for a week**; without one a quiet line.
 - **Goal weight**: "78 kg by 8 Feb 2027", and the pace: "a safe pace, and a healthy weight for your height", or where the goal lies
   outside the healthy range "a safe pace, and a first step towards a healthy weight".
 - **Calories and protein**: "1,900 kcal a day", protein, carbs and fat, and what was taken off. Off: the day is only added up.
@@ -6874,7 +6877,8 @@ off.
 
 **Set up my goals** (Settings › Goals, first row; the search; a card on Today, once, with ✕). The same questions with the rider's
 values in them. On "Your plan" each card then says **now → new** or "Stays as it is"; an own weekly goal, own plans and a goal
-weight are kept until their switch is on. **Straight to my plan** for who did it before. What somebody takes care of starts empty,
+weight are kept until their switch is on. A weekly goal that the setup worked out, and nobody changed since, is not an own one: it goes
+along with a new week. **Straight to my plan** for who did it before. What somebody takes care of starts empty,
 and a line says so.
 
 - **Nothing changed that the week is made from**: the card names the week that runs, "Stays as it is", "Your week goes on. You changed
@@ -6885,7 +6889,7 @@ and a line says so.
   of its own ("… So this week may hold exercises that are not good for you. Please tick it again first.") and the button **What to take
   care of**, which leads to the question and back; there is no AI. A week that goes on shows none of this until it is started again.
 
-**Under 18** (D60): questions 6, 11 and 12 are left out, body weight and bands only, no AI, no card about weight, calories, fasting or
+**Under 18** (D60): questions 10, 11 and 12 are left out, body weight and bands only, no AI, no card about weight, calories, fasting or
 vitamins, words of their own in the leads.
 
 **Blood results** (Vitamins page, under the list; `#/supplements?open=labs`). A row for each result, newest first, six and then **Show

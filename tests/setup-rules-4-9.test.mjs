@@ -50,7 +50,7 @@ test('answers: known values only, in their order and their range; nothing said i
   assert.deepEqual(cleanAnswers(cleanAnswers(ADULT)), cleanAnswers(ADULT), 'clean stays clean');
   const a = cleanAnswers({ birthDate: '2011-02-30', sex: 'x', heightCm: 20, kg: 900, goals: ['endurance', 'fly', 'lose', 'lose'], care: ['none', 'pain'],
     areas: ['knees', 'nose'], days: ['SU', 'MO', 'XX'], minutes: 25, wake: '24:00', bed: '22:30', work: { kind: 'fixed', from: '9:00', to: '17:00' },
-    supps: ['vitD', 'vitD', '<b>', 7], target: { kg: 70, rateKg: 9 }, week: { MO: 'run', TU: 'fly', WE: 'rest' },
+    supps: ['vitD', 'vitD', '<b>', 7], target: { kg: null, rateKg: 9 }, week: { MO: 'run', TU: 'fly', WE: 'rest' },
     set: { minutes: 94, kcal: 'x', trainAt: '7:00', suppsAt: '07:30' }, pick: { food: false, junk: true }, remind: { water: true, train: 'yes' },
     labs: [{ test: 'b12', value: 300, at: NOW }, { test: 'own', value: 3, at: NOW }, null] });
   assert.deepEqual([a.birthDate, a.sex, a.heightCm, a.kg, a.minutes, a.wake, a.work, a.target], Array(8).fill(null));
@@ -458,6 +458,40 @@ test('done again and nothing changed: last time\'s week goes on as it stands, al
   assert.deepEqual([trained.answers.often, state(trained).stays], ['regular', true], 'what they did since then is filled in, and is no change of theirs');
   const anew = next({ pick: { week: true } });
   assert.deepEqual([state(anew), save(anew).library.plan.name, save(anew).library.pause], [{ on: true, stays: true, unsure: false }, 'My week 2', [library.plans[0].id]], 'asked for, it begins again');
+});
+
+test('done again with a new week: a weekly goal the setup made goes along, one the rider changed stays until they say so', () => {
+  const goal = (plan) => (({ now, next, on, same }) => ({ now, next, on, same }))(row(plan, 'goal'));
+  const two = { ...ADULT, days: ['MO', 'TH'], minutes: 20 };
+  const { settings, have, next, save } = later(two);
+  const before = { minutes: settings.goals.weeklyMinutes, strengthDays: settings.goals.strengthDays };
+  assert.deepEqual(settings.health.setup.weekly, before, 'what the setup worked out is kept, so that it knows its own again');
+  const more = next({ days: ['MO', 'WE', 'FR'] });
+  const { goalMinutes, strengthDays } = more.week;
+  assert.ok(goalMinutes > before.minutes);
+  assert.deepEqual(goal(more), { now: before, next: { minutes: goalMinutes, strengthDays }, on: true, same: false }, 'one day more: the goal of the new week, on');
+  assert.deepEqual([save(more).patch.goals.weeklyMinutes, save(more).patch.health.setup.weekly], [goalMinutes, { minutes: goalMinutes, strengthDays }]);
+
+  // the week goes on, or is turned down: the goal stays with it, and is still the setup's
+  for (const over of [{}, { days: ['MO', 'WE', 'FR'], pick: { week: false } }]) {
+    assert.deepEqual(goal(next(over)), { now: before, next: before, on: true, same: true }, JSON.stringify(over));
+    assert.deepEqual(save(next(over)).patch.health.setup.weekly, before);
+  }
+  // the new goal turned down: from then on the old one is the rider's own
+  const kept = save(next({ days: ['MO', 'WE', 'FR'], pick: { goal: false } })).patch;
+  assert.deepEqual([kept.goals.weeklyMinutes, kept.health.setup.weekly], [undefined, null]);
+
+  // changed by the rider since, in the app or on "Your plan" itself
+  const own = { settings: patchSettings(settings, { goals: { weeklyMinutes: 90 } }) };
+  assert.deepEqual([goal(next({ days: ['MO', 'WE', 'FR'] }, own)).on, goal(next({ days: ['MO', 'WE', 'FR'], pick: { goal: true } }, own)).on], [false, true]);
+  assert.equal(setupChanges(next({}, own), { ...have, ...own, rnd: () => 0.5 }).patch.health.setup.weekly, null, 'saved again without a word about it: it stays the rider\'s');
+  assert.deepEqual(setupChanges(next({ days: ['MO', 'WE', 'FR'], pick: { goal: true } }, own), { ...have, ...own, rnd: () => 0.5 }).patch.health.setup.weekly, { minutes: goalMinutes, strengthDays }, 'taken: the setup\'s again');
+  const typed = later({ ...two, set: { minutes: 100 } });
+  assert.deepEqual([typed.settings.goals.weeklyMinutes, typed.settings.health.setup.weekly, goal(typed.next({ days: ['MO', 'WE', 'FR'] })).on], [100, null, false], 'a number typed on "Your plan" is theirs');
+  const equal = { settings: patchSettings(settings, { goals: { weeklyMinutes: goalMinutes, strengthDays } }) };
+  assert.equal(setupChanges(next({ days: ['MO', 'WE', 'FR'] }, equal), { ...have, ...equal, rnd: () => 0.5 }).patch.health.setup.weekly, null, 'the same number by chance is still theirs');
+
+  assert.deepEqual([{ minutes: 60, strengthDays: 2, x: 1 }, { minutes: '60', strengthDays: 2 }, 'x', null].map((weekly) => validateSetupSettings({ weekly }).weekly), [{ minutes: 60, strengthDays: 2 }, null, null, null]);
 });
 
 test('done again with something changed that a week is made from: the new week is on', () => {

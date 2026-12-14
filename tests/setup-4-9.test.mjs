@@ -60,9 +60,10 @@ function onPage(run) {
     for (const [k, d] of had) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
   }
 }
-/** What a screen of the setup gets from its frame (views/setup.js): the answers, what they mean, the ways on. `went`: where it went. */
+/** What a screen of the setup gets from its frame (views/setup.js): the answers, what they mean, the ways on. `went`: where it went; `sheets`: what it opened. */
 function frame(answers, have = {}) {
-  const s = { ctx: { settings: have.settings ?? EMPTY, ai: have.ai ?? null, phone: null }, again: have.again === true, now: have.now ?? NOW, view: { open: null }, went: [], a: cleanAnswers(answers),
+  const s = { ctx: { settings: have.settings ?? EMPTY, ai: have.ai ?? null, phone: null, ui: { sheet: (el, o) => s.sheets.push({ el, ...o }) } }, again: have.again === true, now: have.now ?? NOW,
+    view: { open: null }, went: [], sheets: [], a: cleanAnswers(answers),
     get p() { return personFrom(s.a, env(have)); },
     get plan() { return makePlan(s.a, env(have)); },
     put(patch) { s.a = cleanAnswers({ ...s.a, ...patch }); },
@@ -130,12 +131,15 @@ test('the suggested pace leaves room above the app\'s lower limit: half a kilo a
     const tapNext = (a) => {
       const s = frame({ ...ADULT, target: null, ...a });
       STEP_SCREENS.weight(s).stop();
-      const food = s.plan.rows.find((r) => r.id === 'food');
-      return { ...s.a.target, kcal: food.next, floor: food.goal.floor, floored: food.goal.floored };
+      const [weight, food] = ['weight', 'food'].map((id) => s.plan.rows.find((r) => r.id === id));
+      return { kg: weight.next.kg, rateKg: weight.next.rateKg, kcal: food.next, floor: food.goal.floor, floored: food.goal.floored };
     };
     const forty = { birthDate: '1986-05-04', kg: 78 };
     assert.deepEqual(tapNext(forty), { kg: 74, rateKg: 0.25, kcal: 1480, floor: 1200, floored: false }, 'a woman of 40, 168 cm, 78 kg, who sits at work: in the upper half of 1200 to 1500');
     assert.deepEqual([tapNext({ ...forty, life: 'feet' }).rateKg, tapNext({ birthDate: '1986-05-04', sex: 'male', heightCm: 180, kg: 95 }).rateKg], [0.5, 0.5], 'more to eat: half a kilo');
+    const man = { birthDate: '1976-05-04', sex: 'male', heightCm: 180, kg: 92 };
+    assert.deepEqual(tapNext({ ...man, life: 'mixed' }), { kg: 87.5, rateKg: 0.5, kcal: 1930, floor: 1500, floored: false }, 'a man of 50 who moves normally');
+    assert.deepEqual(tapNext({ ...man, life: 'sit' }), { kg: 87.5, rateKg: 0.25, kcal: 1880, floor: 1500, floored: false }, 'and one who sits a lot');
     for (const sex of ['female', 'male']) {
       for (const heightCm of [150, 160, 170, 180, 190]) {
         for (const bmi of [24, 27, 31, 38]) {
@@ -161,6 +165,72 @@ test('the suggested pace leaves room above the app\'s lower limit: half a kilo a
   assert.deepEqual([targetFits(ADULT.target, who(ADULT)), targetFits({ kg: 50, rateKg: 0.5 }, who(ADULT)), targetFits({ kg: 78, rateKg: 1 }, who(ADULT)), targetFits(null, who(ADULT)),
     targetFits(ADULT.target, who({ ...ADULT, care: ['heart'] }))], [true, false, false, false, false]);
 });
+
+/** The page of the goal weight: the pace that is pressed, the line under it, and a tap. */
+function weightPage(s) {
+  const screen = STEP_SCREENS.weight(s);
+  const body = document.createElement('div');
+  body.append(...screen.body.filter(Boolean));
+  screen.stop();
+  const chips = body.querySelectorAll('button').filter((b) => b.dataset.fk?.startsWith('pace-'));
+  return { pressed: () => chips.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent), line: () => body.textContent.match(/You reach [^.]*\.?\d* kg around [^.]*/)?.[0],
+    tap: (pace) => chips.find((b) => b.dataset.fk === `pace-${pace}`).click() };
+}
+
+test('the goal weight comes after the day: its pace knows how much somebody moves, and goes along with another answer until it is tapped', () => onPage(() => {
+  const at = (step) => SETUP_STEPS.indexOf(step);
+  assert.ok(at('size') < at('weight') && at('care') < at('weight') && at('weight') === at('day') + 1 && at('eat') === at('weight') + 1);
+  const row = (s) => s.plan.rows.find((r) => r.id === 'weight').next;
+  const man = { ...ADULT, birthDate: '1976-05-04', sex: 'male', heightCm: 180, kg: 92, life: 'mixed', target: null };
+  const s = frame(man);
+  assert.equal(s.plan.rows.find((r) => r.id === 'weight').next, null, 'a page that was not seen yet sets nothing');
+  assert.deepEqual(weightPage(s).pressed(), ['0.5 kg a week']);
+  assert.deepEqual([row(s).kg, row(s).rateKg], [87.5, 0.5]);
+  // back to the day and another answer: the page, and "Your plan" without it
+  s.put({ life: 'sit' });
+  assert.deepEqual([row(s).rateKg, weightPage(s).pressed()], [0.25, ['0.25 kg a week']], 'only suggested: suggested anew');
+  s.put({ life: 'feet' });
+  assert.deepEqual([row(s).rateKg, weightPage(s).pressed()], [0.5, ['0.5 kg a week']]);
+  s.put({ kg: 96 });
+  assert.deepEqual([row(s).kg, weightPage(s).line().slice(0, 18)], [91, 'You reach 91.0 kg '], 'the weight typed again: about 5 % less of that one');
+  // tapped, also the one that was suggested: it stays
+  weightPage(s).tap('0.5');
+  s.put({ life: 'sit' });
+  assert.deepEqual([row(s).rateKg, weightPage(s).pressed()], [0.5, ['0.5 kg a week']]);
+  // another weight chosen by hand stays too, and the pace still goes along
+  const t = frame({ ...man, target: { kg: 80, rateKg: null } });
+  assert.deepEqual([row(t).kg, row(t).rateKg], [80, 0.5]);
+  t.put({ life: 'sit' });
+  assert.deepEqual([row(t).kg, row(t).rateKg, weightPage(t).pressed(), t.a.target], [80, 0.25, ['0.25 kg a week'], { kg: 80, rateKg: null }]);
+  t.put({ kg: 78 });   // the weight corrected
+  assert.equal(row(t), null, 'above the weight typed now: asked again');
+  weightPage(t);
+  assert.equal(row(t).kg, 74, 'with the suggestion');
+}));
+
+test('done again, a goal weight of before: its pace stays, and so does its date, until another is tapped', () => onPage(() => {
+  const open = (weight, over = {}) => {
+    const settings = patchSettings(EMPTY, { units: over.units ?? 'metric', profile: { birthDate: '1980-02-02', sex: 'male', heightCm: 180, heightSet: true, weightKg: 84, lifestyle: 'mixed' },
+      goals: { weight: { date: null, rateKg: null, fromKg: 88, fromAt: NOW - 40 * DAY, ...weight } } });
+    const have = { settings, library: null, weights: { entries: [{ id: 'w1', at: NOW - DAY, kg: 84 }] }, again: true };
+    const s = frame(startAnswers({ ...have, now: NOW }), have);
+    return { s, page: weightPage(s), row: () => s.plan.rows.find((r) => r.id === 'weight') };
+  };
+  const dated = open({ kg: 78, by: 'date', date: '2027-08-01' });
+  assert.deepEqual([dated.page.pressed(), dated.page.line()], [[], 'You reach 78.0 kg around 1 Aug 2027'], 'no pace is said to be theirs');
+  assert.deepEqual([dated.row().same, dated.row().on, dated.row().next.date], [true, false, '2027-08-01'], 'Next: it stays as it is');
+  dated.page.tap('0.25');
+  assert.deepEqual([dated.row().same, dated.row().on, dated.row().next.by, dated.row().next.rateKg, dated.page.pressed()], [false, true, 'rate', 0.25, ['0.25 kg a week']]);
+  for (const [date, why] of [['2026-11-30', 'has passed'], ['2027-01-11', 'would take 1.5 kg a week']]) {
+    const late = open({ kg: 78, by: 'date', date });
+    assert.deepEqual([late.row().next.by, late.row().next.rateKg, late.page.pressed()], ['rate', 0.5, ['0.5 kg a week']], `a date that ${why}: a pace is suggested`);
+  }
+  const paced = open({ kg: 78, by: 'rate', rateKg: 0.75 });
+  paced.s.put({ life: 'sit' });
+  assert.deepEqual([paced.row().same, paced.row().next.rateKg, weightPage(paced.s).pressed()], [true, 0.75, ['0.75 kg a week']]);
+  const pounds = open({ kg: 78, by: 'rate', rateKg: 0.5 }, { units: 'imperial' });
+  assert.deepEqual([pounds.row().same, pounds.page.pressed()], [true, []], 'a safe pace that no chip has, after a change to pounds');
+}));
 
 test('equipment that is not there: a floor does for a mat, a missing chair or door does not', () => {
   const all = allowedExercises({ kinds: [], limits: limitsOf() });
@@ -245,6 +315,31 @@ test('"Your plan" the second time after sore knees: the care page asks for them 
 }));
 
 // ---- the draft -----------------------------------------------------------------------------------------------------------
+
+test('"Your plan": every workout of the week opens, new, ready-made or one the rider has already', () => onPage(() => {
+  const opens = (s) => {
+    const card = planScreen(s).body[0].querySelectorAll('section').find((x) => x.dataset.row === 'week');
+    const days = s.plan.rows.find((r) => r.id === 'week').next.filter((d) => d.what.type === 'strength');
+    for (const d of days) {
+      const line = card.querySelectorAll('button').find((b) => b.dataset.fk === `peek-${d.day}`);
+      assert.ok(line, `${d.day} ${d.name}: nothing to tap`);
+      line.click();
+      const items = d.workout.blocks.flatMap((b) => b.items);
+      assert.deepEqual([s.sheets.at(-1).el.querySelectorAll('li').length, items.length > 3], [items.length, true], d.name);
+    }
+    return days.length;
+  };
+  const knees = { ...ADULT, goals: ['shape'], target: null, care: ['pain'], areas: ['knees'], days: ['MO', 'WE', 'TH', 'SA'], likes: ['strength', 'yoga', 'walk'] };
+  const first = frame(knees);
+  assert.equal(opens(first), 3);
+  const { have, open } = used(knees);
+  const again = frame({ ...open, care: ['pain'], areas: ['knees'], days: ['MO', 'WE', 'TH', 'SU'] }, have);
+  const ids = new Set(have.library.workouts.map((w) => w.id));
+  const week = again.plan.week;
+  assert.ok(week.workouts.length === 0 && week.days.filter((d) => d.what.type === 'strength').every((d) => ids.has(d.id)), 'all of them are in the list already');
+  assert.equal(opens(again), 3);
+  assert.equal(opens(frame({ ...ADULT, target: null, goals: ['flex'], likes: ['yoga', 'pilates', 'stretch'], minutes: 15 })), 3, 'the app\'s own routines');
+}));
 
 test('a draft waits: the first one for as long as it takes, one begun again for a day; "Go on later" keeps what changed since', () => {
   const draft = (o) => ({ v: 1, at: NOW - 3 * DAY, again: false, step: 'likes', answers: ADULT, ...o });

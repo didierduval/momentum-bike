@@ -1,9 +1,9 @@
 // What the setup asked and no other setting keeps (4.9, ARCHITECTURE §10 D72, docs/health/setup.md): the goals in the
-// rider's order, how training has been, the days and the minutes, what they like, their day, their way of eating, and
-// when the setup was finished — settings.health.setup, one value (one cloud doc), so that the setup opens with it the
-// next time and on every device. Health answers (heart, pregnancy, medicine, pain …) are never here: only `gentle`
-// says that the plan stays gentle and `leftOut` that exercises were left out, never which and never why. Pure and
-// import-free, so js/core/settings.js can read it while it loads.
+// rider's order, how training has been, the days and the minutes, what they like, their day, their way of eating, the
+// plan and the weekly goal it made, and when the setup was finished — settings.health.setup, one value (one cloud doc),
+// so that the setup opens with it the next time and on every device. Health answers (heart, pregnancy, medicine, pain …)
+// are never here: only `gentle` says that the plan stays gentle and `leftOut` that exercises were left out, never which
+// and never why. Pure and import-free, so js/core/settings.js can read it while it loads.
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const oneOf = (v, list) => (list.includes(v) ? v : null);
@@ -40,6 +40,7 @@ export const SETUP_DEFAULTS = Object.freeze({
   gentle: false,               // the plan stays gentle (an answer under "Anything to take care of?"); never the reason
   leftOut: false,              // an answer there left exercises out: the next setup asks again before it makes a new week
   plan: null,                  // the id of the plan the setup made last (kv 'library'.plans): a new week takes its place
+  weekly: null,                // { minutes, strengthDays }: the weekly goal it worked out last; while that still stands it goes along with a new week
   card: true,                  // the card on Today that offers the setup; false: closed by the rider, or done
 });
 
@@ -62,6 +63,9 @@ export function workOf(v) {
   return from && to && from !== to ? { kind: 'fixed', from, to } : null;
 }
 
+/** A weekly goal as stored, or null. It only tells whether the rider changed theirs since, so it needs no limits of its own. @param {unknown} v */
+const weeklyOf = (v) => (isObj(v) && Number.isInteger(v.minutes) && Number.isInteger(v.strengthDays) ? { minutes: v.minutes, strengthDays: v.strengthDays } : null);
+
 /** @param {unknown} raw @returns {typeof SETUP_DEFAULTS} */
 export function validateSetupSettings(raw) {
   const s = isObj(raw) ? raw : {};
@@ -80,6 +84,7 @@ export function validateSetupSettings(raw) {
     gentle: s.gentle === true,
     leftOut: s.leftOut === true,
     plan: typeof s.plan === 'string' && /^mp-[a-z0-9-]{1,40}$/.test(s.plan) ? s.plan : null,
+    weekly: weeklyOf(s.weekly),
     card: s.card !== false,
   };
 }

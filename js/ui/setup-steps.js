@@ -12,7 +12,7 @@ import { t } from './strings.js';
 import { isNum, kgToLb, lbToKg } from '../core/format.js';
 import { isMinor } from '../core/health-age.js';
 import { LIMITS, OPTIONS, ageOn } from '../core/settings.js';
-import { BREAKS, CARE, FAST_CHOICES, GEAR, canBePregnant, daysFor, nightOf, paceEats, reachAt, safePaces, startPace, targetFits, weightDir, weightRoom } from '../core/setup.js';
+import { BREAKS, CARE, FAST_CHOICES, GEAR, canBePregnant, daysFor, keepsDate, nightOf, reachAt, safePaces, targetOf, weightDir, weightRoom } from '../core/setup.js';
 import { MINOR_GOALS, SETUP_DIETS, SETUP_GOALS, SETUP_KNOWN, SETUP_LIKES, SETUP_MINUTES, SETUP_OFTEN, SETUP_WORK } from '../core/setup-settings.js';
 import { PAIN_AREAS } from '../core/setup-week.js';
 import { healthyRange } from '../core/weight.js';
@@ -22,7 +22,7 @@ import { heightField } from './height-sheets.js';
 import { labRow, openLabSheet } from './labs-sheets.js';
 import { birthFields, dayPicks, info, numField, picks, question, timeField } from './setup-parts.js';
 import { GOAL_ICON, KIND_ICON, SETUP_SUPPS, dateText, gearName, kindName, nightText, reminderDays, suppName, suppOf } from './setup-words.js';
-import { massLimits, massText, massUnit, paceChoices, paceText, rangeGuard, toMass, fromMass } from './weight-sheets.js';
+import { isoDayText, massLimits, massText, massUnit, paceChoices, paceText, rangeGuard, toMass, fromMass } from './weight-sheets.js';
 
 const named = (ids, key, ic = null) => ids.map((id) => ({ value: id, label: t(`${key}.${id}`), ...(ic ? { icon: ic[id] } : {}) }));
 const say = (text = '') => h('p', { class: 'setup-say', 'aria-live': 'polite' }, text);
@@ -111,17 +111,23 @@ function weight(s) {
   const title = t('setup.weight.title');
   if (room.why) return { title, lead: t('setup.plan.now', { value: massText(s.p.kg, units) }), body: [info(t(`setup.weight.${room.why}`), { ic: 'heart' })] };
   const paces = safePaces(paceChoices(units), { dir: room.dir, kg: s.p.kg });
-  const usual = (kg) => ({ kg, rateKg: startPace(paces, room.dir, (rateKg) => paceEats({ kg, rateKg }, s.p, { settings: s.ctx.settings, now: s.now })) });
-  // a goal weight of before is where it starts, with its pace; one for a date has none of its own
+  const standing = (target = s.a.target) => targetOf({ ...s.a, target }, s.p, { settings: s.ctx.settings, now: s.now });
+  // it starts with what was chosen, else with a goal weight of before, each with its pace while that is a safe one. What nobody
+  // chose stays open (null): the suggestion stands there, and it goes along when an answer changes
   const had = s.ctx.settings.goals.weight;
-  const first = [s.a.target, had?.by === 'rate' && { kg: had.kg, rateKg: had.rateKg }, had && usual(had.kg)].find((x) => x && targetFits(x, s.p)) ?? usual(room.start);
-  if (first !== s.a.target || !paces.some((r) => Math.abs(r - first.rateKg) < 0.005)) {
-    s.put({ target: paces.some((r) => Math.abs(r - first.rateKg) < 0.005) ? first : usual(first.kg) });
-  }
+  const near = (r) => paces.find((x) => Math.abs(x - r) < 0.005) ?? r;   // the number of its chip
+  s.put({ target: [s.a.target, had].flatMap((x) => (x ? [{ kg: x.kg, rateKg: near(x.rateKg) }, { kg: x.kg, rateKg: null }] : [])).find((x) => standing(x))
+    ?? { kg: null, rateKg: null } });
+  const pace = picks({ options: paces.map((r) => ({ value: String(r), label: paceText(r, units) })), value: null, chips: true, fk: 'pace', onChange: (r) => {
+    s.put({ target: { ...s.a.target, rateKg: Number(r) } });
+    tell();
+  } });
   const reach = say();
   const tell = () => {
-    const x = s.a.target;
-    reach.textContent = x ? t('setup.weight.reach', { kg: massText(x.kg, units), date: dateText(reachAt({ from: s.p.kg, ...x }, s.now)) }) : '';
+    const x = standing();
+    const dated = keepsDate(s.a.target, had, { kg: s.p.kg, now: s.now });   // a goal for a date goes on with it, until a pace or another weight is tapped
+    pace.set(dated ? null : String(x.rateKg));
+    reach.textContent = t('setup.weight.reach', { kg: massText(x.kg, units), date: dated ? isoDayText(had.date) : dateText(reachAt({ from: s.p.kg, ...x }, s.now)) });
   };
   const imperial = units === 'imperial';
   const step = imperial ? 1 : 0.5;
@@ -129,7 +135,7 @@ function weight(s) {
   const ends = { min: Math.ceil((imperial ? kgToLb(room.min) : room.min) / step) * step, max: Math.floor((imperial ? kgToLb(room.max) : room.max) / step) * step };
   const id = uid('goal');
   const stepper = numStepper({ ...ends, max: Math.max(ends.min, ends.max), step, decimals: imperial ? 0 : 1, unit: t(`unit.${massUnit(units)}`), labelledBy: id,
-    value: Math.round(toMass(s.a.target.kg, units) / step) * step, onChange: (v) => {
+    value: Math.round(toMass(standing().kg, units) / step) * step, onChange: (v) => {
       s.put({ target: { ...s.a.target, kg: Math.min(room.max, Math.max(room.min, imperial ? lbToKg(v) : v)) } });
       tell();
     } });
@@ -138,11 +144,7 @@ function weight(s) {
   return { title, lead: t(room.dir === 'gain' ? 'setup.weight.lead.gain' : 'setup.weight.lead.lose'), stop: () => stepper.destroy(), body: [
     h('section', { class: 'setup-q' }, h('h2', { class: 'setup-q__title', id }, t('setup.weight.goal', { value: massText(s.p.kg, units) })), stepper.el,
       h('p', { class: 'field__hint' }, t('setup.weight.healthy', { from: massText(healthy.minKg, units, 0), to: massText(healthy.maxKg, units, 0) }))),
-    question(t('setup.weight.pace'), picks({ options: paces.map((r) => ({ value: String(r), label: paceText(r, units) })), value: String(s.a.target.rateKg), chips: true,
-      fk: 'pace', onChange: (r) => {
-        s.put({ target: { ...s.a.target, rateKg: Number(r) } });
-        tell();
-      } }).el),
+    question(t('setup.weight.pace'), pace.el),
     reach,
     h('button', { class: 'btn btn--text setup-none', type: 'button', dataset: { fk: 'no-weight-goal' }, onClick: () => {
       s.put({ target: null, pick: { ...s.a.pick, weight: true } });   // said: a goal of before goes too

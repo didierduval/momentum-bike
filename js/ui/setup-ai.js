@@ -7,7 +7,6 @@
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { typicalCents } from '../core/ai-models.js';
-import { strengthWorkoutById } from '../core/strength-library.js';
 import { centsText, failed, working } from './ai-parts.js';
 import { dotParts } from './exercise-sheet.js';
 import { info } from './setup-parts.js';
@@ -15,9 +14,6 @@ import { KIND_ICON, dayMinutes, dayName, dayWorkout } from './setup-words.js';
 import { workoutPage } from './workouts-model.js';
 
 const text = (x) => (x && typeof x === 'object' ? t(x.key, x.params) : String(x ?? ''));
-
-/** A strength, stretching, yoga or Pilates workout of the week as it is saved, or a ready-made one; null for a walk, a run, a ride. */
-const workoutOf = (plan, d) => (d.what.type === 'strength' ? plan.week.workouts.find((w) => w.id === d.id) ?? strengthWorkoutById(d.id) : null);
 
 /** A workout's exercises with their doses, block by block. @param {object} ctx @param {object} w @param {object|null} equipment */
 function exercisesOf(ctx, w, equipment) {
@@ -28,10 +24,8 @@ function exercisesOf(ctx, w, equipment) {
 }
 
 /** What is in a day's workout, or null when there is nothing to open (a walk, a run, a ride say it in their name). */
-export function peekOf(s, d) {
-  const w = workoutOf(s.plan, d);
-  return w && (() => s.ctx.ui.sheet(h('div', { class: 'ai-maker' }, exercisesOf(s.ctx, w, s.plan.equipment), h('p', { class: 'field__hint' }, t('setup.row.week.later'))), { title: dayWorkout(d) }));
-}
+export const peekOf = (s, d) => d.workout && (() => s.ctx.ui.sheet(h('div', { class: 'ai-maker' }, exercisesOf(s.ctx, d.workout, s.plan.equipment),
+  h('p', { class: 'field__hint' }, t('setup.row.week.later'))), { title: dayWorkout(d) }));
 
 /**
  * Under the week on "Your plan": the way to ask, what came of it, or where a key goes. Null for who gets no AI, and while
@@ -85,11 +79,11 @@ function openWeekAsk(s, redraw) {
     const plan = s.planWith({ ai: state.got, week: {} });
     const row = plan.rows.find((r) => r.id === 'week');
     const seen = new Set();
-    const workouts = row.next.filter((d) => d.what.type === 'strength' && !seen.has(d.id) && seen.add(d.id)).map((d) => [d, workoutOf(plan, d)]).filter(([, w]) => w);
+    const workouts = row.next.filter((d) => d.workout && !seen.has(d.id) && seen.add(d.id));
     return [row.ai?.why && h('p', { class: 'sheet__lead' }, row.ai.why),
       h('ul', { class: 'splan-week' }, row.next.map((d) => h('li', { class: 'splan-day' }, h('span', { class: 'splan-day__ic', 'aria-hidden': 'true' }, icon(KIND_ICON[d.kind])),
         h('span', { class: 'splan-day__name' }, dayName(d.day)), h('span', { class: 'splan-day__what' }, dayWorkout(d)), dayMinutes(d) && h('span', { class: 'splan-day__min u-num' }, dayMinutes(d))))),
-      ...workouts.map(([d, w]) => h('section', null, h('h3', { class: 'ai-wo__name' }, dayWorkout(d)), exercisesOf(ctx, w, plan.equipment)))];
+      ...workouts.map((d) => h('section', null, h('h3', { class: 'ai-wo__name' }, dayWorkout(d)), exercisesOf(ctx, d.workout, plan.equipment)))];
   };
 
   function draw() {

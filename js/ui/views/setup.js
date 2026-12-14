@@ -8,7 +8,7 @@
 import { closeTopOverlay, h, icon, trapFocus } from '../dom.js';
 import { t } from '../strings.js';
 import { LANG } from '../../core/format.js';
-import { SETUP_KV, SETUP_STEPS, answered, cleanAnswers, cleanDraft, inUse, makePlan, personFrom, resumeAnswers, startAnswers, stepsFor, targetFits,
+import { SETUP_KV, SETUP_STEPS, answered, cleanAnswers, cleanDraft, inUse, makePlan, personFrom, resumeAnswers, startAnswers, stepsFor, targetOf,
   weekQuestion, weightRoom } from '../../core/setup.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
 import { SETUP_GUARD_KEY, createStepGuard } from '../back-guard.js';
@@ -192,7 +192,7 @@ function create(ctx, { first, again, records, start, draft, answers }, resolve) 
   /** A goal weight is still to choose after the goals changed on the way from "Your plan". */
   const needsWeight = () => {
     const room = steps().includes('weight') ? weightRoom(s.p) : null;
-    return room !== null && !room.why && !targetFits(st.answers.target, s.p) && st.answers.pick.weight !== true;
+    return room !== null && !room.why && targetOf(st.answers, s.p, env()) === null && st.answers.pick.weight !== true;
   };
 
   function next({ quiet = false } = {}) {

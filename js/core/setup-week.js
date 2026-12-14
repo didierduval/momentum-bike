@@ -432,10 +432,11 @@ export const EASY_WEEKS = 2;
  *   planName: string, nameOf: (key: string, params?: object) => string, library?: object|null, defaults?: object,
  *   own?: { A?: object, B?: object }|null, minutesOf?: Record<string, number>|null }} o kinds: weekKinds() or the rider's own choice;
  *   progress: start with one round less; own: strength workouts an AI made, already checked (ai-week.js); minutesOf: its minutes by day
- * @returns {{ days: { day: string, kind: string, key: string|null, id: string|null, name: string|null, sec: number, what: object }[],
+ * @returns {{ days: { day: string, kind: string, key: string|null, id: string|null, name: string|null, sec: number, what: object, workout: object|null }[],
  *   plan: object|null, workouts: object[], outdoor: object[], goalMinutes: number, rests: boolean, strengthDays: number, easyStart: boolean }}
- *   key: the copy key of a workout without a name of its own; goalMinutes: what the week counts for the weekly goal; rests: less
- *   than the workouts take, because a strength workout counts without its rests
+ *   workout: the day's exercises, whether it is new, the app's own or one the rider has already; null outside and on the bike;
+ *   workouts, outdoor: only the new ones; key: the copy key of a workout without a name of its own; goalMinutes: what the week
+ *   counts for the weekly goal; rests: less than the workouts take, because a strength workout counts without its rests
  */
 export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, minor = false, older = false, progress = false, now, lang,
   planName, nameOf, library = null, defaults = {}, own = null, minutesOf = null }) {
@@ -487,19 +488,19 @@ export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, min
     nth[kind] = n + 1;
     if (kind === 'strength') {
       const w = strength(n);
-      if (w) return { day, kind, key: null, id: w.id, name: w.name, sec: estimateSec(w, { defaults }), what: { type: 'strength', id: w.id }, count: workoutTotals(w).workSec };
+      if (w) return { day, kind, key: null, id: w.id, name: w.name, sec: estimateSec(w, { defaults }), what: { type: 'strength', id: w.id }, workout: w, count: workoutTotals(w).workSec };
       kind = 'walk';   // too little is left for a strength workout
     }
     if (kind === 'bike') {
       const b = bikeWhat(min, { level, limits, nth: n });
-      return { day, kind, key: b.what.type === 'bike' ? `wo.${b.what.id}.name` : null, id: b.what.id ?? null, name: null, sec: b.sec, what: b.what, count: b.sec };
+      return { day, kind, key: b.what.type === 'bike' ? `wo.${b.what.id}.name` : null, id: b.what.id ?? null, name: null, sec: b.sec, what: b.what, workout: null, count: b.sec };
     }
     if (CALM.includes(kind)) {
       const calm = calmWorkout(kind, { limits, minutes: min, id: newStrengthId(now, taken), nameOf, lang, defaults });
       if (calm) {
         const kept = calm.w.source === 'library' ? calm.w : keepStrength(calm.w);
         return { day, kind: calm.kind, key: kept.source === 'library' ? `sw.${kept.id}.name` : null, id: kept.id, name: kept.name, sec: estimateSec(kept, { defaults }),
-          what: { type: 'strength', id: kept.id }, count: workoutTotals(kept).workSec };
+          what: { type: 'strength', id: kept.id }, workout: kept, count: workoutTotals(kept).workSec };
       }
       kind = 'walk';
     }
@@ -508,7 +509,7 @@ export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, min
     const w = keepOutdoor(validateOutdoorWorkout({ id: newOutdoorId(takenOut, now), name: nameOf(key, { n: total }), sport: kind, source: 'custom',
       steps: steps.map(([effort, x]) => ({ effort, sec: x * 60 })) }));
     const { estSec } = outdoorWorkoutTotals(w);
-    return { day, kind, key: null, id: w.id, name: w.name, sec: estSec, what: { type: 'outdoor', id: w.id }, count: estSec };
+    return { day, kind, key: null, id: w.id, name: w.name, sec: estSec, what: { type: 'outdoor', id: w.id }, workout: null, count: estSec };
   });
 
   // rounded down: who does the whole week reaches its goal

@@ -168,6 +168,7 @@ test('a week made again: the same workouts are used again, not copied; names of 
   const again = weekOf({ goals: ['lose'], library });
   assert.deepEqual([again.workouts, again.outdoor], [[], []]);
   assert.deepEqual(again.days.map((d) => d.id), first.days.map((d) => d.id));
+  for (const w of [first, again]) for (const d of w.days) assert.equal(d.workout?.id ?? null, d.what.type === 'strength' ? d.id : null, `${d.day} ${d.kind}: its exercises come with it, also when the workout is not new`);
   assert.notEqual(again.plan.id, first.plan.id);
   assert.notEqual(again.plan.name, first.plan.name);
 });

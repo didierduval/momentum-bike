@@ -14,8 +14,8 @@ values are filled in, every change is shown as now → new, and nothing of their
 
 **Where the data is kept:** the answers stay on this device until the plan is saved. Then each goes where the app keeps such things
 anyway: the profile, the goals, the trackers, your plans and workouts. What has no other home (the goals you named, your days, your
-work hours, bedtime…) is in the settings, so also in your cloud copy when you are signed in. What you take care of is not kept: only
-that the plan is gentle and that exercises were left out, never why or which.
+work hours, bedtime, the weekly goal it worked out…) is in the settings, so also in your cloud copy when you are signed in. What you
+take care of is not kept: only that the plan is gentle and that exercises were left out, never why or which.
 
 Momentum is not a medical device. The plan is a careful start, not a treatment.
 
@@ -51,11 +51,11 @@ Walked through on 14 December 2026 as made-up people. It had three steps (units,
 | 4 | How tall are you, and how much do you weigh? | units, height, weight | all |
 | 5 | What do you want? | the main goal first, then others | all; under 18 without the two about weight |
 | 6 | Anything to take care of? | heart, pregnancy, diabetes medicine, an eating disorder, an operation, pain and where | all |
-| 7 | Your goal weight | the weight and the pace, with the date it leads to | who wants to lose or gain, with a known height and weight, and nothing on screen 6 but pain |
-| 8 | Your training so far | how often lately, how well they know strength training, how long the break was | all |
-| 9 | When do you want to train? | the days, how long each time | all |
-| 10 | What do you like? | kinds of training, what there is at home | all |
-| 11 | Your day | how much they move, work hours, bedtime, getting up | all |
+| 7 | Your training so far | how often lately, how well they know strength training, how long the break was | all |
+| 8 | When do you want to train? | the days, how long each time | all |
+| 9 | What do you like? | kinds of training, what there is at home | all |
+| 10 | Your day | how much they move, work hours, bedtime, getting up | all |
+| 11 | Your goal weight | the weight and the pace, with the date it leads to | who wants to lose or gain, with a known height and weight, and nothing on screen 6 but pain |
 | 12 | Eating | the way of eating, fasting | from 18 |
 | 13 | Vitamins and blood results | what they take already; values from a laboratory | from 18; blood results only with a known age |
 | 14 | Your plan | everything, to change or switch off | all |
@@ -70,12 +70,12 @@ Walked through on 14 December 2026 as made-up people. It had three steps (units,
 | Height | 4 | the healthy weight range, energy; under 18 the first entry of the height log |
 | Weight | 4 | the first weigh-in (from 18); energy, water, the calories of a workout |
 | What you want | 5 | the mix of the week, the direction of the weight goal, protein |
-| Goal weight and pace | 7 | calories, the weigh-in reminder |
-| How often, how well known, the break | 8 | how hard the week is, the two easy weeks |
-| Training days, minutes | 9 | the week, the weekly goal, the training reminder |
-| What you like, My equipment | 10 | the kinds of the days, the exercises |
-| Everyday life (sitting … on your feet) | 11 | energy |
-| Work, bedtime, getting up | 11 | the times of training, weigh-in, vitamins, water and the last meal |
+| How often, how well known, the break | 7 | how hard the week is, the two easy weeks |
+| Training days, minutes | 8 | the week, the weekly goal, the training reminder |
+| What you like, My equipment | 9 | the kinds of the days, the exercises |
+| Everyday life (sitting … on your feet) | 10 | energy, so also the pace suggested for the goal weight |
+| Work, bedtime, getting up | 10 | the times of training, weigh-in, vitamins, water and the last meal |
+| Goal weight and pace | 11 | calories, the weigh-in reminder |
 | Way of eating | 12 | for vegans one line about vitamin B12 |
 | Fasting | 12 | the eating hours; off when not wanted |
 | Vitamins | 13 | the list with its times, the reminder |
@@ -129,6 +129,10 @@ suggested is half a kilogram a week (a quarter to gain) when the day then stays 
 slowest one. That keeps the day in the upper half of what the guideline in `food.md` gives for losing weight (1,200 to 1,500 kcal for
 women, 1,500 to 1,800 for men), or above it; a small person who hardly moves can still come close to the limit. Every safe pace, never
 more than 1 % of the weight a week, can be chosen. The screen shows the date.
+How much is left to eat depends on how much somebody moves, so this screen comes after "Your day": to a made-up man of 50, 180 cm and
+92 kg, it suggests half a kilogram (1,930 kcal a day) if he moves normally, and a quarter (1,880 kcal) if he sits a lot. What nobody
+tapped stays a suggestion: with another weight or another kind of day, the goal weight and the pace are suggested anew. What was tapped
+stays.
 "Your plan" calls the goal a healthy weight only when it is one for this height, else a first step towards it.
 
 **Calories, protein, water** come from the rules that were there (`food.md`, `water.md`), with the new answers. New is **No goal**:
@@ -147,6 +151,13 @@ browser they become one calendar file, offered on the last sheet.
 weekly goal. Its card says so; "Start it again from today" begins it anew. A new week comes by itself when something it is made from is
 different: the goals, the days, the minutes, the likes, how often and how well, a break, the equipment, or what asks for care. Beside a
 plan of your own, or after a new week was turned down, it is only offered.
+
+**A new week brings its weekly goal along**, as long as the goal is still the one the setup worked out: one day more, and the goal grows
+with it. A goal you changed is yours and stays until you switch the new one on. Changed means: in the settings, with a number of your own
+on "Your plan", or by switching a new goal off there.
+
+**A goal weight of before** stands on its screen with its pace. One with a date keeps the date, as long as that asks for a safe pace,
+until another weight or a pace is tapped.
 
 **Something was left out: say it again.** Momentum knows that the last plan left exercises out, but not which and not why. So the question
 "Anything to take care of?" says that it did not keep the answer and asks to tick it again. Until it has an answer:
@@ -217,6 +228,10 @@ undoes it. Without a key one line says where to add one.
 15. **More exercises, not more rounds**, when there is time. A beginner with half an hour gets eight exercises, twice and later three
    times, not five exercises five times.
 16. **Pain without a place spares all places.** Somebody who ticks "Pain when I move" and goes on gets walks, not squats.
+17. **The goal weight comes after the day.** *Also possible:* right after "What do you want?", where one expects it. Then the pace would
+   be suggested before the app knows how much somebody moves, and would have to change later without a word.
+18. **A weekly goal of the setup goes along with its week.** *Also possible:* it stays like one of your own. Then a week with a day more
+   would have a goal that is reached before it is done.
 
 ## Where the numbers come from
 
