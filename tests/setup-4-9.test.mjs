@@ -1,6 +1,6 @@
 // "Set up my goals" (4.9.0, ARCHITECTURE §10 D72, UX §7.81, docs/health/setup.md) around its rules: the questions' small
-// parts (a date of birth, several choices), what a draft comes back with, what saving does on a phone and in a browser and
-// when it fails, the week an AI is asked for, the card on Today, blood results that stay where they are, every word in
+// parts (a date of birth, several choices), the goal weight and its pace, "Your plan" the second time, what a draft comes
+// back with, what saving does on a phone and in a browser and when it fails, the week an AI is asked for, the card on Today, blood results that stay where they are, every word in
 // three languages, and what the release ships. The rules themselves: setup-rules-4-9 and setup-week-4-9.test.mjs; Back, a
 // question at a time: train-flow.test.mjs. All people are made up. Run: node --test tests/setup-4-9.test.mjs
 
@@ -15,18 +15,21 @@ import { FEATURES } from '../js/core/feature-map.js';
 import { HEALTH_LOGS } from '../js/core/health-logs.js';
 import { LAB_TESTS, LAB_UNITS } from '../js/core/labs.js';
 import { upNext } from '../js/core/my-plans.js';
-import { BREAKS, CARE, FAST_CHOICES, GEAR, NO_ANSWERS, REMINDERS, SETUP_KV, SETUP_STEPS, answered, cleanAnswers, cleanDraft, daysFor, makePlan, paceEats, personFrom,
-  resumeAnswers, startAnswers, startPace, targetFits, weekQuestion, weightDir } from '../js/core/setup.js';
+import { BREAKS, CARE, FAST_CHOICES, GEAR, NO_ANSWERS, REMINDERS, SETUP_KV, SETUP_STEPS, SPARE_KCAL, answered, cleanAnswers, cleanDraft, daysFor, intoLibrary, makePlan, paceEats,
+  personFrom, resumeAnswers, setupChanges, startAnswers, startPace, targetFits, weekQuestion, weightDir } from '../js/core/setup.js';
 import { DRAFT_HOURS, MINOR_GOALS, SETUP_DEFAULTS, SETUP_DIETS, SETUP_GOALS, SETUP_KNOWN, SETUP_LIKES, SETUP_OFTEN, SETUP_WORK, draftWaits } from '../js/core/setup-settings.js';
 import { PAIN_AREAS, WEEK_KINDS, allowedExercises, limitsOf, withProps } from '../js/core/setup-week.js';
 import { mergeSettings, patchSettings } from '../js/core/settings.js';
 import * as dom from '../js/ui/dom.js';
 import { createHubCards } from '../js/ui/hub-cards.js';
 import { PHONE_REMINDERS } from '../js/ui/phone-reminders.js';
+import { labRow, labValue } from '../js/ui/labs-sheets.js';
 import { RELEASES } from '../js/ui/release-log.js';
 import { aiOffer } from '../js/ui/setup-ai.js';
 import { dateOrder, readBirth, tapped } from '../js/ui/setup-parts.js';
+import { planScreen } from '../js/ui/setup-plan.js';
 import { remindersFile, ringingNow, saveBasics, saveSetup } from '../js/ui/setup-save.js';
+import { STEP_SCREENS } from '../js/ui/setup-steps.js';
 import { SETUP_SUPPS, goalText, goalWhy, nightText, suppName, suppOf } from '../js/ui/setup-words.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -45,6 +48,36 @@ const ADULT = Object.freeze({ birthDate: '1985-05-04', sex: 'female', heightCm: 
 const TEEN = Object.freeze({ ...ADULT, birthDate: '2011-06-10', goals: ['muscle'], target: null, supps: [] });
 const env = (o = {}) => ({ settings: EMPTY, now: NOW, lang: 'en', planName: 'My week', nameOf, suppName, again: false, ...o });
 const who = (a, settings = EMPTY) => personFrom(cleanAnswers(a), { settings, now: NOW });
+
+/** `run` on a pretend page. */
+function onPage(run) {
+  const had = ['document', 'CSS'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  globalThis.document = fakeDocument();
+  globalThis.CSS = { escape: String };
+  try {
+    return run(globalThis.document);
+  } finally {
+    for (const [k, d] of had) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
+  }
+}
+/** What a screen of the setup gets from its frame (views/setup.js): the answers, what they mean, the ways on. `went`: where it went. */
+function frame(answers, have = {}) {
+  const s = { ctx: { settings: have.settings ?? EMPTY, ai: have.ai ?? null, phone: null }, again: have.again === true, now: have.now ?? NOW, view: { open: null }, went: [], a: cleanAnswers(answers),
+    get p() { return personFrom(s.a, env(have)); },
+    get plan() { return makePlan(s.a, env(have)); },
+    put(patch) { s.a = cleanAnswers({ ...s.a, ...patch }); },
+    go: (step) => s.went.push(step), next: () => s.went.push('next') };
+  return s;
+}
+/** The app a month after this first setup, and the answers a second one opens with. */
+function used(answers) {
+  const c = setupChanges(makePlan(answers, env()), { settings: EMPTY, weights: null, now: NOW, rnd: () => 0.5 });
+  const settings = patchSettings(EMPTY, c.patch);
+  const library = { workouts: [], outdoor: [], plans: [], equipment: { kinds: [], props: [] } };
+  intoLibrary(library, c.library);
+  const have = { settings, library, weights: { entries: [c.weighIn].filter(Boolean) }, now: NOW + 30 * DAY, again: true };
+  return { have, open: startAnswers(have) };
+}
 
 // ---- the questions' parts ----------------------------------------------------------------------------------------------
 
@@ -81,15 +114,49 @@ test('"Choose for me": three days with a day between, four for who trains a lot'
   assert.deepEqual([1, 2, 3].map((level) => daysFor({ level })), [['MO', 'WE', 'FR'], ['MO', 'WE', 'FR'], ['MO', 'TU', 'TH', 'SA']]);
 });
 
-test('the suggested pace is slower when the day\'s calories would fall under the app\'s lower limit', () => {
+test('the suggested pace leaves room above the app\'s lower limit: half a kilo a week only where the day stays 200 kcal over it', () => {
   assert.equal(startPace([0.25, 0.5, 0.75], 'lose'), 0.5);
   assert.equal(startPace([0.25, 0.5, 0.75], 'lose', (r) => r < 0.4), 0.25);
   assert.equal(startPace([0.25, 0.5, 0.75], 'lose', () => false), 0.25, 'none does: the slowest');
   assert.equal(startPace([0.25, 0.5], 'gain'), 0.25);
   const small = { ...ADULT, birthDate: '1960-05-04', heightCm: 155, kg: 62 };
-  const eats = (rateKg) => paceEats({ kg: 59, rateKg }, who(small), { settings: EMPTY, now: NOW });
-  assert.deepEqual([eats(0.5), eats(0.1)], [false, true]);
+  const eats = (rateKg, a = small, kg = 59) => paceEats({ kg, rateKg }, who(a), { settings: EMPTY, now: NOW });
+  assert.deepEqual([eats(0.5), eats(0.25), eats(0.1)], [false, false, false], 'a small person of 66 who sits a lot: none does');
   assert.equal(paceEats({ kg: 59, rateKg: 0.5 }, who({ ...small, birthDate: null }), { settings: EMPTY, now: NOW }), true, 'not known: no objection');
+  assert.deepEqual([eats(0.5, ADULT, 78), eats(0.5, { ...ADULT, life: 'feet' }, 78), eats(0.5, { ...ADULT, sex: 'male', heightCm: 180, kg: 95 }, 90)], [false, true, true]);
+
+  // who just taps Next on the page of the goal weight
+  onPage(() => {
+    const tapNext = (a) => {
+      const s = frame({ ...ADULT, target: null, ...a });
+      STEP_SCREENS.weight(s).stop();
+      const food = s.plan.rows.find((r) => r.id === 'food');
+      return { ...s.a.target, kcal: food.next, floor: food.goal.floor, floored: food.goal.floored };
+    };
+    const forty = { birthDate: '1986-05-04', kg: 78 };
+    assert.deepEqual(tapNext(forty), { kg: 74, rateKg: 0.25, kcal: 1480, floor: 1200, floored: false }, 'a woman of 40, 168 cm, 78 kg, who sits at work: in the upper half of 1200 to 1500');
+    assert.deepEqual([tapNext({ ...forty, life: 'feet' }).rateKg, tapNext({ birthDate: '1986-05-04', sex: 'male', heightCm: 180, kg: 95 }).rateKg], [0.5, 0.5], 'more to eat: half a kilo');
+    for (const sex of ['female', 'male']) {
+      for (const heightCm of [150, 160, 170, 180, 190]) {
+        for (const bmi of [24, 27, 31, 38]) {
+          for (const birthDate of ['2000-05-04', '1980-05-04', '1955-05-04']) {
+            for (const life of ['sit', 'mixed', 'feet']) {
+              const got = tapNext({ sex, heightCm, kg: Math.round(bmi * (heightCm / 100) ** 2), birthDate, life, goals: ['lose'] });
+              assert.ok(got.rateKg === 0.25 || (got.rateKg === 0.5 && got.kcal >= got.floor + SPARE_KCAL), `${sex} ${heightCm} ${bmi} ${life}: ${got.rateKg} kg a week, ${got.kcal} kcal`);
+            }
+          }
+        }
+      }
+    }
+    // every safe pace can still be chosen, also the one that is not suggested
+    const s = frame({ ...ADULT, ...forty, target: null });
+    const body = document.createElement('div');
+    body.append(...STEP_SCREENS.weight(s).body.filter(Boolean));
+    const paces = body.querySelectorAll('button').filter((b) => b.dataset.fk?.startsWith('pace'));
+    assert.ok(paces.length >= 3);
+    paces.at(-1).click();
+    assert.ok(s.a.target.rateKg >= 0.7, `${s.a.target.rateKg}`);
+  });
   assert.deepEqual([weightDir(['move', 'gain']), weightDir(['shape'])], ['gain', null]);
   assert.deepEqual([targetFits(ADULT.target, who(ADULT)), targetFits({ kg: 50, rateKg: 0.5 }, who(ADULT)), targetFits({ kg: 78, rateKg: 1 }, who(ADULT)), targetFits(null, who(ADULT)),
     targetFits(ADULT.target, who({ ...ADULT, care: ['heart'] }))], [true, false, false, false, false]);
@@ -103,6 +170,79 @@ test('equipment that is not there: a floor does for a mat, a missing chair or do
   assert.ok(withProps(all, []).every((x) => x.props.every((p) => ['mat', 'wall'].includes(p))));
   assert.equal(withProps(all, ['chair', 'bench', 'door', 'mat']).length, all.filter((x) => x.props.every((p) => ['chair', 'bench', 'door', 'mat', 'wall'].includes(p))).length);
 });
+
+test('a goal weight is called healthy only where it is; on the way there it is a first step', () => {
+  const weight = (a) => makePlan({ ...ADULT, ...a }, env()).rows.find((r) => r.id === 'weight');
+  // 168 cm: 52.2 to 70.3 kg
+  for (const [kg, rateKg, want] of [[74, 0.25, false], [71, 0.5, false], [70, 0.5, true], [60, 0.5, true], [52.5, 0.5, true]]) assert.equal(weight({ kg: 78, target: { kg, rateKg } }).healthy, want, `${kg} kg`);
+  assert.equal(weight({ heightCm: 178, kg: 90, target: { kg: 85.5, rateKg: 0.5 } }).healthy, false);
+  const gain = { goals: ['gain'], kg: 46 };
+  assert.deepEqual([weight({ ...gain, target: { kg: 48.5, rateKg: 0.25 } }).healthy, weight({ ...gain, target: { kg: 54, rateKg: 0.25 } }).healthy], [false, true], 'and upwards the same');
+  onPage(() => {
+    const why = (a) => planScreen(frame({ ...ADULT, kg: 78, ...a })).body[0].querySelectorAll('section').find((x) => x.dataset.row === 'weight').querySelector('.splan__why').textContent;
+    assert.equal(why({ target: { kg: 74, rateKg: 0.25 } }), EN['setup.row.weight.first'].replace('{pace}', '0.25 kg a week'));
+    assert.equal(why({ target: { kg: 68, rateKg: 0.25 } }), EN['setup.row.weight.why'].replace('{pace}', '0.25 kg a week'));
+  });
+  for (const D of [EN, FR, DE]) assert.ok(D['setup.row.weight.first'].startsWith('{pace}') && D['setup.row.weight.first'] !== D['setup.row.weight.why']);
+});
+
+test('"Your plan" the second time, nothing changed: the week goes on and says so; one tap begins it again, another lets it be', () => onPage((doc) => {
+  const { have, open } = used({ ...ADULT, often: 'none', known: 'new' });
+  const s = frame(open, { ...have, ai: { info: () => ({ provider: 'claude', tails: { claude: 'WXYZ' } }) } });
+  const page = planScreen(s).body[0];
+  doc.body.append(page);
+  const card = () => page.querySelector('[data-row="week"]');
+  const says = (cls) => card().querySelector(cls)?.textContent ?? null;
+  const fk = (id) => card().querySelector(`[data-fk="${id}"]`);
+  assert.deepEqual([says('.splan__value'), says('.splan__now'), says('.splan__why')], ['My week', EN['setup.plan.same'], EN['setup.row.week.stays']]);
+  assert.deepEqual([fk('row-week'), card().querySelector('.splan-week'), fk('ai-week'), fk('week-restart').textContent], [null, null, null, EN['setup.row.week.restart']],
+    'no switch, no other days, no AI: there is nothing to choose');
+  assert.ok(page.querySelectorAll('section').every((x) => !x.cls.has('is-off')), 'no card looks switched off');
+  fk('week-restart').focus();
+  fk('week-restart').click();
+  assert.equal(s.plan.rows.find((r) => r.id === 'week').on, true);
+  assert.deepEqual([says('.splan__now'), says('.splan__why')], [EN['setup.plan.now'].replace('{value}', EN['setup.row.week.now'].replace('{list}', 'My week')), EN['setup.row.week.easy']]);
+  assert.equal(card().querySelector('.splan-week').children.length, 3);
+  assert.notEqual(fk('ai-week'), null, 'a new week may come from an AI as well');
+  assert.equal(doc.activeElement, fk('row-week'), 'the focus goes to what stands there now');
+  fk('row-week').click();
+  assert.equal(s.plan.rows.find((r) => r.id === 'week').on, false);
+  assert.equal(says('.splan__why'), EN['setup.row.week.stays']);
+}));
+
+test('"Your plan" the second time after sore knees: the care page asks for them again, and so does the week\'s card', () => onPage((doc) => {
+  const { have, open } = used({ ...ADULT, care: ['pain'], areas: ['knees'] });
+  const ai = { info: () => ({ provider: 'claude', tails: { claude: 'WXYZ' } }) };
+  const s = frame(open, { ...have, ai });
+  const texts = (el) => el.querySelectorAll('p').map((p) => p.textContent);
+  const care = document.createElement('div');
+  care.append(...STEP_SCREENS.care(s).body.filter(Boolean));
+  assert.ok(care.textContent.includes(EN['setup.care.again.out']));
+  assert.ok(!care.textContent.includes(EN['setup.care.again']), 'and not that it can be skipped');
+
+  const page = planScreen(s).body[0];
+  doc.body.append(page);
+  const card = () => page.querySelector('[data-row="week"]');
+  const fk = (id) => card().querySelector(`[data-fk="${id}"]`);
+  assert.ok(texts(card()).includes(EN['setup.row.week.stays']));
+  fk('week-restart').click();   // switched on by hand
+  assert.ok(card().textContent.includes(EN['setup.row.week.unsure']), 'its card says what is missing');
+  assert.equal(fk('ai-week'), null, 'no AI while nobody knows what to leave out');
+  fk('week-care').click();
+  assert.deepEqual(s.went, ['care'], 'and the way there');
+
+  const other = frame({ ...open, days: ['TU', 'TH', 'SA'] }, { ...have, ai });   // other days: a new week, off until the question has its answer
+  const el = planScreen(other).body[0].querySelector('[data-row="week"]');
+  assert.ok(el.cls.has('is-off') && el.textContent.includes(EN['setup.row.week.unsure']));
+  other.put({ care: ['pain'], areas: ['knees'] });
+  const told = planScreen(other).body[0].querySelector('[data-row="week"]');
+  assert.ok(!told.cls.has('is-off') && !told.textContent.includes(EN['setup.row.week.unsure']) && told.querySelector('[data-fk="ai-week"]') !== null);
+
+  const heart = used({ ...ADULT, care: ['heart'], target: null });
+  const kept = document.createElement('div');
+  kept.append(...STEP_SCREENS.care(frame(heart.open, heart.have)).body.filter(Boolean));
+  assert.ok(kept.textContent.includes(EN['setup.care.again']), 'only gentle: that is kept, so it can be skipped');
+}));
 
 // ---- the draft -----------------------------------------------------------------------------------------------------------
 
@@ -218,6 +358,10 @@ test('"Look around first": who they are is kept, so that somebody under 18 is pr
   const s = ctx.settings;
   assert.deepEqual([s.onboarded, s.profileSkipped, s.profile.birthDate, s.health.setup.gentle, s.health.setup.at], [true, false, '2011-06-10', true, null]);
   assert.deepEqual([s.goals.weeklyMinutes, s.goals.weight, ctx.library.get().plans.length], [150, null, 0]);
+  const sore = await app();
+  await saveBasics(sore, cleanAnswers({ ...ADULT, care: ['pain'], areas: ['knees'] }), { now: NOW });
+  assert.deepEqual([sore.settings.health.setup.gentle, sore.settings.health.setup.leftOut], [false, true], 'the next setup asks where it hurts');
+  assert.doesNotMatch(JSON.stringify(sore.settings), /knees|"pain/);
   const nobody = await app();
   await saveBasics(nobody, cleanAnswers({}), { now: NOW });
   assert.deepEqual([nobody.settings.onboarded, nobody.settings.profileSkipped], [true, true]);
@@ -287,6 +431,12 @@ test('blood results: only their page and the setup read them — no link, no pic
   assert.deepEqual(HEALTH_LOGS.at(-1).name, 'labs');
   const told = summarize({ settings: mergeSettings({ profile: { birthDate: '1985-05-04', birthYear: 1985 } }), records: [], labs: [{ id: 'l', at: NOW, test: 'ferritin', value: 12 }] }, { now: NOW });
   assert.doesNotMatch(JSON.stringify(told), /ferritin|labs/);
+});
+
+test('a blood result in a row: a space before the colon in French alone', () => {
+  const entry = { id: 'l', at: NOW, test: 'vitD', value: 22.5, unit: 'ng/mL', low: 30, high: 50 };
+  onPage(() => assert.equal(labRow(entry, { fk: 'x' }).querySelector('.list-row__title').textContent, `Vitamin D: ${labValue(entry)}`));
+  assert.deepEqual([EN, FR, DE].map((D) => D['labs.row']), ['{name}: {value}', '{name}\u00a0: {value}', '{name}: {value}']);
 });
 
 // ---- Today's card -----------------------------------------------------------------------------------------------------------

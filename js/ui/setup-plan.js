@@ -29,14 +29,21 @@ function weightText(g, by, units) {
   return `${massText(g.kg, units)} · ${paceText(g.rateKg, units)}`;
 }
 
+/** Last time's week goes on as it is: nothing it is made from was changed, and the rider did not ask for it anew. */
+const goesOn = (r) => r.stays === true && !r.on;
+
 /** What each card says: its value, what it was, why. @returns {{ value: string|null, now?: string|null, why?: string|null }} */
 const SAYS = {
   goal: (r, { s }) => ({ value: goalText(r.next), now: r.now && goalText(r.now), why: goalWhy(r, s.plan.person) }),
-  week: (r) => ({ value: t('setup.row.week.sum', { n: r.next.length, min: Math.round(r.next.reduce((x, d) => x + d.sec, 0) / 60) }),
-    now: r.now.length ? t('setup.row.week.now', { list: r.now.map((x) => x.name || t('myplan.untitled')).join(', ') }) : null,
-    why: r.full ? null : r.ai?.why || t(r.easyStart ? 'setup.row.week.easy' : 'setup.row.week.why') }),
+  week(r) {
+    const list = r.now.map((x) => x.name || t('myplan.untitled')).join(', ');
+    if (goesOn(r)) return { value: list, why: t('setup.row.week.stays') };
+    return { value: t('setup.row.week.sum', { n: r.next.length, min: Math.round(r.next.reduce((x, d) => x + d.sec, 0) / 60) }),
+      now: list && t('setup.row.week.now', { list }),
+      why: r.full ? null : [r.ai?.why, r.easyStart ? t('setup.row.week.easy') : !r.ai?.why && t('setup.row.week.why')].filter(Boolean).join(' ') };
+  },
   weight: (r, { units }) => ({ value: weightText(r.next, r.by, units), now: r.now && weightText(r.now, null, units),
-    why: r.next && r.by === null ? null : r.next ? t('setup.row.weight.why', { pace: paceText(r.next.rateKg, units) }) : t(['low', 'high'].includes(r.why) ? `setup.weight.${r.why}` : `setup.row.weight.why.${r.why}`) }),
+    why: r.next && r.by === null ? null : r.next ? t(r.healthy ? 'setup.row.weight.why' : 'setup.row.weight.first', { pace: paceText(r.next.rateKg, units) }) : t(['low', 'high'].includes(r.why) ? `setup.weight.${r.why}` : `setup.row.weight.why.${r.why}`) }),
   food(r) {
     const now = r.now !== null && r.now !== undefined ? t('setup.plan.perDay', { n: kcalText(r.now) }) : null;
     if (r.off) return { value: t('setup.row.food.off'), now, why: t(`setup.row.food.why.${r.why}`) };
@@ -79,7 +86,7 @@ export function planScreen(s) {
   function says(id) {
     const r = rowOf(id);
     const x = SAYS[id](r, env());
-    const keeps = s.again && r.same;
+    const keeps = s.again && (r.same || goesOn(r));
     return [x.value && h('p', { class: 'splan__value' }, x.value), x.more && h('p', { class: 'splan__more u-num' }, x.more),
       keeps ? h('p', { class: 'splan__now' }, t('setup.plan.same')) : x.now && h('p', { class: 'splan__now' }, t('setup.plan.now', { value: x.now })),
       x.why && h('p', { class: 'splan__why' }, x.why)].filter(Boolean);
@@ -177,8 +184,16 @@ export function planScreen(s) {
         }, { ic: 'sparkle', cls: 'btn btn--sm' }), button(t('setup.row.week.days'), 'week-days', () => s.go('days'))));
     }
     const choose = s.view.open === 'week';
-    const list = h('ul', { class: 'splan-week' }, s.a.days.map((code) => dayLine(code, r.next.find((d) => d.day === code) ?? null, choose)));
-    return card('week', { body: h('div', { class: 'stack' }, list, r.full && info(t('setup.row.week.full'), { ic: 'warning', kind: 'care' }), !choose && aiOffer(s, r, draw)),
+    const keeps = goesOn(r);
+    const days = () => [
+      r.unsure && h('div', { class: 'stack' }, info(t('setup.row.week.unsure'), { ic: 'warning', kind: 'care' }), button(t('setup.row.week.care'), 'week-care', () => s.go('care'), { ic: 'heart' })),
+      h('ul', { class: 'splan-week' }, s.a.days.map((code) => dayLine(code, r.next.find((d) => d.day === code) ?? null, choose))),
+      r.full && info(t('setup.row.week.full'), { ic: 'warning', kind: 'care' })];
+    const afresh = () => [!r.full && button(t('setup.row.week.restart'), 'week-restart', () => {
+      s.put({ pick: { ...s.a.pick, week: true } });
+      draw();
+    }, { ic: 'refresh' })];
+    return card('week', { sw: !keeps, body: h('div', { class: 'stack' }, keeps && !choose ? afresh() : [...days(), !choose && aiOffer(s, r, draw)]),
       edit: () => [h('div', { class: 'splan__btns' }, button(t('setup.row.week.days'), 'week-days', () => s.go('days')), button(t('setup.row.week.likes'), 'week-likes', () => s.go('likes')))] });
   };
 
@@ -264,10 +279,15 @@ export function planScreen(s) {
   };
 
   function draw() {
-    const fk = wrap.contains(document.activeElement) ? document.activeElement.dataset.fk ?? null : null;
+    const at = wrap.contains(document.activeElement) ? document.activeElement : null;
+    const fk = at?.dataset.fk ?? null;
+    const row = at?.closest('[data-row]')?.dataset.row;
     stop();
     wrap.replaceChildren(...[...notes(), ...Object.values(CARDS).map((make) => make())].filter(Boolean));
-    if (fk) wrap.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
+    if (!fk) return;
+    // what was tapped, or the first button of its card where that has gone
+    const to = wrap.querySelector(`[data-fk="${CSS.escape(fk)}"]`) ?? [...wrap.children].find((x) => row && x.dataset.row === row)?.querySelector('button');
+    to?.focus({ preventScroll: true });
   }
   draw();
   return { title: t('setup.plan.title'), lead: t(s.again ? 'setup.plan.lead.again' : s.p.minor ? 'setup.plan.lead.young' : 'setup.plan.lead'), body: [wrap], stop };

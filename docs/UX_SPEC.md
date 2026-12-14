@@ -6836,11 +6836,12 @@ without a setup of its own goes on with the questions. After 15 seconds one may 
    weight, each with a short second line. The first one tapped is marked "Main goal", the others "Also". Losing and gaining exclude
    each other. Under 18 without those two.
 5. **Anything to take care of?** Heart or blood pressure, pregnant or breastfeeding, diabetes medicine, an eating disorder, a recent
-   operation, pain, or none. Where it hurts comes as soon as "pain" is on. With one of the first five a box says what changes and to
-   ask a doctor first. A line says what is kept (only that the plan is gentle) and that nobody gets it.
-6. **Your goal weight.** − and + in half kilos or pounds inside the healthy range, a few safe paces, and the day they lead to: "You
-   reach 78 kg around 8 Feb 2027." **No goal weight** goes on without. At the end of the healthy range there is no goal, and a line
-   says why.
+   operation, pain, or none. Where it hurts comes as soon as "pain" is on; with no place ticked the plan spares all of them, and the
+   line under it says so. With one of the first five a box says what changes and to ask a doctor first. A line says what is kept (only
+   whether the plan is gentle and whether exercises were left out) and that no AI gets it.
+6. **Your goal weight.** − and + in half kilos or pounds, never past the healthy range, a few safe paces, and the day they lead to:
+   "You reach 78 kg around 8 Feb 2027." The pace chosen first leaves room above the lowest calories. **No goal weight** goes on
+   without. At the end of the healthy range there is no goal, and a line says why.
 7. **Your training so far.** How often lately; how well strength training is known; after a break, how long it was.
 8. **When do you want to train?** Seven days and the minutes; **Choose for me** fills in days; "3 days a week, 90 minutes in all."
 9. **What do you like?** Strength, walking, running, cycling outdoors, exercise bike, stretching, yoga, Pilates; then what there is
@@ -6858,7 +6859,8 @@ value large, one line why, a switch and **Change**:
 - **Weekly goal**: the minutes and the strength days this week counts.
 - **Your training week**: "3 workouts, about 85 min in all" and the days with workout and minutes; a tap shows its exercises. Change makes each day a
   choice, and leads to days and likes. Adults with an AI key: **Ask the AI for a week**; without one a quiet line.
-- **Goal weight**: "78 kg by 8 Feb 2027".
+- **Goal weight**: "78 kg by 8 Feb 2027", and the pace: "a safe pace, and a healthy weight for your height", or where the goal lies
+  outside the healthy range "a safe pace, and a first step towards a healthy weight".
 - **Calories and protein**: "1,900 kcal a day", protein, carbs and fat, and what was taken off. Off: the day is only added up.
 - **Water**: "2.3 L a day". Off: no tile on Today.
 - **Fasting** · **Vitamins** · **Blood results**.
@@ -6874,6 +6876,14 @@ off.
 values in them. On "Your plan" each card then says **now → new** or "Stays as it is"; an own weekly goal, own plans and a goal
 weight are kept until their switch is on. **Straight to my plan** for who did it before. What somebody takes care of starts empty,
 and a line says so.
+
+- **Nothing changed that the week is made from**: the card names the week that runs, "Stays as it is", "Your week goes on. You changed
+  nothing that affects it.", no switch and no days, only **Start it again from today** and **Change**. Tapped, the card is the usual one
+  with its switch on; switched off it is as before.
+- **The last plan left exercises out**: the question has a box in the colour of care, "Last time you said that something hurts or needs
+  care. Momentum did not keep what it was. Please tick it again, …". While it has no answer the card of a new week starts off, with a box
+  of its own ("… So this week may hold exercises that are not good for you. Please tick it again first.") and the button **What to take
+  care of**, which leads to the question and back; there is no AI. A week that goes on shows none of this until it is started again.
 
 **Under 18** (D60): questions 6, 11 and 12 are left out, body weight and bands only, no AI, no card about weight, calories, fasting or
 vitamins, words of their own in the leads.
@@ -10352,6 +10362,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.care.title` | Anything to take care of? | Faut-il faire attention à quelque chose ? | Müssen wir auf etwas achten? |
 | `setup.care.lead` | Then your plan gets gentler. You can skip this. | Alors ton plan devient plus doux. Tu peux passer. | Dann wird dein Plan sanfter. Du kannst das überspringen. |
 | `setup.care.again` | Last time, your plan became gentle. Momentum did not keep the reason. Skip this, and it stays gentle. | La dernière fois, ton plan est devenu doux. Momentum n’a pas gardé la raison. Si tu passes, il reste doux. | Letztes Mal wurde dein Plan sanft. Den Grund hat Momentum nicht behalten. Überspringst du das, bleibt er sanft. |
+| `setup.care.again.out` | Last time you said that something hurts or needs care. Momentum did not keep what it was. Please tick it again, so that your plan leaves out what is not good for you. | La dernière fois, tu as dit que quelque chose te fait mal ou demande de l’attention. Momentum n’a pas gardé quoi. Coche-le encore une fois, pour que ton plan laisse de côté ce qui ne te convient pas. | Letztes Mal hast du gesagt, dass etwas wehtut oder Rücksicht braucht. Was es war, hat Momentum nicht behalten. Kreuze es bitte noch einmal an, damit dein Plan weglässt, was dir nicht guttut. |
 | `setup.care.heart` | Heart or blood pressure | Cœur ou tension | Herz oder Blutdruck |
 | `setup.care.pregnant` | Pregnant or breastfeeding | Grossesse ou allaitement | Schwanger oder stillend |
 | `setup.care.diabetes` | Medicine for diabetes | Médicaments contre le diabète | Medikamente gegen Diabetes |
@@ -10360,7 +10371,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.care.pain` | Pain when I move | Des douleurs quand je bouge | Schmerzen beim Bewegen |
 | `setup.care.none` | None of these | Rien de tout ça | Nichts davon |
 | `setup.care.where` | Where does it hurt? | Où as-tu mal ? | Wo tut es weh? |
-| `setup.care.where.hint` | Your plan leaves out moves that strain these parts. If the pain stays, see a doctor. | Ton plan laisse de côté les mouvements durs pour ces zones. Si la douleur reste, parles-en à un médecin. | Dein Plan lässt Übungen weg, die diese Stellen belasten. Bleibt der Schmerz, hol dir ärztlichen Rat. |
+| `setup.care.where.hint` | Your plan leaves out moves that strain these parts. Tick none, and it spares them all. If the pain stays, see a doctor. | Ton plan laisse de côté les mouvements durs pour ces zones. Si tu n’en coches aucune, il les épargne toutes. Si la douleur reste, parles-en à un médecin. | Dein Plan lässt Übungen weg, die diese Stellen belasten. Kreuzt du keine an, schont er alle. Bleibt der Schmerz, hol dir ärztlichen Rat. |
 | `setup.area.knees` | Knees | Genoux | Knie |
 | `setup.area.back` | Back | Dos | Rücken |
 | `setup.area.shoulders` | Shoulders | Épaules | Schultern |
@@ -10370,8 +10381,8 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.area.ankles` | Ankles | Chevilles | Knöchel |
 | `setup.care.doctor` | Talk to a doctor before you start. Your plan begins gently, with no goal weight and no fasting. | Parles-en à un médecin avant de commencer. Ton plan commence en douceur, sans poids visé ni jeûne. | Hol dir ärztlichen Rat, bevor du anfängst. Dein Plan beginnt sanft, ohne Zielgewicht und ohne Fasten. |
 | `setup.care.doctor.young` | Talk to your parents and a doctor before you start. Your plan begins gently. | Parles-en à tes parents et à un médecin avant de commencer. Ton plan commence en douceur. | Sprich mit deinen Eltern und hol dir ärztlichen Rat, bevor du anfängst. Dein Plan beginnt sanft. |
-| `setup.care.keep` | Momentum does not keep these answers: they stay on this device until your plan is saved. After that it only knows that your plan is gentle. No AI ever sees them. | Momentum ne garde pas ces réponses : elles restent sur cet appareil jusqu’à ce que ton plan soit enregistré. Après, il sait seulement que ton plan est doux. Aucune IA ne les voit. | Momentum behält diese Antworten nicht: Sie bleiben auf diesem Gerät, bis dein Plan gespeichert ist. Danach weiß es nur, dass dein Plan sanft ist. Keine KI bekommt sie zu sehen. |
-| `setup.care.keep.young` | Momentum does not keep these answers: they stay on this device until your plan is saved. After that it only knows that your plan is gentle. | Momentum ne garde pas ces réponses : elles restent sur cet appareil jusqu’à ce que ton plan soit enregistré. Après, il sait seulement que ton plan est doux. | Momentum behält diese Antworten nicht: Sie bleiben auf diesem Gerät, bis dein Plan gespeichert ist. Danach weiß es nur, dass dein Plan sanft ist. |
+| `setup.care.keep` | Momentum does not keep these answers: they stay on this device until your plan is saved. After that it only knows whether your plan is gentle and whether exercises were left out, never why. No AI ever sees your answers. | Momentum ne garde pas ces réponses : elles restent sur cet appareil jusqu’à ce que ton plan soit enregistré. Après, il sait seulement si ton plan est doux et si des exercices ont été laissés de côté, jamais pourquoi. Aucune IA ne voit tes réponses. | Momentum behält diese Antworten nicht: Sie bleiben auf diesem Gerät, bis dein Plan gespeichert ist. Danach weiß es nur, ob dein Plan sanft ist und ob Übungen weggelassen wurden, nie warum. Keine KI bekommt deine Antworten zu sehen. |
+| `setup.care.keep.young` | Momentum does not keep these answers: they stay on this device until your plan is saved. After that it only knows whether your plan is gentle and whether exercises were left out, never why. | Momentum ne garde pas ces réponses : elles restent sur cet appareil jusqu’à ce que ton plan soit enregistré. Après, il sait seulement si ton plan est doux et si des exercices ont été laissés de côté, jamais pourquoi. | Momentum behält diese Antworten nicht: Sie bleiben auf diesem Gerät, bis dein Plan gespeichert ist. Danach weiß es nur, ob dein Plan sanft ist und ob Übungen weggelassen wurden, nie warum. |
 
 **A goal weight**
 
@@ -10481,7 +10492,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.plan.title` | Your plan | Ton plan | Dein Plan |
 | `setup.plan.lead` | One tap sets all of this. Change or switch off what you like. | Un seul geste met tout en place. Modifie ou désactive ce que tu veux. | Ein Tipp richtet alles ein. Ändere oder schalte aus, was du möchtest. |
 | `setup.plan.lead.young` | For moving, drinking, sleeping and growing. One tap sets all of this. | Pour bouger, boire, dormir et grandir. Un seul geste met tout en place. | Zum Bewegen, Trinken, Schlafen und Wachsen. Ein Tipp richtet alles ein. |
-| `setup.plan.lead.again` | This would change. Switch off what should stay as it is. | Voici ce qui changerait. Désactive ce qui doit rester pareil. | Das würde sich ändern. Schalte aus, was so bleiben soll. |
+| `setup.plan.lead.again` | Here is what would change. Switch off what should stay as it is. | Voici ce qui changerait. Désactive ce qui doit rester pareil. | Hier steht, was sich ändern würde. Schalte aus, was so bleiben soll. |
 | `setup.plan.now` | Now: {value} | Maintenant : {value} | Jetzt: {value} |
 | `setup.plan.same` | Stays as it is | Ne change pas | Bleibt, wie es ist |
 | `setup.plan.tell` | Fill in | Compléter | Eintragen |
@@ -10509,9 +10520,13 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.row.goal.why.young` | At your age, 60 minutes of moving a day are advised. School, sport and play count too. This goal is for your workouts here. | À ton âge, 60 minutes d’activité par jour sont conseillées. L’école, le sport et les jeux comptent aussi. Cet objectif est pour tes séances ici. | In deinem Alter sind 60 Minuten Bewegung am Tag empfohlen. Schule, Sport und Spielen zählen mit. Dieses Ziel gilt für deine Workouts hier. |
 | `setup.row.week.sum` | {n} workouts, about {min} min in all | {n} séances, environ {min} min en tout | {n} Workouts, zusammen etwa {min} min |
 | `setup.row.week.sum.one` | 1 workout, about {min} min | {n} séance, environ {min} min | 1 Workout, etwa {min} min |
-| `setup.row.week.now` | {list}. The new week pauses it and deletes nothing. | {list}. La nouvelle semaine le met en pause et ne supprime rien. | {list}. Die neue Woche pausiert das und löscht nichts. |
+| `setup.row.week.now` | {list}. The new week pauses it and deletes nothing. | {list}. La nouvelle semaine met ça en pause et ne supprime rien. | {list}. Die neue Woche pausiert das und löscht nichts. |
 | `setup.row.week.easy` | The first two weeks are easy on purpose. Then every strength workout gets one round more. | Les deux premières semaines sont faciles exprès. Ensuite, chaque séance de renfo a un tour de plus. | Die ersten zwei Wochen sind absichtlich leicht. Danach hat jedes Kraft-Workout eine Runde mehr. |
 | `setup.row.week.why` | Made from your goals, your days and what you like. | Faite avec tes objectifs, tes jours et ce que tu aimes. | Aus deinen Zielen, deinen Tagen und dem, was du gern machst. |
+| `setup.row.week.stays` | Your week goes on. You changed nothing that affects it. | Ta semaine continue. Tu n’as rien changé qui la concerne. | Deine Woche läuft weiter. Du hast nichts geändert, was sie betrifft. |
+| `setup.row.week.restart` | Start it again from today | La recommencer aujourd’hui | Ab heute neu beginnen |
+| `setup.row.week.unsure` | Momentum did not keep what hurts or needs care. So this week may hold exercises that are not good for you. Please tick it again first. | Momentum n’a pas gardé ce qui te fait mal ou demande de l’attention. Cette semaine peut donc contenir des exercices qui ne te conviennent pas. Coche-le d’abord encore une fois. | Momentum hat nicht behalten, was wehtut oder Rücksicht braucht. In dieser Woche können also Übungen stehen, die dir nicht guttun. Kreuze es bitte zuerst noch einmal an. |
+| `setup.row.week.care` | What to take care of | À quoi faire attention | Worauf zu achten ist |
 | `setup.row.week.full` | There is no room for this week: your list of own plans or workouts is full. Delete some you no longer use. | Il n’y a pas de place pour cette semaine : ta liste de plans ou de séances est pleine. Supprime ce que tu n’utilises plus. | Für diese Woche ist kein Platz: Deine Liste eigener Pläne oder Workouts ist voll. Lösch, was du nicht mehr brauchst. |
 | `setup.row.week.rest` | Every day is a rest day now. | Tous les jours sont maintenant des jours de repos. | Jetzt ist jeder Tag ein Ruhetag. |
 | `setup.row.week.none` | You have not chosen any days yet. | Tu n’as pas encore choisi de jours. | Du hast noch keine Tage gewählt. |
@@ -10520,6 +10535,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.row.week.later` | You can change this workout later, under Create. | Tu pourras modifier cette séance plus tard, dans Créer. | Du kannst dieses Workout später unter Erstellen ändern. |
 | `setup.row.weight.value` | {kg} by {date} | {kg} d’ici le {date} | {kg} bis {date} |
 | `setup.row.weight.why` | {pace}: a safe pace, and a healthy weight for your height. | {pace} : un rythme sûr, et un poids sain pour ta taille. | {pace}: ein sicheres Tempo und ein gesundes Gewicht für deine Größe. |
+| `setup.row.weight.first` | {pace}: a safe pace, and a first step towards a healthy weight. | {pace} : un rythme sûr, et un premier pas vers un poids sain. | {pace}: ein sicheres Tempo und ein erster Schritt zu einem gesunden Gewicht. |
 | `setup.row.weight.drop` | Remove the goal weight | Retirer le poids visé | Zielgewicht entfernen |
 | `setup.row.weight.why.open` | You can set one any time. | Tu peux en fixer un quand tu veux. | Du kannst jederzeit eins setzen. |
 | `setup.row.weight.why.doctor` | Ask a doctor first. Until then, your plan has no goal weight. | Demande d’abord à un médecin. D’ici là, ton plan n’a pas de poids visé. | Hol dir zuerst ärztlichen Rat. Bis dahin hat dein Plan kein Zielgewicht. |
@@ -10572,9 +10588,9 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.wo.easyRide` | Easy ride, {n} min | Vélo tranquille, {n} min | Locker Rad fahren, {n} min |
 | `setup.wo.fastRide` | Ride with fast parts, {n} min | Vélo avec accélérations, {n} min | Rad fahren mit schnellen Teilen, {n} min |
 | `setup.wo.bikeRide` | Exercise bike, {n} min | Vélo d’appartement, {n} min | Heimtrainer, {n} min |
-| `setup.wo.stretch` | Stretching, {n} min | Étirements, {n} min | Dehnen, {n} min |
-| `setup.wo.yoga` | Yoga, {n} min | Yoga, {n} min | Yoga, {n} min |
-| `setup.wo.pilates` | Pilates, {n} min | Pilates, {n} min | Pilates, {n} min |
+| `setup.wo.stretch` | Stretching | Étirements | Dehnen |
+| `setup.wo.yoga` | Yoga | Yoga | Yoga |
+| `setup.wo.pilates` | Pilates | Pilates | Pilates |
 
 **A week from the AI**
 
@@ -10617,6 +10633,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `labs.note` | Copy the range from your own report: every laboratory has its own. | Recopie la plage de ton compte rendu : chaque laboratoire a la sienne. | Nimm den Bereich von deinem Befund: Jedes Labor hat seinen eigenen. |
 | `labs.day` | Day of the blood test | Jour de la prise de sang | Tag der Blutabnahme |
 | `labs.iron` | Take iron only if a doctor advised it: too much of it can harm you. | Prends du fer seulement si un médecin te l’a conseillé : trop de fer peut te nuire. | Nimm Eisen nur auf ärztlichen Rat: Zu viel davon kann dir schaden. |
+| `labs.row` | {name}: {value} | {name} : {value} | {name}: {value} |
 | `labs.from` | from {n} | à partir de {n} | ab {n} |
 | `labs.upTo` | up to {n} | jusqu’à {n} | bis {n} |
 | `labs.state.below` | Below your laboratory's range ({range}) | Sous la plage de ton laboratoire ({range}) | Unter dem Bereich deines Labors ({range}) |

@@ -2,7 +2,8 @@
 // rider's order, how training has been, the days and the minutes, what they like, their day, their way of eating, and
 // when the setup was finished — settings.health.setup, one value (one cloud doc), so that the setup opens with it the
 // next time and on every device. Health answers (heart, pregnancy, medicine, pain …) are never here: only `gentle`
-// says that the plan stays gentle, never why. Pure and import-free, so js/core/settings.js can read it while it loads.
+// says that the plan stays gentle and `leftOut` that exercises were left out, never which and never why. Pure and
+// import-free, so js/core/settings.js can read it while it loads.
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const oneOf = (v, list) => (list.includes(v) ? v : null);
@@ -37,6 +38,7 @@ export const SETUP_DEFAULTS = Object.freeze({
   bed: null,
   diet: null,                  // SETUP_DIETS
   gentle: false,               // the plan stays gentle (an answer under "Anything to take care of?"); never the reason
+  leftOut: false,              // an answer there left exercises out: the next setup asks again before it makes a new week
   plan: null,                  // the id of the plan the setup made last (kv 'library'.plans): a new week takes its place
   card: true,                  // the card on Today that offers the setup; false: closed by the rider, or done
 });
@@ -76,6 +78,7 @@ export function validateSetupSettings(raw) {
     bed: timeOf(s.bed),
     diet: oneOf(s.diet, SETUP_DIETS),
     gentle: s.gentle === true,
+    leftOut: s.leftOut === true,
     plan: typeof s.plan === 'string' && /^mp-[a-z0-9-]{1,40}$/.test(s.plan) ? s.plan : null,
     card: s.card !== false,
   };

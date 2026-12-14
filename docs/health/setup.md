@@ -14,7 +14,8 @@ values are filled in, every change is shown as now → new, and nothing of their
 
 **Where the data is kept:** the answers stay on this device until the plan is saved. Then each goes where the app keeps such things
 anyway: the profile, the goals, the trackers, your plans and workouts. What has no other home (the goals you named, your days, your
-work hours, bedtime…) is in the settings, so also in your cloud copy when you are signed in. What you take care of is not kept.
+work hours, bedtime…) is in the settings, so also in your cloud copy when you are signed in. What you take care of is not kept: only
+that the plan is gentle and that exercises were left out, never why or which.
 
 Momentum is not a medical device. The plan is a careful start, not a treatment.
 
@@ -94,7 +95,19 @@ phone), an AI key (it costs money; one quiet line says where it goes).
 
 **How hard.** Three levels. Starting: no training lately, "new to me", a break of months, starting again, a gentle plan, or no
 answer. Used to it: one or two days a week. Trains a lot: three days or more and knows strength training very well; from 65 at
-most the second. Who starts gets one round less in the first two weeks (a gentle plan stays easy for good).
+most the second.
+
+**How many rounds at most** (or sets of one exercise; an AI's workouts have the same limits):
+
+| | First two weeks | After that |
+|---|---|---|
+| starting | 2 | 3 |
+| used to it | 4 | 4 |
+| trains a lot | 5 | 5 |
+| a gentle plan | 2 | 2 |
+
+One set helps already, two or three help more (CDC, see below). So time that is left goes into more exercises, up to eight, and not
+into more rounds. A workout that still stays shorter than asked shows its true minutes.
 
 **Which kind on which day.** The main goal sets the mix of strength, endurance and calm days (lose weight on three days: strength,
 endurance, strength; more endurance: the other way round). The other goals, what they like, the age and the limits shift single
@@ -105,12 +118,18 @@ core, a short warm-up and stretches at the end. Only with equipment that is ther
 (at most 30 minutes for who starts, 40 to 45 for who trains, 60 when they want muscle, 20 in a gentle plan). Both land under Create and can be
 changed there. Walks, runs and rides get a warm-up, and from the second one in a week faster parts for who trains already.
 
+**Stretching, yoga and Pilates** go through their routine again to come near the time asked: three times at most, twice in a gentle
+plan, and never more than a tenth over it. With 45 minutes asked, yoga is about 44, stretching 39, Pilates 23.
+
 **The weekly goal** is what this week counts, rounded down to ten minutes, so that who does the week reaches the goal. Momentum
 counts the exercise time of a strength workout without its rests; the line says so and names the 150 minutes the WHO advises.
 
-**The goal weight.** About 5 % less is suggested, or 5 % more to gain. Never below a BMI of 18.5, to gain never above 25. Half a
-kilogram a week (a quarter to gain), never more than 1 % of the weight; slower when the calories of a day would fall under the app's
-lower limit. The screen shows the date.
+**The goal weight.** About 5 % less is suggested, or 5 % more to gain. Never below a BMI of 18.5, to gain never above 25. The pace
+suggested is half a kilogram a week (a quarter to gain) when the day then stays 200 kcal or more above the app's lower limit, else the
+slowest one. That keeps the day in the upper half of what the guideline in `food.md` gives for losing weight (1,200 to 1,500 kcal for
+women, 1,500 to 1,800 for men), or above it; a small person who hardly moves can still come close to the limit. Every safe pace, never
+more than 1 % of the weight a week, can be chosen. The screen shows the date.
+"Your plan" calls the goal a healthy weight only when it is one for this height, else a first step towards it.
 
 **Calories, protein, water** come from the rules that were there (`food.md`, `water.md`), with the new answers. New is **No goal**:
 the app then only adds up what is eaten. Muscle or weight gain asks for 1.6 g of protein per kilogram.
@@ -122,6 +141,22 @@ hours before bed. The last meal three hours before bed.
 **Reminders.** In the Android app they ring on the phone; the permission is asked once, at the end, and only when one is on. In a
 browser they become one calendar file, offered on the last sheet.
 
+## The second time
+
+**Nothing changed: the week goes on.** The setup's own week stays as it is, also where a workout was changed by hand, and so does the
+weekly goal. Its card says so; "Start it again from today" begins it anew. A new week comes by itself when something it is made from is
+different: the goals, the days, the minutes, the likes, how often and how well, a break, the equipment, or what asks for care. Beside a
+plan of your own, or after a new week was turned down, it is only offered.
+
+**Something was left out: say it again.** Momentum knows that the last plan left exercises out, but not which and not why. So the question
+"Anything to take care of?" says that it did not keep the answer and asks to tick it again. Until it has an answer:
+
+- no new week comes by itself, whatever else was changed;
+- the card of a new week says what is missing, has a button that leads to the question, and stays off until you switch it on;
+- no AI is asked for a week.
+
+With an answer, the running week is checked too: it only goes on if it holds nothing that strains what hurts now.
+
 ## What asks for care
 
 | Answer | The plan |
@@ -130,7 +165,7 @@ browser they become one calendar file, offered on the last sheet.
 | pregnant or breastfeeding | the same; no exercise flat on the back, no deep twist, nothing easy to fall from; no calorie number |
 | an eating disorder, now or before | the same; no calorie goal, and food, weight, measurements and fasting leave Today; no weigh-in begins, its reminder ends |
 | a recent operation | walks only, the rest as above |
-| pain when moving | the exercises that load the place are left out; knees, back, hips, ankles: no jumps and no running |
+| pain when moving | the exercises that load the place are left out, all seven places when none is ticked; knees, back, hips, ankles: no jumps and no running |
 
 A gentle plan has body weight and bands only, no all-out exercises, at most 20 minutes of strength twice a week.
 
@@ -166,7 +201,8 @@ undoes it. Without a key one line says where to add one.
 5. **Nothing is taken from an existing user in silence.** An own weekly goal, own plans and a goal weight stay until they switch the
    new one on. A new week pauses the old plans and deletes nothing. Only what protects (no deficit, no fasting) is on from the start,
    and is said on the page.
-6. **What you take care of is not kept**, only that the plan is gentle. It is health data that the app needs once. *Also possible:*
+6. **What you take care of is not kept**, only two yes or no: the plan is gentle, exercises were left out. It is health data that the
+   app needs once. The price: the second time it has to be said again, and until then no new week comes by itself. *Also possible:*
    keep it and adapt later plans. Then it would also be in the cloud and in every backup.
 7. **The answers wait in one record on this device** (`setup`), in no backup and no cloud, and go when the plan is saved. One that was
    begun again is forgotten after a day: the values may have changed.
@@ -176,6 +212,11 @@ undoes it. Without a key one line says where to add one.
 11. **A goal weight only with a height.** Without it nobody can say what is healthy.
 12. **The card on Today comes once.** ✕ closes it for good; Settings keeps the way.
 13. **The old three-step start is gone**, with its question about the maximum heart rate.
+14. **A week nobody changed anything for goes on.** *Also possible:* a new one every time. Then tapping Next to the end would pause it,
+   begin the two easy weeks again and bring back workouts that were changed by hand.
+15. **More exercises, not more rounds**, when there is time. A beginner with half an hour gets eight exercises, twice and later three
+   times, not five exercises five times.
+16. **Pain without a place spares all places.** Somebody who ticks "Pain when I move" and goes on gets walks, not squats.
 
 ## Where the numbers come from
 
@@ -186,6 +227,7 @@ All read on 14 December 2026.
 | 150 minutes of moving a week for adults; any amount is better than none; strength work helps everyone | WHO, [Physical activity](https://www.who.int/news-room/fact-sheets/detail/physical-activity) (4 November 2026) |
 | 60 minutes a day from 6 to 17; most of it for the heart | CDC, [Child activity](https://www.cdc.gov/physical-activity-basics/guidelines/children.html) (4 December 2025) |
 | From 65: 150 minutes, strength on two days, balance | CDC, [Older adult activity](https://www.cdc.gov/physical-activity-basics/guidelines/older-adults.html) (4 December 2025) |
+| At least one set of strength work, two or three for more; 8 to 12 repetitions in a set | CDC, [What counts as physical activity for adults](https://www.cdc.gov/physical-activity-basics/adding-adults/what-counts.html) (6 December 2023) |
 | Ask a doctor first after a long time without exercise or with an illness; strength on two days | NHS, [Adults aged 19 to 64](https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/) (22 May 2024) |
 | Pregnancy: not flat on the back for long, nothing with a risk of falling, no new hard training such as running | NHS, [Exercise in pregnancy](https://www.nhs.uk/pregnancy/keeping-well/exercise/) (24 September 2026) |
 | Diabetes: talk first; some medicines can make blood sugar fall | NIDDK, [Healthy living with diabetes](https://www.niddk.nih.gov/health-information/diabetes/overview/healthy-living-with-diabetes) (October 2023) |
@@ -198,8 +240,8 @@ All read on 14 December 2026.
 | Who should not fast | `fasting.md` |
 
 Our own choices, not from a source: the three levels, the mix of the weeks, which exercise loads which place (on the careful side),
-20 minutes for a gentle workout, the suggested half kilogram, the times of the reminders, and no running at first for who starts with
-a BMI from 30.
+four and five rounds for who trains already, eight exercises at most, 20 minutes for a gentle workout, the suggested half kilogram and
+the 200 kcal above the lower limit, the times of the reminders, and no running at first for who starts with a BMI from 30.
 
 ## Not checked yet
 

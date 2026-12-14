@@ -108,7 +108,7 @@ export const weekSystem = (lang, { lines, minutes }) => `You plan one training w
 - strength never on two days next to each other; Sunday and Monday are next to each other too. Level "start easy": short and easy, nothing to failure.
 - minutes: about ${minutes} for a day, rests included, never more. A rep takes about 3 seconds.
 - Strength days use a workout of their own: write A, and B as well when the week has two or more strength days, so that they take turns. No strength day: an empty list of workouts. workout is none for every other kind.
-- In A and B use the exercise ids exactly as they are written in the list. 4 to 8 different main exercises, push and pull, legs and core in balance, doses near the usual dose in the list, an easy warm-up block when it lasts 15 minutes or more.
+- In A and B use the exercise ids exactly as they are written in the list. 4 to 8 different main exercises, push and pull, legs and core in balance, doses near the usual dose in the list, an easy warm-up block when it lasts 15 minutes or more. At most 3 rounds or sets at the level "start easy", 4 at "medium", 5 at "used to a lot of training": with time left, rather more exercises than more rounds.
 - why: one or two short, friendly sentences to the person about why this week fits. No promise, no health claim, no kilograms and no calories.
 ${DATA}
 Write why, name and note in ${languageOf(lang)}.

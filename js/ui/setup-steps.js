@@ -96,7 +96,7 @@ function care(s) {
   const list = CARE.filter((c) => c !== 'pregnant' || canBePregnant(s.p.profile, s.now));
   tell();
   return { title: t('setup.care.title'), lead: t('setup.care.lead'), body: [
-    s.p.kept && info(t('setup.care.again')),
+    s.p.unsure ? info(t('setup.care.again.out'), { ic: 'warning', kind: 'care' }) : s.p.kept && info(t('setup.care.again')),
     picks({ options: named(list, 'setup.care'), value: s.a.care, multi: true, none: 'none', fk: 'care', onChange: (v) => {
       s.put({ care: v });
       tell();

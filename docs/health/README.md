@@ -68,7 +68,7 @@ privacy text.
 **On this device only**: the AI key (kv `ai`), the coach's chat and reviews (kv `aiCoach`) and what Open Food Facts answered
 (kv `foodfacts`): never in settings, in the cloud, in a backup or in a log. So are the answers of a setup that is not finished
 (kv `setup`, 4.9), until its plan is saved. What somebody takes care of is never kept at all: `settings.health.setup` only
-holds `gentle`.
+holds two yes or no, `gentle` and `leftOut` (exercises were left out).
 
 **A goal of a tracker that the setup can set** needs its place there: the row of "Your plan" (`js/core/setup.js` `makePlan()`,
 `js/ui/setup-plan.js`), what saving writes (`setupChanges()`), and the rules under 18 and for a gentle plan.

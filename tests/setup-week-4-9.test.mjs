@@ -1,6 +1,7 @@
 // The first training week of the setup (4.9, ARCHITECTURE §10 D72, docs/health/setup.md): which kind of workout stands on
 // which day, what is left out when something hurts, in pregnancy, after an operation and under 18, how long a workout gets
-// and how it grows, the plan it makes, and what an AI's week must pass. All people are made up.
+// and how it grows, how many rounds it may have, its name in three languages, the plan it makes, and what an AI's week
+// must pass. All people are made up.
 // Run: node --test tests/setup-week-4-9.test.mjs
 
 import test from 'node:test';
@@ -10,11 +11,13 @@ import { JUMPING } from '../js/core/ai-workout.js';
 import { ASK_PARTS, askLines, weekFrom, weekSchema } from '../js/core/ai-week.js';
 import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
 import { DAY_CODES, upNext, validatePlan } from '../js/core/my-plans.js';
-import { EASY_WEEKS, PAIN_AREAS, WEEK_KINDS, allowedExercises, buildWeek, kindsFor, limitsOf, strengthPossible, strengthWorkout,
+import { EASY_WEEKS, PAIN_AREAS, WEEK_KINDS, allowedExercises, buildWeek, kindsFor, limitsOf, oneRoundLess, roundsMax, strengthPossible, strengthWorkout,
   weekKinds } from '../js/core/setup-week.js';
-import { SETUP_GOALS } from '../js/core/setup-settings.js';
-import { estimateSec, validateStrengthWorkout } from '../js/core/strength.js';
+import { SETUP_GOALS, SETUP_MINUTES } from '../js/core/setup-settings.js';
+import { estimateSec, oneMoreRound, validateStrengthWorkout } from '../js/core/strength.js';
+import { STRINGS as DE } from '../js/i18n/de.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
+import { STRINGS as FR } from '../js/i18n/fr.js';
 
 const NOW = new Date(2026, 11, 14, 9).getTime();   // a Monday
 const TODAY = '2026-12-14';
@@ -23,6 +26,13 @@ const FREE = limitsOf();
 const kindsOf = (o) => weekKinds({ goals: ['shape'], days: ['MO', 'WE', 'FR'], limits: FREE, level: 1, today: TODAY, ...o });
 const weekOf = (o) => buildWeek({ kinds: kindsOf(o), minutes: 30, level: 1, goals: ['shape'], limits: FREE, now: NOW, lang: 'en', planName: 'My week', nameOf, ...o });
 const movesOf = (w) => w.blocks.flatMap((b) => b.items.map((it) => it.ex));
+const mainOf = (w) => w.blocks.find((b) => b.kind === 'main');
+/** Rounds of a circuit, sets of one exercise in a "sets" block. */
+const roundsOf = (b) => (b.format === 'sets' ? Math.max(...b.items.map((it) => it.sets)) : b.rounds);
+const minutesOf = (w) => estimateSec(w) / 60;
+/** What may hurt or need care: nothing, each part alone, two of them, pregnancy, a gentle plan. */
+const LIMITS = Object.freeze([{}, ...PAIN_AREAS.map((a) => ({ areas: [a] })), { areas: ['knees', 'back'] }, { areas: PAIN_AREAS }, { gentle: true }, { pregnant: true, gentle: true },
+  { pregnant: true, gentle: true, areas: ['wrists'] }]);
 /** Every choice of days. */
 const ALL_DAYS = Array.from({ length: 127 }, (_, i) => DAY_CODES.filter((__, d) => (i + 1) & (2 ** d)));
 const apart = (a, b) => ![1, 6].includes(Math.abs(DAY_CODES.indexOf(a) - DAY_CODES.indexOf(b)));
@@ -162,9 +172,91 @@ test('a week made again: the same workouts are used again, not copied; names of 
   assert.notEqual(again.plan.name, first.plan.name);
 });
 
+test('rounds and sets: three at most for who starts, four and five after that, two in a gentle plan; time left goes into more moves', () => {
+  assert.deepEqual([1, 2, 3].map((level) => [roundsMax({ level }), roundsMax({ level, gentle: true })]), [[3, 2], [4, 2], [5, 2]]);
+  const gears = [{ kinds: [], props: [] }, { kinds: ['band'], props: ['mat', 'door'] }, { kinds: ['dumbbell'], props: ['mat', 'chair', 'bench'] }];
+  for (const o of LIMITS) {
+    for (const level of o.gentle ? [1] : [1, 2, 3]) {
+      for (const goals of [['shape'], ['muscle'], ['lose']]) {
+        for (const gear of gears) {
+          for (const minutes of SETUP_MINUTES) {
+            const limits = limitsOf(o);
+            const what = `${JSON.stringify(o)} level ${level} ${minutes} min ${goals} ${gear.kinds}`;
+            const made = (which) => strengthWorkout(which, { limits, level, goals, minutes, allowed: allowedExercises({ kinds: gear.kinds, limits }), props: gear.props, id: 'sw-a', name: 'A', lang: 'en' });
+            for (const w of [made('A'), made('B')].filter(Boolean)) {
+              const main = mainOf(w);
+              assert.ok(w.blocks.every((b) => roundsOf(b) <= roundsMax({ level, gentle: limits.gentle })), `${what}: ${roundsOf(main)} rounds`);
+              assert.ok(main.items.length <= 8 && new Set(movesOf({ blocks: [main] })).size === main.items.length, `${what}: ${main.items.length} moves, each once`);
+            }
+          }
+        }
+      }
+    }
+  }
+  const beginner = (o = {}) => weekOf({ goals: ['lose'], progress: true, ...o });
+  for (const w of [beginner(), beginner({ limits: limitsOf({ areas: ['knees'] }) }), beginner({ minutes: 60 }), beginner({ goals: ['muscle'], minutes: 60 })]) {
+    assert.ok(w.easyStart);
+    for (const x of w.workouts) assert.deepEqual([roundsOf(mainOf(x)), roundsOf(mainOf(oneMoreRound(x, 1)))], [2, 3], 'two rounds for two weeks, then three');
+  }
+  assert.equal(mainOf(beginner().workouts[0]).items.length, 8, 'half an hour: eight exercises');
+  assert.ok(minutesOf(oneMoreRound(beginner().workouts[0], 1)) >= 27, 'and half an hour it is, from the third week on');
+  const strong = weekOf({ goals: ['muscle'], level: 2, minutes: 60 });
+  assert.deepEqual(strong.workouts.map((w) => [mainOf(w).format, roundsOf(mainOf(w)), mainOf(w).items.length]), [['sets', 4, 8], ['sets', 4, 8]], 'four sets of eight, not six of five');
+  const gentle = weekOf({ limits: limitsOf({ gentle: true }), minutes: 60, progress: false });
+  assert.ok(!gentle.easyStart && gentle.workouts.every((w) => roundsOf(mainOf(w)) === 2 && minutesOf(w) <= 22));
+});
+
+test('stretching, yoga and Pilates come near the minutes asked for: again and again, three rounds at most, two in a gentle plan', () => {
+  const day = (kind, minutes, o = {}) => {
+    const w = weekOf({ kinds: { MO: kind }, minutes, limits: limitsOf(o) });
+    const d = w.days[0];
+    return { ...d, min: d.sec / 60, rounds: w.workouts[0]?.blocks[0].rounds ?? null };   // null: the app's own routine as it stands
+  };
+  assert.deepEqual([15, 30, 45, 60].map((m) => Math.round(day('yoga', m).min)), [15, 29, 44, 44]);
+  assert.deepEqual([15, 30, 45, 60].map((m) => Math.round(day('stretch', m).min)), [13, 26, 39, 39]);
+  assert.deepEqual([10, 15, 30, 60].map((m) => Math.round(day('pilates', m).min)), [7, 15, 23, 23]);
+  assert.deepEqual([day('yoga', 15).key, day('yoga', 30).key, day('yoga', 30).name], ['sw.st-yoga-flow.name', null, 'yoga']);
+  for (const o of LIMITS) {
+    for (const kind of ['stretch', 'yoga', 'pilates']) {
+      const most = o.gentle ? 2 : 3;
+      const all = SETUP_MINUTES.map((m) => day(kind, m, o));
+      all.forEach((d, i) => {
+        const what = `${JSON.stringify(o)} ${kind} ${SETUP_MINUTES[i]} min: ${d.min}`;
+        assert.ok(d.rounds === null || d.rounds <= most, what);
+        assert.ok(d.min <= Math.max(SETUP_MINUTES[i] * 1.1, 15), what);
+        assert.ok(i === 0 || d.min >= all[i - 1].min, `${what}: never shorter for more minutes`);
+      });
+      assert.ok(all.at(-1).rounds === most || (all.at(-1).rounds === null && most === 2), `${JSON.stringify(o)} ${kind}: an hour asked, as often as it may come`);
+    }
+  }
+  const ai = weekOf({ kinds: { MO: 'yoga' }, minutes: 60, minutesOf: { MO: 30 } });
+  assert.equal(Math.round(ai.days[0].sec / 60), 29, 'an AI\'s minutes count too');
+});
+
+test('every name is whole, in three languages: all kinds, all limits, every length', () => {
+  for (const D of [EN, FR, DE]) {
+    // as js/ui/strings.js fills a text: "--" where a value is missing
+    const real = (key, p = {}) => D[`setup.wo.${key}`].replace(/\{(\w+)\}/g, (_, k) => (p[k] === undefined ? '--' : String(p[k])));
+    for (const o of [...LIMITS, { walkOnly: true, gentle: true }]) {
+      const limits = limitsOf(o);
+      for (const level of [1, 2, 3]) {
+        for (const minutes of SETUP_MINUTES) {
+          for (const set of [WEEK_KINDS.slice(0, 7), ['pilates', 'run', 'run', 'ride', 'ride', 'walk', 'walk']]) {
+            const kinds = Object.fromEntries(DAY_CODES.map((d, i) => [d, kindsFor({ limits }).includes(set[i]) ? set[i] : 'walk']));
+            const w = weekOf({ kinds, limits, level, minutes, nameOf: real });
+            for (const x of [...w.workouts, ...w.outdoor]) assert.doesNotMatch(x.name, /--|[{}]|undefined|NaN/, `${JSON.stringify(o)} ${minutes}: ${x.name}`);
+            assert.ok(w.days.every((d) => (d.name ?? D[d.key] ?? 'the bike').length > 2));
+          }
+        }
+      }
+    }
+    for (const kind of ['stretch', 'yoga', 'pilates']) assert.doesNotMatch(D[`setup.wo.${kind}`], /\d|min|\{/, 'the minutes stand beside it');
+  }
+});
+
 test('every kind has its workout: names of the app\'s own where it is one of them', () => {
   const kinds = Object.fromEntries(DAY_CODES.map((d, i) => [d, ['strength', 'walk', 'run', 'ride', 'bike', 'stretch', 'yoga'][i]]));
-  const w = weekOf({ kinds });
+  const w = weekOf({ kinds, minutes: 15 });
   assert.deepEqual(w.days.map((d) => d.what.type), ['strength', 'outdoor', 'outdoor', 'outdoor', 'ride', 'strength', 'strength']);
   for (const d of w.days.filter((x) => x.key)) assert.equal(typeof EN[d.key], 'string', d.key);
   assert.ok(w.days.filter((d) => d.key).length >= 2);
@@ -185,7 +277,7 @@ const exercises = allowedExercises({ kinds: ['band'], limits: FREE });
 const moves = (...ids) => [{ kind: 'main', format: 'circuit', rounds: 3, roundRestSec: 60, items: ids.map((exercise) => ({ exercise, mode: 'reps', amount: 10, sets: 1, restSec: 15 })) }];
 const strong = (key, ...ids) => ({ key, name: 'X', note: '', intensity: 'steady', blocks: moves(...ids) });
 const ask = (answer, o = {}) => weekFrom(answer, { days: ['MO', 'WE', 'FR'], kinds: kindsFor({ limits: FREE }), base: { MO: 'strength', WE: 'walk', FR: 'strength' },
-  limits: FREE, minutes: 30, exercises, lang: 'en', nameOf: (k) => `Full body ${k}`, ids: { A: 'sw-a', B: 'sw-b' }, ...o });
+  limits: FREE, minutes: 30, rounds: 4, exercises, lang: 'en', nameOf: (k) => `Full body ${k}`, ids: { A: 'sw-a', B: 'sw-b' }, ...o });
 
 test('an AI\'s week: its days, kinds and workouts, with the app\'s names and its own length', () => {
   const w = ask({ why: 'Two strong days and a run.', days: [{ day: 'MO', kind: 'strength', minutes: 30, workout: 'A' }, { day: 'WE', kind: 'run', minutes: 25, workout: 'none' },
@@ -193,10 +285,33 @@ test('an AI\'s week: its days, kinds and workouts, with the app\'s names and its
   assert.deepEqual(w.kinds, { MO: 'strength', WE: 'run', FR: 'strength' });
   assert.deepEqual(w.minutesOf, { WE: 25 });
   assert.deepEqual([w.workouts.A.name, w.workouts.B.name, w.why], ['Full body A', 'Full body B', 'Two strong days and a run.']);
-  assert.ok(Math.abs(estimateSec(w.workouts.A) / 60 - 30) < 8);
+  assert.ok(minutesOf(w.workouts.A) > 10 && minutesOf(w.workouts.A) < 33, 'three exercises four times: shorter than asked, and it says so');
   const built = buildWeek({ kinds: w.kinds, minutes: 30, level: 2, goals: ['shape'], limits: FREE, now: NOW, lang: 'en', planName: 'W', nameOf, own: w.workouts, minutesOf: w.minutesOf });
   assert.deepEqual(built.days.map((d) => d.id?.slice(0, 4)), ['sw-a', built.days[1].id.slice(0, 4), 'sw-b']);
   assert.equal(built.days[1].sec, 25 * 60);
+});
+
+test('an AI\'s week: no more rounds or sets than the rules\' own, two for who starts, then three', () => {
+  const day = (d, kind) => ({ day: d, kind, minutes: 60, workout: kind === 'strength' ? 'A' : 'none' });
+  const days = [day('MO', 'strength'), day('WE', 'walk'), day('FR', 'walk')];
+  const item = (exercise) => ({ exercise, mode: 'reps', amount: 10, sets: 6, restSec: 30 });
+  const heavy = { key: 'A', name: 'X', note: '', intensity: 'hard', blocks: [{ kind: 'warmup', format: 'circuit', rounds: 6, roundRestSec: 0, items: [item('cat-cow-stretch')] },
+    { kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [item('bodyweight-squat'), item('knee-push-up')] },
+    { kind: 'main', format: 'circuit', rounds: 8, roundRestSec: 30, items: [item('glute-bridge'), item('dead-bug'), item('calf-raise')] }] };
+  const gentle = limitsOf({ gentle: true });
+  for (const [o, most] of [[{ level: 1 }, 3], [{ level: 2 }, 4], [{ level: 3 }, 5], [{ level: 1, gentle: true }, 2]]) {
+    const limits = o.gentle ? gentle : FREE;
+    const w = ask({ why: '', days, workouts: [heavy] }, { rounds: roundsMax(o), limits, minutes: 60 });
+    assert.deepEqual(w.workouts.A.blocks.map(roundsOf).map((n) => n <= most), [true, true, true], JSON.stringify(o));
+    assert.equal(Math.max(...w.workouts.A.blocks.map(roundsOf)), most);
+    if (o.level > 1 || o.gentle) continue;
+    const built = buildWeek({ kinds: w.kinds, minutes: 60, level: 1, goals: ['shape'], limits, progress: true, now: NOW, lang: 'en', planName: 'W', nameOf, own: w.workouts, minutesOf: w.minutesOf });
+    const first = built.workouts[0];
+    assert.ok(built.easyStart && first.blocks.filter((b) => b.kind === 'main').every((b) => roundsOf(b) <= 2), 'the first two weeks are easy with an AI too');
+    assert.ok(oneMoreRound(first, 1).blocks.every((b) => roundsOf(b) <= 3), 'and never more than three after them');
+    assert.deepEqual(built.plan.entries.map((e) => e.more ?? 0), [0, 1, 0], 'one round more from the third week on');
+  }
+  assert.equal(roundsOf(mainOf(oneRoundLess({ blocks: [{ kind: 'main', format: 'circuit', rounds: 1, items: [] }] }))), 1, 'never none');
 });
 
 test('an AI\'s week passes the same limits: days not asked for, forbidden kinds, two strength days in a row, unknown exercises', () => {

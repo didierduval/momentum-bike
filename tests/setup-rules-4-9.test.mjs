@@ -1,7 +1,8 @@
 // "Set up my goals" (4.9, ARCHITECTURE §10 D72, docs/health/setup.md), the rules behind its screens: what an answer may be,
 // who gets which question, the weight goal and its pace, the times of the day, the whole plan for made-up people (an adult
 // who wants to lose weight, someone back after a break, a 15-year-old, pregnancy, an eating disorder, a sore knee, an age
-// nobody gave), what is saved and what is not, the setup done again over goals of the rider's own, and the draft.
+// nobody gave), what is saved and what is not, the setup done again — over goals of the rider's own, after a week that left
+// exercises out, and with nothing changed —, and the draft.
 // Run: node --test tests/setup-rules-4-9.test.mjs
 
 import test from 'node:test';
@@ -10,9 +11,10 @@ import { cleanLab, labState, latestLabs } from '../js/core/labs.js';
 import { dayGoal } from '../js/core/food-goal.js';
 import { isMinor } from '../js/core/health-age.js';
 import { NO_ANSWERS, PLAN_ROWS, REMINDERS, SETUP_STEPS, cleanAnswers, cleanDraft, inUse, intoLibrary, levelOf, makePlan, nightOf, personFrom,
-  reachAt, safePaces, setupChanges, startAnswers, startPace, stepsFor, timesOf, weightRoom } from '../js/core/setup.js';
+  reachAt, safePaces, setupChanges, startAnswers, startPace, stepsFor, timesOf, weekQuestion, weightRoom } from '../js/core/setup.js';
 import { SETUP_DEFAULTS, validateSetupSettings } from '../js/core/setup-settings.js';
 import { DEFAULT_SETTINGS, mergeSettings, patchSettings } from '../js/core/settings.js';
+import { PAIN_AREAS, limitsOf, planSpares } from '../js/core/setup-week.js';
 import { SAFE_WEEKLY, bmiOf, healthyRange, withEntry } from '../js/core/weight.js';
 
 const NOW = new Date(2026, 11, 14, 10).getTime();
@@ -60,8 +62,9 @@ test('answers: known values only, in their order and their range; nothing said i
 test('the settings the setup leaves: own checks, safe from junk, no health answer in them', () => {
   assert.deepEqual(validateSetupSettings(null), { ...SETUP_DEFAULTS, goals: [], days: [], likes: [] });
   assert.deepEqual(DEFAULT_SETTINGS.health.setup, SETUP_DEFAULTS);
-  const s = validateSetupSettings({ at: 5.4, goals: ['shape', 'x'], days: ['FR', 'MO'], work: { kind: 'shift', from: '1' }, plan: '<x>', gentle: 'yes', care: ['heart'], areas: ['knees'] });
-  assert.deepEqual([s.at, s.goals, s.days, s.work, s.plan, s.gentle, s.card], [5, ['shape'], ['MO', 'FR'], { kind: 'shift' }, null, false, true]);
+  const s = validateSetupSettings({ at: 5.4, goals: ['shape', 'x'], days: ['FR', 'MO'], work: { kind: 'shift', from: '1' }, plan: '<x>', gentle: 'yes', leftOut: 1, care: ['heart'], areas: ['knees'] });
+  assert.deepEqual([s.at, s.goals, s.days, s.work, s.plan, s.gentle, s.leftOut, s.card], [5, ['shape'], ['MO', 'FR'], { kind: 'shift' }, null, false, false, true]);
+  assert.equal(validateSetupSettings({ leftOut: true }).leftOut, true);
   assert.ok(!('care' in s) && !('areas' in s));
 });
 
@@ -317,7 +320,10 @@ test('done again: nothing of the rider\'s own is replaced unless they say so; ev
   assert.deepEqual([start.birthDate, start.sex, start.heightCm, start.kg, start.care, start.labs], ['1980-02-02', 'male', 180, 84, [], []], 'filled in, but for health answers');
   const a = { ...start, goals: ['lose'], target: { kg: 80, rateKg: 0.5 }, days: ['MO', 'TH'], minutes: 20, often: 'some', known: 'some' };
   const { plan, changes, settings, library } = after(a, { ...used, again: true });
-  assert.deepEqual([row(plan, 'goal').now, row(plan, 'goal').on], [{ minutes: 200, strengthDays: 3 }, false]);
+  assert.deepEqual([row(plan, 'goal').now, row(plan, 'goal').next, row(plan, 'goal').same], [{ minutes: 200, strengthDays: 3 }, { minutes: 200, strengthDays: 3 }, true]);
+  const taken = makePlan({ ...a, pick: { week: true } }, env({ ...used, again: true }));
+  assert.deepEqual([row(taken, 'goal').same, row(taken, 'goal').on], [false, false], 'with the new week its goal is offered, off at first');
+  assert.equal(row(makePlan({ ...a, set: { minutes: 120 } }, env({ ...used, again: true })), 'goal').on, true, 'a number typed here is meant');
   assert.deepEqual([row(plan, 'week').now.map((p) => p.name), row(plan, 'week').on], [['Mine'], false]);
   assert.deepEqual([settings.goals.weeklyMinutes, settings.goals.strengthDays, settings.goals.reminders], [200, 3, { days: ['TU', 'SA'], time: '07:00' }]);
   assert.deepEqual([settings.health.water.goalMl, library.plans.map((p) => [p.name, p.paused])], [2300, [['Mine', false]]]);
@@ -350,6 +356,130 @@ test('done again, the new week taken: the old plan is switched off, not deleted;
   const next = after({ ...a, days: ['TU', 'FR'], pick: {} }, { settings: first.settings, weights: used.weights, library: first.library, again: true });
   assert.equal(row(next.plan, 'week').on, true, 'only the setup\'s own plan is active: a new week takes its place');
   assert.deepEqual(next.library.plans.map((p) => [p.name, p.paused]), [['My week 2', false], ['My week', true], ['Mine', true]]);
+});
+
+/** The app some weeks after a first setup, and the second one as it opens (`next()`: Next to the end; `next({ … })`: what was changed). */
+function later(answers, o = {}) {
+  const first = after(answers, o);
+  const now = NOW + 30 * DAY;
+  const weights = { entries: first.changes.weighIn ? [first.changes.weighIn] : [] };
+  const have = { settings: first.settings, library: first.library, weights, now, again: true };
+  const open = startAnswers(have);
+  const next = (over = {}, more = {}) => makePlan({ ...startAnswers({ ...have, ...more }), ...over }, env({ ...have, ...more }));
+  const save = (plan) => setupChanges(plan, { ...have, rnd: () => 0.5 });
+  return { ...first, have, open, next, save };
+}
+const KNEES = Object.freeze({ ...ADULT, goals: ['shape'], target: null, care: ['pain'], areas: ['knees'], likes: ['strength', 'walk'] });
+const state = (plan) => (({ on, stays, unsure }) => ({ on, stays, unsure }))(row(plan, 'week'));
+const loads = (plan, area) => moves(plan).some((ex) => limitsOf({ areas: [area] }).out.has(ex));
+
+test('sore knees, done again: what was left out never comes back by tapping Next', () => {
+  const { plan, settings, library, have, next, save } = later(KNEES);
+  assert.ok(!loads(plan, 'knees') && plan.week.workouts.length > 0);
+  assert.equal(settings.health.setup.leftOut, true, 'that something was left out is kept');
+  assert.doesNotMatch(JSON.stringify([settings, library.plans]), /knee|pain\b|areas|care"/i, 'not what, not why');
+  assert.deepEqual(state(next()), { on: false, stays: true, unsure: true }, 'Next to the end: last time\'s week goes on');
+  assert.ok(loads(next(), 'knees'), 'the week that is not taken could hold it: nobody knows better');
+  for (const over of [{ days: ['TU', 'TH', 'SA'] }, { goals: ['muscle'] }, { minutes: 60 }, { gear: ['dumbbell'] }, { often: 'regular', known: 'well' }, { likes: ['run'] }]) {
+    assert.deepEqual(state(next(over)), { on: false, stays: false, unsure: true }, `${JSON.stringify(over)}: a new week, but not by itself`);
+    assert.equal(save(next(over)).library.plan, null);
+  }
+  const paused = { ...library, plans: library.plans.map((p) => ({ ...p, paused: true })) };
+  assert.equal(row(next({}, { library: paused }), 'week').on, false, 'and not with the old plan switched off');
+  assert.equal(weekQuestion({ ...next().answers }, { ...have, lang: 'en', nameOf }), null, 'no AI is asked for one either');
+  const byHand = next({ days: ['TU', 'TH'], pick: { week: true } });
+  assert.deepEqual(state(byHand), { on: true, stays: false, unsure: true }, 'the rider can switch it on; its card says what is missing');
+  assert.equal(save(byHand).patch.health.setup.leftOut, true, 'and the next setup asks again');
+
+  // the question has its answer again
+  assert.deepEqual(state(next({ care: ['pain'], areas: ['knees'] })), { on: false, stays: true, unsure: false }, 'the same knees: their week goes on');
+  const days = next({ care: ['pain'], areas: ['knees'], days: ['TU', 'TH', 'SA'] });
+  assert.deepEqual([state(days), loads(days, 'knees')], [{ on: true, stays: false, unsure: false }, false]);
+  const neck = next({ care: ['pain'], areas: ['neck'] });
+  assert.deepEqual([state(neck), loads(neck, 'neck')], [{ on: true, stays: false, unsure: false }, false], 'something else hurts, and the old week strains it: a new one');
+  const well = next({ care: ['none'] });
+  assert.deepEqual([state(well), save(well).patch.health.setup.leftOut], [{ on: true, stays: false, unsure: false }, false], 'nothing hurts any more');
+});
+
+test('pain without saying where spares every place, the first time and the second', () => {
+  const all = { ...KNEES, areas: [], likes: ['strength', 'run', 'walk'] };
+  const first = later(all);
+  for (const area of PAIN_AREAS) assert.ok(!loads(first.plan, area), area);
+  assert.ok(first.plan.week.days.every((d) => d.kind !== 'run') && first.settings.health.setup.leftOut);
+  const second = later(KNEES).next({ care: ['pain'], days: ['TU', 'TH', 'SA'] });   // ticked again, the place forgotten
+  assert.deepEqual([state(second), loads(second, 'knees')], [{ on: true, stays: false, unsure: false }, false]);
+});
+
+test('a week turned down: the old one is not said to go on from these answers the next time', () => {
+  const again = (first, over) => {
+    const turned = first.next({ ...over, pick: { week: false } });
+    assert.deepEqual(state(turned), { on: false, stays: false, unsure: false });
+    const c = first.save(turned);
+    const settings = patchSettings(first.settings, c.patch);
+    assert.equal(settings.health.setup.plan, null);
+    const have = { ...first.have, settings };
+    return state(makePlan(startAnswers(have), env(have)));
+  };
+  assert.deepEqual(again(later(ADULT), { days: ['TU', 'TH', 'SA'] }), { on: false, stays: false, unsure: false }, 'the days said are not its days: the new week is offered, off, as beside any plan of one\'s own');
+  assert.deepEqual(again(later(ADULT), { care: ['heart'] }), { on: false, stays: false, unsure: false }, 'and it is not gentle');
+  assert.deepEqual(again(later(ADULT), { care: ['pain'], areas: ['knees'] }), { on: false, stays: false, unsure: true }, 'nor spares the knees: its card asks for them');
+});
+
+test('what else leaves exercises out asks again too; what only makes a plan gentle is kept as gentle', () => {
+  const flags = (o) => (({ leftOut, gentle }) => [leftOut, gentle])(later({ ...KNEES, areas: [], ...o }).settings.health.setup);
+  assert.deepEqual([flags({ care: ['pregnant'] }), flags({ care: ['operation'] }), flags({ care: ['heart'] }), flags({ care: ['none'] }), flags({ care: [] }), flags({ care: ['pain'] })],
+    [[true, true], [true, true], [false, true], [false, false], [false, false], [true, false]]);
+  const operated = later({ ...KNEES, care: ['operation'], areas: [] });
+  assert.deepEqual([state(operated.next()), state(operated.next({ days: ['MO', 'TH'] }))], [{ on: false, stays: true, unsure: true }, { on: false, stays: false, unsure: true }]);
+  assert.deepEqual(state(later({ ...KNEES, care: ['heart'], areas: [] }).next({ days: ['MO', 'TH'] })), { on: true, stays: false, unsure: false }, 'gentle is known, so a new week is gentle');
+});
+
+test('done again and nothing changed: last time\'s week goes on as it stands, also changed by hand', () => {
+  const people = { ADULT, TEEN, heart: { ...ADULT, care: ['heart'], target: null }, short: { ...ADULT, often: null, known: null, gear: [], likes: [] },
+    restart: { ...ADULT, goals: ['restart'], breakLen: 'year' }, chosen: { ...ADULT, week: { MO: 'yoga' } } };
+  for (const [name, answers] of Object.entries(people)) {
+    const { settings, library, next, save } = later(answers);
+    const plan = next();
+    assert.deepEqual(state(plan), { on: false, stays: true, unsure: false }, name);
+    assert.ok(row(plan, 'goal').same, `${name}: the weekly goal stays with it`);
+    const c = save(plan);
+    const same = structuredClone(library);
+    assert.equal(intoLibrary(same, c.library), true);
+    assert.deepEqual(same, library, `${name}: no second week, nothing switched off, no easy weeks again`);
+    assert.deepEqual([c.patch.health.setup.plan, c.patch.goals.weeklyMinutes ?? settings.goals.weeklyMinutes], [library.plans[0].id, settings.goals.weeklyMinutes], name);
+  }
+  const { library, have, open, next, save } = later(ADULT);
+  const main = library.workouts[0].blocks.find((b) => b.kind === 'main');
+  main.items = main.items.slice(1);   // changed by hand
+  assert.deepEqual(state(next()), { on: false, stays: true, unsure: false }, 'a workout changed by hand does not come back in its old form');
+  assert.deepEqual(state(next({ likes: [...open.likes].reverse(), days: [...open.days].reverse() })), { on: false, stays: true, unsure: false }, 'the same said in another order');
+  const records = Array.from({ length: 14 }, (_, i) => ({ startedAt: have.now - i * 2 * DAY, type: 'strength', summary: { activeSec: 1200 } }));
+  const trained = later({ ...ADULT, often: null }).next({}, { records });
+  assert.deepEqual([trained.answers.often, state(trained).stays], ['regular', true], 'what they did since then is filled in, and is no change of theirs');
+  const anew = next({ pick: { week: true } });
+  assert.deepEqual([state(anew), save(anew).library.plan.name, save(anew).library.pause], [{ on: true, stays: true, unsure: false }, 'My week 2', [library.plans[0].id]], 'asked for, it begins again');
+});
+
+test('done again with something changed that a week is made from: the new week is on', () => {
+  const { library, next } = later(ADULT);
+  for (const over of [{ goals: ['move', 'lose'] }, { days: ['TU', 'FR'] }, { minutes: 45 }, { likes: ['yoga'] }, { often: 'some' }, { known: 'some' }, { breakLen: 'months' }, { gear: ['band'] }, { care: ['heart'] },
+    { care: ['pain'], areas: ['back'] }, { week: { MO: 'yoga' } }]) assert.deepEqual(state(next(over)), { on: true, stays: false, unsure: false }, JSON.stringify(over));
+  for (const over of [{ care: ['none'] }, { wake: '05:30' }, { diet: 'veggie' }, { kg: 80 }, { set: { waterMl: 2500 } }, { target: { kg: 76, rateKg: 0.25 } }]) {
+    assert.equal(state(next(over)).stays, true, `${JSON.stringify(over)}: not what a week is made from`);
+  }
+  const own = { ...library, plans: [...library.plans, { ...USED().library.plans[0] }] };
+  assert.equal(state(next({ days: ['TU', 'FR'] }, { library: own })).on, false, 'a plan of the rider\'s own is on too: not by itself');
+});
+
+test('a plan against what hurts: its exercises, its runs, the parts of a session', () => {
+  const plan = (what) => ({ entries: [{ id: 'e1', what }] });
+  const library = { workouts: [{ id: 'sw-own', blocks: [{ kind: 'main', items: [{ ex: 'plank' }, { ex: 'x-my-own' }] }] }], outdoor: [{ id: 'myo-1', sport: 'run' }],
+    combos: [{ id: 'cm-1', parts: [{ type: 'bike', id: 'b' }, { type: 'strength', id: 'sw-own' }] }] };
+  const spares = (what, o) => planSpares(plan(what), { library, limits: limitsOf(o) });
+  const [own, run, session, ride, yoga] = [{ type: 'strength', id: 'sw-own' }, { type: 'outdoor', id: 'myo-1' }, { type: 'session', id: 'cm-1' }, { type: 'ride', sec: 900 }, { type: 'strength', id: 'st-yoga-flow' }];
+  assert.deepEqual([own, run, session, ride, yoga].map((w) => spares(w, { areas: ['wrists'] })), [false, true, false, true, false]);
+  assert.deepEqual([own, run, session, ride, yoga].map((w) => spares(w, { areas: ['knees'] })), [true, false, true, true, false]);
+  assert.deepEqual([own, run, session, ride, { type: 'outdoor', id: 'ow-brisk-walk' }].map((w) => spares(w, { walkOnly: true })), [false, false, false, false, true]);
 });
 
 test('a full library: the week is not offered, and says why', () => {

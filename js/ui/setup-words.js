@@ -45,8 +45,8 @@ export const goalText = (g) => [t('wgt.perWeek', { value: t('wt.min', { n: fmtIn
  * under 18 the 60 minutes a day of WHO and CDC).
  */
 export function goalWhy(row, person) {
-  if (row.planned === null) return t(person.minor ? 'setup.row.goal.why.young' : 'setup.row.goal.why.who');
-  const more = person.minor ? 'young' : row.planned >= WHO_MINUTES ? 'enough' : person.doctor || person.kept ? 'gentle' : 'part';
+  if (row.planned === null) return t(`setup.row.goal.why.${person.minor ? 'young' : person.gentle ? 'gentle' : 'who'}`);
+  const more = person.minor ? 'young' : row.planned >= WHO_MINUTES ? 'enough' : person.gentle ? 'gentle' : 'part';
   return `${t(row.rests ? 'setup.row.goal.why.rests' : 'setup.row.goal.why.sum')} ${t(`setup.row.goal.why.${more}`)}`;
 }
 

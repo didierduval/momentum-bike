@@ -7,6 +7,7 @@
 import { closed, plainLine } from './ai-schemas.js';
 import { workoutFrom, workoutSchema } from './ai-workout.js';
 import { SETUP_DAYS } from './setup-settings.js';
+import { capRounds } from './setup-week.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -37,17 +38,18 @@ const nextTo = (a, b) => [1, 6].includes(Math.abs(SETUP_DAYS.indexOf(a) - SETUP_
  * The answer as a week: `kinds` and `minutesOf` by day and the strength workouts (null: the rules' own), or null when less
  * than half of it can be used.
  * @param {unknown} answer
- * @param {{ days: string[], kinds: string[], base: Record<string, string>, limits: object, minutes: number, exercises: object[],
- *   lang: string, nameOf: (which: 'A'|'B') => string, ids: { A: string, B: string }, defaults?: object }} o base: the rules' own kinds
+ * @param {{ days: string[], kinds: string[], base: Record<string, string>, limits: object, minutes: number, rounds: number, exercises: object[],
+ *   lang: string, nameOf: (which: 'A'|'B') => string, ids: { A: string, B: string }, defaults?: object }} o base: the rules' own kinds;
+ *   rounds: the most rounds, or sets of one exercise (setup-week.js roundsMax)
  * @returns {{ kinds: Record<string, string>, minutesOf: Record<string, number>, workouts: { A: object, B?: object }|null, why: string }|null}
  */
-export function weekFrom(answer, { days, kinds, base, limits, minutes, exercises, lang, nameOf, ids, defaults = {} }) {
+export function weekFrom(answer, { days, kinds, base, limits, minutes, rounds, exercises, lang, nameOf, ids, defaults = {} }) {
   if (!isObj(answer)) return null;
   const workouts = {};
   for (const w of list(answer.workouts).filter(isObj)) {
     if (!['A', 'B'].includes(w.key) || workouts[w.key]) continue;
     const made = workoutFrom({ ...w, possible: true }, { list: exercises, id: ids[w.key], lang, fallbackName: nameOf(w.key), minutes, defaults });
-    if (made) workouts[w.key] = { ...made, name: nameOf(w.key) };   // a name of the app's: short, and in its language
+    if (made) workouts[w.key] = { ...capRounds(made, rounds), name: nameOf(w.key) };   // a name of the app's: short, and in its language
   }
   if (!workouts.A && workouts.B) workouts.A = workouts.B;
   const most = limits.gentle ? STRENGTH_DAYS.gentle : STRENGTH_DAYS.any;

@@ -36,7 +36,7 @@ export function labStateText(e) {
 }
 
 /** A result as a row: its name and value, where it lies, the day. */
-export const labRow = (e, { fk, onClick = null }) => logRow({ ic: 'drop', title: `${labName(e)}: ${labValue(e)}`, sub: labStateText(e),
+export const labRow = (e, { fk, onClick = null }) => logRow({ ic: 'drop', title: t('labs.row', { name: labName(e), value: labValue(e) }), sub: labStateText(e),
   value: fmtDate(e.at, 'short'), fk, onClick });
 
 /**

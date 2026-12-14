@@ -3,8 +3,9 @@
 // weekly goal, the training week (js/core/setup-week.js), the weight goal and its pace, calories, water, fasting,
 // vitamins, blood results and reminders — as rows of "now" and "new", of which the rider keeps what they want. Nothing is
 // written here: setupChanges() says what to save. Under 18 there is no weight or calorie goal and no fasting (D60); what
-// asks for a doctor makes the plan gentler and is never kept, only that the plan is gentle. Pure: no DOM, no storage, no
-// clock (`now` is given), no copy.
+// asks for a doctor makes the plan gentler and is never kept, only that the plan is gentle and that exercises were left
+// out: the next time the question has to be answered again before a new week comes by itself, and a week nothing was
+// changed for stays. Pure: no DOM, no storage, no clock (`now` is given), no copy.
 
 import { askLines, weekFrom } from './ai-week.js';
 import { dayKey, lastDays } from './day.js';
@@ -18,7 +19,7 @@ import { OUTDOOR_WORKOUT_LIMITS } from './outdoor-workouts.js';
 import { DAY_PARTS } from './supplements.js';
 import { LIMITS, ageOn, knownHeight, parseIsoDate, patchSettings } from './settings.js';
 import { MINOR_GOALS, SETUP_DAYS, SETUP_DIETS, SETUP_GOALS, SETUP_KNOWN, SETUP_LIKES, SETUP_MINUTES, SETUP_OFTEN, draftWaits, workOf } from './setup-settings.js';
-import { PAIN_AREAS, WEEK_KINDS, allowedExercises, buildWeek, kindsFor, limitsOf, strengthPossible, weekKinds, withProps } from './setup-week.js';
+import { PAIN_AREAS, WEEK_KINDS, allowedExercises, buildWeek, kindsFor, limitsOf, planSpares, roundsMax, strengthPossible, weekKinds, withProps } from './setup-week.js';
 import { EDITOR_LIMITS, putWorkout } from './strength-draft.js';
 import { newStrengthId } from './strength.js';
 import { waterGoal, workoutSecByDay } from './water.js';
@@ -184,8 +185,10 @@ export function levelOf(a, { gentle = false, age = null } = {}) {
  * What the answers mean for this person.
  * @param {typeof NO_ANSWERS} a @param {{ settings: object, weights?: object|null, now: number }} o
  * @returns {{ profile: object, age: number|null, minor: boolean, older: boolean, kg: number|null, heightCm: number|null, care: string[],
- *   doctor: boolean, gentle: boolean, kept: boolean, eating: boolean, pregnant: boolean, level: 1|2|3, goals: string[], limits: object }}
- *   doctor: something asks for a doctor first; gentle: the plan is gentle, also from last time (`kept`)
+ *   doctor: boolean, gentle: boolean, kept: boolean, leftOut: boolean, unsure: boolean, eating: boolean, pregnant: boolean, level: 1|2|3,
+ *   goals: string[], limits: object }}
+ *   doctor: something asks for a doctor first; gentle: the plan is gentle, also from last time (`kept`); leftOut: an answer
+ *   leaves exercises out, also from last time — and then nobody knows which, until the question has an answer (`unsure`)
  */
 export function personFrom(a, { settings, weights = null, now }) {
   const profile = profileWith(a, settings);
@@ -193,16 +196,22 @@ export function personFrom(a, { settings, weights = null, now }) {
   const minor = isMinor({ profile }, now);
   const care = a.care.filter((c) => c !== 'none' && !(c === 'pregnant' && !canBePregnant(profile, now)));
   const doctor = care.some((c) => ASK_DOCTOR.includes(c));
-  const kept = a.care.length === 0 && settings.health.setup.gentle === true;
+  const was = settings.health.setup;
+  const silent = a.care.length === 0;
+  const kept = silent && was.gentle === true;
+  const unsure = silent && was.leftOut === true;
   const gentle = doctor || kept;
+  const areas = !care.includes('pain') ? [] : a.areas.length ? a.areas : PAIN_AREAS;   // it hurts, but not said where: all of them are spared
+  const pregnant = care.includes('pregnant');
+  const walkOnly = care.includes('operation');
   const kg = a.kg ?? latestWeighIn(weights)?.kg ?? null;
   const heightCm = knownHeight(profile);
   const goals = a.goals.filter((g) => !minor || MINOR_GOALS.includes(g));
   const bmi = bmiOf(kg, heightCm);
+  const level = levelOf({ ...a, goals }, { gentle, age });
   return { profile, age, minor, older: age !== null && age >= OLDER_AGE, kg, heightCm, care, doctor, gentle, kept,
-    eating: care.includes('eating'), pregnant: care.includes('pregnant'), level: levelOf({ ...a, goals }, { gentle, age }), goals,
-    limits: limitsOf({ areas: care.includes('pain') ? a.areas : [], pregnant: care.includes('pregnant'), gentle,
-      walkOnly: care.includes('operation'), noRun: !minor && bmi !== null && bmi >= 30 && levelOf({ ...a, goals }, { gentle, age }) === 1 }) };
+    leftOut: unsure || areas.length > 0 || pregnant || walkOnly, unsure, eating: care.includes('eating'), pregnant, level, goals,
+    limits: limitsOf({ areas, pregnant, gentle, walkOnly, noRun: !minor && bmi !== null && bmi >= 30 && level === 1 }) };
 }
 
 /** Whether the question about pregnancy fits: not for men, not under 16. */
@@ -258,19 +267,22 @@ export function targetFits(target, p) {
 /** The paces that are safe for this weight, from a list (kg a week); to gain at most 0.5. */
 export const safePaces = (choices, { dir, kg }) => choices.filter((r) => r <= SAFE_WEEKLY * kg + 1e-9 && (dir !== 'gain' || r <= 0.51));
 /**
- * The pace suggested: half a kilo a week to lose, a quarter to gain, or the fastest safe one. `eats(rateKg)` false: the
- * day's calories would lie under the app's lower limit at that pace, and its date would not come true: a slower one then.
+ * The pace suggested: half a kilo a week to lose, a quarter to gain, or the fastest safe one. `eats(rateKg)` false: that
+ * pace leaves too few calories a day — a slower one then, at worst the slowest. Every safe pace stays free to choose.
  */
 export function startPace(paces, dir, eats = () => true) {
   const want = dir === 'gain' ? 0.26 : 0.51;
   const fine = paces.filter((r) => r <= want);
   return fine.filter((r) => eats(r)).at(-1) ?? fine[0] ?? paces[0] ?? null;
 }
-/** Whether a goal weight at this pace leaves the day's calories above the app's lower limit; true where they are not known. */
+/** This much a suggested pace leaves above the app's lower limit: so the day lies in the upper half of what is advised for losing weight (docs/health/food.md). */
+export const SPARE_KCAL = 200;
+/** Whether a goal weight at this pace leaves enough to eat in a day; true where the calories are not known. */
 export function paceEats({ kg, rateKg }, p, { settings, now }) {
   const next = patchSettings(settings, { profile: p.profile, goals: { weight: { kg, by: 'rate', date: null, rateKg, fromKg: p.kg, fromAt: now } },
     health: { food: { goalKcal: null, goalOff: false, weightGoal: true } } });
-  return !dayGoal({ settings: next, weights: withEntry({ entries: [] }, { id: 'setup', at: now, kg: p.kg }), now }).floored;
+  const day = dayGoal({ settings: next, weights: withEntry({ entries: [] }, { id: 'setup', at: now, kg: p.kg }), now });
+  return day.base === null || (!day.floored && day.base >= day.floor + SPARE_KCAL);
 }
 /** When a pace gets there (ms). */
 export const reachAt = ({ from, kg, rateKg }, now) => now + (Math.abs(from - kg) / rateKg) * 7 * 86_400_000;
@@ -342,22 +354,31 @@ function weekRules(a, p, { library, now }) {
 function weekOfAi(answer, a, p, w, { settings, library, now, lang, nameOf }) {
   const taken = list(library?.workouts).map((x) => x.id);
   const first = newStrengthId(now, taken);
-  return weekFrom(answer, { days: a.days, kinds: w.may, base: w.rule, limits: p.limits, minutes: w.minutes, lang, defaults: settings.strength,
+  return weekFrom(answer, { days: a.days, kinds: w.may, base: w.rule, limits: p.limits, minutes: w.minutes, rounds: roundsMax(p), lang, defaults: settings.strength,
     exercises: w.forAi, nameOf: (which) => nameOf(`full${which}`), ids: { A: first, B: newStrengthId(now, [...taken, first]) } });
 }
 
 /**
  * The question for an AI: the lines the rider reads before they go, what the answer may choose from, and the check of it.
- * Null under 18, without a known age or a training day.
+ * Null under 18, without a known age or a training day, and while it is not known what has to be left out.
  * @param {typeof NO_ANSWERS} answers @param {{ settings: object, library?: object|null, weights?: object|null, now: number, lang: string, nameOf: Function }} o
  */
 export function weekQuestion(answers, { settings, library = null, weights = null, now, lang, nameOf }) {
   const a = cleanAnswers(answers);
   const p = personFrom(a, { settings, weights, now });
-  if (p.minor || p.age === null || !a.days.length) return null;
+  if (p.minor || p.age === null || p.unsure || !a.days.length) return null;
   const w = weekRules(a, p, { library, now });
   return { lines: askLines({ person: p, answers: a }), exercises: w.forAi, days: a.days, kinds: w.may, minutes: w.minutes,
     check: (answer) => weekOfAi(answer, a, p, w, { settings, library, now, lang, nameOf }) };
+}
+
+/** What a training week is made from, as the rider said it: the order counts for the goals alone, the first is the main one. A break is never kept: said again, it is news. */
+const MADE_FROM = Object.freeze(['goals', 'days', 'minutes', 'likes', 'often', 'known', 'breakLen', 'gear']);
+/** Whether something a week is made from is another now than when the setup opened (`start`) or was saved (`was`). */
+function weekChanged(a, p, { start, was }) {
+  const flat = (k, v) => (Array.isArray(v) && k !== 'goals' ? [...v].sort() : v);
+  return MADE_FROM.some((k) => !same(flat(k, a[k]), flat(k, start[k]))) || p.gentle !== was.gentle || p.leftOut !== was.leftOut
+    || Object.keys(a.week).length > 0 || a.ai !== null;
 }
 
 /**
@@ -393,20 +414,28 @@ export function makePlan(answers, { settings, library = null, weights = null, su
   }
   const plans = list(library?.plans).map(validatePlan).filter(Boolean);
   const active = plans.filter((x) => !x.paused && x.entries.length);
-  const others = active.filter((x) => x.id !== settings.health.setup.plan);
+  const was = settings.health.setup;
+  const mine = active.find((x) => x.id === was.plan) ?? null;
+  // the setup's own week goes on while nothing it is made from was changed, and nothing in it hurts by what was said now
+  const stays = week !== null && mine !== null && !weekChanged(a, p, { start: startAnswers({ settings, library, weights, records, now }), was })
+    && (!p.care.length || planSpares(mine, { library, limits: p.limits }));
   const full = !week ? null : plans.length >= MY_PLAN_LIMITS.plans ? 'plans'
     : list(library?.workouts).length + week.workouts.length > EDITOR_LIMITS.workouts ? 'workouts'
       : list(library?.outdoor).length + week.outdoor.length > OUTDOOR_WORKOUT_LIMITS.own ? 'outdoor' : null;
-  const weekOn = week !== null && full === null && picked('week', others.length === 0);
+  // by itself a new week comes only when no plan of the rider's own is on, last time's does not go on, and it is known what to leave out
+  const weekOn = week !== null && full === null && picked('week', active.every((x) => x === mine) && !stays && !p.unsure);
 
-  // the weekly goal: what the week adds up to; a goal of the rider's own stays until they say so
+  // the weekly goal: what the week adds up to; a goal of the rider's own stays until they say so, and with the week that goes on
   const g = settings.goals;
   const ownGoal = again && (g.weeklyMinutes !== 150 || g.strengthDays !== 2);
-  const next = { minutes: a.set.minutes ?? week?.goalMinutes ?? g.weeklyMinutes, strengthDays: a.set.strengthDays ?? week?.strengthDays ?? g.strengthDays };
+  const sum = again && !weekOn ? null : week;
+  const next = { minutes: a.set.minutes ?? sum?.goalMinutes ?? g.weeklyMinutes, strengthDays: a.set.strengthDays ?? sum?.strengthDays ?? g.strengthDays };
   const nowGoal = { minutes: g.weeklyMinutes, strengthDays: g.strengthDays };
-  rows.push({ id: 'goal', now: again ? nowGoal : null, next, on: picked('goal', !ownGoal || same(nowGoal, next)), same: same(nowGoal, next), planned: week?.goalMinutes ?? null,
-    rests: week?.rests === true });
-  if (week) rows.push({ id: 'week', now: active.map((x) => ({ id: x.id, name: x.name })), next: week.days, on: weekOn, full, easyStart: week.easyStart,
+  rows.push({ id: 'goal', now: again ? nowGoal : null, next, on: picked('goal', !ownGoal || same(nowGoal, next) || isNum(a.set.minutes) || isNum(a.set.strengthDays)),
+    same: same(nowGoal, next), planned: sum?.goalMinutes ?? null,
+    rests: sum?.rests === true });
+  // stays: the week of last time goes on as it is; unsure: this one may hold what was left out of it
+  if (week) rows.push({ id: 'week', now: active.map((x) => ({ id: x.id, name: x.name })), next: week.days, on: weekOn, stays, unsure: p.unsure, full, easyStart: week.easyStart,
     may, ai: ai && { why: ai.why } });
 
   // weight: only where the rules leave room for it; a goal the rider has stays until they say so (pick.weight without a target)
@@ -419,7 +448,9 @@ export function makePlan(answers, { settings, library = null, weights = null, su
   const keeps = weightNext === null && goalNow !== null && !p.doctor && a.pick.weight !== true;
   if (!p.minor && (weightNext || wants || goalNow)) {
     const why = weightNext || keeps ? null : p.gentle ? 'doctor' : !wants || (room && !room.why) ? 'open' : room ? room.why : p.heightCm === null ? 'height' : 'weight';
-    rows.push({ id: 'weight', now: goalNow, next: keeps ? goalNow : weightNext, why, same: sameWeight || keeps, from: p.kg, by: weightNext ? reachAt({ from: p.kg, ...target }, now) : null,
+    const healthy = healthyRange(p.heightCm);
+    const inside = healthy !== null && weightNext !== null && inRange(weightNext.kg, { min: healthy.minKg, max: healthy.maxKg });   // else it is a step on the way there
+    rows.push({ id: 'weight', now: goalNow, next: keeps ? goalNow : weightNext, why, healthy: inside, same: sameWeight || keeps, from: p.kg, by: weightNext ? reachAt({ from: p.kg, ...target }, now) : null,
       on: (weightNext !== null || goalNow !== null) && !keeps && picked('weight', true), asks: room !== null && !room.why && !p.gentle });
   }
   const weightOn = rows.find((r) => r.id === 'weight')?.on === true;
@@ -552,9 +583,9 @@ export function setupChanges(plan, { settings, library = null, weights = null, h
     if (weigh) goals.weighIn = { days: weigh.days, time: weigh.time };
     else if (remind.items.some((r) => r.id === 'weigh' && r.was) || p.eating) goals.weighIn = { days: [], time: settings.goals.weighIn.time };
   }
-  const planId = on('week') ? week.plan.id : was.setup.plan;
+  const planId = on('week') ? week.plan.id : row('week')?.stays ? was.setup.plan : null;   // a week turned down: the plan that goes on is not made from these answers
   health.setup = { ...was.setup, at: now, goals: p.goals, often: a.often, known: a.known, days: a.days, minutes: a.minutes, likes: a.likes, work: a.work,
-    wake: a.wake, bed: a.bed, diet: a.diet, gentle: p.gentle, card: false, plan: planId };
+    wake: a.wake, bed: a.bed, diet: a.diet, gentle: p.gentle, leftOut: p.leftOut, card: false, plan: planId };
 
   const patch = { ...(a.units ? { units: a.units } : {}), profile, goals, health, ...(Object.keys(activities).length ? { activities } : {}) };
   const me = heightPerson(ME, people, { profile: p.profile });

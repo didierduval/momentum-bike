@@ -9,7 +9,7 @@ import { JUMPING, fitMinutes } from './ai-workout.js';
 import { dayKeyOf } from './activity.js';
 import { CATALOGUE, exerciseById, gatherStretches, stretchesAfter } from './exercises.js';
 import { DAY_CODES, addDays, newPlan, validatePlan, validateRule, weekdayOfKey } from './my-plans.js';
-import { newOutdoorId, outdoorWorkoutTotals, validateOutdoorWorkout } from './outdoor-workouts.js';
+import { newOutdoorId, outdoorWorkoutById, outdoorWorkoutTotals, validateOutdoorWorkout } from './outdoor-workouts.js';
 import { strengthWorkoutById } from './strength-library.js';
 import { estimateSec, newStrengthId, validateStrengthWorkout, workoutTotals } from './strength.js';
 import { LIBRARY, workoutSec } from './workouts.js';
@@ -83,6 +83,22 @@ export function limitsOf({ areas = [], pregnant = false, gentle = false, walkOnl
 export function allowedExercises({ kinds = [], limits, minor = false }) {
   const own = new Set(['none', ...list(kinds).filter((k) => (!minor && !limits.gentle) || k === 'band' || k === 'miniband')]);
   return CATALOGUE.filter((x) => !limits.out.has(x.id) && [x.equip, ...x.equipAlt].some((k) => own.has(k)));
+}
+
+/** Whether a plan holds nothing that these limits leave out: no such exercise, and no run or ride where only walks are left. */
+export function planSpares(plan, { library = null, limits }) {
+  const own = (key, id) => list(library?.[key]).find((x) => x?.id === id) ?? null;
+  const fine = (what) => {
+    if (what.type === 'session') return list(own('combos', what.id)?.parts).every(fine);
+    if (what.type === 'outdoor') {
+      const sport = what.sport ?? outdoorWorkoutById(what.id, library)?.sport ?? 'walk';
+      return sport === 'walk' || (!limits.walkOnly && !(sport === 'run' && limits.noRun));
+    }
+    if (limits.walkOnly) return false;
+    const w = what.type === 'strength' ? own('workouts', what.id) ?? strengthWorkoutById(what.id) : null;
+    return !w || w.blocks.every((b) => b.items.every((it) => !limits.out.has(it.ex)));
+  };
+  return plan.entries.every((e) => fine(e.what));
 }
 
 /** Of these, the ones whose chair, bench or door is there; a floor does where a mat is missing. @param {object[]} exercises @param {string[]|null} props */
@@ -243,14 +259,37 @@ const EXTRAS = Object.freeze({
   strong: Object.freeze({ A: ['farmer-carry', 'dumbbell-overhead-tricep-extension', 'calf-raise', 'band-bicep-curl'],
     B: ['lateral-raise', 'calf-raise', 'band-bicep-curl', 'bicep-curl'] }),
 });
+/** One move after the other where there is time left and the rounds are as many as they should be: [id, from this level on]. */
+const MORE = Object.freeze({
+  A: Object.freeze([['calf-raise', 1], ['side-lying-leg-lift', 1], ['band-bicep-curl', 1], ['lateral-raise', 1], ['crunch', 1], ['superman', 1], ['donkey-kick', 1], ['side-plank', 2]]),
+  B: Object.freeze([['calf-raise', 1], ['dumbbell-overhead-tricep-extension', 1], ['crunch', 1], ['band-pull-apart', 1], ['glute-bridge', 1], ['prone-y-raise', 1], ['donkey-kick', 1], ['plank', 2]]),
+});
 const WARM_UP = Object.freeze(['cat-cow-stretch', 'worlds-greatest-stretch', 'jumping-jack', 'standing-quad-stretch', 'upper-back-stretch', 'tree-pose']);
-/** The longest strength workout, minutes: by level, for muscle, and a gentle one; and the most rounds of a circuit. */
+/** The longest strength workout, minutes: by level, for muscle, and a gentle one; and the most moves in its main part. */
 const STRENGTH_MAX = Object.freeze({ 1: 30, 2: 40, 3: 45 });
 const STRONG_MAX = 60;
 const GENTLE_MAX = 20;
-const ROUNDS_MAX = 5;
+const MOVES_MAX = 8;
+/**
+ * The most rounds of a circuit, and sets of one exercise, by level — one set helps, two or three help more (CDC, What Counts
+ * as Physical Activity for Adults) — and in a gentle plan, where a stretching, yoga or Pilates routine comes twice at most too.
+ */
+const ROUNDS_MAX = Object.freeze({ 1: 3, 2: 4, 3: 5 });
+const GENTLE_ROUNDS = 2;
+const CALM_ROUNDS = 3;
+export const roundsMax = ({ level, gentle = false }) => (gentle ? GENTLE_ROUNDS : ROUNDS_MAX[level]);
 /** A workout may take this much longer than asked. */
 const OVER = 1.1;
+
+/** The same workout with other rounds, or other sets in a "sets" block, in the blocks of `which`. */
+const withRounds = (w, f, which = () => true) => ({ ...w, blocks: w.blocks.map((b) => (!which(b) ? b
+  : b.format === 'sets' ? { ...b, items: b.items.map((it) => ({ ...it, sets: f(it.sets) })) } : { ...b, rounds: f(b.rounds) })) });
+/** No more rounds or sets than that. @param {object} w @param {number} most roundsMax() */
+export const capRounds = (w, most) => withRounds(w, (n) => Math.min(most, n));
+const isMain = (b) => b.kind === 'main';
+/** One round (or one set of each exercise) less in the main blocks: the first two weeks of someone who starts. */
+export const oneRoundLess = (w) => withRounds(w, (n) => Math.max(1, n - 1), isMain);
+const mostRounds = (w) => Math.max(...w.blocks.filter(isMain).flatMap((b) => (b.format === 'sets' ? b.items.map((it) => it.sets) : [b.rounds])));
 
 function doseOf(x, { level, sets, restSec }) {
   const [low, high] = x.dose.range ?? [x.dose.reps ?? x.dose.sec, x.dose.reps ?? x.dose.sec];
@@ -261,8 +300,9 @@ function doseOf(x, { level, sets, restSec }) {
 }
 
 /**
- * One full-body workout from the allowed exercises, near the minutes asked for: a short warm-up, four to seven moves, and
- * stretches at the end. Null when too little is left to make one.
+ * One full-body workout from the allowed exercises, near the minutes asked for: a short warm-up, four to eight moves, and
+ * stretches at the end. Time left over goes into more moves, not into more rounds than the level should have; with none
+ * left to add it is shorter. Null when too little is left to make one.
  * @param {'A'|'B'} which
  * @param {{ allowed: object[], props?: string[]|null, level: 1|2|3, minutes: number, goals: string[], limits: object, older?: boolean,
  *   id: string, name: string, note?: string, lang: string, defaults?: object, not?: string[] }} o props: what is at hand
@@ -286,6 +326,7 @@ export function strengthWorkout(which, { allowed, props = null, level, minutes, 
   if (older && ok.has('tree-pose')) used.push('tree-pose');   // balance, once a workout (CDC, older adults)
   const extras = most >= 30 && wants ? EXTRAS[wants][which].filter((ex) => ok.has(ex) && !used.includes(ex)).slice(0, most >= 45 ? 2 : 1) : [];
   const strong = wants === 'strong' && level > 1 && most >= 20;
+  const cap = roundsMax({ level, gentle: limits.gentle });
   const hold = (ex) => {
     const x = exerciseById(ex);
     const time = x.mode === 'time';
@@ -302,32 +343,43 @@ export function strengthWorkout(which, { allowed, props = null, level, minutes, 
         { kind: 'main', format: strong ? 'sets' : 'circuit', rounds: strong ? 1 : 2, roundRestSec: strong ? 0 : 60, items },
         ends.length > 0 && { kind: 'cooldown', format: 'circuit', rounds: 1, roundRestSec: 0, items: ends.map(hold) },
       ].filter(Boolean), exercises: [] });
-    const fit = fitMinutes(w, most, { defaults });
-    return validateStrengthWorkout({ ...fit, blocks: fit.blocks.map((b) => (b.kind === 'main' ? { ...b, rounds: Math.min(ROUNDS_MAX, b.rounds) } : b)) });
+    return validateStrengthWorkout(capRounds(fitMinutes(w, most, { defaults }), cap));
   };
+  const tooLong = (w) => estimateSec(w, { defaults }) > most * 60 * OVER;
   // the extras first, then the last moves go while it takes too long
-  const all = [...used, ...extras];
-  let best = build(all);
-  for (let n = all.length - 1; n >= 4 && estimateSec(best, { defaults }) > most * 60 * OVER; n -= 1) best = build(all.slice(0, n));
+  let moves = [...used, ...extras];
+  let best = build(moves);
+  while (moves.length > 4 && tooLong(best)) {
+    moves = moves.slice(0, -1);
+    best = build(moves);
+  }
+  // all the rounds there should be, and time left: more moves, those the other workout has not got first
+  const more = MORE[which].filter((x) => fits(x) && !moves.includes(x[0])).map(([ex]) => ex);
+  for (const ex of [...more.filter((x) => !not.includes(x)), ...more.filter((x) => not.includes(x))]) {
+    const next = moves.length < MOVES_MAX && mostRounds(best) === cap ? build([...moves, ex]) : null;
+    if (!next || mostRounds(next) < cap || tooLong(next)) break;
+    moves.push(ex);
+    best = next;
+  }
   return best;
 }
 
-/** One round (or one set of each exercise) less in the main blocks: the first two weeks of someone who starts. */
-export function oneRoundLess(w) {
-  return { ...w, blocks: w.blocks.map((b) => (b.kind !== 'main' ? b
-    : b.format === 'sets' ? { ...b, items: b.items.map((it) => ({ ...it, sets: Math.max(1, it.sets - 1) })) }
-      : { ...b, rounds: Math.max(1, b.rounds - 1) })) };
-}
-const mainRounds = (w) => Math.min(...w.blocks.filter((b) => b.kind === 'main').flatMap((b) => (b.format === 'sets' ? b.items.map((it) => it.sets) : [b.rounds])));
-
-/** A ready-made routine as it stands, or the rider's own copy without what hurts; stretching when too little is left of it; null: nothing. */
-function calmWorkout(kind, { limits, id, nameOf, lang }) {
+/**
+ * A ready-made routine as it stands, or the rider's own copy of it: without what hurts, and as often as comes nearest to the
+ * minutes asked for — three rounds at most, two in a gentle plan. Stretching when too little is left of it; null: nothing.
+ */
+function calmWorkout(kind, o) {
+  const { limits, minutes, id, nameOf, lang, defaults = {} } = o;
   const ready = strengthWorkoutById({ stretch: 'st-stretch-ride', yoga: 'st-yoga-flow', pilates: 'st-pilates-core' }[kind]);
-  const items = ready.blocks[0].items.filter((it) => !limits.out.has(it.ex));
-  if (items.length === ready.blocks[0].items.length) return { kind, w: ready };
-  if (items.length < 4) return kind === 'stretch' ? null : calmWorkout('stretch', { limits, id, nameOf, lang });
-  return { kind, w: validateStrengthWorkout({ ...structuredClone(ready), id, name: nameOf(kind), note: '', lang, source: 'custom',
-    blocks: [{ ...ready.blocks[0], items: structuredClone(items) }] }) };
+  const [block] = ready.blocks;
+  const items = block.items.filter((it) => !limits.out.has(it.ex));
+  if (items.length < 4) return kind === 'stretch' ? null : calmWorkout('stretch', o);
+  const made = (rounds) => (items.length === block.items.length && rounds === block.rounds ? ready
+    : validateStrengthWorkout({ ...structuredClone(ready), id, name: nameOf(kind), note: '', lang, source: 'custom', blocks: [{ ...structuredClone(block), rounds, items: structuredClone(items) }] }));
+  const sec = (w) => estimateSec(w, { defaults });
+  let w = made(1);
+  for (let n = 2; n <= (limits.gentle ? GENTLE_ROUNDS : CALM_ROUNDS) && sec(made(n)) <= minutes * 60 * OVER; n += 1) w = made(n);
+  return { kind, w };
 }
 
 // ---- outside and on the bike ----------------------------------------------------------------------------------------
@@ -379,7 +431,7 @@ export const EASY_WEEKS = 2;
  *   gear?: { kinds?: string[], props?: string[]|null }, minor?: boolean, older?: boolean, progress?: boolean, now: number, lang: string,
  *   planName: string, nameOf: (key: string, params?: object) => string, library?: object|null, defaults?: object,
  *   own?: { A?: object, B?: object }|null, minutesOf?: Record<string, number>|null }} o kinds: weekKinds() or the rider's own choice;
- *   progress: start with one round less; own: strength workouts an AI made, already checked; minutesOf: its minutes by day
+ *   progress: start with one round less; own: strength workouts an AI made, already checked (ai-week.js); minutesOf: its minutes by day
  * @returns {{ days: { day: string, kind: string, key: string|null, id: string|null, name: string|null, sec: number, what: object }[],
  *   plan: object|null, workouts: object[], outdoor: object[], goalMinutes: number, rests: boolean, strengthDays: number, easyStart: boolean }}
  *   key: the copy key of a workout without a name of its own; goalMinutes: what the week counts for the weekly goal; rests: less
@@ -419,7 +471,7 @@ export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, min
       let w = own?.[which] ?? own?.A ?? strengthWorkout(which, { ...base, id: newStrengthId(now, taken), name: nameOf(`full${which}`),
         not: which === 'B' && full.A ? full.A.blocks.filter((b) => b.kind === 'main').flatMap((b) => b.items.map((it) => it.ex)) : [] });
       if (!w) return null;
-      if (progress && !own && mainRounds(w) >= 3) {
+      if (progress && mostRounds(w) >= 3) {
         w = oneRoundLess(w);
         easyStart = true;
       }
@@ -443,7 +495,7 @@ export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, min
       return { day, kind, key: b.what.type === 'bike' ? `wo.${b.what.id}.name` : null, id: b.what.id ?? null, name: null, sec: b.sec, what: b.what, count: b.sec };
     }
     if (CALM.includes(kind)) {
-      const calm = calmWorkout(kind, { limits, id: newStrengthId(now, taken), nameOf, lang });
+      const calm = calmWorkout(kind, { limits, minutes: min, id: newStrengthId(now, taken), nameOf, lang, defaults });
       if (calm) {
         const kept = calm.w.source === 'library' ? calm.w : keepStrength(calm.w);
         return { day, kind: calm.kind, key: kept.source === 'library' ? `sw.${kept.id}.name` : null, id: kept.id, name: kept.name, sec: estimateSec(kept, { defaults }),

@@ -2,7 +2,8 @@
 // plan first, all or nothing, then every setting in one go, then the logs (a weigh-in, a height, vitamins, blood results).
 // The reminders come last and only after that tap: the Android app posts them itself and asks once whether it may; what
 // it does not keep, and all of them in a browser, goes into the phone's calendar as one file. Leaving in the middle keeps
-// what the app needs to speak to this person rightly: units, age, height, weight, and that a plan has to be gentle.
+// what the app needs to speak to this person rightly: units, age, height, weight, and that a plan has to be gentle or to
+// leave exercises out.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -155,5 +156,5 @@ export function saveBasics(ctx, a, { now = Date.now() } = {}) {
   return ctx.saveSettings({ onboarded: true, profileSkipped: a.birthDate === null && a.kg === null, units,
     ...(units !== settings.units ? { ride: { autoLapKm: convertAutoLapKm(settings.ride.autoLapKm, units) } } : {}),
     profile: { birthDate, birthYear, sex, heightCm, heightSet, weightKg, lifestyle },
-    ...(p.gentle ? { health: { setup: { ...settings.health.setup, gentle: true } } } : {}) });
+    ...(p.gentle || p.leftOut ? { health: { setup: { ...settings.health.setup, gentle: p.gentle, leftOut: p.leftOut } } } : {}) });
 }

@@ -2132,16 +2132,19 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   old value behind, and a made-up person is a test of three lines.
   **The week** (js/core/setup-week.js) comes from tables: a mix per main goal and number of days, two whole-body workouts whose
   slots take the first exercise allowed, outdoor workouts in steps. What hurts, pregnancy, a gentle plan, age and equipment only
-  shorten the lists. The result is what the app has anyway: own workouts, outdoor workouts and a plan in My plans
-  (js/core/my-plans.js), each through its own check; a workout that is there already is used again. *Else*: a kind of "program" of
-  its own, which would need its own editor, its own Up next and its own sync.
+  shorten the lists. `ROUNDS_MAX` caps rounds and sets by level (3 · 4 · 5, two in a gentle plan and for a beginner's first two
+  weeks), an AI's workouts included; `strengthWorkout()` fills the time left with more exercises. The result is what the app has
+  anyway: own workouts, outdoor workouts and a plan in My plans (js/core/my-plans.js), each through its own check; a workout that is
+  there already is used again. *Else*: a kind of "program" of its own, which would need its own editor, its own Up next and its own
+  sync.
   **Saving** (js/ui/setup-save.js): the library first, in one update that is taken whole or not at all; then all settings in one
   save; then the logs, each on its own; then the reminders. If the settings cannot be saved the library goes back. An update that
   fills a list of the library to its end changes nothing and the plan says so.
   **What is kept**: `settings.health.setup` (js/core/setup-settings.js; D59's one value per tracker, so synced and in the
   backup) has what no other setting has — the goals in their order, how often, how well known, days, minutes, likes, work, sleep,
-  diet, `gentle`, the plan it made. Never why a plan is gentle. The draft is the kv record `setup`: no sync, no backup; a first
-  start goes on with it for ever, one begun again for 24 hours.
+  diet, the plan it made (null once a new one was turned down), and two yes or no: `gentle`, and `leftOut`, that exercises were
+  left out. Never why, nor which. The draft is the kv record `setup`: no sync, no backup; a first start goes on with it for ever,
+  one begun again for 24 hours.
   **The frame** (js/ui/views/setup.js) lies over the app like the old first start and loads only when it is needed: at launch
   for somebody who has not been through it, else on the tap. Back is the browser's: `createStepGuard()` (js/ui/back-guard.js)
   keeps as many entries in the history as there are questions behind. *Why not one entry*: Chrome takes an entry that a page adds
@@ -2152,6 +2155,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Existing users** are never asked by themselves: a row in Settings › Goals, the search, one card on Today until it is closed.
   Their row starts off where it would replace something of their own (a weekly goal, active plans, a goal weight); it starts on
   where it protects (no deficit and no fasting in a gentle plan).
+  **The second time** `startAnswers()` gives the answers anew from what the app knows, and `weekChanged()` compares with them: the same,
+  and the setup's own plan is active → the week row has `stays` and is off. `leftOut` without an answer to the care question makes the
+  person `unsure`: no new week by itself, `weekQuestion()` gives null, the card asks. *Why not keep the places that hurt*: they are
+  health data in the cloud copy and in every backup for a question of two taps. `planSpares()` checks the running plan against what is
+  said now, so a week that strains it does not go on unseen.
   **The AI's week** is one more job behind D62's door (`ctx.ai.week`): `weekQuestion()` makes the lines that are shown and sent,
   js/core/ai-week.js the schema and the check. Only its accepted answer goes into the answers, raw, and is checked again at every
   change, so a day or a limit changed later holds for it too.

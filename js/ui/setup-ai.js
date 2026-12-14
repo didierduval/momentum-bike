@@ -34,7 +34,8 @@ export function peekOf(s, d) {
 }
 
 /**
- * Under the week on "Your plan": the way to ask, what came of it, or where a key goes. Null for who gets no AI.
+ * Under the week on "Your plan": the way to ask, what came of it, or where a key goes. Null for who gets no AI, and while
+ * nobody knows what a week has to leave out.
  * @param {object} s the frame's view (views/setup.js) @param {object} row the plan's 'week' row @param {() => void} redraw
  */
 export function aiOffer(s, row, redraw) {
@@ -47,6 +48,7 @@ export function aiOffer(s, row, redraw) {
         redraw();
       } }, icon('refresh'), t('setup.ai.drop')));
   }
+  if (s.p.unsure) return null;
   if (!ctx.ai.info().tails[ctx.ai.info().provider]) return h('p', { class: 'field__hint splan-ai' }, t('setup.ai.noKey'));
   return h('button', { class: 'btn btn--ghost btn--sm splan-ai', type: 'button', dataset: { fk: 'ai-week' }, 'aria-haspopup': 'dialog', onClick: () => openWeekAsk(s, redraw) },
     icon('sparkle'), t('setup.ai.ask'));
