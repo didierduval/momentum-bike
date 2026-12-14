@@ -186,6 +186,9 @@ export const TRACKER_WORDS = Object.freeze({
   heightRemind: ['height reminder, remind me to measure', 'rappel de taille, rappel de mesure', 'Größen-Erinnerung, ans Messen erinnern'],
   coachSettings: ['API key, AI key, Claude key, Gemini key, provider', 'clé API, clé IA, clé Claude, clé Gemini, fournisseur',
     'API-Schlüssel, KI-Schlüssel, Claude-Schlüssel, Gemini-Schlüssel, Anbieter'],
+  plan: ['subscription, premium, price, upgrade, promo code, cancel my plan, Free, Plus, Pro, Family',   // 4.11 (D75)
+    'abonnement, abo, premium, prix, code promo, résilier, Gratuit, Plus, Pro, Famille',
+    'Abo, Abonnement, Premium, Preis, Aktionscode, kündigen, Gratis, Plus, Pro, Familie'],
 });
 
 /** The pages of Settings (js/ui/settings-map.js HUB_PAGES). @type {WordTable} */

@@ -48,7 +48,7 @@
     { "id": "weight", "group": "body", "icon": "weight", "level": "free", "name": { "en": "Weight", "fr": "Poids", "de": "Gewicht" } },
     { "id": "height", "group": "body", "icon": "height", "level": "free", "name": { "en": "Height and growth", "fr": "Taille et croissance", "de": "Größe und Wachstum" } },
     { "id": "measures", "group": "body", "icon": "tape", "level": "plus", "name": { "en": "Tape measurements, body fat", "fr": "Mensurations, masse grasse", "de": "Körpermaße, Körperfett" } },
-    { "id": "labs", "group": "body", "icon": "activity", "level": "pro", "name": { "en": "Blood results", "fr": "Analyses de sang", "de": "Blutwerte" } },
+    { "id": "labs", "group": "body", "icon": "activity", "level": "pro", "adult": true, "name": { "en": "Blood results", "fr": "Analyses de sang", "de": "Blutwerte" } },
     { "id": "history", "group": "insight", "icon": "history", "level": "free", "name": { "en": "History and records", "fr": "Historique et records", "de": "Verlauf und Rekorde" } },
     { "id": "goals", "group": "insight", "icon": "target", "level": "free", "name": { "en": "Goals", "fr": "Objectifs", "de": "Ziele" } },
     { "id": "badges", "group": "insight", "icon": "medal", "level": "free", "name": { "en": "Badges", "fr": "Badges", "de": "Abzeichen" } },
@@ -56,10 +56,10 @@
     { "id": "stats.strength", "group": "insight", "icon": "dumbbell", "level": "plus", "name": { "en": "Strength in detail", "fr": "Renfo en détail", "de": "Kraft im Detail" } },
     { "id": "stats.heart", "group": "insight", "icon": "heart", "level": "plus", "name": { "en": "Heart-rate trend", "fr": "Évolution du cœur", "de": "Herzfrequenz-Trend" } },
     { "id": "stats.fitness", "group": "insight", "icon": "activity", "level": "pro", "name": { "en": "Fitness, form, power curve", "fr": "Fitness, forme, puissance", "de": "Fitness, Form, Leistungskurve" } },
-    { "id": "ai.coach", "group": "ai", "icon": "sparkle", "level": "pro", "name": { "en": "AI coach", "fr": "Coach IA", "de": "KI-Coach" } },
-    { "id": "ai.meal", "group": "ai", "icon": "camera", "level": "pro", "name": { "en": "Meal from a photo", "fr": "Repas en photo", "de": "Mahlzeit vom Foto" } },
-    { "id": "ai.workout", "group": "ai", "icon": "workout", "level": "pro", "name": { "en": "Workouts by the AI", "fr": "Séances par l’IA", "de": "Workouts von der KI" } },
-    { "id": "ai.week", "group": "ai", "icon": "calendar", "level": "pro", "name": { "en": "Training week by the AI", "fr": "Semaine de sport par l’IA", "de": "Trainingswoche von der KI" } },
+    { "id": "ai.coach", "group": "ai", "icon": "sparkle", "level": "pro", "adult": true, "name": { "en": "AI coach", "fr": "Coach IA", "de": "KI-Coach" } },
+    { "id": "ai.meal", "group": "ai", "icon": "camera", "level": "pro", "adult": true, "name": { "en": "Meal from a photo", "fr": "Repas en photo", "de": "Mahlzeit vom Foto" } },
+    { "id": "ai.workout", "group": "ai", "icon": "workout", "level": "pro", "adult": true, "name": { "en": "Workouts by the AI", "fr": "Séances par l’IA", "de": "Workouts von der KI" } },
+    { "id": "ai.week", "group": "ai", "icon": "calendar", "level": "pro", "adult": true, "name": { "en": "Training week by the AI", "fr": "Semaine de sport par l’IA", "de": "Trainingswoche von der KI" } },
     { "id": "film", "group": "ai", "icon": "camera", "level": "pro", "name": { "en": "Film an exercise", "fr": "Filmer un exercice", "de": "Übung filmen" } },
     { "id": "share", "group": "together", "icon": "share", "level": "free", "name": { "en": "Share by link, QR, picture", "fr": "Partage par lien, QR, image", "de": "Teilen per Link, QR, Bild" } },
     { "id": "challenge", "group": "together", "icon": "trophy", "level": "free", "name": { "en": "Challenge a friend", "fr": "Défier un ami", "de": "Freunde herausfordern" } },
@@ -90,7 +90,7 @@
     { "id": "privacy", "group": "care", "icon": "lock", "level": "free", "always": true, "name": { "en": "Privacy", "fr": "Vie privée", "de": "Datenschutz" } }
   ],
   "promotions": [
-    { "id": "newyear", "on": true, "code": null, "levels": ["plus", "pro", "family"], "periods": ["year"], "percent": 30, "from": "2026-12-26", "to": "2027-01-31", "banner": { "en": "New year: 30 % off", "fr": "Nouvelle année : −30 %", "de": "Neues Jahr: 30 % weniger" } },
+    { "id": "newyear", "on": true, "code": null, "levels": ["plus", "pro", "family"], "periods": ["year"], "percent": 30, "from": "2026-12-26", "to": "2027-01-31", "banner": { "en": "New year: 30% off", "fr": "Nouvelle année : −30 %", "de": "Neues Jahr: 30 % weniger" } },
     { "id": "spring", "on": false, "code": "SPRING", "levels": ["plus"], "periods": ["month", "year"], "price": { "month": 2.99, "year": 19.99 }, "from": "2027-03-20", "to": "2027-04-20", "banner": { "en": "Spring start", "fr": "C’est le printemps", "de": "Frühlingsstart" } }
   ],
   "partners": [

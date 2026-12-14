@@ -124,7 +124,7 @@ test('the field on top of Settings: what is typed finds settings, in place of th
   assert.equal(input.getAttribute('aria-label'), t('find.settings'));
   const body = m.root.querySelector('.page__body');
   assert.ok(body.children[0].contains(input), 'the first thing under the head');
-  assert.equal(m.root.querySelectorAll('.hub-row').length, 11);
+  assert.equal(m.root.querySelectorAll('.hub-row').length, 12);   // 4.11: the plan under the account
   typeInto(input, 'dark mode');
   assert.equal(list.hidden, true, 'the pages make room');
   assert.equal(found(m)[0], 'set:theme');
