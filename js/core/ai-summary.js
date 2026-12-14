@@ -7,11 +7,13 @@
 
 import { activeSec, counted, doneSets, isStrength, kindOf, strengthDayKeys } from './activity.js';
 import { AI_PARTS } from './ai-settings.js';
-import { byDay, dayKey, keyStart, shiftDay } from './day.js';
+import { byDay, dayKey, daysBetween, keyStart, shiftDay } from './day.js';
+import { bodyFat } from './body-fat.js';
 import { exerciseById, styleOfWorkout } from './exercises.js';
 import { fastHours, planHours, runningFast } from './fasting.js';
 import { sumFood } from './food.js';
 import { dayGoal } from './food-goal.js';
+import { changeOf, waistsOf } from './measures.js';
 import { ageOn, knownHeight } from './settings.js';
 import { dosesOn } from './supplements.js';
 import { goalReached, totalMl, waterGoal, workoutSecByDay } from './water.js';
@@ -103,11 +105,33 @@ function supplementsPart(list, doses, days, today) {
 }
 
 /**
+ * The weight and (4.7) what a tape measure adds: the newest waist and body fat, each with its change in the last 90 days.
+ * A change carries its own number of days, so "−2 cm" after three weeks does not read like three months.
+ */
+function weightPart({ settings, weights, measures }, now) {
+  const latest = latestWeighIn(weights);
+  const waists = waistsOf(weights, measures);
+  const waist = waists.at(-1) ?? null;
+  if (!latest && !waist) return null;
+  const apart = (from, to) => Math.max(0, daysBetween(dayKey(from), dayKey(to)));
+  const over = (change, last, value) => (change && apart(change.since, last.at) ? { ...value(change), days: apart(change.since, last.at) } : null);
+  const pace = weightPace(weights);
+  const goal = goalStatus(settings.goals?.weight, weights, now);
+  const fat = bodyFat({ profile: settings.profile, weights, measures, now });
+  return {
+    kg: latest ? round(latest.kg, 1) : null, daysAgo: latest ? apart(latest.at, now) : null,
+    perWeekKg: pace ? round(pace.perWeek, 2) : null, goalKg: goal ? round(goal.kg, 1) : null, goalDir: goal?.dir ?? null,
+    waist: waist && { cm: waist.cm, daysAgo: apart(waist.at, now), change: over(changeOf(waists, now), waist, (c) => ({ cm: c.cm })) },
+    fat: fat.latest && { pct: Math.round(fat.latest.pct), change: over(fat.change, fat.latest, (c) => ({ kg: round(c.fatKg, 1) })) },
+  };
+}
+
+/**
  * The summary: { todayKey, hour, review, days, parts } — `days` the seven day keys it covers (a question: today and the
  * six before; a weekly review: the seven complete days before today), `parts` per AI_PARTS its numbers, or null when
  * there is nothing (or not allowed).
- * @param {{ settings: object, records?: object[], weights?: unknown, water?: object[], food?: object[], fasts?: object[],
- *   supplements?: object[], doses?: object[] }} data @param {{ now: number, review?: boolean, off?: string[] }} o
+ * @param {{ settings: object, records?: object[], weights?: unknown, measures?: object[], water?: object[], food?: object[],
+ *   fasts?: object[], supplements?: object[], doses?: object[] }} data @param {{ now: number, review?: boolean, off?: string[] }} o
  */
 export function summarize(data, { now, review = false, off = data.settings?.health?.ai?.off ?? [] }) {
   const { settings = {} } = data;
@@ -135,14 +159,7 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
       kcal: kcalGoal.base, waterMl: waterGoal(settings, { now }),
       fastH: arr(data.fasts).length ? planHours(health.fasting?.plan, health.fasting?.ownHours ?? null) : null }),
     workouts: () => workoutsPart(data.records, days, now),
-    weight: () => {
-      const latest = latestWeighIn(data.weights);
-      if (!latest) return null;
-      const pace = weightPace(data.weights);
-      const goal = goalStatus(goals.weight, data.weights, now);
-      return { kg: round(latest.kg, 1), daysAgo: Math.max(0, Math.round((keyStart(todayKey) - keyStart(dayKey(latest.at))) / 86_400_000)),
-        perWeekKg: pace ? round(pace.perWeek, 2) : null, goalKg: goal ? round(goal.kg, 1) : null, goalDir: goal?.dir ?? null };
-    },
+    weight: () => weightPart({ settings, weights: data.weights, measures: arr(data.measures) }, now),
     food: () => foodPart(arr(data.food), days, today, today === null ? null : kcalGoal.kcal),
     water: () => waterPart(arr(data.water), days, today, waterOf),
     fasting: () => fastingPart(arr(data.fasts), days, today, now),
@@ -153,8 +170,8 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
   return { todayKey, hour: new Date(now).getHours(), review, days, parts };
 }
 
-/** Is there anything in the seven days to review? Workouts of the weeks before and an older weigh-in are only for
+/** Is there anything in the seven days to review? Workouts of the weeks before and an older weigh-in or waist are only for
  * comparing. @param {ReturnType<typeof summarize>} s */
 export const hasLog = ({ parts }) => parts.workouts?.days.some((d) => d.items.length > 0) === true
-  || (parts.weight !== null && parts.weight.daysAgo <= DAYS)
+  || [parts.weight?.daysAgo, parts.weight?.waist?.daysAgo].some((n) => isNum(n) && n <= DAYS)
   || ['food', 'water', 'fasting', 'supplements'].some((id) => parts[id] !== null);

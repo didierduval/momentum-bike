@@ -96,7 +96,7 @@ test('what Create\'s "+ New" makes, and the sheets a tracker\'s page opens by it
   const rows = [...read('js/ui/views/workouts.js').matchAll(/row\('new-([a-z]+)'/g)].map((m) => m[1]);
   assert.deepEqual(rows.sort(), Object.keys(made).sort(), 'a new row of "+ New" needs its line in MAKE');
   for (const id of Object.values(made)) assert.ok(byId.has(`make:${id}`) && MAKE.some((m) => m.id === id), id);
-  const pages = ['food', 'water', 'fasting', 'supplements', 'weight', 'height', 'coach'];
+  const pages = ['food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach'];
   for (const page of pages) {
     const opens = [...read(`js/ui/views/${page}.js`).matchAll(/open === '([a-z]+)'/g)].map((m) => m[1]);
     const known = TRACKER_SETTINGS.filter((s) => s.href.startsWith(`#/${page}?`)).map((s) => s.href.split('open=')[1]);
@@ -174,20 +174,23 @@ const EVERYDAY = {
     sync: 'feature:account', 'sign out': 'feature:account', streak: 'feature:history', strava: 'feature:history', steps: 'feature:outdoor', 'run 5 km': 'feature:outdoor',
     youtube: 'place:video', 'race myself': 'place:race', session: 'place:readySessions', kettlebell: 'ex:kettlebell-swing', 'zone 2': 'set:hrZones', 'warm up': 'feature:stretch',
     trophy: 'feature:badges', gemini: 'feature:coach', 'report a problem': 'set:diagnostics', sugar: 'feature:food',
-    'what is new': 'set:releases', 'create a workout': 'make:workout' },
+    'what is new': 'set:releases', 'create a workout': 'make:workout',
+    waist: 'feature:measures', measure: 'feature:measures', 'tape measure': 'feature:measures', 'body fat': 'feature:measures', weigh: 'feature:weight' },
   fr: { 'mode sombre': 'set:theme', IMC: 'feature:weight', calories: 'feature:food', 'code-barres': 'feature:food', boire: 'feature:water', courir: 'feature:outdoor',
     'tapis de course': 'machine:treadmill', langue: 'set:language', sauvegarde: 'set:backup', anniversaire: 'set:age', 'mot de passe': 'feature:account',
     ami: 'feature:challenges', stats: 'feature:history', pompe: 'ex:push-up', 'mes exercices': 'place:ownExercises', epaule: 'ex:band-overhead-press', 'changer la langue': 'set:language', treadmill: 'machine:treadmill',
     eau: 'feature:water', rapels: 'set:reminders', synchroniser: 'feature:account', 'jours d’affilée': 'feature:history', pas: 'feature:outdoor', 'courir 5 km': 'feature:outdoor',
     youtube: 'place:video', 'contre moi-même': 'place:race', enchaînement: 'place:readySessions', kettlebell: 'ex:kettlebell-swing', gainage: 'ex:plank', 'échauffement': 'feature:stretch',
     'trophée': 'feature:badges', 'signaler un problème': 'set:diagnostics', sucre: 'feature:food',
-    'quoi de neuf': 'set:releases', 'créer un entraînement': 'make:workout', 'nouveau entraînement': 'make:workout' },
+    'quoi de neuf': 'set:releases', 'créer un entraînement': 'make:workout', 'nouveau entraînement': 'make:workout',
+    'tour de taille': 'feature:measures', mesurer: 'feature:measures', 'masse grasse': 'feature:measures', taille: 'feature:height' },
   de: { Dunkelmodus: 'set:theme', BMI: 'feature:weight', Kalorien: 'feature:food', Strichcode: 'feature:food', trinken: 'feature:water', laufen: 'feature:outdoor',
     Laufband: 'machine:treadmill', Sprache: 'set:language', Sicherung: 'page:data', Geburtstag: 'set:age', Passwort: 'feature:account',
     Freund: 'feature:challenges', Statistik: 'feature:history', Kniebeugge: 'ex:bodyweight-squat', 'Liegestütz': 'ex:push-up', 'meine Übungen': 'place:ownExercises', treadmill: 'machine:treadmill',
     Wasser: 'feature:water', synchronisieren: 'feature:account', abmelden: 'feature:account', 'Tage in Folge': 'feature:history', Schritte: 'feature:outdoor', 'laufen 5 km': 'feature:outdoor',
     YouTube: 'place:video', 'gegen mich selbst': 'place:race', Kombi: 'place:readySessions', Kettlebell: 'ex:kettlebell-swing', 'Aufwärmen': 'feature:stretch', Pokal: 'feature:badges',
-    'Problem melden': 'set:diagnostics', Zucker: 'feature:food', 'was ist neu': 'set:releases', 'Workout erstellen': 'make:workout' },
+    'Problem melden': 'set:diagnostics', Zucker: 'feature:food', 'was ist neu': 'set:releases', 'Workout erstellen': 'make:workout',
+    Taille: 'feature:measures', Bauchumfang: 'feature:measures', messen: 'feature:measures', 'Körperfett': 'feature:measures', 'Größe': 'feature:height' },
 };
 
 /** Runs in a process of its own, in the language asked for (it is fixed when the app loads): prints what went wrong. */

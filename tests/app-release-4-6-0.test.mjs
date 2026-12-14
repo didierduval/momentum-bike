@@ -1,7 +1,7 @@
 // 4.6.0, the search (ARCHITECTURE §10 D69; UX §7.78, §9.70): its lines in What's new say what is true, the docs have the
-// words of the app, and the newest release's pins — RELEASES[0], APP_VERSION, sw.js VERSION and the APK's number (move them
-// on at the next release, as they moved here from app-release-4-4-0.test.mjs). The search itself is tested in
-// search-4-6, search-index-4-6, search-settings-4-6 and search-ui-4-6.test.mjs. Run: node --test tests/app-release-4-6-0.test.mjs
+// words of the app. The newest release's pins (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number) moved on to
+// measures-4-7.test.mjs. The search itself is tested in search-4-6, search-index-4-6, search-settings-4-6 and
+// search-ui-4-6.test.mjs. Run: node --test tests/app-release-4-6-0.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,12 +13,10 @@ import { RELEASES } from '../js/ui/release-log.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
-test('4.6.0, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.6.0', day: RELEASES[0].day, lines: 3 });
-  assert.deepEqual(RELEASES.slice(0, 4).map((r) => r.v), ['4.6.0', '4.5.1', '4.5.0', '4.4.0'], 'and it comes right after 4.5.1, whose line stays');
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.6\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.6\.0'/);
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+test('4.6.0: its lines, right after 4.5.1', () => {
+  const at = RELEASES.findIndex((r) => r.v === '4.6.0');
+  assert.deepEqual(RELEASES[at], { v: '4.6.0', day: '2026-12-14', lines: 3 });
+  assert.deepEqual(RELEASES.slice(at, at + 4).map((r) => r.v), ['4.6.0', '4.5.1', '4.5.0', '4.4.0'], 'and it comes right after 4.5.1, whose line stays');
   for (const d of [EN, FR, DE]) {
     assert.ok(d['rel.r460.2'].includes(d['set.app.theme']), 'the setting of the example by its own name');
     assert.ok(d['rel.r460.2'].includes(d['find.try.3']), 'and the words the search itself gives to try');

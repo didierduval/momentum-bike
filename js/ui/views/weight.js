@@ -1,22 +1,24 @@
 // The weight page (#/weight, UX §7.68, ARCHITECTURE §10 D54; 4.0 D61: the Body tab's first page, with the sub-tabs
-// Weight and Height) and an Add button. Its cards: Now (the latest weigh-in, the 7-day average, the pace, BMI),
-// the graph (Weight or BMI; 30 d · 90 d · 1 y · All), the goal (how far, what it asks, the day at the current pace,
-// the gentle safe-pace note), BMI (its WHO category, the healthy range for the height, what BMI cannot tell), energy
-// (the resting rate, everyday life, the week's workouts), the waist (waist-to-height), the log (a tap changes an
-// entry) and the weigh-in reminder. Maths from js/core/weight.js; words, units and sheets from js/ui/weight-sheets.js;
-// the graph from js/ui/weight-chart.js. The view reaches the app only through `ctx` and redraws on 'weights',
-// 'settings' and the ride events (the week's workouts).
+// Weight, Measurements and Height) and an Add button. Its cards: Now (the latest weigh-in, the 7-day average, the pace,
+// BMI), the graph (Weight or BMI; 30 d · 90 d · 1 y · All), the goal (how far, what it asks, the day at the current pace,
+// the gentle safe-pace note), BMI (its WHO category, the healthy range for the height, what BMI cannot tell), a row to the
+// measurements (4.7, D70: the waist and body fat have their own page), energy (the resting rate, everyday life, the week's
+// workouts), the log (a tap changes an entry) and the weigh-in reminder. Maths from js/core/weight.js; words, units and
+// sheets from js/ui/weight-sheets.js; the graph from js/ui/weight-chart.js. The view reaches the app only through `ctx` and
+// redraws on 'weights', 'measures', 'settings' and the ride events (the week's workouts).
 
 import { clear, h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { EN_DASH, decimal, fmtClock, fmtDate, fmtDayLabel, fmtInt, fmtPct, isNum } from '../../core/format.js';
 import { knownHeight } from '../../core/settings.js';
 import { BMI_HEALTHY, PACE_STALE_DAYS, WEIGHT_RANGES, adultBmi, bmiCategory, bmiOf, energyEstimate, goalStatus,
-  graphData, healthyRange, latestWaist, latestWeighIn, projectedDate, trendSeries, waistBand, waistRatio,
-  weekWorkoutKcal, weightPace } from '../../core/weight.js';
+  graphData, healthyRange, latestWeighIn, projectedDate, trendSeries, weekWorkoutKcal, weightPace } from '../../core/weight.js';
+import { waistsOf } from '../../core/measures.js';
 import { LIFESTYLES, goalLine, heightWords, isoDayText, lenText, massChangeText, massText, massUnit, openWeighInSheet,
   openWeightGoalSheet, paceText, signedMass, toMass } from '../weight-sheets.js';
 import { weightChart } from '../weight-chart.js';
+import { caseText, fatOfRider, pctText, placeText, sentence } from '../measures-sheets.js';   // 4.7 (D70)
+import { scaleBar } from '../tracker-parts.js';
 import { WEIGH_IN, openRemindersSheet, remindersValueText } from '../reminders.js';
 import { phoneSwitches } from '../tracker-reminders.js';
 import { segControl } from '../controls.js';
@@ -40,12 +42,6 @@ const massNum = (kg, units) => decimal(toMass(kg, units).toFixed(1));
 /** "Today, 07:31" · "Mon 24 Nov, 07:31". @param {number} at @param {number} now */
 export function whenText(at, now) {
   return t('wgt.when', { day: fmtDayLabel(at, now), time: fmtClock(at) });
-}
-
-/** Where a BMI sits on the bar (0–1), or null. @param {unknown} bmi */
-export function bmiScalePos(bmi) {
-  if (!isNum(bmi)) return null;
-  return Math.min(1, Math.max(0, (bmi - BMI_SCALE.min) / (BMI_SCALE.max - BMI_SCALE.min)));
 }
 
 /**
@@ -118,7 +114,7 @@ class WeightView {
     const ev = ctx.events;
     if (ev?.on) {
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
-      for (const type of ['weights', 'settings', 'reminders']) this.offs.push(ev.on(type, () => this.render()));
+      for (const type of ['weights', 'measures', 'settings', 'reminders']) this.offs.push(ev.on(type, () => this.render()));
     }
     this.render();
     this.load();
@@ -127,7 +123,7 @@ class WeightView {
   get units() { return this.ctx.settings?.units === 'imperial' ? 'imperial' : 'metric'; }
 
   build() {
-    // 4.0 (D61): the Body tab's first page — its title, Add, the gear, and the sub-tabs (Weight, Height)
+    // 4.0 (D61): the Body tab's first page — its title, Add, the gear, and the sub-tabs (Weight, Measurements, Height)
     this.body = h('div', { class: 'page__body wgt' });
     this.page = h('div', { class: 'page' },
       pageHead(this.ctx, { title: t('wgt.title'),
@@ -150,8 +146,8 @@ class WeightView {
     this.render();
   }
 
-  addWeighIn(focus = 'weight') {
-    openWeighInSheet(this.ctx, { focus });
+  addWeighIn() {
+    openWeighInSheet(this.ctx, {});
   }
 
   render() {
@@ -165,7 +161,7 @@ class WeightView {
     const last = latestWeighIn(rec);
     const kg = last?.kg ?? (isNum(p.weightKg) ? p.weightKg : null);
     const m = { now, s, p, rec, units, last, kg, adult: adultBmi(p, now), pace: freshPace(rec, now),
-      st: goalStatus(s.goals?.weight, rec, now), heightCm: knownHeight(p) };
+      st: goalStatus(s.goals?.weight, rec, now), heightCm: knownHeight(p), fat: fatOfRider(this.ctx, now) };
     this.chart?.destroy();
     this.chart = null;
     clear(this.body);
@@ -175,8 +171,8 @@ class WeightView {
       last && this.graphCard(m),
       this.goalCard(m),
       this.bmiCard(m),
+      this.measuresRow(m),
       this.energyCard(m),
-      this.waistCard(m),
       (rec.entries?.length ?? 0) > 0 && this.logCard(m),
       this.reminderCard(m),
     ].filter(Boolean));
@@ -306,24 +302,29 @@ class WeightView {
     const bmi = bmiOf(kg, heightCm);
     const cat = m.adult ? bmiCategory(bmi) : null;
     const level = cat === 'healthy' ? 'ok' : cat === 'under' || cat === 'over' ? 'raised' : cat ? 'high' : null;
-    const pos = bmiScalePos(bmi);
     const range = healthyRange(heightCm);
-    const span = BMI_SCALE.max - BMI_SCALE.min;
-    const seg = (lo, hi, lvl) => h('span', { class: 'wgt-scale__seg', dataset: { level: lvl },
-      style: { flexGrow: String(hi - lo) } });
     return h('section', { class: 'card wgt-bmi', 'aria-labelledby': 'wgt-bmi-title' }, head,
       h('p', { class: 'wgt-big' }, h('span', { class: 'wgt-big__val' }, decimal(bmi.toFixed(1))),
         cat && h('span', { class: 'wgt-cat', dataset: { level } }, t(`wgt.bmi.cat.${cat}`))),
-      m.adult && h('div', { class: 'wgt-scale', 'aria-hidden': 'true' },
-        h('div', { class: 'wgt-scale__bar' }, seg(BMI_SCALE.min, 18.5, 'raised'), seg(18.5, 25, 'ok'), seg(25, 30, 'raised'),
-          seg(30, BMI_SCALE.max, 'high'),
-          h('span', { class: 'wgt-scale__mark', style: { left: `${(pos * 100).toFixed(1)}%` } })),
-        h('div', { class: 'wgt-scale__ticks' }, [18.5, 25, 30].map((v) => h('span', {
-          style: { left: `${(((v - BMI_SCALE.min) / span) * 100).toFixed(1)}%` } }, decimal(String(v)))))),
+      m.adult && scaleBar({ ...BMI_SCALE, value: bmi, parts: [{ to: 18.5, level: 'raised' }, { to: 25, level: 'ok' },
+        { to: 30, level: 'raised' }, { to: BMI_SCALE.max, level: 'high' }] }),
       m.adult && range && h('p', { class: 'wgt-line' }, t('wgt.bmi.range', { height: heightWords(heightCm, units),
         range: `${massNum(range.minKg, units)}${EN_DASH}${massNum(range.maxKg, units)} ${t(`unit.${massUnit(units)}`)}` })),
       !m.adult && h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.bmi.young'))),
-      h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.bmi.note'))));
+      // 4.7: what BMI alone cannot say, once there is a body-fat estimate beside it
+      h('p', { class: 'dq' }, icon('info'), h('span', null, caseText(this.ctx, m.fat, m.now) ?? t('wgt.bmi.note'))));
+  }
+
+  /** 4.7 (D70): the waist and body fat in one line; a tap opens their page. */
+  measuresRow({ units, rec, fat }) {
+    const waist = waistsOf(rec, this.ctx.health?.measures?.entries()).at(-1);
+    const sub = !waist ? t('wgt.waist.add') : !fat.latest ? placeText('waist', waist.cm, units)
+      : sentence('msr.row.both', { waist: lenText(waist.cm, units), pct: pctText(fat.latest.pct) });
+    return h('div', { class: 'list' }, h('a', { class: 'list-row', href: '#/measures', dataset: { fk: 'weigh-measures' } },
+      icon('tape', 'list-row__ic'),
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('today.feat.measures')),
+        h('span', { class: 'list-row__sub' }, sub)),
+      icon('chevron-right', 'list-row__chev')));
   }
 
   energyCard(m) {
@@ -361,29 +362,6 @@ class WeightView {
       gap && h('p', { class: 'wgt-line' }, gap),
       p.sex !== 'male' && p.sex !== 'female' && h('p', { class: 'dq' }, icon('user'), h('span', null, t('wgt.energy.sex'))),
       h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.energy.note'))));
-  }
-
-  waistCard(m) {
-    const { units, rec, heightCm } = m;
-    const w = latestWaist(rec);
-    const head = this.head(t('wgt.waist.title'), 'wgt-waist-title', w && h('span', { class: 'wgt-when' }, whenText(w.at, m.now)));
-    const add = h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'waist-add' },
-      onClick: () => this.addWeighIn('waist') }, icon('plus'), t('wgt.waist.add'));
-    if (!w) {
-      return h('section', { class: 'card wgt-waist', 'aria-labelledby': 'wgt-waist-title' }, head,
-        h('p', { class: 'wgt-lead' }, t('wgt.waist.lead')),
-        h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.waist.how'))),
-        h('div', { class: 'row--wrap' }, add));
-    }
-    const ratio = waistRatio(w.waistCm, heightCm);
-    const band = waistBand(ratio);
-    return h('section', { class: 'card wgt-waist', 'aria-labelledby': 'wgt-waist-title' }, head,
-      h('p', { class: 'wgt-big' }, h('span', { class: 'wgt-big__val' }, lenText(w.waistCm, units)),
-        band && h('span', { class: 'wgt-cat', dataset: { level: band } }, t(`wgt.waist.band.${band}`))),
-      isNum(ratio) ? h('p', { class: 'wgt-line' }, t('wgt.waist.ratio', { v: decimal(ratio.toFixed(2)) }))
-        : h('p', { class: 'wgt-line' }, t('wgt.waist.noHeight')),
-      h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.waist.how'))),
-      h('div', { class: 'row--wrap' }, add));
   }
 
   logCard(m) {

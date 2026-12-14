@@ -4,6 +4,7 @@
 import { cleanFood, cleanMyFood } from './food.js';
 import { cleanFast } from './fasting.js';
 import { PEOPLE_MAX, cleanHeight, cleanPerson } from './height.js';
+import { cleanMeasure } from './measures.js';
 import { cleanDose, cleanSupplement } from './supplements.js';
 import { cleanWater } from './water.js';
 
@@ -17,4 +18,5 @@ export const HEALTH_LOGS = Object.freeze([
   Object.freeze({ name: 'doses', kind: 'dose', clean: cleanDose, limit: 20_000 }),
   Object.freeze({ name: 'people', kind: 'person', clean: cleanPerson, limit: PEOPLE_MAX }),
   Object.freeze({ name: 'heights', kind: 'height', clean: cleanHeight, limit: 5000 }),
+  Object.freeze({ name: 'measures', kind: 'measure', clean: cleanMeasure, limit: 5000 }),   // 4.7 (D70)
 ]);

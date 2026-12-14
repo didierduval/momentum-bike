@@ -1,0 +1,48 @@
+/* Momentum — measurements (4.7, docs/health/measures.md): the rules of this tracker's page and sheet. Linked from index.html
+   after css/health.css (shared: the head, sub-tabs, tiles, sections); the coloured words, the bar and the graph are the
+   Weight page's (css/weight.css). Tokens only. */
+
+/* The cards: their lines one under the other, an even gap. */
+.msr .card { display: flex; flex-direction: column; gap: 10px; }
+.msr .card > * { margin-block: 0; }
+.msr-lead { line-height: 1.45; color: var(--c-text-2); }
+.msr-text { line-height: 1.45; }
+.msr-fat > .list { background: var(--c-surface-2); box-shadow: none; }
+.msr .trk-sec > .btn--text { align-self: center; }
+
+/* Body fat: "about 24 %" with its word, the bar, the kilograms, the change; how far off it may be, quieter. */
+.msr-fat__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.msr-fat__num { margin: 0; font-size: 17px; color: var(--c-text-2); }
+.msr-fat__num b { font-size: 40px; font-weight: var(--fw-heavy); line-height: 1.05; letter-spacing: var(--ls-num); color: var(--c-text-1);
+                  white-space: nowrap; }
+.msr-fat > .wgt-scale { margin-top: 4px; }
+.msr-fat__kg, .msr-fat__change { line-height: 1.45; }
+.msr-fat__give { margin-top: -6px; font-size: 13.5px; line-height: 1.4; color: var(--c-text-2); }
+
+/* One line of every place; the one in the graph is marked. A tap far down brings the graph back, under the sticky head. */
+.msr-graph { scroll-margin-top: calc(var(--page-head-h) + 76px); }
+.msr-row[aria-pressed="true"] { background: var(--fam-bg); box-shadow: inset 3px 0 0 var(--fam); }
+[data-series="measure"] { --series: var(--fam); }
+
+/* The sheet: where the tape goes, for the field in use, stays at the top while the fields scroll under it (all seven in one
+   grid cell, so it is always as high as the longest; from edge to edge, so no border shows beside it); the rarer places
+   behind "More places". */
+.msr-how { position: sticky; top: -6px; z-index: 1; display: grid; margin: -4px -16px 0; padding: 6px 16px 10px;
+           background: var(--c-surface-1); box-shadow: 0 1px 0 var(--c-line); }
+.msr-how__one { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; visibility: hidden; }
+.msr-how__one.is-on { visibility: visible; }
+.msr-how__one > p { margin: 0; }
+.msr-how b { display: block; color: var(--c-text-1); }
+.msr-sheet input { scroll-margin-top: 132px; }   /* a field scrolled to keeps its name clear of it */
+@media (max-height: 520px) {   /* a phone on its side: the room is for the fields */
+  .msr-how { position: static; }
+  .msr-sheet input { scroll-margin-top: 12px; }
+}
+.msr-fig { flex: none; width: 52px; height: 86px; }
+.msr-fig .ko { display: none; }
+.msr-fig .ink { stroke: var(--c-fig); stroke-width: 3px; stroke-linejoin: round; }   /* closes the gaps at the shoulders */
+.msr-fig__gap, .msr-fig__tape { fill: none; stroke-linecap: round; }
+.msr-fig__gap { stroke: var(--c-surface-1); stroke-width: 6.5px; }
+.msr-fig__tape { stroke: var(--fam); stroke-width: 3.5px; }
+.msr-more { margin-top: 0; }
+.msr-more__in { display: flex; flex-direction: column; gap: 14px; }

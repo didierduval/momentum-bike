@@ -145,6 +145,13 @@ export const LIMITS = deepFreeze({
   restSetSec: { min: 0, max: 300, step: 15 },
   adjustSec: { min: 1, max: 60, step: 1 },          // 3.6 strength.adjustSec: the player's − and + (s)
   waistCm: { min: 40, max: 200 },                  // weight control (D54): a waist measurement
+  // 4.7 (D70): the tape measure's other places
+  chestCm: { min: 50, max: 200 },
+  armCm: { min: 12, max: 80 },
+  hipsCm: { min: 50, max: 200 },
+  thighCm: { min: 25, max: 120 },
+  calfCm: { min: 15, max: 80 },
+  neckCm: { min: 20, max: 80 },
   weightRateKg: { min: 0.1, max: 1.5 },            // weight control: a goal's pace, kg a week
   restMoveSec: { min: 0, max: 300, step: 15 },
   // 3.14.1 (D56) Settings › Bike rides › Start automatically when I pedal: whole seconds of pedalling before the question

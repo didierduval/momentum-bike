@@ -7,7 +7,8 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DASH, MINUS, decimal, fmtDate, isNum, kgToLb, lbToKg } from '../core/format.js';
 import { LIMITS, OPTIONS, ageOn, parseIsoDate } from '../core/settings.js';
-import { adultBmi, entryId, goalStatus, latestWaist, latestWeighIn, withEntry } from '../core/weight.js';
+import { adultBmi, entryId, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
+import { waistsOf } from '../core/measures.js';   // 4.7 (D70): a waist lives in two logs
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
 
 export const CM_PER_IN = 2.54;
@@ -60,16 +61,18 @@ export function massLimits(units) {
 /** 'cm' or 'in'. */
 export const lenUnit = (units) => (imperial(units) ? 'in' : 'cm');
 
-/** A waist: "86 cm" (a tenth when it has one) or "33.9 in"; '--' without one. */
-export function lenText(cm, units) {
+/** A length's number in the rider's unit: "86" (a tenth when it has one), "33.9" in inches; '--' without one. */
+export function lenNumber(cm, units) {
   if (!isNum(cm)) return DASH;
-  if (imperial(units)) return `${decimal((cm / CM_PER_IN).toFixed(1))} ${t('wgt.unit.in')}`;
-  return `${decimal(cm.toFixed(Number.isInteger(Math.round(cm * 10) / 10) ? 0 : 1))} ${t('wgt.unit.cm')}`;
+  if (imperial(units)) return decimal((cm / CM_PER_IN).toFixed(1));
+  return decimal(cm.toFixed(Number.isInteger(Math.round(cm * 10) / 10) ? 0 : 1));
 }
 
-/** The waist field's range in the rider's unit (one decimal). */
-export function lenLimits(units) {
-  const lim = LIMITS.waistCm;
+/** A waist: "86 cm" or "33.9 in"; '--' without one. */
+export const lenText = (cm, units) => (isNum(cm) ? `${lenNumber(cm, units)} ${t(`wgt.unit.${lenUnit(units)}`)}` : DASH);
+
+/** The waist field's range in the rider's unit (one decimal); `lim`: another place's, in cm (4.7). */
+export function lenLimits(units, lim = LIMITS.waistCm) {
   if (!imperial(units)) return { min: lim.min, max: lim.max };
   return { min: Math.ceil((lim.min / CM_PER_IN) * 10) / 10, max: Math.floor((lim.max / CM_PER_IN) * 10) / 10 };
 }
@@ -221,11 +224,11 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
   const weightField = numberField({ label: t('wgt.sheet.weight', { unit: t(`unit.${massUnit(units)}`) }),
     value: isNum(kgStart) ? Math.round(toMass(kgStart, units) * 10) / 10 : null, limits: mLim, decimals: 1,
     onMessage: guard.watch('kg') });
-  const lastWaist = latestWaist(rec);
+  const lastWaist = waistsOf(rec, ctx.health?.measures?.entries()).at(-1);
   const waistField = numberField({ label: t('wgt.sheet.waist', { unit: t(`wgt.unit.${lenUnit(units)}`) }),
     value: isNum(waistStart) ? Math.round((imperial(units) ? waistStart / CM_PER_IN : waistStart) * 10) / 10 : null,
     limits: lLim, decimals: 1, onMessage: guard.watch('waist'),
-    placeholder: !editing && lastWaist ? lenText(lastWaist.waistCm, units) : t('wgt.sheet.optional') });
+    placeholder: !editing && lastWaist ? lenText(lastWaist.cm, units) : t('wgt.sheet.optional') });
   const err = fieldError();
   const read = (field, lim) => parseNumberText(field.input.value, { ...lim, decimals: 1 }).value;
   let close = null;

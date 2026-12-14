@@ -6,16 +6,19 @@
 /* The trackers' colours: --fam (icon, bar, ring) and --fam-bg (behind an icon). An element takes them from .fam-<id>. */
 :root { --t-food: #FFB25C; --t-food-bg: rgb(255 178 92 / .14); --t-water: #5CC8FF; --t-water-bg: rgb(92 200 255 / .14);
         --t-fast: #C79BFF; --t-fast-bg: rgb(199 155 255 / .14); --t-supp: #7EE0A8; --t-supp-bg: rgb(126 224 168 / .14);
-        --t-weight: #FF9AA8; --t-weight-bg: rgb(255 154 168 / .14); --t-height: #9DB6FF; --t-height-bg: rgb(157 182 255 / .14); }
+        --t-weight: #FF9AA8; --t-weight-bg: rgb(255 154 168 / .14); --t-height: #9DB6FF; --t-height-bg: rgb(157 182 255 / .14);
+        --t-measures: #5FDCCB; --t-measures-bg: rgb(95 220 203 / .14); }
 :root[data-theme="light"] { --t-food: #A85400; --t-food-bg: rgb(168 84 0 / .10); --t-water: #0A679E; --t-water-bg: rgb(10 103 158 / .10);
         --t-fast: #7338B8; --t-fast-bg: rgb(115 56 184 / .10); --t-supp: #14703F; --t-supp-bg: rgb(20 112 63 / .10);
-        --t-weight: #AE3347; --t-weight-bg: rgb(174 51 71 / .10); --t-height: #2F53BF; --t-height-bg: rgb(47 83 191 / .10); }
+        --t-weight: #AE3347; --t-weight-bg: rgb(174 51 71 / .10); --t-height: #2F53BF; --t-height-bg: rgb(47 83 191 / .10);
+        --t-measures: #0B6B62; --t-measures-bg: rgb(11 107 98 / .10); }
 [class*="fam-"] { --fam: var(--c-text-1); --fam-bg: var(--c-surface-2); }
 .fam-food { --fam: var(--t-food); --fam-bg: var(--t-food-bg); }
 .fam-water { --fam: var(--t-water); --fam-bg: var(--t-water-bg); }
 .fam-fasting { --fam: var(--t-fast); --fam-bg: var(--t-fast-bg); }
 .fam-supplements { --fam: var(--t-supp); --fam-bg: var(--t-supp-bg); }
 .fam-weight { --fam: var(--t-weight); --fam-bg: var(--t-weight-bg); }
+.fam-measures { --fam: var(--t-measures); --fam-bg: var(--t-measures-bg); }
 .fam-height { --fam: var(--t-height); --fam-bg: var(--t-height-bg); }
 .fam-coach { --fam: var(--c-brand-text); --fam-bg: var(--c-brand-soft); }
 :is(.fam-bike, .fam-outdoor, .fam-machines) { --fam: var(--fam-cardio); --fam-bg: var(--fam-cardio-bg); }

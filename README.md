@@ -1,6 +1,6 @@
 # Momentum
 
-Your health and training in one app: workouts and bike rides, food and calories, water, fasting, vitamins, weight and height, and an AI coach if you want one. It started as a ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes). It is a web app: nothing to download from a store, no account needed, and your data stays on your phone.
+Your health and training in one app: workouts and bike rides, food and calories, water, fasting, vitamins, weight, body measurements and height, and an AI coach if you want one. It started as a ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes). It is a web app: nothing to download from a store, no account needed, and your data stays on your phone.
 
 **Open it:** https://didierduval.github.io/momentum-bike/ (in Chrome on Android)
 
@@ -22,7 +22,7 @@ Five tabs at the bottom, and **Settings** behind the button at the top right of 
 | **Today** | Your whole day: what to train, a tile per tracker with a button that logs at once, and **All features** |
 | **Train** | Machines (bike, treadmill, rower, cross-trainer), Outside, Strength, Stretch, Yoga, Pilates; **Create and plan** for your own workouts and plans |
 | **Nutrition** | Food, Water, Fasting, Vitamins |
-| **Body** | Weight, Height |
+| **Body** | Weight, Measurements, Height |
 | **Progress** | Your week, the trackers day by day, records, badges, your year, and every activity |
 
 Everything is at most three taps away. The pencil on Today chooses the tiles and their order.
@@ -41,9 +41,10 @@ there. It knows everyday words ("dark mode", "legs") and forgives a wrong letter
 ## Weight and height
 
 - **Weight:** your trend, a goal with a date or a pace, BMI and energy.
+- **Measurements:** waist, chest, upper arm and more with a tape measure, and what changes. From your waist, weight, height and age Momentum estimates your body fat, and says how far off the number may be.
 - **Height:** made for children and teenagers who are still growing. Add the members of your family and see each height on growth charts for ages 2 to 20. An estimate of the adult height, from both parents, only when you ask for it.
 
-**Under 18**, Momentum sets no calorie goal and shows no energy estimate, offers only a night without food (12:12), and the AI coach stays off.
+**Under 18**, Momentum sets no calorie goal and shows no energy estimate and no body fat, offers only a night without food (12:12), and the AI coach stays off.
 
 Momentum informs; it is not a medical device and does not replace a doctor.
 

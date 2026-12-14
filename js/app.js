@@ -78,7 +78,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.6.0';
+export const APP_VERSION = '4.7.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -117,8 +117,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'stats',   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
   'create',   // 3.5 (D51): the Create tab, #/create — everything you make or change
   'weight',   // D54 weight control, #/weight (UX §7.68); 4.0: the Body tab's first page
-  // 4.0 the health app (D61): the start page; Nutrition's pages; Body's; the AI coach
-  'today', 'food', 'water', 'fasting', 'supplements', 'height', 'coach']);
+  // 4.0 the health app (D61): the start page; Nutrition's pages; Body's (4.7: the measurements, D70); the AI coach
+  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach']);
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -148,6 +148,7 @@ const VIEW_MODULES = Object.freeze({
   water: './ui/views/water.js',
   fasting: './ui/views/fasting.js',
   supplements: './ui/views/supplements.js',
+  measures: './ui/views/measures.js',   // 4.7 body measurements and body fat (D70)
   height: './ui/views/height.js',
   coach: './ui/views/coach.js',
 });
@@ -164,7 +165,7 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'machine',   // 3.13 machines (D55)
   'create',   // 3.5 (D51) the Create tab
   'weight',   // D54 weight control (#/weight)
-  'today', 'food', 'water', 'fasting', 'supplements', 'height', 'coach']);   // 4.0 (D61)
+  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach']);   // 4.0 (D61)
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
   ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress',
@@ -184,13 +185,13 @@ const TAB_OF = Object.freeze({
   create: '#/workouts',   // 3.5 (D51) Create and its pages; 4.0: under Train
   today: '#/today', coach: '#/today',   // 4.0 (D61)
   food: '#/food', water: '#/food', fasting: '#/food', supplements: '#/food',   // Nutrition
-  weight: '#/weight', height: '#/weight',   // Body
+  weight: '#/weight', measures: '#/weight', height: '#/weight',   // Body
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D61): Today · Train · Nutrition · Body · Progress. Today is the start
  * page: the whole day at a glance and every feature (js/ui/views/today.js). Train holds what you start (#/workouts) and,
  * a tap further, what you make (#/create); Nutrition food, water, fasting and supplements (#/food, with sub-tabs); Body
- * weight and height (#/weight); Progress the history and the stats. Settings is the gear on every tab's first page.
+ * weight, measurements and height (#/weight); Progress the history and the stats. Settings is the gear on every tab's first page.
  * `label` is the copy key of the tab's name, `icon` its sprite symbol; index.html holds the same five links. (2.x had
  * Ride · Workouts · History · Progress · Settings; 3.0 Train · Progress · Settings; 3.5 Train · Create · Progress ·
  * Settings.)
@@ -424,7 +425,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
 }
 
 /** 4.0 (D61): Nutrition's and Body's pages and the coach. */
-const HEALTH_PAGES = new Set(['food', 'water', 'fasting', 'supplements', 'weight', 'height', 'coach']);
+const HEALTH_PAGES = new Set(['food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach']);
 
 /**
  * Which live route pins the router (2.0, PLAN §3.11, ARCHITECTURE §10 D36): a ride riding or paused → '#/ride'; a
@@ -1694,7 +1695,7 @@ function build(db, settings) {
   const library = createLibraryStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
   // D54 weight control: the weight log (kv 'weights'), its own store; its 'weights' event sets the profile weight
   const weights = createWeightStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
-  // 4.0 (D59): water, food, fasts, supplements, doses, heights… — a log each, with its own event
+  // 4.0 (D59): water, food, fasts, supplements, doses, heights, measures… — a log each, with its own event
   const health = createHealthStores({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
   feedback.configure({ getSettings });
   ctx = {
@@ -1767,7 +1768,7 @@ function build(db, settings) {
     strength,
     library,
     weights,   // D54: ctx.weights — get(), load(), update(fn); the weight page and Settings › Profile › Weight
-    health,   // 4.0 (D59): ctx.health.water, .food, .myfoods, .fasts, .supplements, .doses, .people, .heights
+    health,   // 4.0 (D59): ctx.health.water, .food, .myfoods, .fasts, .supplements, .doses, .people, .heights, .measures
     ai: createAi({ getSettings, kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) }),   // 4.0 (D62)
     activity: () => liveKind(),
   };

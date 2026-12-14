@@ -83,6 +83,10 @@ js/core/{water,food,fasting,supplements,height}*.js  4.0: each tracker's rules a
 js/core/food-{goal,list,search,off}.js  4.0: the day's calorie goal; the foods in the app (made by tools/make-food-list.mjs);
                         the search; what Open Food Facts answers (pure, docs/health/food.md)
 js/core/growth-tables.js  4.0: the CDC growth curves, 2 to 20 years (data, docs/health/height.md)
+js/core/measures.js, body-fat.js  4.7: body measurements, the waists of two logs read as one; body fat worked out from the
+                        waist, the weight, the height and the age (pure, §10 D70, docs/health/measures.md)
+js/ui/measures-sheets.js, tape-figure.js  4.7: the sheet that takes the measurements, with the figure rig's person who shows
+                        where the tape goes; body fat in words for every page (§10 D70)
 js/core/tracker-calendar.js, js/ui/tracker-reminders.js  4.0: a tracker's reminders as calendar events, one sheet for all;
                         4.1: in the Android app the switch for its own comes first
 js/ui/phone-reminders.js  4.1: the trackers' reminders the Android app posts itself: what each says and when (§10 D64);
@@ -185,7 +189,8 @@ js/ui/scenic-player.js  the YouTube IFrame Player API: loader + YT.Player wrappe
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
 js/ui/year-chart.js     1.4 year in review: the distance-per-month chart, on charts.js's shell (§10 D27)
-js/ui/weight-chart.js   the weight page's graph (weight or BMI, trend, goal, healthy band), on charts.js's shell (§10 D54)
+js/ui/weight-chart.js   the weight page's graph (weight or BMI, trend, goal, healthy band), on charts.js's shell (§10 D54); 4.7:
+                        one place or body fat over time, for the Measurements page (D70)
 js/ui/weight-sheets.js  the weigh-in, goal and date-of-birth sheets and the weight page's unit words (§10 D54)
 js/ui/views/weight.js   the weight page, #/weight, a Progress sub-page; css/weight.css (§10 D54)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27);
@@ -1804,7 +1809,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 - **D61 Today, five tabs, a map of every place (4.0).** The rider asked for a main page that leads to every category, the
   best grouping, everything within two to three taps. **Tabs** (js/app.js `TABS`): Today (`#/today`, the start page
   and where a bare or unknown address goes) · Train (`#/workouts`) · Nutrition (`#/food`; sub-tabs Food, Water,
-  Fasting, Vitamins) · Body (`#/weight`; Weight, Height) · Progress. Settings left the bar: the same button at the top right of every
+  Fasting, Vitamins) · Body (`#/weight`; Weight, Measurements (4.7), Height) · Progress. Settings left the bar: the same button at the top right of every
   tab's first page (js/ui/page-head.js `pageHead`), its page with a back arrow; Create is a page of Train ("Create and
   plan"), `#/create` keeps its address. **js/core/feature-map.js** names every place once — its group, icon, label,
   address — for Today's All features, the sub-tabs (js/ui/sub-tabs.js) and the test of the three-tap rule. **Today**
@@ -2087,6 +2092,28 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (five in sight above the keyboard, not one), every kind is looked through, the page's own first, and Only what I have
   does not count: each row names what it needs. *Else*: keep the filters; then "goblet" finds nothing for who switched
   that on weeks ago.
+- **D70 Body measurements, and body fat estimated from them (4.7).** The rider: measure chest, waist and arm, "to determine more
+  accurate fat level and bmi". BMI cannot get more accurate, it knows only the weight and the height; so the page says what
+  it adds. The user's view, the equation, its sources and every choice: docs/health/measures.md.
+  **The log** `measures` (kind `measure`, 5 000 entries): `{ id, at, waistCm, chestCm, armCm, hipsCm, thighCm, calfCm, neckCm }`,
+  null where no tape went, at least one value (`cleanMeasure`). Store, cloud sync, backup and restore are D59's.
+  **Waists live in two logs and are read as one.** A weigh-in keeps its optional waist (D54): `waistsOf(weights, measures)`
+  (js/core/measures.js) puts both in order of time, and the pages, the sheets' pale last value and the coach's summary ask it;
+  `latestWaist()` of weight.js is gone, so that nothing reads half of them. *Why not move the old ones*: a Momentum that has
+  not been updated on another device still reads and writes the weight log, and a copy would come back as a second waist.
+  **Body fat is worked out, never stored** (js/core/body-fat.js): `bodyFat({ profile, weights, measures, now })` gives every
+  page the same state — under 18, no waist yet, what is missing, numbers that do not fit together, or the newest estimate
+  with its change and the series for the graph. The fat mass of Lee and others (2017), equation 2: waist, weight, height and
+  age. One equation always: the one with arm, calf and thigh is hardly better, and changing between two would make jumps that
+  no body made. Each waist takes the weigh-in nearest to it within 30 days, the newest one else the current weight.
+  **The page** (js/ui/views/measures.js, `#/measures`, UX §7.79) is the Body tab's third; the waist card moved there from the
+  Weight page, which keeps one row to it and whose BMI card says what BMI alone cannot (`caseText`). The graph is
+  js/ui/weight-chart.js with a mode for one series, the bar of the words `scaleBar()` (js/ui/tracker-parts.js), which the BMI card
+  uses too.
+  **Under 18** (D60) there is no estimate anywhere, nor later from a waist of that time. *Else*: show it with a warning; but a
+  number is what stays in the mind.
+  **In the search** (D69) the tape and the waist lead here, no longer to Weight; the words for body fat stand in `ADULT_WORDS`.
+  A part of the body alone ("chest", "arm") keeps its exercises first: that is what is asked for more often.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2310,6 +2337,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, the weight log's weigh-ins and the rider's own height both ways, and (4.3 with app 1.6.0) drinks and foods, written only (health.*, §11.7, D66). An older app has all but drinks and foods, and the page offers it only what it can do |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58) |
 | Food, water, fasting, vitamins, height, Today, the AI coach (4.0) | yes | same | the page's own on both sides: the logs in IndexedDB and the cloud (D59), the pages (D61), plain `fetch` to Open Food Facts and the AI provider (D62) |
+| Body measurements and body fat (4.7) | yes | same | the page's own on both sides: a log like the others (D59) and arithmetic on the device (D70). Nothing goes to Health Connect now: an estimate is no measurement, and any new kind there needs an app version of its own |
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | A film of an exercise (4.4) | on a phone two buttons: film now, or choose a video | the same (1.7.0) | a file field on both, as for a photo (§11.3). The app's camera fills a file in the app's own folder, deleted as soon as the page is done with it (app.filmDone); Chrome's may leave the video in the gallery, and the page says so. An app before 1.7.0 has the button that chooses. Following the body, the figure and the words are the page's own on both (D67) |

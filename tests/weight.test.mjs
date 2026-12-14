@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   BMI_HEALTHY, ENTRY_TIME_MAX, KCAL_PER_KG, WEIGHT_KV, WEIGHT_LIMITS, adultBmi, bmiCategory, bmiOf, bmr, cleanEntry,
-  dayEnd, energyEstimate, entryId, goalStatus, graphData, healthyRange, latestWaist, latestWeighIn,
+  dayEnd, energyEstimate, entryId, goalStatus, graphData, healthyRange, latestWeighIn,
   profileWeightFromLog, projectedDate, restoredWeights, trendSeries, validateWeights, waistBand, waistRatio,
   weekWorkoutKcal, weightPace, withEntry,
 } from '../js/core/weight.js';
@@ -23,7 +23,8 @@ import {
   lenLimits, lenText, massChangeText, massLimits, massText, paceChoices, paceText, parseFeetInches, signedMass,
 } from '../js/ui/weight-sheets.js';
 import { BMI_LINES, tickDate, tickLabel, yScale } from '../js/ui/weight-chart.js';
-import { LOG_SHOWN, bmiScalePos, chartInput, freshPace, logRows } from '../js/ui/views/weight.js';
+import { BMI_SCALE, LOG_SHOWN, chartInput, freshPace, logRows } from '../js/ui/views/weight.js';
+import { scalePos } from '../js/ui/tracker-parts.js';
 import { WEIGH_IN, RIDE_REMINDERS, weighInTexts } from '../js/ui/reminders.js';
 import { statLinks } from '../js/ui/views/history.js';
 import { heightText, hubSummaries, maxHrValueText, OPEN_PAGES, settingsRoute } from '../js/ui/views/settings.js';
@@ -86,7 +87,6 @@ test('weight log: ids, add / replace / remove, restore by merge or replace', () 
 test('the latest weigh-in is the profile weight (D54); waist-only entries never set it', () => {
   const rec = validateWeights({ entries: [entry('a', 3, 80), entry('b', 2, 79.2), entry('c', 1, null, 88)] });
   assert.equal(latestWeighIn(rec).id, 'b');
-  assert.equal(latestWaist(rec).id, 'c');
   assert.equal(profileWeightFromLog(rec, 75), 79.2);
   assert.equal(profileWeightFromLog(rec, 79.2), null, 'nothing to save');
   assert.equal(profileWeightFromLog(validateWeights(null), 75), null, 'an empty log sets nothing');
@@ -359,10 +359,10 @@ test('page helpers: the log newest first with its changes, the BMI bar, the grap
   assert.equal(rows[2].title, '79.6 kg · Waist 88 cm');
   assert.match(rows[0].when, /^Today, /);
   assert.equal(LOG_SHOWN, 10);
-  assert.equal(bmiScalePos(15), 0);
-  assert.equal(bmiScalePos(27.5), 0.5);
-  assert.equal(bmiScalePos(55), 1);
-  assert.equal(bmiScalePos(null), null);
+  assert.equal(scalePos(15, BMI_SCALE), 0);
+  assert.equal(scalePos(27.5, BMI_SCALE), 0.5);
+  assert.equal(scalePos(55, BMI_SCALE), 1);
+  assert.equal(scalePos(null, BMI_SCALE), null);
   const lb = chartInput(log(10), { range: '30d', mode: 'weight', units: 'imperial', now: NOW, heightCm: 178, goalKg: 70,
     adult: true });
   assert.equal(lb.mode, 'weight');
