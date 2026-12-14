@@ -2547,7 +2547,8 @@ Settings                                                       .page__head (set.
 [i-volume]     Sound, voice & alerts                      >    Sounds on · voice off
 [i-bluetooth]  Bike & heart-rate strap                    >    Toputure TEB6 · Not connected
 [i-download]   Backup & data                              >    Last backup: Thu 12 Nov
-[i-help]       Help & about                               >    2.1.0 · Up to date
+[i-help]       Walkthrough                                >    ? on every page
+[i-info]       Help & about                               >    2.1.0 · Up to date
 ```
 The summary lines (`set.sum.*`) are each page's most telling values; a backup that is due (the reminder's rule,
 §7.20) turns Backup & data's into a warning line (`i-warning` in `--c-warn`, "Backup due · last one 12 Oct"), since
@@ -2640,6 +2641,11 @@ The Settings tab stays current.
 | | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
 | | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout, health log and setting on this phone." |
+| Walkthrough | Start the whole tour | row (4.10, §7.82) → Today, with its tour | | | "Page after page. Stop when you like." |
+| | Start the first tour | row → Today, with the first tour | | | "Seven stops, under a minute." |
+| | Tour of a page | `.seg` | Short · Thorough | Thorough | "Only the main things, or everything." |
+| | The ? button | switch | | on | "On every page: shows what it can do." |
+| | Soft glow | switch (while the ? button is on) | | on | "Until you tap ? for the first time, a week at most." |
 | Help & about | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
 | | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
@@ -5420,14 +5426,14 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **79 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
-  11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
+- **84 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
+  11 · Bike & heart-rate strap 11 · Backup & data 6 · Walkthrough 5 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
   Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
   in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
   numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76), 4.9 Goals › Set up my goals, first on its page
-  (§7.81). General's last three rows, Home-screen
+  (§7.81), 4.10 a twelfth page, Walkthrough, before Help & about (`i-help`, whose own icon is now `i-info`, §7.82). General's last three rows, Home-screen
   widget, Health Connect and Also share, show in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
@@ -6911,6 +6917,34 @@ this under 18; without an age the place asks for the date of birth.
 
 **Elsewhere.** The goal sheet of Food has a third choice, **No goal**. A goal weight that was dropped in the setup is dropped on the
 Weight page too. Chrome and the Android app are the same; only the reminders differ (§11.6).
+
+### 7.82 The walkthrough (4.10, ARCHITECTURE §10 D74)
+
+Two tours of the real app, one look: the page goes dim, the thing spoken of stays bright in a ring of the accent colour, and a
+small bubble beside it has an icon, a name and one line of twelve words at most. Words: §9.75. Styles: `css/tour.css`.
+
+**The bubble** (`.tour__bubble`, at most 320 px wide). Icon · name · ✕; the line; at the bottom ←, a bar for how far one is, and
+the round-off button → (✓ at the end). From 768 px on it stands right or left of a small thing, else below or above it. Its
+arrow points at the thing. ←, → and ✕ are 48 px. A tap on the dim page goes on. Keys: → or Enter on, ← back, Esc closes.
+Reduced motion: no gliding and no scrolling to be seen, the next step is simply there.
+
+**The first tour** starts by itself when the setup closes, also after Look around first. Seven stops: Today's plan (the week,
+while nothing is planned) · eat and drink · the body | starting a workout | progress · search · [?]. It ends on Today.
+
+**The [?]** (`.head-tour`) stands left of the gear on the fifteen pages that have a tour, and shows that page thoroughly. At the
+end: ✓ Done, or a button with the next page's icon and name; so one can go through the whole app. Never during a ride or a
+workout, and on no page of a single thing (a workout, a settings page).
+
+- Until it is tapped once it has a soft glow that comes and goes (reduced motion: a dot). No words. After seven days it stops.
+- Someone who has the app already gets the glow and nothing else.
+- What a person does not have is not shown: nothing logged yet, a switched-off activity, under 18 the coach, calories, a goal
+  weight, body fat and blood results.
+- Below 380 px the titles of the heads are a little smaller, so that up to four buttons fit on one line with them; below 450 px
+  the date above Today is short ("Tue 15 Dec").
+
+**Settings › Walkthrough** (`i-help`; Help & about has `i-info` now): start the whole tour, start the first tour, short or
+thorough, the ? button, the soft glow (only with the button). Turning the glow on again starts its seven days again. The search
+finds it by tour, help, guide and how to.
 
 ## 8. Feedback events
 
@@ -10684,6 +10718,260 @@ One line of What's new, about the Android app alone (§3.4, ARCHITECTURE §10 D7
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r491.1` | Fixed in the Android app: the empty bands above and below every page are gone, so more fits on your screen. | Corrigé dans l’appli Android : les bandes vides en haut et en bas de chaque page ont disparu, il y a donc plus de place à l’écran. | Behoben in der Android-App: Die leeren Streifen über und unter jeder Seite sind weg, es passt also mehr auf den Bildschirm. |
+
+### 9.75 4.10: the walkthrough
+
+Two texts for each step of `js/core/tours.js` (§7.82): its name, and one line of at most 12 words that says what the screen does
+not. `tour.<page>.<step>` and `tour.<page>.<step>.s`; the first tour is `tour.first.<step>`.
+
+**The [?] and its page in Settings**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.open` | Show me this page | Montre-moi cette page | Zeig mir diese Seite |
+| `set.group.tour` | Walkthrough | Visite guidée | Rundgang |
+| `tour.set.button` | The ? button | Le bouton ? | Die ?-Taste |
+| `tour.set.button.help` | On every page: shows what it can do. | Sur chaque page : montre ce qu’elle sait faire. | Auf jeder Seite: zeigt, was sie kann. |
+| `tour.set.hint` | Soft glow | Halo discret | Sanftes Leuchten |
+| `tour.set.hint.help` | Until you tap ? for the first time, a week at most. | Jusqu’à ton premier appui sur ?, une semaine au plus. | Bis du zum ersten Mal auf ? tippst, höchstens eine Woche. |
+| `tour.set.full` | Tour of a page | Visite d’une page | Rundgang einer Seite |
+| `tour.set.full.help` | Only the main things, or everything. | Juste l’essentiel, ou tout. | Nur das Wichtigste oder alles. |
+| `tour.set.full.short` | Short | Courte | Kurz |
+| `tour.set.full.all` | Thorough | Complète | Gründlich |
+| `tour.set.first` | Start the first tour | Lancer la première visite | Ersten Rundgang starten |
+| `tour.set.first.help` | Seven stops, under a minute. | Sept étapes, moins d’une minute. | Sieben Stationen, unter einer Minute. |
+| `tour.set.whole` | Start the whole tour | Lancer toute la visite | Ganzen Rundgang starten |
+| `tour.set.whole.help` | Page after page. Stop when you like. | Page après page. Arrête quand tu veux. | Seite für Seite. Hör auf, wann du willst. |
+| `tour.set.on` | ? on every page | ? sur chaque page | ? auf jeder Seite |
+| `tour.set.off` | ? hidden | ? masqué | ? ausgeblendet |
+
+**The first tour**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.first.day` | Your day | Ta journée | Dein Tag |
+| `tour.first.day.s` | What comes next, ready to start. | Ce qui vient, prêt à démarrer. | Was als Nächstes kommt, startbereit. |
+| `tour.first.week` | Your week | Ta semaine | Deine Woche |
+| `tour.first.week.s` | How much you moved, day by day. | Combien tu as bougé, jour après jour. | Wie viel du dich bewegt hast, Tag für Tag. |
+| `tour.first.eat` | Eat and drink | Manger et boire | Essen und trinken |
+| `tour.first.eat.s` | Log food, water, fasting and vitamins here. | Note ici repas, eau, jeûne et vitamines. | Trag hier Essen, Wasser, Fasten und Vitamine ein. |
+| `tour.first.body` | Your body | Ton corps | Dein Körper |
+| `tour.first.body.s` | Weight, measurements and height, with their curves. | Poids, mensurations et taille, avec leurs courbes. | Gewicht, Maße und Größe, mit ihren Kurven. |
+| `tour.first.start` | Start a workout | Commence une séance | Training starten |
+| `tour.first.start.s` | One tap on ▶ and you are off. | Un appui sur ▶ et c’est parti. | Ein Tipp auf ▶, und los geht’s. |
+| `tour.first.kinds` | Start a workout | Commence une séance | Training starten |
+| `tour.first.kinds.s` | Pick a kind, then a workout. | Choisis un type, puis une séance. | Wähl eine Art, dann ein Training. |
+| `tour.first.progress` | See how far you got | Vois tes progrès | Sieh, wie weit du bist |
+| `tour.first.progress.s` | Every activity lands here by itself. | Chaque activité arrive ici toute seule. | Jede Aktivität landet von selbst hier. |
+| `tour.first.find` | Find anything | Trouve tout | Finde alles |
+| `tour.first.find.s` | Pages, exercises and settings: just type. | Pages, exercices, réglages : tape un mot. | Seiten, Übungen, Einstellungen: einfach tippen. |
+| `tour.first.help` | Want to know more? | Envie d’en savoir plus ? | Mehr wissen? |
+| `tour.first.help.s` | Tap ? on any page. It shows you around. | Appuie sur ? en haut d’une page : elle te fait visiter. | Tipp oben auf ?, und die Seite führt dich herum. |
+
+**Today**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.today.next` | Up next | À suivre | Als Nächstes |
+| `tour.today.next.s` | ▶ starts it at once. | ▶ démarre tout de suite. | ▶ startet es sofort. |
+| `tour.today.week` | Your week | Ta semaine | Deine Woche |
+| `tour.today.week.s` | A full dot is done, a dashed one is planned. | Point plein : fait. Point en tirets : prévu. | Voller Punkt: geschafft. Gestrichelt: geplant. |
+| `tour.today.eat` | Eat and drink | Manger et boire | Essen und trinken |
+| `tour.today.eat.s` | + logs it here. A tap on the tile opens its page. | + note sur place. Un appui sur la tuile ouvre sa page. | + trägt gleich ein. Ein Tipp auf die Kachel öffnet die Seite. |
+| `tour.today.body` | Your body | Ton corps | Dein Körper |
+| `tour.today.body.s` | The last value, and how it is changing. | La dernière valeur, et son évolution. | Der letzte Wert und wie er sich ändert. |
+| `tour.today.all` | The whole app | Toute l’app | Die ganze App |
+| `tour.today.all.s` | Every place, one tap away. | Chaque endroit, à un appui. | Jeder Ort, nur einen Tipp entfernt. |
+| `tour.today.tiles` | Make it yours | À ton goût | Mach sie zu deiner |
+| `tour.today.tiles.s` | Choose the tiles and their order. | Choisis les tuiles et leur ordre. | Wähl die Kacheln und ihre Reihenfolge. |
+| `tour.today.find` | Find anything | Trouve tout | Finde alles |
+| `tour.today.find.s` | Pages, exercises and settings: just type. | Pages, exercices, réglages : tape un mot. | Seiten, Übungen, Einstellungen: einfach tippen. |
+| `tour.today.settings` | Settings | Réglages | Einstellungen |
+| `tour.today.settings.s` | Goals, sounds, colours, your data. | Objectifs, sons, couleurs, tes données. | Ziele, Töne, Farben, deine Daten. |
+| `tour.today.tabs` | From page to page | D’une page à l’autre | Von Seite zu Seite |
+| `tour.today.tabs.s` | A second tap takes you back to the top. | Un deuxième appui remonte en haut. | Ein zweiter Tipp bringt dich nach oben. |
+
+**Train and Create**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.train.next` | Up next | À suivre | Als Nächstes |
+| `tour.train.next.s` | ▶ starts it at once. | ▶ démarre tout de suite. | ▶ startet es sofort. |
+| `tour.train.kinds` | What do you feel like? | Envie de quoi ? | Worauf hast du Lust? |
+| `tour.train.kinds.s` | Pick a kind, then a workout. | Choisis un type, puis une séance. | Wähl eine Art, dann ein Training. |
+| `tour.train.find` | Know the exercise? | Tu connais l’exercice ? | Du kennst die Übung? |
+| `tour.train.find.s` | Its name or a body part is enough. | Son nom ou une partie du corps suffit. | Der Name oder ein Körperteil reicht. |
+| `tour.train.sessions` | Several in one go | Plusieurs d’affilée | Mehrere am Stück |
+| `tour.train.sessions.s` | A ride, then strength, then a stretch. | Vélo, puis muscu, puis étirements. | Radfahren, dann Kraft, dann Dehnen. |
+| `tour.train.week` | Your week | Ta semaine | Deine Woche |
+| `tour.train.week.s` | What is planned, what is done. | Ce qui est prévu, ce qui est fait. | Was geplant ist, was geschafft ist. |
+| `tour.train.create` | Build your own | Crée les tiens | Bau dir deine eigenen |
+| `tour.train.create.s` | Workouts, sessions and weekly plans. | Entraînements, enchaînements et plans. | Trainings, Kombi-Trainings und Wochenpläne. |
+| `tour.create.plans` | Training plans | Plans d’entraînement | Trainingspläne |
+| `tour.create.plans.s` | Follow a ready-made one, or plan your own week. | Suis un plan tout prêt ou planifie ta semaine. | Nimm einen fertigen oder plan deine eigene Woche. |
+| `tour.create.combos` | Sessions | Enchaînements | Kombi-Trainings |
+| `tour.create.combos.s` | Several workouts in a row, started once. | Plusieurs séances à la suite, un seul départ. | Mehrere Trainings hintereinander, einmal starten. |
+| `tour.create.kinds` | Workouts | Entraînements | Trainings |
+| `tour.create.kinds.s` | Copy a ready-made one and change it. | Copie un modèle tout prêt et change-le. | Kopier ein fertiges und änder es. |
+| `tour.create.exercises` | Exercises | Exercices | Übungen |
+| `tour.create.exercises.s` | Add your own, even from a video of you. | Ajoute les tiens, même depuis une vidéo de toi. | Füg eigene hinzu, auch aus einem Video von dir. |
+| `tour.create.new` | Something new | Du nouveau | Etwas Neues |
+| `tour.create.new.s` | Everything you can make, in one list. | Tout ce que tu peux créer, en une liste. | Alles, was du erstellen kannst, in einer Liste. |
+
+**Machines and Outside**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.machines.pick` | Your machine | Ta machine | Dein Gerät |
+| `tour.machines.pick.s` | Pick the one you are on. | Choisis celle où tu es. | Wähl das, auf dem du trainierst. |
+| `tour.machines.connect` | Connect by Bluetooth | Connexion Bluetooth | Per Bluetooth verbinden |
+| `tour.machines.connect.s` | Its numbers then come by themselves. | Ses chiffres arrivent ensuite tout seuls. | Die Werte kommen dann von selbst. |
+| `tour.machines.goal` | A goal for this ride | Un but pour cette sortie | Ein Ziel für diese Fahrt |
+| `tour.machines.goal.s` | Minutes, distance, calories, or just ride. | Minutes, distance, calories, ou juste rouler. | Minuten, Strecke, Kalorien oder einfach fahren. |
+| `tour.machines.laps` | Laps | Tours | Runden |
+| `tour.machines.laps.s` | By hand, by time or by distance. | À la main, au temps ou à la distance. | Von Hand, nach Zeit oder nach Strecke. |
+| `tour.machines.workouts` | Guided rides | Sorties guidées | Geführte Fahrten |
+| `tour.machines.workouts.s` | They tell you when to push and when to rest. | Elles te disent quand pousser et quand souffler. | Sie sagen dir, wann du Gas gibst und wann Pause ist. |
+| `tour.machines.belt` | The belt | Le tapis | Das Band |
+| `tour.machines.belt.s` | Let Momentum set its speed. | Laisse Momentum régler sa vitesse. | Lass Momentum das Tempo einstellen. |
+| `tour.outdoor.sport` | Walk, run or ride | Marche, course ou vélo | Gehen, laufen oder radeln |
+| `tour.outdoor.sport.s` | Pace and numbers follow your choice. | L’allure et les chiffres suivent ton choix. | Tempo und Werte richten sich danach. |
+| `tour.outdoor.workout` | With a workout? | Avec un programme ? | Mit Programm? |
+| `tour.outdoor.workout.s` | Just go, or follow its steps by voice. | Pars librement, ou suis la voix. | Einfach los, oder folg der Stimme. |
+| `tour.outdoor.gps` | Wait for GPS | Attends le GPS | Warte auf GPS |
+| `tour.outdoor.gps.s` | Then your route is right from the first metre. | Ton trajet est juste dès le premier mètre. | Dann stimmt die Strecke ab dem ersten Meter. |
+| `tour.outdoor.start` | Off you go | C’est parti | Los geht’s |
+| `tour.outdoor.start.s` | Map, time and distance run along. | Carte, temps et distance suivent. | Karte, Zeit und Strecke laufen mit. |
+
+**Nutrition**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.food.day` | Another day | Un autre jour | Ein anderer Tag |
+| `tour.food.day.s` | Forgot something? Go back and add it. | Un oubli ? Reviens en arrière. | Was vergessen? Geh zurück und trag es nach. |
+| `tour.food.left` | Your day so far | Ta journée en chiffres | Dein Tag bis jetzt |
+| `tour.food.left.s` | Tap protein, carbs and fat for every nutrient. | Appuie sur les protéines pour voir chaque nutriment. | Tipp auf Eiweiß, und du siehst jeden Nährstoff. |
+| `tour.food.add` | Add a meal | Ajoute un repas | Mahlzeit eintragen |
+| `tour.food.add.s` | Search it, scan the barcode or type the calories. | Cherche, scanne le code-barres ou tape les calories. | Such es, scann den Barcode oder tipp die Kalorien. |
+| `tour.food.meals` | Change or repeat | Change ou répète | Ändern oder wiederholen |
+| `tour.food.meals.s` | Tap what you ate. | Appuie sur ce que tu as mangé. | Tipp auf das, was du gegessen hast. |
+| `tour.food.goal` | Your calorie goal | Ton objectif de calories | Dein Kalorienziel |
+| `tour.food.goal.s` | Worked out for you, or your own number. | Calculé pour toi, ou ton propre chiffre. | Für dich berechnet oder deine eigene Zahl. |
+| `tour.water.ring` | Your water today | Ton eau du jour | Dein Wasser heute |
+| `tour.water.ring.s` | The ring fills up with every glass. | L’anneau se remplit à chaque verre. | Der Ring füllt sich mit jedem Glas. |
+| `tour.water.quick` | One tap, one drink | Un appui, une boisson | Ein Tipp, ein Getränk |
+| `tour.water.quick.s` | Or choose another drink and size. | Ou choisis une autre boisson et sa taille. | Oder wähl ein anderes Getränk und die Menge. |
+| `tour.water.goal` | Goal and glass | Objectif et verre | Ziel und Glas |
+| `tour.water.goal.s` | As much as you need, the glass you use. | Ce qu’il te faut, et le verre que tu as. | So viel du brauchst, das Glas, das du nimmst. |
+| `tour.water.remind` | Never forget | N’oublie plus | Nie vergessen |
+| `tour.water.remind.s` | A reminder at the hours you choose. | Un rappel aux heures que tu choisis. | Eine Erinnerung zu den Zeiten, die du wählst. |
+| `tour.fasting.plan` | Your plan | Ton rythme | Dein Plan |
+| `tour.fasting.plan.s` | 16:8 means 16 hours without food, 8 with. | 16:8, c’est 16 heures sans manger et 8 avec. | 16:8 heißt 16 Stunden ohne Essen, 8 mit. |
+| `tour.fasting.start` | Start and end | Début et fin | Anfang und Ende |
+| `tour.fasting.start.s` | Forgot? Change the time afterwards. | Un oubli ? Change l’heure après coup. | Vergessen? Änder die Zeit nachträglich. |
+| `tour.fasting.stages` | In your body | Dans ton corps | In deinem Körper |
+| `tour.fasting.stages.s` | What happens, hour after hour. | Ce qui se passe, heure après heure. | Was passiert, Stunde für Stunde. |
+| `tour.fasting.add` | Earlier fasts | Jeûnes passés | Früheres Fasten |
+| `tour.fasting.add.s` | Add one you did not log. | Ajoute celui que tu n’as pas noté. | Trag nach, was fehlt. |
+| `tour.supplements.doses` | Taken? | Pris ? | Genommen? |
+| `tour.supplements.doses.s` | One tap ticks it off. | Un appui pour cocher. | Ein Tipp hakt es ab. |
+| `tour.supplements.add` | Your vitamins | Tes vitamines | Deine Vitamine |
+| `tour.supplements.add.s` | Pick from the list, with amount and time. | Choisis dans la liste, avec dose et heure. | Wähl aus der Liste, mit Menge und Uhrzeit. |
+| `tour.supplements.remind` | Reminders | Rappels | Erinnerungen |
+| `tour.supplements.remind.s` | At the times you set. | Aux heures que tu choisis. | Zu deinen Uhrzeiten. |
+| `tour.supplements.blood` | Blood results | Analyses de sang | Blutwerte |
+| `tour.supplements.blood.s` | Compared with the range of your laboratory. | Comparées aux valeurs de ton laboratoire. | Verglichen mit dem Bereich deines Labors. |
+
+**Body**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.weight.add` | Step on the scale | Monte sur la balance | Ab auf die Waage |
+| `tour.weight.add.s` | Type the number, done. | Tape le chiffre, c’est fait. | Zahl eintippen, fertig. |
+| `tour.weight.graph` | The real trend | La vraie tendance | Der echte Trend |
+| `tour.weight.graph.s` | The line smooths the ups and downs of each day. | La ligne lisse les hauts et les bas du jour. | Die Linie glättet das Auf und Ab der Tage. |
+| `tour.weight.goal` | Your goal | Ton objectif | Dein Ziel |
+| `tour.weight.goal.s` | Momentum says when you will get there. | Momentum te dit quand tu y seras. | Momentum sagt dir, wann du da bist. |
+| `tour.weight.energy` | Your energy | Ton énergie | Deine Energie |
+| `tour.weight.energy.s` | What your body uses in a day. | Ce que ton corps dépense par jour. | Was dein Körper am Tag verbraucht. |
+| `tour.weight.remind` | Same day, same time | Même jour, même heure | Gleicher Tag, gleiche Zeit |
+| `tour.weight.remind.s` | Then the numbers compare best. | Les chiffres se comparent mieux. | So lassen sich die Zahlen am besten vergleichen. |
+| `tour.measures.add` | With a tape measure | Avec un mètre ruban | Mit dem Maßband |
+| `tour.measures.add.s` | A drawing shows where to hold it. | Un dessin montre où le placer. | Eine Zeichnung zeigt, wo du es anlegst. |
+| `tour.measures.fat` | Body fat | Masse grasse | Körperfett |
+| `tour.measures.fat.s` | An estimate from your waist, without a special scale. | Une estimation par ton tour de taille, sans balance spéciale. | Eine Schätzung aus deiner Taille, ohne besondere Waage. |
+| `tour.measures.rows` | Every part, over time | Chaque partie, au fil du temps | Jede Stelle im Verlauf |
+| `tour.measures.rows.s` | Tap one to see its curve. | Appuie sur une ligne pour sa courbe. | Tipp auf eine, und du siehst die Kurve. |
+| `tour.height.who` | For the whole family | Pour toute la famille | Für die ganze Familie |
+| `tour.height.who.s` | Each child gets a curve. | Chaque enfant a sa courbe. | Jedes Kind bekommt eine Kurve. |
+| `tour.height.add` | Measure again | Mesure encore | Neu messen |
+| `tour.height.add.s` | Against the wall, without shoes. | Contre le mur, sans chaussures. | An der Wand, ohne Schuhe. |
+| `tour.height.chart` | Growth | Croissance | Wachstum |
+| `tour.height.chart.s` | Beside other children of the same age. | À côté des autres enfants du même âge. | Neben anderen Kindern im gleichen Alter. |
+| `tour.height.parents` | How tall later? | Quelle taille plus tard ? | Wie groß später? |
+| `tour.height.parents.s` | An estimate from the parents’ heights. | Une estimation d’après la taille des parents. | Eine Schätzung aus der Größe der Eltern. |
+
+**Progress**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.progress.health` | Your week in health | Ta semaine santé | Deine Gesundheitswoche |
+| `tour.progress.health.s` | Days on target. A tap opens the page. | Jours réussis. Un appui ouvre la page. | Tage im Ziel. Ein Tipp öffnet die Seite. |
+| `tour.progress.stats` | Dig deeper | Va plus loin | Schau genauer hin |
+| `tour.progress.stats.s` | Records, fitness, badges, your year. | Records, forme, badges, ton année. | Rekorde, Fitness, Abzeichen, dein Jahr. |
+| `tour.progress.month` | Your month | Ton mois | Dein Monat |
+| `tour.progress.month.s` | Tap a marked day to see what you did. | Appuie sur un jour marqué pour le revoir. | Tipp auf einen markierten Tag und sieh nach. |
+| `tour.progress.list` | Every activity | Chaque activité | Jede Aktivität |
+| `tour.progress.list.s` | Tap to look inside. Hold for more. | Appuie pour ouvrir. Maintiens pour plus. | Tippen öffnet sie. Halten zeigt mehr. |
+| `tour.progress.empty` | Still empty | Encore vide | Noch leer |
+| `tour.progress.empty.s` | Your first workout changes that. | Ta première séance va changer ça. | Dein erstes Training ändert das. |
+| `tour.progress.backup` | Keep it safe | Mets tout à l’abri | Sicher ist sicher |
+| `tour.progress.backup.s` | Save everything in one file. | Garde tout dans un fichier. | Speicher alles in einer Datei. |
+
+**Coach**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.coach.setup` | Your own key | Ta propre clé | Dein eigener Schlüssel |
+| `tour.coach.setup.s` | The coach works with your own AI account. | Le coach utilise ton propre compte d’IA. | Der Coach nutzt dein eigenes KI-Konto. |
+| `tour.coach.ask` | Just ask | Demande-lui | Frag einfach |
+| `tour.coach.ask.s` | It knows your last days. | Il connaît tes derniers jours. | Er kennt deine letzten Tage. |
+| `tour.coach.maker` | A workout from words | Une séance en deux mots | Ein Training aus Worten |
+| `tour.coach.maker.s` | “20 minutes, no jumping”, and it is there. | « 20 minutes, sans sauts », et la voilà. | „20 Minuten, ohne Springen“, und es ist da. |
+| `tour.coach.reviews` | Your week, looked at | Ta semaine, commentée | Deine Woche im Rückblick |
+| `tour.coach.reviews.s` | What went well, what comes next. | Ce qui a marché, ce qui vient. | Was gut lief, was als Nächstes kommt. |
+| `tour.coach.sent` | You see what is sent | Tu vois ce qui part | Du siehst, was gesendet wird |
+| `tour.coach.sent.s` | And you choose it. | Et c’est toi qui choisis. | Und du wählst es aus. |
+
+**Settings**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `tour.settings.find` | Looking for one? | Tu en cherches un ? | Suchst du eine? |
+| `tour.settings.find.s` | Type it: “dark”, “voice”, “backup”. | Tape-le : « sombre », « voix », « sauvegarde ». | Tipp sie ein: „dunkel“, „Stimme“, „Sicherung“. |
+| `tour.settings.goals` | Your goals | Tes objectifs | Deine Ziele |
+| `tour.settings.goals.s` | A few questions make a new plan. | Quelques questions, et ton plan est prêt. | Ein paar Fragen, und dein Plan steht. |
+| `tour.settings.appearance` | Your colours | Tes couleurs | Deine Farben |
+| `tour.settings.appearance.s` | Light or dark, and six colours. | Clair ou sombre, et six couleurs. | Hell oder dunkel, und sechs Farben. |
+| `tour.settings.sound` | Sound and voice | Son et voix | Ton und Stimme |
+| `tour.settings.sound.s` | Your numbers, spoken during a workout. | Tes chiffres, dits pendant la séance. | Deine Werte, beim Training angesagt. |
+| `tour.settings.devices` | Bike and heart rate | Vélo et cardio | Bike und Puls |
+| `tour.settings.devices.s` | Connected once, found again by itself. | Connectés une fois, retrouvés tout seuls. | Einmal verbunden, dann von selbst gefunden. |
+| `tour.settings.data` | Your data is yours | Tes données sont à toi | Deine Daten gehören dir |
+| `tour.settings.data.s` | Save it, take it along, delete it. | Garde-les, emporte-les, efface-les. | Sicher sie, nimm sie mit, lösch sie. |
+| `tour.settings.account` | On every device | Sur chaque appareil | Auf jedem Gerät |
+| `tour.settings.account.s` | Sign in, and all of them show the same. | Connecte-toi, et tous montrent la même chose. | Melde dich an, und alle zeigen dasselbe. |
+| `tour.settings.tour` | This tour | Cette visite | Dieser Rundgang |
+| `tour.settings.tour.s` | Short, thorough or off. | Courte, complète ou masquée. | Kurz, gründlich oder aus. |
+
+**All features and the release**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `today.feat.tour` | Walkthrough | Visite guidée | Rundgang |
+| `rel.r4100.1` | New: a walkthrough. Tap ? at the top of a page, and it shows you what it can do. | Nouveau : une visite guidée. Appuie sur ? en haut d’une page, et elle te montre ce qu’elle sait faire. | Neu: ein Rundgang. Tipp oben auf einer Seite auf ?, und sie zeigt dir, was sie kann. |
+| `rel.r4100.2` | At the end of a page you can go on to the next one, through the whole app. | À la fin d’une page, tu peux passer à la suivante, à travers toute l’app. | Am Ende einer Seite geht es auf Wunsch mit der nächsten weiter, durch die ganze App. |
+| `rel.r4100.3` | Short, thorough or off: Settings › Walkthrough. | Courte, complète ou masquée : Réglages › Visite guidée. | Kurz, gründlich oder aus: Einstellungen › Rundgang. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

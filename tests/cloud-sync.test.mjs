@@ -907,7 +907,7 @@ test('4.0 (D59): a phone updated from 3.15 fetches once what the others logged w
     assert.deepEqual(b.health.water.entries().map((e) => [e.id, e.ml]), [['w1', 250]]);
     assert.equal(b.settings.health.fasting.plan, '16:8');
     const asked = () => server.calls.filter((c) => c.method === 'GET' && /kind=in\.|id=like\./.test(decodeURIComponent(c.search)));
-    assert.equal(asked().length, 2, 'the new kinds, the new settings section');
+    assert.equal(asked().length, 3, 'the new kinds, the new settings sections (health; 4.10 tour)');
     assert.match(decodeURIComponent(asked()[0].search), /kind=in\.\("water","food",/);
     server.calls.length = 0;
     await b.sync.now();

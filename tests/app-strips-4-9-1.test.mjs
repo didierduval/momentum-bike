@@ -82,10 +82,8 @@ test('the app pads for the bars, the camera and the keyboard, and hands them on 
   assert.doesNotMatch(body, /^\s+insets$/m, 'never on unchanged');
 });
 
-test('4.9.1, the newest release: its line, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.9.1', day: '2026-12-14', lines: 1 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.9\.1'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.9\.1'/);
+test('4.9.1: its line; the Android app stays 1.7.0', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.9.1'), { v: '4.9.1', day: '2026-12-14', lines: 1 });
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const D of [EN, FR, DE]) {
     assert.match(D['rel.r491.1'], /Android/, 'a browser never had the bands');

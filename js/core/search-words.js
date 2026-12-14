@@ -74,6 +74,8 @@ export const FEATURE_WORDS = Object.freeze({
     'KI-Coach, KI, künstliche Intelligenz, Chat, fragen, Rat, Tipps, Assistent'],
   settings: ['options, preferences, configuration, customise', 'Réglages, paramètres, préférences, options, configuration, personnaliser',
     'Einstellungen, Optionen, Präferenzen, Konfiguration, anpassen'],
+  tour: ['guide, tutorial, help, how does it work, explain, show me, instructions, manual, introduction', 'guide, tutoriel, aide, comment ça marche, expliquer, montre-moi, mode d’emploi',
+    'Führung, Tutorial, Hilfe, wie funktioniert das, erklären, zeig mir, Anleitung, Einführung'],
   account: ['sign in, sign out, log in, login, log out, logout, password, cloud, Google, sync, synchronise, synchronize, other phone, second phone, '
     + 'two phones, other device, all my devices',
   'Compte, connexion, déconnexion, se connecter, se déconnecter, identifiant, mot de passe, nuage, cloud, Google, synchroniser, '
@@ -200,6 +202,7 @@ export const SETTINGS_PAGE_WORDS = Object.freeze({
   sound: ['audio, noise, alerts, notifications', 'audio, bruit, notifications', 'Audio, Geräusche, Benachrichtigungen'],
   devices: ['connect, Bluetooth, sensors, heart-rate monitor', 'connecter, Bluetooth, capteurs, cardiofréquencemètre', 'verbinden, Bluetooth, Sensoren, Pulsmesser'],
   data: ['my data, export, import', 'mes données, exporter, importer', 'meine Daten, Export, Import'],
+  tour: ['guide, tour, how does this work, instructions', 'guide, tutoriel, mode d’emploi', 'Führung, Anleitung, Tutorial'],
   about: ['support, info, questions', 'assistance, à propos, questions', 'Support, Infos, Fragen'],
 });
 
@@ -299,6 +302,11 @@ export const SETTING_WORDS = Object.freeze({
     'zurücksetzen, alles löschen, von vorn anfangen'],
   install: ['add to home screen, app icon, download the app', 'ajouter à l’écran d’accueil, icône, télécharger l’appli', 'zum Startbildschirm hinzufügen, App-Symbol, App herunterladen'],
   version: ['update, check for updates, upgrade, new version', 'mise à jour, vérifier les mises à jour, nouvelle version', 'Update, Aktualisierung, nach Updates suchen, neue Version'],
+  tourWhole: ['show me everything, guided tour, tutorial, manual, how to use', 'tout me montrer, tutoriel, mode d’emploi, comment ça marche', 'alles zeigen, Tutorial, Anleitung, wie geht das'],
+  tourFirst: ['introduction, intro, welcome, basics, again', 'introduction, accueil, les bases, recommencer', 'Einführung, Willkommen, Grundlagen, noch einmal'],
+  tourFull: ['short tour, long tour', 'visite courte, visite longue', 'kurzer Rundgang, langer Rundgang'],
+  tourButton: ['question mark, help button, hide the question mark', 'point d’interrogation, bouton d’aide, masquer l’aide', 'Fragezeichen, Hilfe-Knopf, Fragezeichen ausblenden'],
+  tourHint: ['blinking, pulsing, glowing question mark', 'clignotement, bouton qui brille', 'Blinken, Pulsieren, leuchtendes Fragezeichen'],
   releases: ['changelog, release notes, news, new features, what is new, what changed', 'journal des versions, nouvelles fonctions, quoi de neuf, ce qui a changé',
     'Änderungen, neue Funktionen, Versionshinweise, was ist neu, was gibt es Neues, was hat sich geändert'],
   shareApp: ['tell a friend, recommend, QR code, invite', 'en parler à un ami, recommander, QR code, inviter', 'weiterempfehlen, QR-Code, einladen, Freunden zeigen'],

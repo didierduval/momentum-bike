@@ -207,9 +207,9 @@ test('§5.7 settings rows, groups and help texts are in the dictionary', () => {
   // 3.4: Switch sides is the sheet's row too, in the player's new namespace (play.switch)
   // 3.10: Settings › Account's rows are the account's own strings (acc.*)
   // 3.15: Floating numbers, Notification numbers and Home-screen widget are their sheets' own (scr.*, D58)
-  // 4.9: Set up my goals is the setup's own (setup.again, D72)
+  // 4.9: Set up my goals is the setup's own (setup.again, D72); 4.10: the Walkthrough page's are the walkthrough's (tour.set.*, D74)
   const setValues = Object.entries(STRINGS).filter(([k]) => k.startsWith('set.') || k.startsWith('wopt.')
-    || k.startsWith('play.') || k.startsWith('acc.') || k.startsWith('scr.') || k === 'setup.again').map(([, v]) => v);
+    || k.startsWith('play.') || k.startsWith('acc.') || k.startsWith('scr.') || k.startsWith('tour.set.') || k === 'setup.again').map(([, v]) => v);
   const all = Object.values(STRINGS).map((v) => norm(v).toLowerCase());
   let rowsSeen = 0;
   for (const { cells } of tableRows(S57)) {
