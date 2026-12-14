@@ -85,7 +85,8 @@ js/core/food-{goal,list,search,off}.js  4.0: the day's calorie goal; the foods i
 js/core/growth-tables.js  4.0: the CDC growth curves, 2 to 20 years (data, docs/health/height.md)
 js/core/measures.js, body-fat.js  4.7: body measurements, the waists of two logs read as one; body fat worked out from the
                         waist, the weight, the height and the age (pure, §10 D70, docs/health/measures.md)
-js/ui/measures-sheets.js  4.7: the sheet that takes the measurements, and body fat in words for every page (§10 D70)
+js/ui/measures-sheets.js, tape-figure.js  4.7: the sheet that takes the measurements, with the figure rig's person who shows
+                        where the tape goes; body fat in words for every page (§10 D70)
 js/core/tracker-calendar.js, js/ui/tracker-reminders.js  4.0: a tracker's reminders as calendar events, one sheet for all;
                         4.1: in the Android app the switch for its own comes first
 js/ui/phone-reminders.js  4.1: the trackers' reminders the Android app posts itself: what each says and when (§10 D64);

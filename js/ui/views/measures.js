@@ -17,7 +17,7 @@ import { trackerView } from '../tracker-view.js';
 import { headButton } from '../page-head.js';
 import { logRow, note, of18, scaleBar, section } from '../tracker-parts.js';
 import { changeText, openHeightSheet, unitsOf } from '../height-sheets.js';
-import { caseText, fatOfRider, openMeasureSheet, pctText, placeText, shortDay } from '../measures-sheets.js';
+import { caseText, fatOfRider, openMeasureSheet, pctText, placeText, sentence, shortDay } from '../measures-sheets.js';
 import { CM_PER_IN, heightWords, lenText, lenUnit, massChangeText, massText, massUnit, openBirthDateSheet, openWeighInSheet, toMass }
   from '../weight-sheets.js';
 import { weightChart } from '../weight-chart.js';
@@ -63,15 +63,17 @@ function estimate({ profile, units, fat: { latest: x, change } }) {
       h('span', { class: 'wgt-cat', dataset: { level: LEVEL[band] } }, t(`msr.fat.${band}`))),
     scaleBar({ ...bar, value: x.pct, parts: [{ to: ok, level: 'raised' }, { to: raised, level: 'ok' }, { to: high, level: 'raised' },
       { to: bar.max, level: 'high' }] }),
-    h('p', { class: 'msr-fat__kg' }, t('msr.fat.kg', { fat: `${fmtInt(fatMass)} ${unit}`, rest: `${fmtInt(all - fatMass)} ${unit}` })),
-    h('p', { class: 'msr-fat__give' }, t('msr.fat.give', { points: points(x.error) })),
-    change && h('p', { class: 'msr-fat__change' }, t('msr.fat.change', { date: shortDay(change.since), fat: massChangeText(change.fatKg, units),
-      rest: massChangeText(change.restKg, units) })),
+    h('p', { class: 'msr-fat__kg' }, sentence('msr.fat.kg', { fat: `${fmtInt(fatMass)} ${unit}`, rest: `${fmtInt(all - fatMass)} ${unit}` })),
+    h('p', { class: 'msr-fat__give' }, sentence('msr.fat.give', { points: points(x.error) })),
+    change && h('p', { class: 'msr-fat__change' }, sentence('msr.fat.change', { date: shortDay(change.since),
+      fat: massChangeText(change.fatKg, units), rest: massChangeText(change.restKg, units) })),
     band === 'low' && note(t('msr.fat.doctor')),
-    !x.near && note(x.weighedAt === null ? t('msr.fat.profileWeight', { kg }) : t('msr.fat.oldWeight', { date: shortDay(x.weighedAt), kg })),
+    !x.near && note(x.weighedAt === null ? sentence('msr.fat.profileWeight', { kg })
+      : sentence('msr.fat.oldWeight', { date: shortDay(x.weighedAt), kg })),
     h('details', { class: 'explain__how hgt-how' }, h('summary', { dataset: { fk: 'msr-why' } }, t('msr.why.title')), h('ul', null, [
-      t('msr.why.how', { waist: lenText(x.waistCm, units), kg, height: heightWords(knownHeight(profile), units), age: ageOn(profile, x.at), people: fmtInt(STUDY_PEOPLE) }),
-      t('msr.why.close', { points: points(x.error) }),
+      sentence('msr.why.how', { waist: lenText(x.waistCm, units), kg, height: heightWords(knownHeight(profile), units), age: ageOn(profile, x.at),
+        people: fmtInt(STUDY_PEOPLE) }),
+      sentence('msr.why.close', { points: points(x.error) }),
       t(`msr.why.${sex}`),
       t('fast.safe.device'),
     ].map((text) => h('li', null, text)))),
@@ -88,7 +90,7 @@ function fatCard(m) {
       const [ic, title, onClick] = need(ctx)[x];
       return logRow({ ic, title: t(title), fk: `msr-need-${x}`, onClick });
     }))],
-    odd: () => [lead(t('msr.fat.odd', { waist: lenText(fat.tried.waistCm, units), kg: massText(fat.tried.kg, units),
+    odd: () => [lead(sentence('msr.fat.odd', { waist: lenText(fat.tried.waistCm, units), kg: massText(fat.tried.kg, units),
       height: heightWords(fat.tried.heightCm, units) }))],
     ok: () => estimate(m),
   };
@@ -133,12 +135,13 @@ function seriesOf({ units, now, profile, weights, measures, fat }) {
     const change = changeOf(values, now);
     return { id: place, name: t(`msr.place.${place}`), unit, say: (cm) => lenText(cm, units), value: lenText(values.at(-1).cm, units),
       points: values.map((x) => ({ at: x.at, v: units === 'imperial' ? x.cm / CM_PER_IN : x.cm, raw: x.cm })),
-      sub: change ? t('height.since.day', { change: changeText(change.cm, units), date: shortDay(change.since) }) : fmtDayLabel(values.at(-1).at, now) };
+      sub: change ? sentence('height.since.day', { change: changeText(change.cm, units), date: shortDay(change.since) }) : fmtDayLabel(values.at(-1).at, now) };
   });
   const about = (pct) => t('msr.about', { v: pctText(pct) });
   return [last && { id: 'fat', name: t('msr.fat.title'), unit: '%', say: about, value: about(last.pct),
     points: fat.series.map((x) => ({ at: x.at, v: x.pct, raw: x.pct })), band: { lo: healthy.ok, hi: healthy.raised },
-    sub: fat.change ? t('msr.list.fat', { change: massChangeText(fat.change.fatKg, units), date: shortDay(fat.change.since) }) : fmtDayLabel(last.at, now) },
+    sub: fat.change ? sentence('msr.list.fat', { change: massChangeText(fat.change.fatKg, units), date: shortDay(fat.change.since) })
+      : fmtDayLabel(last.at, now) },
   ...places].filter(Boolean);
 }
 

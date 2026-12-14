@@ -17,7 +17,7 @@ import { waistsOf } from '../../core/measures.js';
 import { LIFESTYLES, goalLine, heightWords, isoDayText, lenText, massChangeText, massText, massUnit, openWeighInSheet,
   openWeightGoalSheet, paceText, signedMass, toMass } from '../weight-sheets.js';
 import { weightChart } from '../weight-chart.js';
-import { caseText, fatOfRider, pctText, placeText } from '../measures-sheets.js';   // 4.7 (D70)
+import { caseText, fatOfRider, pctText, placeText, sentence } from '../measures-sheets.js';   // 4.7 (D70)
 import { scaleBar } from '../tracker-parts.js';
 import { WEIGH_IN, openRemindersSheet, remindersValueText } from '../reminders.js';
 import { phoneSwitches } from '../tracker-reminders.js';
@@ -319,7 +319,7 @@ class WeightView {
   measuresRow({ units, rec, fat }) {
     const waist = waistsOf(rec, this.ctx.health?.measures?.entries()).at(-1);
     const sub = !waist ? t('wgt.waist.add') : !fat.latest ? placeText('waist', waist.cm, units)
-      : t('msr.row.both', { waist: lenText(waist.cm, units), pct: pctText(fat.latest.pct) });
+      : sentence('msr.row.both', { waist: lenText(waist.cm, units), pct: pctText(fat.latest.pct) });
     return h('div', { class: 'list' }, h('a', { class: 'list-row', href: '#/measures', dataset: { fk: 'weigh-measures' } },
       icon('tape', 'list-row__ic'),
       h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('today.feat.measures')),

@@ -6057,11 +6057,11 @@ export const STRINGS = Object.freeze({
   // BMI and body fat together
   'msr.case.title': 'BMI und Körperfett',
   'msr.case.muscle': 'Dein BMI ({bmi}) liegt über dem gesunden Bereich, dein Körperfett (etwa {pct}) nicht: Auch Muskeln wiegen, und der BMI kann sie nicht von Fett unterscheiden.',
-  'msr.case.waist': 'Dein BMI ({bmi}) liegt im gesunden Bereich, dein Körperfett (etwa {pct}) aber darüber. Hier sagt deine Taille mehr als der BMI.',
+  'msr.case.hidden': 'Dein BMI ({bmi}) liegt im gesunden Bereich, dein Körperfett (etwa {pct}) aber darüber. Das sieht der BMI nicht: Er kennt nur Gewicht und Größe.',
   'msr.case.ok': 'Dein BMI ({bmi}) und dein Körperfett (etwa {pct}) liegen beide im gesunden Bereich.',
   'msr.case.raised': 'Dein BMI ({bmi}) und dein Körperfett (etwa {pct}) liegen beide über dem gesunden Bereich. Das Maßband zeigt, was sich verändert, auch wenn die Waage stillsteht.',
   // the places over time, the log, the row of the Weight page
-  'msr.list.title': 'Deine Maße',
+  'msr.list.title': 'Deine Messungen',   // not "Maße": the heading stands in capitals, and MASSE is a mass
   'msr.list.fat': 'Fett {change} seit dem {date}',
   'msr.graph.hint': 'Tippe unten auf eine Zeile, um sie hier zu sehen.',
   'msr.graph.empty': 'In diesem Zeitraum nichts gemessen.',

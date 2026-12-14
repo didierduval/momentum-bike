@@ -1,7 +1,7 @@
 // Body measurements' words and sheet (4.7, UX_SPEC §7.79, docs/health/measures.md): body fat in words ("about 24 %", and
 // the one sentence that stands beside BMI), read the same way by the Measurements page, the Weight page and Today; and the
 // sheet to add or change a measuring: the usual places and those of the last time at once, the others under "More
-// places", nothing required but one value, and under the field in use where the tape goes. The log keeps cm.
+// places", nothing required but one value, and above them, for the field in use, where the tape goes. The log keeps cm.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -13,6 +13,7 @@ import { LIMITS, knownHeight } from '../core/settings.js';
 import { bmiOf } from '../core/weight.js';
 import { fieldError, numberField, parseNumberText, uid } from './controls.js';
 import { putWithUndo, removeWithUndo, whenField } from './tracker-parts.js';
+import { tapeFigure } from './tape-figure.js';
 import { unitsOf } from './height-sheets.js';
 import { CM_PER_IN, lenLimits, lenText, lenUnit, rangeGuard } from './weight-sheets.js';
 
@@ -21,8 +22,13 @@ import { CM_PER_IN, lenLimits, lenText, lenUnit, rangeGuard } from './weight-she
 /** A share of body fat as every page shows it, a whole number: "24 %". @param {number} pct */
 export const pctText = (pct) => fmtPct(Math.round(pct) / 100);
 
+const whole = (v) => String(v).replace(/ /g, '\u00a0');   // a number never leaves its unit, a day never its month
+
+/** t(), with each value kept in one piece on narrow screens. @param {string} key @param {Record<string, string|number>} values */
+export const sentence = (key, values) => t(key, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, whole(v)])));
+
 /** "Waist 88 cm". @param {string} place @param {number} cm @param {string} units */
-export const placeText = (place, cm, units) => `${t(`msr.place.${place}`)} ${lenText(cm, units)}`;
+export const placeText = (place, cm, units) => `${t(`msr.place.${place}`)} ${whole(lenText(cm, units))}`;
 
 /** A day of the last months: "3 Nov". @param {number} ms */
 export const shortDay = (ms) => new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short' }).format(new Date(ms));
@@ -48,20 +54,21 @@ export function caseText(ctx, fat, now) {
 const toUnit = (cm, units) => Math.round((units === 'imperial' ? cm / CM_PER_IN : cm) * 10) / 10;
 const toCm = (v, units) => (v === null ? null : units === 'imperial' ? v * CM_PER_IN : v);
 
-/** One place's field: its length in the rider's unit, the last one pale in it, and (while it is in use) where the tape goes. */
+/** One place's field: its length in the rider's unit, the last one pale in it; `how`: where the tape goes, drawn and in words. */
 function placeField({ place, entry, last, units, onMessage }) {
   const limits = lenLimits(units, LIMITS[fieldOf(place)]);
   const cm = entry?.[fieldOf(place)] ?? null;
   const { el, input } = numberField({ label: `${t(`msr.place.${place}`)} (${t(`wgt.unit.${lenUnit(units)}`)})`, limits, decimals: 1,
     value: cm === null ? null : toUnit(cm, units), placeholder: last === null ? null : lenText(last, units), onMessage });
-  const how = h('p', { class: 'field__hint msr-how', id: uid('how') }, t(place === 'waist' ? 'wgt.waist.how' : `msr.how.${place}`));
+  const words = h('span', { id: uid('how') }, t(place === 'waist' ? 'wgt.waist.how' : `msr.how.${place}`));
   const start = input.value;
   input.dataset.fk = `msr-${place}`;
   input.enterKeyHint = 'next';
-  input.setAttribute('aria-describedby', `${how.id} ${input.getAttribute('aria-describedby')}`);
-  input.after(how);
-  // a value left as it was keeps its millimetres: inches with one decimal would move it a little at every save
-  return { place, el, input, read: () => (input.value === start ? cm : toCm(parseNumberText(input.value, { ...limits, decimals: 1 }).value, units)) };
+  input.setAttribute('aria-describedby', `${words.id} ${input.getAttribute('aria-describedby')}`);
+  return { place, el, input,
+    how: h('div', { class: 'msr-how__one' }, tapeFigure(place), h('p', { class: 'field__hint' }, h('b', null, t(`msr.place.${place}`)), words)),
+    // a value left as it was keeps its millimetres: inches with one decimal would move it a little at every save
+    read: () => (input.value === start ? cm : toCm(parseNumberText(input.value, { ...limits, decimals: 1 }).value, units)) };
 }
 
 /**
@@ -103,7 +110,11 @@ export function openMeasureSheet(ctx, { entry = null, focus = null, now = Date.n
     busy = false;
   } }, icon('trash'), t('wgt.sheet.delete'));
 
+  // where the tape goes has one spot for all of them, as high as the longest: nothing moves under the finger on the way from
+  // one field to the next
+  const point = (place) => { for (const f of fields) f.how.classList.toggle('is-on', f.place === place); };
   for (const f of fields) {
+    f.input.addEventListener('focus', () => point(f.place));
     f.input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       const row = [...first, ...(more?.open ? rest : [])];
@@ -111,7 +122,9 @@ export function openMeasureSheet(ctx, { entry = null, focus = null, now = Date.n
     });
   }
   const start = focus ?? (entry && PLACES.find((p) => entry[fieldOf(p)] !== null)) ?? first[0].place;
-  const content = h('div', { class: 'weigh-sheet fam-measures' }, first.map((f) => f.el), more, when.el, err.el);
+  point(start);
+  const content = h('div', { class: 'weigh-sheet msr-sheet fam-measures' }, h('div', { class: 'msr-how' }, fields.map((f) => f.how)),
+    first.map((f) => f.el), more, when.el, err.el);
   close = openSheet(content, { title: t(entry ? 'msr.edit' : 'msr.add'), actions: [save, del].filter(Boolean),
     initialFocus: fields.find((f) => f.place === start).input });
   return close;

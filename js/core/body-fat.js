@@ -87,12 +87,14 @@ export function currentWeight(weights, profile) {
 
 /**
  * What changed since the first estimate of the last 90 days: { since, fatKg, restKg }; null while the two are less than
- * CHANGE_MIN_DAYS apart. @param {{ at: number, fatKg: number, restKg: number }[]} series @param {number} now
+ * CHANGE_MIN_DAYS apart, or share one weight, or the newest has one of another time: a weight that stood still would show
+ * every kilogram of fat less as one of "everything else" more.
+ * @param {{ at: number, weighedAt: number|null, near: boolean, fatKg: number, restKg: number }[]} series @param {number} now
  */
 export function fatChange(series, now) {
   const last = series.at(-1);
   const first = series.find((x) => x.at >= now - CHANGE_DAYS * DAY_MS);
-  if (!last || !first || last.at - first.at < CHANGE_MIN_DAYS * DAY_MS) return null;
+  if (!last?.near || !first || first.weighedAt === last.weighedAt || last.at - first.at < CHANGE_MIN_DAYS * DAY_MS) return null;
   return { since: first.at, fatKg: last.fatKg - first.fatKg, restKg: last.restKg - first.restKg };
 }
 
@@ -135,10 +137,10 @@ export function bodyFat({ profile = {}, weights = null, measures = [], now }) {
 }
 
 /**
- * What BMI alone cannot say: 'muscle' (BMI above the healthy range, body fat not) · 'waist' (body fat above it, BMI not) ·
+ * What BMI alone cannot say: 'muscle' (BMI above the healthy range, body fat not) · 'hidden' (body fat above it, BMI not) ·
  * 'ok' (both in it) · 'raised' (both above it); null without one of the two, and where neither sentence fits (a low BMI
  * or low body fat).
- * @param {unknown} bmi @param {unknown} pct @param {unknown} sex @returns {'muscle'|'waist'|'ok'|'raised'|null}
+ * @param {unknown} bmi @param {unknown} pct @param {unknown} sex @returns {'muscle'|'hidden'|'ok'|'raised'|null}
  */
 export function bmiCase(bmi, pct, sex) {
   const cat = bmiCategory(bmi);
@@ -146,5 +148,5 @@ export function bmiCase(bmi, pct, sex) {
   if (!cat || !band || cat === 'under') return null;
   const above = band === 'raised' || band === 'high';
   if (cat !== 'healthy') return above ? 'raised' : 'muscle';
-  return above ? 'waist' : band === 'ok' ? 'ok' : null;
+  return above ? 'hidden' : band === 'ok' ? 'ok' : null;
 }

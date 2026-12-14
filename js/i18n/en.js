@@ -6060,7 +6060,7 @@ export const STRINGS = Object.freeze({
   // BMI and body fat together
   'msr.case.title': 'BMI and body fat',
   'msr.case.muscle': 'Your BMI ({bmi}) is above the healthy range, your body fat (about {pct}) is not: muscle weighs too, and BMI cannot tell it from fat.',
-  'msr.case.waist': 'Your BMI ({bmi}) is in the healthy range, but your body fat (about {pct}) is above it. Here your waist says more than BMI.',
+  'msr.case.hidden': 'Your BMI ({bmi}) is in the healthy range, but your body fat (about {pct}) is above it. BMI cannot see that: it only knows your weight and height.',
   'msr.case.ok': 'Your BMI ({bmi}) and your body fat (about {pct}) are both in the healthy range.',
   'msr.case.raised': 'Your BMI ({bmi}) and your body fat (about {pct}) are both above the healthy range. The tape shows what changes, even while the scale stands still.',
   // the places over time, the log, the row of the Weight page

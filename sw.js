@@ -351,6 +351,7 @@ const PRECACHE = [
   './js/core/measures.js',
   './js/core/body-fat.js',
   './js/ui/measures-sheets.js',
+  './js/ui/tape-figure.js',
   './js/ui/tiles/measures-tile.js',
   './js/ui/views/measures.js',
   // 4.0 height

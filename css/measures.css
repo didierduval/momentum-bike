@@ -24,8 +24,25 @@
 .msr-row[aria-pressed="true"] { background: var(--fam-bg); box-shadow: inset 3px 0 0 var(--fam); }
 [data-series="measure"] { --series: var(--fam); }
 
-/* The sheet: where the tape goes stands under the field in use; the rarer places behind "More places". */
-.msr-how { display: none; margin: 6px 0 0; }
-.field:focus-within > .msr-how { display: block; }
+/* The sheet: where the tape goes, for the field in use, stays at the top while the fields scroll under it (all seven in one
+   grid cell, so it is always as high as the longest; from edge to edge, so no border shows beside it); the rarer places
+   behind "More places". */
+.msr-how { position: sticky; top: -6px; z-index: 1; display: grid; margin: -4px -16px 0; padding: 6px 16px 10px;
+           background: var(--c-surface-1); box-shadow: 0 1px 0 var(--c-line); }
+.msr-how__one { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; visibility: hidden; }
+.msr-how__one.is-on { visibility: visible; }
+.msr-how__one > p { margin: 0; }
+.msr-how b { display: block; color: var(--c-text-1); }
+.msr-sheet input { scroll-margin-top: 132px; }   /* a field scrolled to keeps its name clear of it */
+@media (max-height: 520px) {   /* a phone on its side: the room is for the fields */
+  .msr-how { position: static; }
+  .msr-sheet input { scroll-margin-top: 12px; }
+}
+.msr-fig { flex: none; width: 52px; height: 86px; }
+.msr-fig .ko { display: none; }
+.msr-fig .ink { stroke: var(--c-fig); stroke-width: 3px; stroke-linejoin: round; }   /* closes the gaps at the shoulders */
+.msr-fig__gap, .msr-fig__tape { fill: none; stroke-linecap: round; }
+.msr-fig__gap { stroke: var(--c-surface-1); stroke-width: 6.5px; }
+.msr-fig__tape { stroke: var(--fam); stroke-width: 3.5px; }
 .msr-more { margin-top: 0; }
 .msr-more__in { display: flex; flex-direction: column; gap: 14px; }

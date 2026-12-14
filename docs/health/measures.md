@@ -79,14 +79,17 @@ Its words, from the whole number on the page:
    there is none, and the page says which weight it used. The weight Momentum starts with (75 kg) is nobody's, so it does not
    count.
 7. **A change needs two estimates at least 14 days apart** within 90 days. From one day to the next the tape moves more than the
-   body does.
+   body does. It also needs two different weigh-ins, the newer one near the newest waist: with one weight for both, every
+   kilogram of fat less would be shown as a kilogram of "everything else" more.
 8. **The limits of the words come from the same kind of scan as the equation**, so the number and its word fit together. *Also
    possible:* the limits of other tables or of a bathroom scale. They were made with other methods, which read differently.
 9. **The bar shows all three limits**, as the BMI bar does. "Low" has the amber of "raised" and one more line: if you lost weight
    without wanting to, talk to a doctor.
 10. **BMI and body fat in one sentence**, only where there is something to say, and only with an estimate of the last 90 days: a
-    high BMI with healthy body fat (muscle weighs too), a healthy BMI with raised body fat (the waist says more), both healthy,
-    both raised. With a low BMI or low body fat there is no sentence. It never asks anybody to lose weight.
+    high BMI with healthy body fat (muscle weighs too), a healthy BMI with raised body fat (BMI only knows weight and height),
+    both healthy, both raised. With a low BMI or low body fat there is no sentence. It never asks anybody to lose weight. *Also
+    possible:* "here your waist says more" for the second one. But a woman can have raised body fat with a waist that is fine, and
+    the waist's own card says so right below.
 11. **Numbers that do not fit together give no estimate.** Under 3 % or over 65 % the waist, the weight or the height is most
     likely wrong. The page names the three it used.
 12. **Under 18 there is no body fat at all**, only the sentence why. The equation is made for adults. Everything else on the page
@@ -127,4 +130,3 @@ to 4 weeks is enough".
 - The body fat and weight of a Bluetooth scale, beside this estimate and named as the scale's.
 - A reminder to measure, and a goal for the waist.
 - Left and right arm apart; skinfolds; photos.
-- A drawing of where the tape goes.

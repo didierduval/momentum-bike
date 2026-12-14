@@ -6057,7 +6057,7 @@ export const STRINGS = Object.freeze({
   // BMI and body fat together
   'msr.case.title': 'IMC et masse grasse',
   'msr.case.muscle': 'Ton IMC ({bmi}) est au-dessus de la zone saine, ta masse grasse (environ {pct}) ne l’est pas : les muscles pèsent aussi, et l’IMC ne les distingue pas de la graisse.',
-  'msr.case.waist': 'Ton IMC ({bmi}) est dans la zone saine, mais ta masse grasse (environ {pct}) est au-dessus. Ici, ton tour de taille en dit plus que l’IMC.',
+  'msr.case.hidden': 'Ton IMC ({bmi}) est dans la zone saine, mais ta masse grasse (environ {pct}) est au-dessus. L’IMC ne peut pas le voir : il ne connaît que ton poids et ta taille.',
   'msr.case.ok': 'Ton IMC ({bmi}) et ta masse grasse (environ {pct}) sont tous les deux dans la zone saine.',
   'msr.case.raised': 'Ton IMC ({bmi}) et ta masse grasse (environ {pct}) sont tous les deux au-dessus de la zone saine. Le mètre ruban montre ce qui change, même quand la balance ne bouge pas.',
   // the places over time, the log, the row of the Weight page

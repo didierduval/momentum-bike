@@ -17,8 +17,9 @@ import { LIMITS, mergeSettings } from '../js/core/settings.js';
 import { bmiOf, graphSpan, weighIns } from '../js/core/weight.js';
 import { summaryLines, summaryText } from '../js/ai/summary-text.js';
 import { RELEASES } from '../js/ui/release-log.js';
-import { caseText, fatOfRider, pctText, placeText } from '../js/ui/measures-sheets.js';
+import { caseText, fatOfRider, pctText, placeText, sentence } from '../js/ui/measures-sheets.js';
 import tile from '../js/ui/tiles/measures-tile.js';
+import { tapeLine } from '../js/ui/tape-figure.js';
 import { scalePos } from '../js/ui/tracker-parts.js';
 import { lenLimits, lenText } from '../js/ui/weight-sheets.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
@@ -176,13 +177,16 @@ test('over time: one estimate per waist with a weigh-in near it, a waist typed i
   near(r.change.fatKg + r.change.restKg, -2, 1e-9, 'the two changes are the change of weight');
 });
 
-test('a change needs two weeks between the two estimates, and a fresh one', () => {
-  const e = (days, fatKg) => ({ at: ago(days), fatKg, restKg: 60 });
+test('a change needs two weeks between the two estimates, a fresh one, and a weight of its own for each', () => {
+  const e = (days, fatKg, weighed = days) => ({ at: ago(days), weighedAt: ago(weighed), near: Math.abs(days - weighed) <= 30, fatKg, restKg: 60 });
   assert.equal(fatChange([e(14, 18), e(1, 17)], NOW), null, '13 days');
   assert.deepEqual(fatChange([e(15, 18), e(1, 17)], NOW), { since: ago(15), fatKg: -1, restKg: 0 });
   assert.equal(fatChange([e(200, 20), e(95, 18)], NOW), null, 'nothing in the last 90 days');
   assert.equal(fatChange([e(91, 20), e(1, 18)], NOW), null, 'one in the last 90 days');
   assert.equal(fatChange([], NOW), null);
+  assert.equal(fatChange([e(40, 20, 25), e(10, 18, 25)], NOW), null, 'one weigh-in for both: fat less would look like muscle more');
+  assert.equal(fatChange([e(60, 20), e(1, 18, 45)], NOW), null, 'the newest waist with an old weight');
+  assert.ok(fatChange([e(60, 20), e(1, 18, 20)], NOW));
 });
 
 test('numbers that do not fit together: no estimate, and the older ones stay', () => {
@@ -207,8 +211,8 @@ test('under 18: no body fat at all; a waist from before the 18th birthday gives 
 
 test('BMI and body fat together: the four sentences, and none where they do not fit', () => {
   assert.equal(bmiCase(bmiOf(90, 180), 21.8, 'male'), 'muscle', 'BMI 27.8, body fat about 22 %');
-  assert.equal(bmiCase(24, 27, 'male'), 'waist');
-  assert.equal(bmiCase(24, 38, 'female'), 'waist');
+  assert.equal(bmiCase(24, 27, 'male'), 'hidden');
+  assert.equal(bmiCase(24, 38, 'female'), 'hidden');
   assert.equal(bmiCase(24, 20, 'male'), 'ok');
   assert.equal(bmiCase(31, 31.8, 'male'), 'raised');
   assert.equal(bmiCase(24.96, 20, 'male'), 'muscle', '24.96 shows as 25.0, above the healthy range');
@@ -225,7 +229,9 @@ const app = ({ profile = MAN, weights = log(), measures = [], units = 'metric' }
   weights: { get: () => weights }, health: { measures: { entries: () => measures } } });
 
 test('lengths: centimetres and inches with one decimal, and the limits of a field in both', () => {
-  assert.equal(placeText('waist', 88, 'metric'), 'Waist 88 cm');
+  assert.equal(placeText('waist', 88, 'metric'), 'Waist 88\u00a0cm', 'a number never leaves its unit');
+  assert.equal(sentence('msr.fat.oldWeight', { date: 'Nov 3', kg: '78.2 kg' }),
+    EN['msr.fat.oldWeight'].replace('{date}', 'Nov\u00a03').replace('{kg}', '78.2\u00a0kg'));
   assert.equal(lenText(88.4, 'metric'), '88.4 cm');
   assert.match(placeText('arm', 33.3, 'imperial'), /^Upper arm 13\.1\sin$/);
   assert.deepEqual(lenLimits('metric', LIMITS.armCm), LIMITS.armCm);
@@ -260,6 +266,18 @@ test('Today: the tile comes with the first measuring (a waist of a weigh-in too)
   assert.deepEqual(shows({ measures: [measure(0, { armCm: 33 })], units: 'imperial' }).slice(1, 3), ['13.0', 'in']);
   const label = tile.data(app({ weights: log(weigh(1, 78, 88)) }), { now: NOW }).label;
   assert.match(label, /^Body fat about 24/, 'a screen reader hears "about", not a sign');
+});
+
+test('where the tape goes: a line of its own for every place, from the neck down to the calf', () => {
+  const height = (place) => {
+    const n = [...tapeLine(place).matchAll(/-?\d+\.\d/g)].map(Number);
+    assert.equal(n.length, 6, place);
+    assert.ok(n.every((v, i) => (i % 2 ? v < 0 && v > -107 : Math.abs(v) < 34)), `${place} inside the picture: ${n}`);
+    return -(n[1] + n[5]) / 2;
+  };
+  const order = ['neck', 'chest', 'waist', 'hips', 'thigh', 'calf'].map(height);
+  assert.deepEqual(order, order.toSorted((a, b) => b - a));
+  assert.ok(height('arm') < height('neck') && height('arm') > height('waist'));
 });
 
 test('the graph\'s days and the bar: the span of a range, and where a value sits', () => {
@@ -306,7 +324,7 @@ test('words: every place, level and sentence in three languages; the estimate sa
   for (const [D, word] of about) {
     for (const place of PLACES) assert.ok(D[`msr.place.${place}`] && (place === 'waist' ? D['wgt.waist.how'] : D[`msr.how.${place}`]), place);
     for (const band of ['low', 'ok', 'raised', 'high']) assert.ok(D[`msr.fat.${band}`], band);
-    for (const kind of ['muscle', 'waist', 'ok', 'raised']) {
+    for (const kind of ['muscle', 'hidden', 'ok', 'raised']) {
       const text = D[`msr.case.${kind}`];
       assert.ok(text.includes('{bmi}') && text.includes('{pct}') && text.includes(word), `${kind}: ${text}`);
     }
@@ -329,7 +347,7 @@ test('the feature map: the third page of the body, between weight and height, tw
 
 test('wiring: page, sheet, tile and styles are there, kept offline and linked; every waist is read from both logs', () => {
   const sw = read('sw.js');
-  for (const f of ['js/core/measures.js', 'js/core/body-fat.js', 'js/ui/measures-sheets.js', 'js/ui/tiles/measures-tile.js', 'js/ui/views/measures.js', 'css/measures.css']) {
+  for (const f of ['js/core/measures.js', 'js/core/body-fat.js', 'js/ui/measures-sheets.js', 'js/ui/tape-figure.js', 'js/ui/tiles/measures-tile.js', 'js/ui/views/measures.js', 'css/measures.css']) {
     assert.ok(existsSync(new URL(`../${f}`, import.meta.url)), f);
     assert.ok(sw.includes(`'./${f}'`), `${f} in PRECACHE`);
   }

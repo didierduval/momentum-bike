@@ -6742,15 +6742,16 @@ to bottom:
   Healthy range, Raised, High); the bar with the limits for the rider's sex; "Fat about 18 kg, everything else about 60 kg."
   (whole numbers that add up to the weight); "Give or take 3 points."; and, from two estimates at least 14 days apart within
   90 days, "Since 3 Nov: fat −1.9 kg, everything else +0.3 kg." With Low, one plain line about a doctor. When the weight is
-  an old one or the profile's, a line says which. **Where this comes from** opens the numbers that went in, the study, what
-  "give or take" means, and that chest, arm and thigh do not move the number.
+  an old one or the profile's, a line says which; then, and while both estimates share one weigh-in, there is no "Since".
+  **Where this comes from** opens the numbers that went in, the study, what "give or take" means, and that chest, arm and
+  thigh do not move the number.
   - No waist yet: one sentence and **Measure your waist**.
   - Something else is missing: "For the estimate, Momentum still needs:" and a row for each thing, which leads there: the sex
     (Settings › Profile), the date of birth, the height, a weigh-in (their sheets).
   - Numbers that do not fit together: a sentence with the three to check.
   - Under 18: `msr.fat.young` and the date-of-birth button (`of18`), no number. The waist's card then has the button to measure.
 - **BMI and body fat**: one of four sentences (`msr.case.*`), with both numbers: a high BMI where muscle may be the reason, a
-  healthy BMI where the waist says more, both healthy, both above. They state what is so and ask for nothing. No card where
+  healthy BMI that cannot see raised body fat, both healthy, both above. They state what is so and ask for nothing. No card where
   none of them fits.
 - **Waist**: the card of §7.68 as it was: the value, the risk's word, the ratio to the height, how to measure.
 - **Your measurements**: the graph, then a row for body fat and for every place ever measured, with its latest value and what
@@ -6762,9 +6763,12 @@ to bottom:
 - A note on how to measure (`msr.note`).
 
 **The sheet "Measure"** (+ at the top, on Today's tile, or `#/measures?add=1`): Waist, Chest and Upper arm, and every place of the
-last time; the others under **More places**. One value is enough (`msr.nothing`). The last value stands pale in each field. Under
-the field in use, one line says where the tape goes. Enter goes to the next field. The day and time as everywhere, Undo instead
-of a question. Centimetres or inches with one decimal, and a typo past the limits is set to the limit and shown first.
+last time; the others under **More places**. One value is enough (`msr.nothing`). The last value stands pale in each field. At
+the top, for the field in use: its name and where the tape goes, beside a small person drawn like the exercise figures with the
+tape in this page's colour. This stays in sight while the fields scroll (on a low screen it scrolls along) and is always as high
+as the longest of the seven, so nothing moves under the finger. Enter goes to the next field. The day and time as everywhere,
+Undo instead of a question. Centimetres or inches with one decimal, and a typo past the limits is set to the limit and shown
+first. On this page a value never leaves its unit at the end of a line.
 
 **Elsewhere**: the Weight page has one row to it and the sentence on its BMI card (§7.68). Today has a tile after Weight, from the
 first measuring on: "≈ 24 %", else the latest waist. What I send to the coach has the waist and the body fat in the weight's
@@ -10079,10 +10083,10 @@ words of §9.62. `tests/measures-4-7.test.mjs` checks this table against the cod
 | `msr.why.female` | In the formula for women, weight counts most and the waist only a little. Chest, arm and thigh do not move the number: they show where you change. | Dans la formule pour les femmes, c’est le poids qui compte le plus, et le tour de taille seulement un peu. Poitrine, bras et cuisse ne changent pas ce chiffre : ils montrent où ton corps change. | In der Formel für Frauen zählt das Gewicht am meisten und die Taille nur wenig. Brust, Arm und Oberschenkel ändern die Zahl nicht: Sie zeigen, wo du dich veränderst. |
 | `msr.case.title` | BMI and body fat | IMC et masse grasse | BMI und Körperfett |
 | `msr.case.muscle` | Your BMI ({bmi}) is above the healthy range, your body fat (about {pct}) is not: muscle weighs too, and BMI cannot tell it from fat. | Ton IMC ({bmi}) est au-dessus de la zone saine, ta masse grasse (environ {pct}) ne l’est pas : les muscles pèsent aussi, et l’IMC ne les distingue pas de la graisse. | Dein BMI ({bmi}) liegt über dem gesunden Bereich, dein Körperfett (etwa {pct}) nicht: Auch Muskeln wiegen, und der BMI kann sie nicht von Fett unterscheiden. |
-| `msr.case.waist` | Your BMI ({bmi}) is in the healthy range, but your body fat (about {pct}) is above it. Here your waist says more than BMI. | Ton IMC ({bmi}) est dans la zone saine, mais ta masse grasse (environ {pct}) est au-dessus. Ici, ton tour de taille en dit plus que l’IMC. | Dein BMI ({bmi}) liegt im gesunden Bereich, dein Körperfett (etwa {pct}) aber darüber. Hier sagt deine Taille mehr als der BMI. |
+| `msr.case.hidden` | Your BMI ({bmi}) is in the healthy range, but your body fat (about {pct}) is above it. BMI cannot see that: it only knows your weight and height. | Ton IMC ({bmi}) est dans la zone saine, mais ta masse grasse (environ {pct}) est au-dessus. L’IMC ne peut pas le voir : il ne connaît que ton poids et ta taille. | Dein BMI ({bmi}) liegt im gesunden Bereich, dein Körperfett (etwa {pct}) aber darüber. Das sieht der BMI nicht: Er kennt nur Gewicht und Größe. |
 | `msr.case.ok` | Your BMI ({bmi}) and your body fat (about {pct}) are both in the healthy range. | Ton IMC ({bmi}) et ta masse grasse (environ {pct}) sont tous les deux dans la zone saine. | Dein BMI ({bmi}) und dein Körperfett (etwa {pct}) liegen beide im gesunden Bereich. |
 | `msr.case.raised` | Your BMI ({bmi}) and your body fat (about {pct}) are both above the healthy range. The tape shows what changes, even while the scale stands still. | Ton IMC ({bmi}) et ta masse grasse (environ {pct}) sont tous les deux au-dessus de la zone saine. Le mètre ruban montre ce qui change, même quand la balance ne bouge pas. | Dein BMI ({bmi}) und dein Körperfett (etwa {pct}) liegen beide über dem gesunden Bereich. Das Maßband zeigt, was sich verändert, auch wenn die Waage stillsteht. |
-| `msr.list.title` | Your measurements | Tes mensurations | Deine Maße |
+| `msr.list.title` | Your measurements | Tes mensurations | Deine Messungen |
 | `msr.list.fat` | Fat {change} since {date} | Graisse {change} depuis le {date} | Fett {change} seit dem {date} |
 | `msr.graph.hint` | Tap a line below to see it here. | Touche une ligne ci-dessous pour la voir ici. | Tippe unten auf eine Zeile, um sie hier zu sehen. |
 | `msr.graph.empty` | Nothing measured in this time. | Rien de mesuré sur cette période. | In diesem Zeitraum nichts gemessen. |
