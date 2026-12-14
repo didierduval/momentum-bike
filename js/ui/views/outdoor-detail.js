@@ -14,6 +14,7 @@ import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 3.14 ad
 import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
 import { effortLabel, stepLength, stepTarget } from '../outdoor-workout-words.js';   // 3.1 a workout's steps
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { friendsRow } from '../social-share.js';   // 4.12 (D76)
 
 const NAME_MAX = 60;
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
@@ -83,6 +84,7 @@ class OutdoorPage {
       this.routeCard(),
       this.statsGrid(s, sport, units),
       this.isSummary ? null : medal,
+      friendsRow(this.ctx, r),
       this.stepsCard(sport, units),   // 3.1: the workout's steps, each one's time, distance and pace
       this.splitsCard(units),
       this.gapsNote(),

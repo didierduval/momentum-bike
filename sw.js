@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.9.1';
+const VERSION = '4.12.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -44,6 +44,7 @@ const PRECACHE = [
   './css/coach.css',
   './css/search.css',              // 4.6 the search (D69)
   './css/setup.css',               // 4.9 the setup (D72)
+  './css/social.css',              // 4.12 friends (D76)
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -402,6 +403,11 @@ const PRECACHE = [
   './js/ui/ai-settings-sheet.js',
   './js/ui/tiles/coach-tile.js',
   './js/ui/views/coach.js',
+  // 4.12 friends (D76)
+  './js/core/social.js', './js/core/social-settings.js',
+  './js/social/index.js', './js/social/demo.js', './js/social/server.js', './js/social/error.js', './js/social/media.js',
+  './js/ui/social-parts.js', './js/ui/social-sheets.js', './js/ui/social-share.js', './js/ui/social-cheer.js', './js/ui/tiles/friends-tile.js',
+  './js/ui/views/friends.js',
   // 4.6 the search of the whole app (D69): the rules, the words, what can be found, the sheet
   './js/core/search.js',
   './js/core/search-words.js',

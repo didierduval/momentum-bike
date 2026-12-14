@@ -7,13 +7,15 @@ import { FASTING_DEFAULTS, validateFastingSettings } from './fasting-settings.js
 import { FOOD_DEFAULTS, validateFoodSettings } from './food-settings.js';
 import { HEIGHT_DEFAULTS, validateHeightSettings } from './height-settings.js';
 import { SETUP_DEFAULTS, validateSetupSettings } from './setup-settings.js';   // 4.9 (D72)
+import { SOCIAL_DEFAULTS, validateSocial } from './social-settings.js';   // 4.12 (D76)
 import { SUPPLEMENTS_DEFAULTS, validateSupplementsSettings } from './supplements-settings.js';
 import { WATER_DEFAULTS, validateWaterSettings } from './water-settings.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Every tile the Today page can show, in the order it starts with (js/ui/tiles/index.js draws them). */
-export const TODAY_TILES = Object.freeze(['week', 'food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach']);
+export const TODAY_TILES = Object.freeze(['week', 'food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach',
+  'friends']);
 
 /** An empty `order` and `off`: the starting order, every tile that has something to say. */
 const TILES_DEFAULTS = Object.freeze({ order: Object.freeze([]), off: Object.freeze([]) });
@@ -27,6 +29,7 @@ export const HEALTH_DEFAULTS = Object.freeze({
   height: HEIGHT_DEFAULTS,
   ai: AI_DEFAULTS,
   setup: SETUP_DEFAULTS,
+  social: SOCIAL_DEFAULTS,
 });
 
 /** Known tile ids, each once. */
@@ -45,6 +48,7 @@ export function validateHealth(raw) {
     height: validateHeightSettings(s.height),
     ai: validateAiSettings(s.ai),
     setup: validateSetupSettings(s.setup),
+    social: validateSocial(s.social),
   };
 }
 

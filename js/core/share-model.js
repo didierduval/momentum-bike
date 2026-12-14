@@ -349,7 +349,7 @@ export function assertPrivate(env) {
     noPrivate(d);
     return;
   }
-  if ((env?.k === 'c' || env?.k === 'r' || env?.k === 'p') && keysOk(env, ENVELOPE_KEYS.top)) {
+  if ((env?.k === 'c' || env?.k === 'r' || env?.k === 'p' || env?.k === 'f') && keysOk(env, ENVELOPE_KEYS.top)) {
     if (!keysOk(env.d, ENVELOPE_KEYS[env.k]) || Object.values(env.d).some((v) => isObj(v) || Array.isArray(v))) {
       throw new ShareError('invalid');
     }

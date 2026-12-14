@@ -7,14 +7,15 @@
 import { activityCount, counted, dayKeyOf, goalSec, isDemo, kindOf, streakDayKeys } from './activity.js';
 import { styleOfWorkout } from './exercises.js';
 import { addDays, cleanText, daysBetween } from './friend-challenge.js';
+import { DEFAULT_AUDIENCES, SHARED_KINDS, SOCIAL_DEFAULTS, validateSocial } from './social-settings.js';
+
+export { DEFAULT_AUDIENCES, SHARED_KINDS, SOCIAL_DEFAULTS, validateSocial };
 
 // ---- words of the trade --------------------------------------------------------------------------------------------
 
 /** Who sees a share, from nobody to everybody. */
 export const AUDIENCES = Object.freeze(['me', 'chosen', 'friends', 'followers', 'all']);
 export const AUDIENCE_ICON = Object.freeze({ me: 'lock', chosen: 'user-check', friends: 'users', followers: 'eye', all: 'globe' });
-/** What can be shared; each has its own default audience in the settings. */
-export const SHARED_KINDS = Object.freeze(['session', 'achievement', 'goal']);
 /** One tap says it: the picture is the word. */
 export const REACTIONS = Object.freeze({ clap: '👏', strong: '💪', fire: '🔥', heart: '❤️', party: '🎉', wow: '🤩' });
 /** Cheers for somebody who trains now. */
@@ -45,21 +46,6 @@ export const SOCIAL_LIMITS = Object.freeze({
 
 export const faceEmoji = (face) => FACES[String(face).split('-')[0]] ?? '🙂';
 export const faceColor = (face) => Math.min(8, Math.max(1, Number(String(face).split('-')[1]) || 1));
-
-// ---- settings (settings.health.social: one cloud doc) -------------------------------------------------------------
-
-/** Nothing is ever shared by itself before somebody chose it: every kind starts at "only me". */
-export const SOCIAL_DEFAULTS = Object.freeze({ session: 'me', achievement: 'me', goal: 'me', cheers: true });
-/** The audiences a default can have (a chosen person is picked for one share only). */
-export const DEFAULT_AUDIENCES = Object.freeze(['me', 'friends', 'followers', 'all']);
-
-/** @param {unknown} raw @returns {{ session: string, achievement: string, goal: string, cheers: boolean }} */
-export function validateSocial(raw) {
-  const s = raw !== null && typeof raw === 'object' ? raw : {};
-  const out = { cheers: s.cheers !== false };
-  for (const k of SHARED_KINDS) out[k] = DEFAULT_AUDIENCES.includes(s[k]) ? s[k] : 'me';
-  return { session: out.session, achievement: out.achievement, goal: out.goal, cheers: out.cheers };
-}
 
 // ---- age ------------------------------------------------------------------------------------------------------------
 

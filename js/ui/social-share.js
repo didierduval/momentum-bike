@@ -37,10 +37,10 @@ export async function shareable(ctx, now = Date.now()) {
 /**
  * The row on a result: who sees it now, and the way to share it. Null where nobody takes part (nothing to explain there) and
  * for a demo ride.
- * @param {object} ctx @param {object|null} record @param {string} name as the page shows it
+ * @param {object} ctx @param {object|null} record
  * @returns {HTMLElement|null}
  */
-export function friendsRow(ctx, record, name) {
+export function friendsRow(ctx, record) {
   if (!ctx.social?.shown || ctx.social.mode === 'off' || !record || !sessionCard(record)) return null;
   const el = h('button', { class: 'card srow', type: 'button', 'aria-haspopup': 'dialog', dataset: { fk: 'soc-share' }, onClick: async () => {
     try {
@@ -48,7 +48,7 @@ export function friendsRow(ctx, record, name) {
       const known = ctx.social.shareOf(record.id);
       const share = known ? await ctx.social.post(known.id).catch(() => null) : null;
       if (share) sheets.openAudienceSheet(ctx, share);
-      else await sheets.openShareSheet(ctx, sheets.recordShare(ctx, record, name));
+      else await sheets.openShareSheet(ctx, sheets.recordShare(ctx, record, (await import('./views/history.js')).recordName(record)));
     } catch (err) { failed(ctx, err); }
   } });
   const draw = () => {

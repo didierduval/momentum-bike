@@ -467,6 +467,10 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
     const fc = await import('./friend-challenge.js');
     return fc.openChallengeLink(ctx, env, { note });
   }
+  if (env.kind === 'f') {   // 4.12 (D76): be friends · join a group · join a challenge
+    const soc = await import('./social-sheets.js');
+    return soc.openInvite(ctx, env.invite);
+  }
   if (env.kind === 'b') return bikeAddSheet(ctx, env, note);   // 2.3.4
   if (env.kind === 'p') return planAddSheet(ctx, env, note);
   if (env.kind === 'm') return myPlanAddSheet(ctx, env, note);   // 2.4.1

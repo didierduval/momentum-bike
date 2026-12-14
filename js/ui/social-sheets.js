@@ -18,7 +18,7 @@ import { fmtDate } from '../core/format.js';
 import { act, ago, audiencePicker, face, failed, groupIcon, kindWord, nameOf, shareCard, shareMedia, tableView, togetherView } from './social-parts.js';
 
 const S = (ctx) => ctx.social;
-const btn = (cls, ic, label, onClick, fk = null) => h('button', { class: `btn ${cls}`, type: 'button', dataset: fk ? { fk } : {}, onClick }, ic && icon(ic), h('span', null, label));
+const btn = (cls, ic, label, onClick, fk = null, feat = null) => h('button', { class: `btn ${cls}`, type: 'button', dataset: { ...(fk ? { fk } : {}), ...(feat ? { feat } : {}) }, onClick }, ic && icon(ic), h('span', null, label));
 /** A row of a menu. */
 const row = (ic, label, onClick, danger = false) => h('button', { class: ['list-row', danger && 'list-row--danger'], type: 'button', onClick },
   icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
@@ -114,7 +114,8 @@ export async function openShareSheet(ctx, what) {
       save.disabled = false;
       showFile();
     });
-    return [btn('btn--ghost', kind === 'image' ? 'camera' : 'video', t(`soc.share.${kind === 'image' ? 'picture' : 'video'}`), () => input.click(), `share-${kind}`), input];
+    return [btn('btn--ghost', kind === 'image' ? 'camera' : 'video', t(`soc.share.${kind === 'image' ? 'picture' : 'video'}`), () => input.click(), `share-${kind}`,
+      kind === 'image' ? 'friends.pictures' : 'friends.videos'), input];
   };
 
   const route = what.route ? await what.route().catch(() => null) : null;

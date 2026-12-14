@@ -26,8 +26,12 @@ export function createSocial({ kv, auth, config, events, t, now = Date.now, getS
   let me = null;
   let there = null;      // the server's answer, once asked
   let note = null;       // kv 'social'
+  let seen = { at: 0, live: [], last: null };   // glance()
 
-  const changed = (what = 'all') => events.emit('social', { what, mode });
+  const changed = (what = 'all') => {
+    if (what === 'all') seen = { at: 0, live: [], last: null };
+    events.emit('social', { what, mode });
+  };
   const keep = () => kv.set(SOCIAL_KV, note).catch((err) => console.warn('[social] not stored', err));
   const side = () => (mode === 'demo' ? demo : mode === 'real' ? real : null);
 
@@ -187,6 +191,21 @@ export function createSocial({ kv, auth, config, events, t, now = Date.now, getS
       if (!card || card.sec < 60) return null;
       const id = await api.share({ kind: 'session', card, ref: record.id, audience, happened: record.startedAt });
       return { id, audience, ref: record.id, kind: kindOfRecord(record) };
+    },
+
+    /** For the Today page: who trains now and the last share of a friend, as last heard; asked again after a minute. */
+    glance() {
+      if (mode === 'off') return { live: [], last: null };
+      if (now() - seen.at > (mode === 'demo' ? 10_000 : 60_000)) {
+        seen.at = now();
+        Promise.all([side().liveNow(), side().feed({}), api.refresh()]).then(([live, feed]) => {
+          const next = { at: seen.at, live, last: feed.find((s) => !s.mine) ?? null };
+          const other = JSON.stringify([seen.live, seen.last]) !== JSON.stringify([next.live, next.last]);
+          seen = next;
+          if (other) changed('glance');
+        }).catch(() => {});   // offline: what was heard last stays
+      }
+      return seen;
     },
 
     /** The last cheer this device showed. */

@@ -5,7 +5,7 @@
 
 import { clear, h, icon } from '../dom.js';
 import { t } from '../strings.js';
-import { headButton, pageHead } from '../page-head.js';
+import { barActions, headButton } from '../page-head.js';
 import { subTabs } from '../sub-tabs.js';
 import { segControl } from '../controls.js';
 import { openSignInSheet } from '../account.js';
@@ -37,7 +37,7 @@ class FriendsView {
     this.body = h('div', { class: ['page__body', 'social'] });
     this.page = h('div', { class: 'page' });
     clear(root).append(this.page);
-    this.offs.push(ctx.events.on('social', (p) => { if (p?.what !== 'tick') this.load(p?.what === 'all'); }));
+    this.offs.push(ctx.events.on('social', (p) => { if (p?.what !== 'tick' && p?.what !== 'glance') this.load(p?.what === 'all'); }));
     this.offs.push(ctx.events.on('cloud', () => { if (this.soc.mode === 'off') this.load(true); }));
     this.load(true);
     this.beat();
@@ -116,12 +116,17 @@ class FriendsView {
     this.drawnFor = `${this.mode}`;
     this.told = '';
     const on = this.mode !== 'off';
+    // 4.11's plans put a crown on what needs one (data-feat); without them it says nothing
     const add = { feed: ['plus', 'soc.share.title', () => this.pick()], people: ['user-plus', 'soc.add', () => openAddFriend(ctx)],
-      challenges: ['plus', 'soc.ch.new', () => openNewChallenge(ctx)], groups: ['plus', 'soc.group.new', () => openNewGroup(ctx)] }[this.tab];
-    const tag = this.mode === 'demo' && h('span', { class: 'sdemo' }, h('b', null, t('soc.demo.tag')),
-      h('button', { class: 'sdemo__end', type: 'button', dataset: { fk: 'demo-end' }, onClick: () => soc.endDemo() }, t('soc.demo.end')));
-    this.page.replaceChildren(pageHead(ctx, { title: t('soc.title'), over: tag || null, actions: on ? [headButton(add[0], t(add[1]), add[2], 'soc-add')] : [] }),
-      on ? subTabs(ctx, 'friends', TABS[this.tab]) : '', this.body);
+      challenges: ['plus', 'soc.ch.new', () => openNewChallenge(ctx), 'friends.challenges.create'], groups: ['plus', 'soc.group.new', () => openNewGroup(ctx), 'friends.groups.create'] }[this.tab];
+    const plus = on && headButton(add[0], t(add[1]), add[2], 'soc-add');
+    if (plus && add[3]) plus.dataset.feat = add[3];
+    const tag = this.mode === 'demo' && h('div', { class: 'sdemo' }, icon('info'), h('span', null, t('soc.demo.tag')),
+      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'demo-end' }, onClick: () => soc.endDemo() }, t('soc.demo.end')));
+    this.page.replaceChildren(h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: () => ctx.router.back() }, icon('arrow-left')),
+      h('h1', { class: 'topbar__title', tabindex: '-1' }, t('soc.title')), barActions(ctx, plus)),
+    on ? subTabs(ctx, 'friends', TABS[this.tab]) : '', tag || '', this.body);
     this.body.replaceChildren(on ? h('span', { class: 'spinner social__wait', 'aria-hidden': 'true' }) : '');
   }
 
@@ -207,7 +212,7 @@ class FriendsView {
         c.followAsks.map((w) => personRow(ctx, w, { sub: t('soc.asks.follow'), end: yesNo(() => say(() => soc.follow(w.id, 'yes')), () => say(() => soc.follow(w.id, 'drop'))) }))),
       c.friends.length ? h('div', { class: 'list' }, c.friends.map((w) => {
         const l = live.get(w.id);
-        return personRow(ctx, w, { live: Boolean(l), end: l && h('button', { class: 'btn btn--ghost btn--sm scheer__go', type: 'button', 'aria-label': t('soc.cheer.title', { name: w.name }), onClick: () => openCheerSheet(ctx, l) }, h('span', { 'aria-hidden': 'true' }, '📣')) });
+        return personRow(ctx, w, { live: Boolean(l), end: l && h('button', { class: 'btn btn--ghost btn--sm scheer__go', type: 'button', 'aria-label': t('soc.cheer.title', { name: w.name }), onClick: () => openCheerSheet(ctx, l), dataset: { feat: 'friends.cheers' } }, h('span', { 'aria-hidden': 'true' }, '📣')) });
       })) : h('div', { class: 'empty' }, h('p', null, t('soc.friends.none'))),
       h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'add-friend' }, onClick: () => openAddFriend(ctx) }, icon('user-plus'), t('soc.add')),
       fold('soc.asked', c.asked), fold('soc.followers', c.followers), fold('soc.following', c.following)];
@@ -218,7 +223,7 @@ class FriendsView {
     const list = this.data.main;
     return [list.length ? h('div', { class: 'list' }, list.map((g) => h('button', { class: 'list-row', type: 'button', dataset: { fk: `g-${g.id}` }, onClick: () => openGroupSheet(ctx, g) }, groupIcon(g.icon),
       h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, g.name)), faces(g.people, 4), icon('chevron-right', 'list-row__chev')))) : h('div', { class: 'empty' }, h('p', null, t('soc.groups.none'))),
-    h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'new-group' }, onClick: () => openNewGroup(ctx) }, icon('plus'), t('soc.group.new'))];
+    h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'new-group', feat: 'friends.groups.create' }, onClick: () => openNewGroup(ctx) }, icon('plus'), t('soc.group.new'))];
   }
 
   challenges() {
@@ -236,11 +241,11 @@ class FriendsView {
         c.state === 'asked' && h('div', { class: 'sch__ask' }, face(c.owner, { size: 's' }), h('span', null, t('soc.ch.asked', { name: nameOf(c.owner) })),
           yesNo(() => say(() => soc.challengeJoin(c.id)), () => say(() => soc.challengeLeave(c.id)))),
         togetherView(c), c.state === 'in' && tableView(c, { most: 3 }),
-        c.state === 'out' && time.state !== 'over' && h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: `join-${c.id}` }, onClick: () => say(() => soc.challengeJoin(c.id)) }, icon('plus'), t('soc.ch.join')));
+        c.state === 'out' && time.state !== 'over' && h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: `join-${c.id}`, feat: 'friends.challenges' }, onClick: () => say(() => soc.challengeJoin(c.id)) }, icon('plus'), t('soc.ch.join')));
     };
     const links = friendChallengeRows(ctx);   // 2.3.2: those made by link stay what they were
     return [list.map(card), !list.length && h('div', { class: 'empty' }, h('p', null, t('soc.ch.none'))),
-      h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'new-challenge' }, onClick: () => openNewChallenge(ctx) }, icon('plus'), t('soc.ch.new')),
+      h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'new-challenge', feat: 'friends.challenges.create' }, onClick: () => openNewChallenge(ctx) }, icon('plus'), t('soc.ch.new')),
       links.length > 0 && h('section', { class: 'ssec' }, h('h2', { class: 'overline' }, t('soc.ch.links')), h('div', { class: 'list' }, links))];
   }
 
@@ -258,7 +263,9 @@ export default {
   mount(root, ctx, { query = {} } = {}) {
     view?.close();
     view = new FriendsView(root, ctx, query);
-    if (ctx.social.mode !== 'off' && query.open === 'me') openMeSheet(ctx);
+    if (ctx.social.mode === 'off') return;
+    if (query.open === 'me') openMeSheet(ctx);   // from the search: cheers
+    if (query.open === 'share') view.pick();   // a picture, a video
   },
   unmount() {
     view?.close();

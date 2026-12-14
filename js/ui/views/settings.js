@@ -2265,6 +2265,7 @@ function createSettings(root, ctx, params, deps) {
       okText: t('acc.delete'), danger: true });
     if (!ok || state.disposed) return;
     try {
+      await ctx.social?.beforeAccountGoes();   // 4.12 (D76): shares and their files first, they need the account
       await cloud()?.auth?.deleteAccount();
       await cloud()?.sync?.forgetAccount?.();
       ctx.ui.toast(t('acc.deleted'));
