@@ -4,7 +4,7 @@
 // Momentum of this browser (localStorage, the same site); "Save the file" gives the new config/plans.json. No server, no
 // secret, nothing that reaches anybody else.
 
-import { PERIODS, checkPlans, cleanCode, dayOf, levelsInOrder, offerFor, planLink, plansText, rankOf, runs, yearSaves } from '../js/core/levels.js';
+import { COUNTED, PERIODS, checkPlans, cleanCode, dayOf, levelsInOrder, offerFor, planLink, plansText, rankOf, runs, yearSaves } from '../js/core/levels.js';
 import { encodeQr, qrPath } from '../js/core/qr.js';
 import { changesOf, isPlansShape } from './draft.js';
 
@@ -111,7 +111,7 @@ function features() {
         if (l.id === 'free') delete f.limit;
       }) } }, has ? icon('check') : el('span', { class: 'dot' })));
   };
-  const few = (f) => el('td', { class: 'few' }, f.level !== 'free' && num(f.limit, (v) => { if (v === null) delete f.limit; else f.limit = v; },
+  const few = (f) => el('td', { class: 'few' }, f.level !== 'free' && COUNTED.includes(f.id) && num(f.limit, (v) => { if (v === null) delete f.limit; else f.limit = v; },
     { class: 'limit', inputmode: 'numeric', 'aria-label': `${f.name.en}, how many before ${f.level}`, 'data-k': `limit/${f.id}` }));
   return el('section', { class: 'card matrix' },
     el('p', { class: 'soft' }, 'Tap the first plan that has it; the higher ones have it too. “Before” is how many are allowed below that plan.'),

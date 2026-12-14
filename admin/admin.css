@@ -62,7 +62,7 @@ textarea { width: 100%; margin-bottom: 12px; padding: 10px; border: 1px solid va
   .name .ic { display: none; }
   /* a phone: the name on a line of its own, the plans below it */
   table, tbody, thead { display: block; }
-  tr { display: grid; grid-template-columns: repeat(5, 1fr) 72px; }
+  tr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.2fr); } td button { min-width: 0; }
   thead tr > :first-child { display: none; } thead tr { position: sticky; top: var(--head, 120px); z-index: 2; background: var(--card); } thead th { position: static; }
   tbody th { grid-column: 1 / -1; padding: 8px 16px 0; } tbody td[colspan] { grid-column: 1 / -1; padding: 0 16px 8px; text-align: left; }
   td.few { padding: 0 8px 2px 4px; } td input.limit { width: 100%; }

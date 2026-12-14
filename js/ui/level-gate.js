@@ -35,7 +35,9 @@ export const TARGETS = Object.freeze({
     } },
   fasting: { mark: fk('go-fasting', 'sub-fasting'), stop: fk('fast-start', 'fast-start-at', 'fast-since-meal', 'fast-add', 'log-fasting'),
     when: (ctx) => !(ctx.health?.fasts?.entries?.() ?? []).some((e) => e.end === null) },
-  supplements: { mark: fk('go-supplements', 'sub-supplements'), stop: fk('supp-first', 'supp-add2'), routes: [/^#\/supplements\?add=/] },
+  // the tile's + is shut; its tick is for what is there
+  supplements: { mark: fk('go-supplements', 'sub-supplements'), stop: [...fk('supp-add', 'supp-first', 'supp-add2'),
+    '[data-fk="log-supplements"]:has([href="#i-plus"])'], routes: [/^#\/supplements\?add=/] },
   measures: { mark: fk('go-measures', 'sub-measures'), stop: fk('msr-waist', 'msr-add', 'log-measures'), routes: [/^#\/measures\?add=/] },
   labs: { stop: fk('lab-add') },
   'stats.strength': { stop: fk('stats-strength'), routes: [/only=strength\b/] },

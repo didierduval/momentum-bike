@@ -131,7 +131,7 @@ export async function openLevels(ctx, { feature = null, level = null } = {}) {
         show();
       } });
     show();
-    box.replaceChildren(h('div', { class: 'lvl-order card' }, h('div', { class: 'lvl-order__head' }, crown(), h('b', null, textOf(l.name, LANG)), testTag()), price,
+    box.replaceChildren(h('div', { class: 'lvl-order card' }, h('div', { class: 'lvl-order__head' }, crown(), h('b', null, textOf(l.name, LANG))), price,
       h('p', { class: 'lvl-order__line' }, icon('refresh'), t('lvl.renews', { date: fmtDate(periodEnd(at, s.period)) })),
       h('p', { class: 'lvl-order__line' }, icon('close'), t('lvl.anytime')),
       minor && h('p', { class: 'lvl-order__line' }, icon('shield'), t('lvl.minor'))),

@@ -8,6 +8,8 @@
 export const SCHEMA = 1;
 export const LANGS = Object.freeze(['en', 'fr', 'de']);
 export const PERIODS = Object.freeze(['month', 'year']);
+/** The features whose own things the app counts (js/ui/level-gate.js, `have`): only these can have a `limit`. */
+export const COUNTED = Object.freeze(['workouts.own', 'plans.own']);
 /** What somebody can be while the levels are tested: the levels one can buy, a trial that runs, a trial that is over. */
 export const TEST_AS = Object.freeze(['free', 'plus', 'pro', 'family', 'trial', 'over']);
 
@@ -116,6 +118,7 @@ export function checkPlans(raw) {
     else if (f.always && f.level !== 'free') bad(at, 'This is everybody\'s: own data, safety and privacy are never behind a plan.');
     if (f.limit !== undefined) {
       if (!Number.isInteger(f.limit) || f.limit < 1 || f.limit > 999) bad(at, 'The number below the level has to be 1 to 999.');
+      else if (!COUNTED.includes(f.id)) bad(at, 'The app does not count these, so no number can be allowed below the level.');
       else if (f.level === 'free') odd(at, 'It is free, so the number does nothing.');
     }
   }
