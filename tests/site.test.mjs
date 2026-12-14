@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MOVES, pages } from '../tools/site/build.mjs';
+import { MOVES, pages, render } from '../tools/site/build.mjs';
 import { LANGS, PAGES, SITE, TEXTS } from '../tools/site/texts.mjs';
 import { CATALOGUE } from '../js/core/exercises.js';
 import { matrixFromPath, readQr } from './qr-reader.mjs';
@@ -78,6 +78,29 @@ test('site: the plans come from config/plans.json; no price is written into a pa
 test('site: what it says of the app is true', () => {
   for (const s of TEXTS['move.h']) assert.ok(s.startsWith(`${CATALOGUE.length} `), `${s}: the app has ${CATALOGUE.length}`);
   for (const id of MOVES) assert.ok(CATALOGUE.some((x) => x.id === id), id);
+});
+
+test('site: one switch, SITE.friends, turns "coming" into "new" and opens the privacy page\'s section on friends', () => {
+  const was = SITE.friends;
+  try {
+    for (const lang of LANGS) {
+      const i = LANGS.indexOf(lang);
+      SITE.friends = 'soon';
+      assert.ok(!render(lang, 'privacy').includes('id="friends"'));
+      assert.ok(render(lang, 'index').includes(`${TEXTS['friends.h'][i]} <b class="tag">${TEXTS.soon[i]}</b>`));
+      SITE.friends = 'new';
+      assert.ok(render(lang, 'privacy').includes('id="friends"'));
+      assert.ok(render(lang, 'index').includes(`${TEXTS['friends.h'][i]} <b class="tag">${TEXTS.new[i]}</b>`));
+    }
+  } finally { SITE.friends = was; }
+});
+
+test('site: the privacy page names every company the app talks to, and how to delete', () => {
+  for (const lang of LANGS) {
+    const html = render(lang, 'privacy');
+    for (const who of ['Google', 'Supabase', 'Anthropic', 'Open Food Facts', 'OpenStreetMap', 'YouTube', 'GitHub', 'Health Connect']) assert.ok(html.includes(who), `${lang}: ${who}`);
+    assert.ok(html.includes('id="delete"'));
+  }
 });
 
 test('site: pictures stay light, and the QR codes open the app', () => {

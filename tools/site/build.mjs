@@ -136,20 +136,52 @@ const BODY = {
   <section>${ic('send', 'big')}<h2>${t('contact.h')}</h2><p>${SITE.owner.email ? `<a href="mailto:${SITE.owner.email}">${SITE.owner.email}</a>` : blank(t, 'contact.blank')}</p></section>
 </div>`,
 
-  privacy: ({ t, link }) => `
+  privacy: ({ t, link }) => {
+    const line = (icon, key) => `<p class="line">${ic(icon)}<span>${t(key)}</span></p>`;
+    const mail = SITE.owner.email ? `<a href="mailto:${esc(SITE.owner.email)}">${esc(SITE.owner.email)}</a>` : blank(t, 'contact.blank');
+    const uses = [['sparkle', t('pv.ai'), t('pv.ai.w')], ['barcode', t('pv.food'), 'Open Food Facts'], ['map', t('pv.map'), 'OpenStreetMap'],
+      ['play-circle', t('pv.video'), 'YouTube'], ['heart', t('pv.health'), t('pv.health.w')], ['share', t('pv.link'), t('pv.link.w')]];
+    return `
 <section class="text page">
   <h1>${t('privacy.h')}</h1>
   <p class="note">${ic('edit')}${t('draft')}</p>
-  <p class="line">${ic('home')}${t('pv.device')}</p>
-  <p class="line">${ic('globe')}${t('pv.site')}</p>
+  <h2>${t('pv.device.h')}</h2>
+  ${line('home', 'pv.device')}
+  ${line('pin', 'pv.place')}
+  ${line('camera', 'pv.film')}
+  ${line('key', 'pv.local')}
+  <h2>${t('pv.sync.h')}</h2>
+  ${line('user', 'pv.google')}
+  ${line('cloud', 'pv.copy')}
+  ${line('globe', 'pv.server')}
+  ${line('clock', 'pv.keep')}
+  ${line('shield', 'pv.age')}
   <h2>${t('pv.only')}</h2>
   <table><thead><tr><th scope="col">${t('pv.what')}</th><th scope="col">${t('pv.where')}</th></tr></thead><tbody>
-  ${[['cloud', t('pv.sync'), t('pv.sync.w')], ['sparkle', t('pv.ai'), t('pv.ai.w')], ['barcode', t('pv.food'), 'Open Food Facts'], ['map', t('pv.map'), 'OpenStreetMap'], ['play-circle', t('pv.video'), 'YouTube'], ['heart', t('pv.health'), t('pv.health.w')]].map(([i, a, b]) => `<tr><td>${ic(i)}${a}</td><td>${b}</td></tr>`).join('\n  ')}
-  </tbody></table>
-  <p class="line">${ic('shield')}${t('pv.never')}</p>
-  <p class="line">${ic('download')}${t('pv.rights')}</p>
+  ${uses.map(([i, a, b]) => `<tr><td>${ic(i)}<span>${a}</span></td><td>${b}</td></tr>`).join('\n  ')}
+  </tbody></table>${SITE.friends === 'new' ? `
+  <h2 id="friends">${t('pv.fr.h')}</h2>
+  ${line('user', 'pv.fr.who')}
+  ${line('share', 'pv.fr.share')}
+  ${line('close', 'pv.fr.never')}
+  ${line('clock', 'pv.fr.live')}
+  ${line('shield', 'pv.fr.rules')}
+  ${line('trash', 'pv.fr.leave')}` : ''}
+  <h2>${t('pv.web.h')}</h2>
+  ${line('globe', 'pv.site')}
+  ${line('info', 'pv.usa')}
+  <h2 id="delete">${t('pv.delete.h')}</h2>
+  ${line('cloud', 'pv.delete.account')}
+  ${line('home', 'pv.delete.device')}
+  <p class="line">${ic('edit')}<span>${t('pv.delete.mail')} ${mail}</span></p>
+  <h2>${t('pv.rights.h')}</h2>
+  ${line('download', 'pv.rights')}
+  ${line('check', 'pv.why')}
+  ${line('close', 'pv.never')}
   <p class="line">${ic('user')}<a data-keep href="${link('imprint')}">${t('pv.who')}</a></p>
-</section>`,
+  <p><small>${t('pv.date')}</small></p>
+</section>`;
+  },
 
   imprint: ({ t }) => `
 <section class="text page">

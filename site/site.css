@@ -169,7 +169,8 @@ main > * { min-width: 0; }
 .text h2 { margin-top: 14px; }
 .line { display: flex; gap: 14px; color: var(--text); }
 .line .ic { margin-top: 1px; color: var(--brand); }
-.text th, .text td { text-align: left; padding: 13px 14px 13px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.text tr { border-bottom: 1px solid var(--line); }
+.text th, .text td { text-align: left; padding: 13px 14px 13px 0; vertical-align: top; }
 .text th { color: var(--soft); font-size: 14px; }
 .text td:first-child { display: flex; gap: 12px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 14px 24px; align-items: center; }
