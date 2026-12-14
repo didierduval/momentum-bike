@@ -23,6 +23,7 @@ import { validateStrengthWorkout } from '../../core/strength.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dayValue, lastDone, workoutPage } from '../workouts-model.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** A name or a copy key as text. */
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
@@ -104,7 +105,7 @@ class WorkoutView {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('span', { class: 'topbar__title', 'aria-hidden': 'true' }),
-        h('div', { class: 'topbar__actions' }, this.menuBtn)),
+        barActions(this.ctx, this.menuBtn)),
       this.body, this.foot);
     this.root.replaceChildren(this.page);
   }

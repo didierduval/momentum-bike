@@ -13,6 +13,7 @@ import { createRouteMap } from '../route-map.js';
 import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
 import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
 import { effortLabel, stepLength, stepTarget } from '../outdoor-workout-words.js';   // 3.1 a workout's steps
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 const NAME_MAX = 60;
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
@@ -68,8 +69,8 @@ class OutdoorPage {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'topbar__title' }, this.nameEl),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('out.menu'), 'aria-haspopup': 'dialog',
-          onClick: () => this.openMenu() }, this.icon('more')));
+        barActions(this.ctx, h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('out.menu'), 'aria-haspopup': 'dialog',
+          onClick: () => this.openMenu() }, this.icon('more'))));
     const medal = challengeStrip(this.ctx, r, this.records);   // 4.0.2: the news right after it, later under the numbers
     const body = h('div', { class: 'page__body od-detail' },
       h('div', { class: 'od-head' },

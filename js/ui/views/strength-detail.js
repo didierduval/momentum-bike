@@ -23,6 +23,7 @@ import {
   HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
   timeSpanLabel,
 } from './detail.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 const NOTES_MAX = 2000;
 const SEG_MAX = 300;                       // the workout card's bar: one segment per planned set, at most this many
@@ -821,8 +822,8 @@ class StrengthPage {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: () => this.ctx.router.back() },
         icon('arrow-left')),
       h('h1', { class: 'topbar__title' }, name),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t(this.strength ? 'wo.sum.title' : 'str.kind.other'),
-        'aria-haspopup': 'dialog', onClick: () => this.openMenu() }, icon('more')));
+      barActions(this.ctx, h('button', { class: 'icon-btn', type: 'button', 'aria-label': t(this.strength ? 'wo.sum.title' : 'str.kind.other'),
+        'aria-haspopup': 'dialog', onClick: () => this.openMenu() }, icon('more'))));
   }
 
   badgeEls() {

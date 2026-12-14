@@ -36,6 +36,7 @@ import { baseLapRule, nextLapRule, sameLapRule } from '../../core/lap-rule.js'; 
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { library as bikeLibraryOf } from '../../core/workouts.js';   // 3.0: the "Bike workouts" row's count
 import { autoStartPlan } from '../../core/settings.js';   // 3.14.1 (D56): the Ready line per Settings › Bike rides
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -458,7 +459,7 @@ function createHome(root, ctx, params) {
   const topbar = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), dataset: { fk: 'back' },
       onClick: () => ctx.router?.back?.() }, icon('arrow-left')),
-    greetTitle, h('div', { class: 'topbar__actions' }));
+    greetTitle, barActions(ctx));
   const greetEl = h('div', { class: 'home__anchor', hidden: true });
   let todayEl = h('section', { class: 'card today' });
   s.card.el = h('section', { class: 'card bikecard' });

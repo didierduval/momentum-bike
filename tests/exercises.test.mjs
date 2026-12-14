@@ -604,7 +604,7 @@ test('your own exercise with 2.1\'s catalogue: a stretch looks like the cat-cow;
   }
 });
 
-test('searchExercises: every word, case- and accent-blind, spaces and dashes ignored, sorted by name', () => {
+test('searchExercises: every word, case- and accent-blind, spaces and dashes ignored, best first (4.6), then by name', () => {
   const nameOf = (x) => STRINGS[`ex.${x.id}.name`];
   const ids = (q, opts = {}) => searchExercises(q, { nameOf, ...opts }).map((x) => x.id);
   const all = searchExercises('', { nameOf });
@@ -625,7 +625,7 @@ test('searchExercises: every word, case- and accent-blind, spaces and dashes ign
     'knees-to-chest', 'neck-side-stretch', 'seated-hamstring-stretch', 'side-lunge-stretch', 'single-leg-stretch',
     'spine-stretch-forward', 'standing-quad-stretch', 'upper-back-stretch', 'wall-calf-stretch', 'wall-chest-stretch',
     'worlds-greatest-stretch']);
-  const PUSH_UPS = ['incline-push-up', 'knee-push-up', 'pike-push-up', 'push-up'];
+  const PUSH_UPS = ['push-up', 'incline-push-up', 'knee-push-up', 'pike-push-up'];   // 4.6: the one that begins with it first
   assert.deepEqual(ids('PUSH'), PUSH_UPS);
   assert.deepEqual(ids('pushup'), PUSH_UPS);
   assert.deepEqual(ids('  push   up '), PUSH_UPS);
@@ -666,8 +666,10 @@ test('searchExercises: every word, case- and accent-blind, spaces and dashes ign
 });
 
 test('pure data modules: no import, no DOM, no copy, no Intl object made at import time', () => {
-  // 4.4: the rules for a filmed movement are a file of their own, which the own exercise's check reads
-  const allowed = { 'js/core/exercises.js': ["import { checkMove } from './moves.js';"] };
+  // 4.4: the rules for a filmed movement are a file of their own, which the own exercise's check reads; 4.6: so are the
+  // rules of every search
+  const allowed = { 'js/core/exercises.js': ["import { checkMove } from './moves.js';",
+    "import { fold, search } from './search.js';   // 4.6: the search of the whole app (D69)"] };
   for (const path of ['js/core/exercises.js', 'js/core/strength-library.js', 'js/core/moves.js']) {
     const src = read(path);
     const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n');

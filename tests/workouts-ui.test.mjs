@@ -141,8 +141,8 @@ test('tiles: the 20 sorted by name, "Body weight · 3 × 12", each side tagged; 
 
 test('search: case- and accent-blind, every word, in the UI language, through exercises.searchExercises (one matcher)', () => {
   const find = (query, opts = {}) => M.exerciseTiles(CATALOGUE_2_0, { nameOf, query, ...opts }).map((x) => x.name);
-  assert.deepEqual(find('PÚSH ÛP'), ['Knee push-up', 'Push-up']);
-  assert.deepEqual(find('pushup'), ['Knee push-up', 'Push-up']);
+  assert.deepEqual(find('PÚSH ÛP'), ['Push-up', 'Knee push-up'], '4.6 (D69): the best first');
+  assert.deepEqual(find('pushup'), ['Push-up', 'Knee push-up']);
   assert.deepEqual(find('band press'), ['Band chest press', 'Band overhead press']);
   assert.deepEqual(find('plank'), ['Plank', 'Side plank']);
   assert.deepEqual(find('nothing like it'), []);
@@ -150,7 +150,7 @@ test('search: case- and accent-blind, every word, in the UI language, through ex
   // the module uses the catalogue's matcher and no folding of its own for matching
   const src = read('js/ui/workouts-model.js');
   assert.match(src, /import \{[^}]*\bsearchExercises\b[^}]*\} from '\.\.\/core\/exercises\.js';/);
-  assert.match(src, /searchExercises\(String\(query \?\? ''\), \{ exercises: filtered, nameOf, locale \}\)/);
+  assert.match(src, /searchExercises\(String\(query \?\? ''\), \{ exercises: filtered, nameOf, locale, wordsOf \}\)/);
   assert.equal((src.match(/foldText\(/g) ?? []).length, 1, 'foldText is only defined (kept for the S0 interface), never used to match');
 });
 

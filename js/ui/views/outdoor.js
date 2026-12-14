@@ -28,6 +28,7 @@ import { openOutdoorPicker } from '../outdoor-workout-sheets.js';
 import {
   effortLabel, outdoorWorkoutMeta, outdoorWorkoutName, shortLength, stepLength, stepTarget,
 } from '../outdoor-workout-words.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 const SPORT_KEY = 'momentum.outdoorSport';
 const VIEW_KEY = 'momentum.outdoorView';
@@ -139,7 +140,7 @@ class OutdoorView {
       h('header', { class: 'topbar' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
-        h('h1', { class: 'topbar__title', tabindex: '-1' }, t('out.title'))),
+        h('h1', { class: 'topbar__title', tabindex: '-1' }, t('out.title')), barActions(this.ctx)),
       h('div', { class: 'page__body od-body' },
         this.comboCard.el,
         h('p', { class: 'od-lead' }, t('out.lead')),

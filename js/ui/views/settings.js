@@ -9,7 +9,7 @@
 // and re-exports the form controls (moved to js/ui/controls.js in 2.1) for onboarding.js, diagnostics.js and the
 // tests. All copy lives in js/i18n/en.js (D10, D40).
 
-import { h, icon } from '../dom.js';
+import { announce, h, icon } from '../dom.js';
 import { ACTIVITY_KINDS, activityOn } from '../../core/settings.js';   // 3.2 (E8) the activities you do
 import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
@@ -20,6 +20,7 @@ import { WORKOUTS_MINE } from '../workout-picker.js';
 import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet.js';   // 2.0 H7's rows (UX §5.16.10)
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
 import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
+import { HUB_PAGES, PAGE_KEYS, PAGE_LISTS, pageHash, pageRows, strengthDaysRowShown } from '../settings-map.js';   // 4.6: pages and rows (D69)
 import { openReleaseLog } from '../release-log.js';   // 2.3.1: Help & info › What's new
 import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for updates
 import { syncStatusText } from '../account.js';   // 3.10 Settings › Account (the sign-in sheet loads when opened)
@@ -53,12 +54,19 @@ import {
   choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, snapValue, stepperText,
   switchControl, uid,
 } from '../controls.js';
+import { barActions, searchButton } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { findField, nothingFound } from '../find-field.js';   // 4.6: a field on top of the hub
+import { foundRow, openFound } from '../search.js';
+import { findIn, settingsIndex } from '../search-index.js';
 
 // 2.1: the form controls live in js/ui/controls.js; their 1.x importers keep importing them from here.
 export {
   uid, fieldError, numStepper, segControl, switchControl, choiceGroup, numberField, debounced, stepValue, snapValue,
   stepperText, rangeMessageKey, parseNumberText,
 } from '../controls.js';
+
+// 4.6: the pages and their rows as lists live in js/ui/settings-map.js (the search reads them too).
+export { HUB_PAGES, PAGE_KEYS, PAGE_LISTS, pageHash, pageRows, strengthDaysRowShown } from '../settings-map.js';
 
 const LAP_KM = Object.freeze({
   metric: Object.freeze({ '5km': 5, '10km': 10 }),
@@ -72,24 +80,6 @@ const RETURN_FOCUS_MS = 1500;     // a page left this recently hands the focus b
 export const AUTO_LAP_OPTIONS = Object.freeze(['off', '5min', '10min', '5km', '10km']);
 
 // ---- the hub and its pages (2.1, PLAN §5, UX §5.7, §7.40) -------------------------------------------------------
-
-/**
- * The ten pages, in the hub's order (personal → activities → app-wide → devices and data → about): each one's
- * `?section=` key and the icon of its hub row. A page's title is `set.group.<key>`, its summary line hubSummaries().
- */
-export const HUB_PAGES = Object.freeze([
-  Object.freeze({ key: 'account', icon: 'cloud' }),   // 3.10 (§12): sign in, sync, sign out, delete the account
-  Object.freeze({ key: 'profile', icon: 'user' }),
-  Object.freeze({ key: 'goals', icon: 'target' }),
-  Object.freeze({ key: 'ride', icon: 'bike' }),
-  Object.freeze({ key: 'strength', icon: 'dumbbell' }),
-  Object.freeze({ key: 'general', icon: 'globe' }),
-  Object.freeze({ key: 'appearance', icon: 'palette' }),   // 3.7 (D53): Theme, Accent colour, Zone colours
-  Object.freeze({ key: 'sound', icon: 'volume' }),
-  Object.freeze({ key: 'devices', icon: 'bluetooth' }),
-  Object.freeze({ key: 'data', icon: 'download' }),
-  Object.freeze({ key: 'about', icon: 'help' }),
-]);
 
 /**
  * 4.0.1 (D63): the rows of Activities, in Train's order, with the settings.activities each one switches: the bike is one
@@ -110,9 +100,6 @@ export function activitiesValueText(activities) {
   return on.map((row) => t(`act.${row.id}`)).join(', ');
 }
 
-/** The `?section=` keys of the eleven pages. */
-export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
-
 /** The 1.x one-page Settings' `section` values that are not a page's key, and their page (kept forever). */
 export const SECTION_ALIASES = Object.freeze({
   you: 'profile', riding: 'ride', alerts: 'sound', bike: 'devices', strap: 'devices', app: 'general',
@@ -128,44 +115,6 @@ export const APP_ONLY_ROWS = Object.freeze(['health', 'healthMore', 'widget']); 
 
 /** At most this many rows on a page (PLAN §5). */
 export const MAX_PAGE_ROWS = 11;
-
-/**
- * Every page's rows, in order, as lists: [sub-heading key or null, row ids]. The order inside a page: the rows
- * changed most first, then calibration, a test right after what it tests, a conditional row right under its switch,
- * destructive rows last. Every row of 1.5 is here once, except My workouts and Training plan (the Workouts tab);
- * 2.1 adds Height, Strength days, Pedalling beat, the Strength page and Full screen's own help. Strength has one rest
- * row: an exercise has one rest, after each set and before the next exercise, so a "Rest between exercises"
- * (`strength.restMoveSec`, kept in the settings) would change nothing (2.1 fix C-settings).
- */
-export const PAGE_LISTS = Object.freeze({
-  account: [[null, ['account', 'syncNow', 'signOut', 'deleteAccount']]],   // 3.10 accounts and sync (UX §7.67)
-  profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
-  goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
-  // 3.15 (D58): Floating numbers, under Ride screen
-  ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'float', 'numberSize', 'autoLock', 'beat',
-    'keepAwake']]],
-  strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
-    'equipment']]],   // 3.6 adjustSec: − and + buttons
-  // 3.2 (E8) Activities; health: the app (§11.7), healthMore (4.3, D66): what it could share too; 3.15 (D58):
-  // Notifications, and the app's Home-screen widget
-  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'widget', 'health', 'healthMore']]],
-  appearance: [[null, ['theme', 'accent', 'zoneColors']]],   // 3.7 (D53): Theme and Zone colours came from General
-  sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
-    ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
-  devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
-    ['set.group.strap', ['strap']]],
-  data: [[null, ['backup', 'restore', 'storage', 'recalc', 'demoDelete', 'deleteAll']]],
-  about: [[null, ['install', 'version', 'releases', 'shareApp', 'about']]],   // 2.10.2 Share Momentum
-});
-
-/**
- * A page's row ids, in order (its lists joined).
- * @param {string} page one of PAGE_KEYS
- * @returns {string[]}
- */
-export function pageRows(page) {
-  return Object.hasOwn(PAGE_LISTS, page) ? PAGE_LISTS[page].flatMap(([, rows]) => rows) : [];
-}
 
 /**
  * The page a `section` value opens: a page's own key, or its 1.x alias; null for anything else (the hub).
@@ -193,34 +142,17 @@ export function settingsRoute(query) {
 }
 
 /**
- * The hash of a page (its hub row's link). @param {string} page
- * @returns {string}
+ * 4.6 (D69): the row of a page the search led to (`?section=general&row=theme`), or null.
+ * @param {Record<string, string>|null|undefined} query @param {string|null} page
  */
-export function pageHash(page) {
-  return `#/settings?section=${encodeURIComponent(page)}`;
+export function wantedRow(query, page) {
+  const row = query?.row;
+  return page !== null && typeof row === 'string' && pageRows(page).includes(row) ? row : null;
 }
 
 /** What the view asks two other 2.1 modules (H7's strength-days rule, H5's equipment line and sheet); tests pass
  *  their own to view.mount(…, deps) and to the pure helpers below. */
 export const HUB_DEPS = Object.freeze({ strengthGoalShown, equipmentRowValue, openEquipmentSheet });
-
-/**
- * Whether Settings › Goals shows the Strength days row: once a strength workout exists on this phone, whatever the
- * goal — H7's strengthGoalShown() asked as if the goal were on, so the row stays to turn an Off goal on again (the
- * week card, Progress and the summary hide the goal at 0). Null records (not loaded yet) hide it.
- * @param {object[]|null} records every record (db.rides.list())
- * @param {{ goalShown?: (records: object[], goal: number) => boolean }} [deps]
- * @returns {boolean}
- */
-export function strengthDaysRowShown(records, { goalShown = strengthGoalShown } = {}) {
-  if (!Array.isArray(records)) return false;
-  try {
-    return goalShown(records, 1) === true;
-  } catch (err) {
-    console.error('[settings] strengthGoalShown', err);
-    return false;
-  }
-}
 
 /**
  * The Strength days value: "2 days", "1 day", or "Off" for 0.
@@ -842,6 +774,11 @@ export function withZoneStrip(row) {
 
 let active = null;
 let leftPage = null;   // { page, at }: the page just left, whose hub row takes the focus back
+/** 4.6: what was typed on the hub when one of its results was opened, for the way back to it (this history entry). */
+let leftFind = null;   // { text, id, depth }
+const entryDepth = () => globalThis.history?.state?.mDepth ?? null;
+const FOUND_MARK_MS = 2600;   // how long the setting the search led to is marked
+const FOUND_SAY_MS = 700;     // the number of results is said once the typing rests (screen readers)
 
 /** Settings route module (UX §5.7): the hub, or one of its pages. */
 const view = {
@@ -874,6 +811,8 @@ function createSettings(root, ctx, params, deps) {
   const closers = new Set();
   const groups = {};
   const hubRows = {};
+  const pageRowEls = {};
+  let wanted = wantedRow(params?.query, page);   // 4.6: in sight and marked as soon as it shows
   const state = {
     disposed: false, rides: null, storage: null, storageLoaded: false, updateReady: false, updatePayload: null,
     updateCheck: 'idle',   // 2.3.5: 'idle' | 'checking' | 'latest' | 'offline' | 'error'
@@ -911,6 +850,7 @@ function createSettings(root, ctx, params, deps) {
       try { fn(); } catch (err) { console.error('[settings] row update failed', err); }
     }
     syncBanner();
+    showWanted();
   };
   const library = () => {
     try { return ctx.library?.get?.() ?? null; } catch { return null; }
@@ -2692,14 +2632,66 @@ function createSettings(root, ctx, params, deps) {
       }
     });
     const titleId = uid('hub');
+    const list = h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
+      h('div', { class: 'list hub__list' }, made.map((r) => r.el)));
     return h('div', { class: 'page hub' },
       // 4.0 (D61): Settings left the tab bar: a page with a way back
       h('header', { class: 'page__head hub-head--back' }, h('button', { class: 'icon-btn', type: 'button',
         'aria-label': t('common.back'), onClick: () => ctx.router.back() }, icon('arrow-left')),
-      h('h1', { class: 'page__title', id: titleId }, t('set.title'))),
-      h('div', { class: 'page__body' }, banner,
-        h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
-          h('div', { class: 'list hub__list' }, made.map((r) => r.el)))));
+      h('h1', { class: 'page__title', id: titleId }, t('set.title')), h('div', { class: 'page__actions' }, searchButton(ctx))),
+      h('div', { class: 'page__body' }, hubFind(list), banner, list));
+  };
+
+  // ---- 4.6 (D69, UX §7.78): the search ----
+  /** The field on top of the hub: while something is typed, the settings it finds stand in the place of the pages. */
+  const hubFind = (list) => {
+    const back = leftFind?.depth === entryDepth() ? leftFind : null;   // back from a setting it found
+    leftFind = null;
+    const out = h('div', { class: 'hub-find__out', hidden: true });
+    let say = 0;
+    const open = (item) => {
+      leftFind = { text: field.input.value, id: item.id, depth: entryDepth() };
+      openFound(ctx, item);
+    };
+    const draw = (text) => {
+      const query = text.trim();
+      list.hidden = query !== '';
+      out.hidden = query === '';
+      clearTimeout(say);
+      if (!query) {
+        out.replaceChildren();
+        return;
+      }
+      const items = findIn(query, settingsIndex(ctx, { records: state.rides, inSettings: true })).groups.flatMap((g) => g.items);
+      out.replaceChildren(items.length ? h('div', { class: 'list' }, items.map((item) => foundRow(item, open))) : nothingFound(query),
+        h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'set-find-all' },
+          onClick: () => ctx.ui.search({ text: query }) }, icon('search'), t('find.everywhere')));
+      say = setTimeout(() => {
+        if (!state.disposed) announce(items.length ? t('find.count', { n: items.length }) : t('find.none', { query }));
+      }, FOUND_SAY_MS);
+    };
+    const field = findField({ label: t('find.settings'), fk: 'set-find', value: back?.text ?? '', onInput: draw,
+      onEnter: () => out.querySelector('.find-row')?.click() });
+    offs.push(() => clearTimeout(say));
+    if (back) {
+      draw(back.text);
+      later(() => [...out.querySelectorAll('.find-row')].find((el) => el.dataset.found === back.id)?.focus(), 0);
+    }
+    return h('div', { class: 'hub-find' }, field.el, out);
+  };
+  /** The row the search led to: in the middle of the page, marked for a moment, its control with the focus. */
+  const showWanted = () => {
+    const el = wanted ? pageRowEls[wanted] : null;
+    if (!el || el.hidden) return;   // not there yet: a row that waits for what is recorded
+    wanted = null;
+    later(() => {   // after app.js focuses the page
+      el.scrollIntoView?.({ block: 'center' });
+      const control = /^(BUTTON|A)$/.test(el.tagName) ? el
+        : el.querySelector('[aria-checked="true"]') ?? el.querySelector('button, input, select, a');
+      control?.focus?.({ preventScroll: true });
+      el.classList.add('is-found');
+      later(() => el.classList.remove('is-found'), FOUND_MARK_MS);
+    }, 0);
   };
 
   // ---- a page ----
@@ -2709,12 +2701,13 @@ function createSettings(root, ctx, params, deps) {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
         onClick: () => ctx.router.back() }, icon('arrow-left')),
       h('h1', { class: 'topbar__title', id: titleId, tabindex: '-1' }, t(`set.group.${key}`)),
-      h('div', { class: 'topbar__actions' }));
+      barActions(ctx));
     const sections = PAGE_LISTS[key].map(([heading, ids], i) => {
       const subId = heading ? uid('grp') : null;
       const list = h('div', { class: 'list' }, ids.map((id) => {
         const el = ROW[id]();
         el.dataset.row = id;   // the row's id in PAGE_LISTS (tests, headless checks)
+        pageRowEls[id] = el;
         return el;
       }));
       const el = h('section', { class: 'hub-page__list', 'aria-labelledby': subId ?? titleId },

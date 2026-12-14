@@ -2989,7 +2989,7 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
 - **Search**: case- and accent-blind in the UI language, every word in any order, spaces and dashes ignored ("PÚSH
   ÛP" and "pushup" find Knee push-up and Push-up), sorted by name with `Intl.Collator` — all through
   `exercises.searchExercises()`, the one matcher (2.1's picker uses it too). The chips filter first, the search
-  runs on what is left.
+  runs on what is left. 4.6 (§7.78): the best first; a wrong letter, "legs" or "band" find too; rows while one types.
 - **Chips**: only the kinds and areas some exercise has (2.0: Body weight · Band; no Stretch chip before 2.1's
   stretches), the areas in the order Legs · Glutes · Core · Chest · Back · Shoulders · Arms · Full body · Cardio ·
   Stretch. A tile (`.exc-tile`, a button) shows its exercise's still figure in the clearest pose — the grid never
@@ -3128,13 +3128,13 @@ picker, titled `sed.replace`; `#sr-live` `sed.replaced`) · Duplicate · Remove 
 goes when the editor closes). The sticky footer holds the primary Done alone (48 px in short windows and the landscape
 side sheet), so the controls keep the room.
 
-**The picker** (`.sheet--picker`, full height, a base sheet, `picker.title`): the catalogue's search, equipment and area
-chips (compact rows), Only what I have (`equipSheet.onlyMine`, the switch remembered on this phone in `momentum.ui`), the
-count (when the switch hides every match, `equipSheet.noneFits` under it), then rows — 48 px still · name · "Body weight
-· 3 × 12" · Yours (`myex.tag`) for your own · a 48 px ⓘ (`picker.info`: the exercise sheet above, whose primary Add to
-workout, `picker.add`, adds the exercise shown) — and last Your own exercise (`picker.own`: its sheet above; saved, it
-is added). A tap adds the exercise with its default dose for the block's format (§7.36.1), closes the picker, focuses
-the new row and `#sr-live` says `sed.added` ("Added Push-up.").
+**The picker** (`.sheet--picker`, full height, a base sheet, `picker.title`): the catalogue's search (4.6: §7.78),
+equipment and area chips (compact rows), Only what I have (`equipSheet.onlyMine`, the switch remembered on this phone in
+`momentum.ui`), the count (when the switch hides every match, `equipSheet.noneFits` under it), then rows — 48 px still ·
+name · "Body weight · 3 × 12" · Yours (`myex.tag`) for your own · a 48 px ⓘ (`picker.info`: the exercise sheet above,
+whose primary Add to workout, `picker.add`, adds the exercise shown) — and last Your own exercise (`picker.own`: its
+sheet above; saved, it is added). A tap adds the exercise with its default dose for the block's format (§7.36.1), closes
+the picker, focuses the new row and `#sr-live` says `sed.added` ("Added Push-up.").
 
 **Save** (the sticky Save): the checks of §7.36.1 in order — the name's line under the name (`sed.err.name`, the focus
 moves there), an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
@@ -6721,6 +6721,43 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
   workouts, links, backups and past sessions. Filmed again, it changes everywhere at once. With figures set to still, or
   reduced motion, it stands still in the form too.
 
+### 7.78 Search (4.6, ARCHITECTURE §10 D69)
+
+One search for everything the app has: its pages, its exercises and the rider's own, every setting, and the workouts,
+sessions, plans and challenges.
+
+- **The magnifier** (`i-search`, `find.title`) is in the head of every page, left of the gear, or first of the buttons
+  of a page with a way back. On a computer "/" and Ctrl+K do the same. Not there: while something runs, in the player,
+  in a workout that is not saved yet, on the page right after an activity, on the welcome pages.
+- **The sheet** takes the whole screen of a phone; with a mouse it stands in the middle, 640 px wide. On top a back
+  arrow and the field, which has the keyboard at once; they stay while the rest scrolls. Back, Escape and the arrow
+  return to the page as it was.
+- **Before a letter is typed**: one line on what can be found, three words to try (an exercise, a page, a setting), then
+  Last opened (up to five, with Clear). With a mouse the keys stand below.
+- **Results** come with each letter, in groups under small headings: Pages · Exercises · Settings · Workouts and plans,
+  the one with the best result first. The first group shows five, the others three, then "Show all (n)". A row is 56 px:
+  icon or still figure, name, where it lives ("Settings › General") or what it trains. A screen reader hears the number
+  once the typing rests.
+- **A tap** opens the thing itself: the page, the sheet, or the setting in the middle of its page, marked for 2.6
+  seconds and with the focus. An exercise opens over the results: Back returns to them, "Add to a workout…" works from
+  there.
+- **Forgiving**: accents, capitals, parts of words, their order, plurals, small words, words written together, one wrong
+  letter, and the words of the other two languages.
+- **Switched off** (Settings › General › Activities): the page is still found, its line says "Off. Switch it on in
+  Activities." and the tap leads there. A setting that waits for another one says which. Nothing found: one sentence,
+  and a tip.
+- **Keyboard**: Enter opens the first result (on a phone it closes the keyboard), the arrow keys walk through the
+  results and back to the field, Ctrl+K returns to it.
+- **Settings** has the same field under its title (`find.settings`). What is typed finds the settings of every page,
+  each with the page it is on, in the place of the pages; "Search all of Momentum" takes the words along. Back from a
+  setting brings the words and the results back.
+- **Exercises**: the field (`exc.search`) stands under the head of Train, Create, each kind's page and the catalogue,
+  and on top of the picker. While something is typed the page makes room for rows: figure, name, "Band · 3 × 12", Yours.
+  Chips that are set stay and count, the others and Only what I have wait until the field is empty; every kind is looked
+  through, the page's own first. Below the rows: "Search all of Momentum".
+- On a phone + New in the head of Create is the plus alone (its name stays for screen readers): three buttons and the
+  title share 320 px.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -9964,6 +10001,41 @@ table against the code.
 | `film.ai.done` | {who} filled in what you had left open. AI can be wrong: check it and change what you like. | {who} a rempli ce que tu avais laissé ouvert. L’IA peut se tromper : vérifie et change ce que tu veux. | {who} hat ausgefüllt, was du offen gelassen hattest. KI kann sich irren: Prüfe es und ändere, was du möchtest. |
 | `ai.know.sent` | Sent only when you tap: your question with a short summary of your log, the photo you chose, made smaller and without its place, or a picture of an exercise you filmed, your face covered. | Envoyé seulement quand tu appuies : ta question avec un court résumé de ton journal, la photo choisie, réduite et sans son lieu, ou une image d’un exercice que tu as filmé, ton visage couvert. | Gesendet wird nur, wenn du tippst: deine Frage mit einer kurzen Übersicht aus deinem Tagebuch, das gewählte Foto, verkleinert und ohne Ort, oder ein Bild einer Übung, die du gefilmt hast, dein Gesicht verdeckt. |
 
+### 9.70 4.6: search
+The words of §7.78 and the lines of What's new. FR *tu*, DE *du*. The words that only find something and are never shown
+(synonyms in three languages) are in `js/core/search-words.js`. `tests/app-release-4-6-0.test.mjs` checks this table
+against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r460.1` | Search: the magnifier at the top of every page finds pages, exercises and settings, and takes you straight there. | Recherche : la loupe en haut de chaque page trouve les pages, les exercices et les réglages, et t’y emmène tout de suite. | Suche: Die Lupe oben auf jeder Seite findet Seiten, Übungen und Einstellungen und bringt dich direkt hin. |
+| `rel.r460.2` | It knows the words people use and forgives a wrong letter: “dark mode” finds Theme, “gobelt” finds the goblet squat. | Elle connaît les mots de tous les jours et pardonne une faute de frappe : « mode sombre » trouve Thème, « rapels » trouve les rappels. | Sie kennt die Wörter, die man so benutzt, und verzeiht einen Tippfehler: „Dunkelmodus“ findet Design, „Kniebeugge“ findet die Kniebeugen. |
+| `rel.r460.3` | Settings and the exercise pages have a search field at the top. | Les réglages et les pages d’exercices ont un champ de recherche en haut. | Einstellungen und Übungsseiten haben oben ein Suchfeld. |
+| `find.title` | Search Momentum | Chercher dans Momentum | Momentum durchsuchen |
+| `find.field` | Search | Chercher | Suchen |
+| `find.empty` | Clear the search | Effacer la recherche | Suche löschen |
+| `find.lead` | Pages, exercises and settings: a word or two is enough. | Pages, exercices et réglages : un mot ou deux suffisent. | Seiten, Übungen und Einstellungen: Ein, zwei Wörter reichen. |
+| `find.try` | Try | Essaie | Zum Beispiel |
+| `find.try.1` | legs | jambes | Beine |
+| `find.try.2` | water | eau | Wasser |
+| `find.try.3` | dark mode | mode sombre | Dunkelmodus |
+| `find.keys` | Keys: / or Ctrl+K | Touches : / ou Ctrl+K | Tasten: / oder Strg+K |
+| `find.last` | Last opened | Derniers ouverts | Zuletzt geöffnet |
+| `find.forget` | Clear | Effacer | Löschen |
+| `find.group.place` | Pages | Pages | Seiten |
+| `find.group.exercise` | Exercises | Exercices | Übungen |
+| `find.group.setting` | Settings | Réglages | Einstellungen |
+| `find.group.workout` | Workouts and plans | Séances et plans | Workouts und Pläne |
+| `find.all` | Show all ({n}) | Tout afficher ({n}) | Alle zeigen ({n}) |
+| `find.count` | {n} results | {n} résultats | {n} Treffer |
+| `find.count.one` | {n} result | {n} résultat | {n} Treffer |
+| `find.none` | Nothing found for “{query}”. | Rien trouvé pour « {query} ». | Nichts gefunden für „{query}“. |
+| `find.none.tip` | Try another word, or a shorter one. | Essaie un autre mot, ou un plus court. | Versuch ein anderes oder kürzeres Wort. |
+| `find.off` | Off. Switch it on in {name}. | Désactivé. À activer dans {name}. | Aus. Einschalten unter {name}. |
+| `find.needs` | Switch on “{name}” first. | Active d’abord « {name} ». | Schalte zuerst „{name}“ ein. |
+| `find.settings` | Search settings | Chercher un réglage | Einstellungen suchen |
+| `find.everywhere` | Search all of Momentum | Chercher dans tout Momentum | In ganz Momentum suchen |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
@@ -10247,7 +10319,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-kettlebell` / `i-band` (2.0) | a kettlebell (bell and handle) / a resistance band between two handles | equipment tags and chips, the catalogue's filters |
 | `i-stretch` (2.0) | a figure with its arms out to the side | stretch routines (warm-up, stretch after riding) |
 | `i-skip-forward` / `i-skip-back` (2.0) | a play triangle against a bar / the same mirrored | the player's Skip and Back |
-| `i-search` (2.0) | a magnifier | the exercise catalogue's search field |
+| `i-search` (2.0) | a magnifier | the exercise catalogue's search field; 4.6 every search field, and the button of the search (§7.78) |
 | `i-user` (2.1) | a head and shoulders | the Settings hub's Profile row (§5.7) |
 | `i-globe` (2.1) | a globe: a circle with its equator and two meridians | the Settings hub's General row (§5.7; 2.2 its Language row) |
 

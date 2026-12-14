@@ -113,6 +113,13 @@ js/film/                4.4: Film it — from a video to the movement of an exer
 js/core/moves.js        4.4: a filmed movement as data: its format, its check, the copies in workouts (pure, §10 D67)
 js/ui/film-sheet.js, film-ai.js  4.4: the sheet that films and the one that asks the rider's AI (§10 D67)
 dev/film-mock.js        4.4: made-up films of the catalogue's figures, for the tests and localhost (§10 D67)
+js/core/search.js, search-words.js  4.6: the rules of every search of the app, and the words people use for its things in
+                        three languages (pure, §10 D69)
+js/ui/search.js, search-index.js  4.6: the sheet of the search (css/search.css), and everything it can find (§10 D69)
+js/ui/settings-map.js   4.6: Settings as data — its pages, their rows, each one's name and when it shows (§10 D39, D69)
+js/ui/find-field.js, find-key.js  4.6: the one search field; the keys that open the search (§10 D69)
+js/ui/exercise-words.js, add-to-workout.js  4.6: what an exercise is found by; "Add to a workout…", for the catalogue and
+                        the search (§10 D69)
 vendor/mediapipe-pose/  4.4: the body tracker of Film it, by Google (Apache-2.0), 25 MB, loaded with the first video by
                         js/film/tracker.js; tools/make-tracker.mjs makes it from the originals (§10 D67)
 js/ble/uuids.js         service/characteristic UUID constants, OPTIONAL_SERVICES
@@ -1386,44 +1393,45 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `estimateSec()` and the counts from `workoutTotals()`, "last done" and an exercise's records from the stored
   records (strength only, never demo; a set that ended while away is never a record, and the last time is
   `lastSets()`, the player's), all as copy keys with typed params. The catalogue's search is
-  `exercises.searchExercises()` — one matcher for the tab and 2.1's picker. A workout starts only through
-  `ctx.train.start({ workout, from })`, which refuses while another activity runs (the view says so). The tab has no
-  primary in 2.0 (2.4's Up next brings it). In 2.0 the workout options live in a sheet (the tab's ⋯ menu opens it).
-  A tap on the current tab returns from a sub-page or a query to the tab's root (`tabTap()`), and Back without history
-  goes to the tab's root (`parentHash()`). **The Settings hub (2.1).** Settings is a hub of nine rows — Profile ·
-  Goals · Bike rides · Strength · General · Sound, voice & alerts · Bike & heart-rate strap · Backup & data · Help &
-  about (personal → activities → app-wide → devices and data → about), each with a summary line (`hubSummaries()`:
-  the page's two or three most telling values; Backup & data's turns into a warning while a backup is due) — and each
-  page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
-  router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
-  order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 78 rows, at most 11 a page (the Android app's General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
-  General; 3.10 the Account page, first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General ›
-  Notification numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66), every row of 1.5 on exactly one page except My
-  workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
-  Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
-  beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
-  Move on by itself, Rep sets and Moving pictures, built from `workoutOptionSpecs()` so both places show the same
-  settings in the same words. The page has one rest: an exercise has one rest, after each set and before the next
-  exercise (D34), so 2.0's `strength.restMoveSec` stays in the settings without a row until a Sets block can hold a
-  rest of its own before the next exercise (the 2.1 integration took out a Rest between exercises row that changed
-  nothing). A row lives on the page of the activity it is about. Every settings path and every
-  row's string key is unchanged (some texts are new, the build plan §4.13; Full screen gets its own
-  `set.general.fullscreen`, and the four 1.x group titles without a page are gone). The 1.x `section` values
-  (`you`, `riding`, `alerts`, `bike`, `strap`, `app`) and `open` values (`ftp`, `weight`, `age`, `weekly`; `workouts`
-  → `#/workouts?section=mine`)
-  are aliases kept forever (`settingsRoute()`), and the URL stays as it came. `parentHash()` of a page is
-  `#/settings` and of `#/diagnostics` `#/settings?section=devices`; a tap on the Settings tab returns from a page to
-  the hub, which gives the focus back to that page's row. The update banner sits on the hub, the backup reminder on
-  Backup & data; a page loads the records and the storage estimate only when it shows them. The view asks two other
-  2.1 modules through injected defaults (`HUB_DEPS`: H7's `strengthGoalShown()`, H5's `equipmentRowValue()` and
-  `openEquipmentSheet()`), so its tests never depend on their answers (UX §5.7, §7.40). **New module boundary
-  (2.1):** `js/ui/controls.js` holds the form controls — the number stepper (with a `format` and a `parse` for the
-  m:ss rest and a 0 that reads Off), the segmented control, the switch, choice cards, the number field, the debounced
-  save and their pure number helpers, plus `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x
-  names for onboarding.js, diagnostics.js and the tests, and new code imports them from controls.js. The editor's
-  route `#/edit/<id>` (no tab, the bar hidden, Back to its workout page) is in place since the scaffold; the editor
-  itself is D34's.
+  `exercises.searchExercises()` — one matcher for the tab and 2.1's picker (4.6: the app's one engine, D69). A workout
+  starts only through `ctx.train.start({ workout, from })`, which refuses while another activity runs (the view says
+  so). The tab has no primary in 2.0 (2.4's Up next brings it). In 2.0 the workout options live in a sheet (the tab's ⋯
+  menu opens it). A tap on the current tab returns from a sub-page or a query to the tab's root (`tabTap()`), and Back
+  without history goes to the tab's root (`parentHash()`). **The Settings hub (2.1).** Settings is a hub of nine rows —
+  Profile · Goals · Bike rides · Strength · General · Sound, voice & alerts · Bike & heart-rate strap · Backup & data ·
+  Help & about (personal → activities → app-wide → devices and data → about), each with a summary line
+  (`hubSummaries()`: the page's two or three most telling values; Backup & data's turns into a warning while a backup is
+  due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
+  unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
+  id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
+  builds a page from it, so the tests check the structure the rider sees: 78 rows, at most 11 a page (the Android app's
+  General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
+  Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
+  buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
+  first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General › Notification
+  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66), every row of 1.5 on
+  exactly one page except My workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two
+  releases), plus Height, Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays
+  reachable), Pedalling beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout
+  options sheet's Get ready, Move on by itself, Rep sets and Moving pictures, built from `workoutOptionSpecs()` so both
+  places show the same settings in the same words. The page has one rest: an exercise has one rest, after each set and
+  before the next exercise (D34), so 2.0's `strength.restMoveSec` stays in the settings without a row until a Sets block
+  can hold a rest of its own before the next exercise (the 2.1 integration took out a Rest between exercises row that
+  changed nothing). A row lives on the page of the activity it is about. Every settings path and every row's string key
+  is unchanged (some texts are new, the build plan §4.13; Full screen gets its own `set.general.fullscreen`, and the
+  four 1.x group titles without a page are gone). The 1.x `section` values (`you`, `riding`, `alerts`, `bike`, `strap`,
+  `app`) and `open` values (`ftp`, `weight`, `age`, `weekly`; `workouts` → `#/workouts?section=mine`) are aliases kept
+  forever (`settingsRoute()`), and the URL stays as it came. `parentHash()` of a page is `#/settings` and of
+  `#/diagnostics` `#/settings?section=devices`; a tap on the Settings tab returns from a page to the hub, which gives
+  the focus back to that page's row. The update banner sits on the hub, the backup reminder on Backup & data; a page
+  loads the records and the storage estimate only when it shows them. The view asks two other 2.1 modules through
+  injected defaults (`HUB_DEPS`: H7's `strengthGoalShown()`, H5's `equipmentRowValue()` and `openEquipmentSheet()`), so
+  its tests never depend on their answers (UX §5.7, §7.40). **New module boundary (2.1):** `js/ui/controls.js` holds the
+  form controls — the number stepper (with a `format` and a `parse` for the m:ss rest and a 0 that reads Off), the
+  segmented control, the switch, choice cards, the number field, the debounced save and their pure number helpers, plus
+  `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x names for onboarding.js, diagnostics.js and
+  the tests, and new code imports them from controls.js. The editor's route `#/edit/<id>` (no tab, the bar hidden, Back
+  to its workout page) is in place since the scaffold; the editor itself is D34's.
 - **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
   engine and re-exports it as `STRINGS`, so its importers and the copy-deck tests are unchanged and UX §9 stays the
   English master. All new code follows the build plan's i18n-ready rules (§1.0): every visible text is a key with its
@@ -2000,6 +2008,52 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   one of them is a second off. *Real video files* of that drawn person, read in the browser as the app does it: sixteen,
   upright and lengthwise, one nearly dark, one with somebody farther back: the right exercise first for thirteen, the right
   reason why not for three (two people, nobody, feet out of the picture). A real person's video: none yet.
+- **D69 One search for the whole app (4.6, web only).** The rider: "add a search for the exercises, but also for the
+  settings and global search for all features/exercise/settings of the app reacheable from everywhere". The app had
+  grown to some 25 places, 88 exercises and 80 settings, and only who knew where a thing lives found it.
+  **A sheet over the page, not a page.** The magnifier in the head of every page (js/ui/page-head.js: `pageHead`,
+  `barActions`), "/" and Ctrl+K open js/ui/search.js over the page the rider is on. *Why*: a sheet has one entry in the
+  history, so Back, Escape and Android's key return to exactly where one was, half-typed things and scroll place
+  included, and the tabs need no sixth place. *Else*: a route `#/search`; coming back would build the page below anew.
+  **Where there is none**: while a ride, a workout, a machine or an outdoor session runs, in the player, in a workout
+  that is not saved yet, on the page right after an activity, and before the welcome pages are done. A live activity
+  pins its own page, so no result could open, and a search must never hide or end it; what starts by itself meanwhile
+  (pedalling) closes an open search. Diagnostics, the one other page a ride lets one open, hides its magnifier then.
+  **One engine, js/core/search.js**, pure. `fold()` makes accents, capitals, œ, ß and the invisible marks of a break
+  alike; `fitScore()` says how well typed words fit a thing: its name first, then its other names, then what it is
+  about, then its explanation. `search()` asks in steps, and each only where the one before found nothing better: as
+  typed (parts, any order, a plural, "pushup"), without the small words of a question, in the other languages, with one
+  wrong letter, with most of the words. The foods (food-search.js) keep the order they had and gain the last step but
+  one; `searchExercises()` and Settings use the same. *Why rules of our own and no library, index file or AI*: it is a
+  few hundred things, 1 to 20 ms a letter on a computer, it works offline, and what is typed stays on the device.
+  **The words people use** stand in js/core/search-words.js, English, French and German side by side: "dark mode" finds
+  Theme, "BMI" Weight, "calories" Food. An exercise gets its words from its body areas, equipment, kind and movement
+  (exercise-words.js), so a new one is found by "legs" or "band" without a line. English names are known in every
+  language.
+  **The index is read, not written** (js/ui/search-index.js): the places from feature-map.js, the exercises from the
+  catalogue and the library, the settings from js/ui/settings-map.js. That file is Settings' own list of pages and rows,
+  moved out of views/settings.js (which builds its pages from it) together with each row's name and when it shows. Three
+  short lists stand in the index itself, for what is declared nowhere: pages that are no feature, "New …", and the
+  trackers' own settings (`?open=`). Tests fail when something of the app is missing, is not the first of its group by
+  its own name in each language, leads nowhere, or is called or hidden otherwise on its page than the search says.
+  *Else*: a list kept by hand, wrong with the next release.
+  **A tap leads to the thing itself.** `#/settings?section=…&row=…` brings the row to the middle of its page, marked for
+  a moment and with the focus on its control; `?open=` a tracker's sheet; `#/machine?show=…` a machine. An exercise
+  opens over the results, as one looks at several. The router does nothing for the address it is at, so the same one
+  again gets `&again=1` (`freshHash()`).
+  **The app's rules hold.** Of an activity switched off the page is found, says "Off" and leads to the switch; its
+  ready-made workouts are left out and its exercises come last. Under 18 there is no coach, no calorie goal and none of
+  the words for losing weight, long fasts or photos of meals (`ADULT_WORDS`; docs/health/README.md §5). What only the
+  Android app has is found only there. A setting that another one switches on says so and leads to that one.
+  **Order**: the group with the best result first; a page of the app before a setting or an exercise that merely shares
+  the word. **Kept**: the ids of the last five results opened, on this device (`momentum.ui`, neither synced nor in a
+  backup), never what was typed.
+  **The exercise field was there and nobody came across it**: it stood inside the catalogue and the picker. It is now
+  the first thing under the head of Train, Create, each kind's page and the catalogue. It is drawn once and never again,
+  or the phone's keyboard would close with every letter. While something is typed, rows take the place of the tiles
+  (five in sight above the keyboard, not one), every kind is looked through, the page's own first, and Only what I have
+  does not count: each row names what it needs. *Else*: keep the filters; then "goblet" finds nothing for who switched
+  that on weeks ago.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2226,6 +2280,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | A film of an exercise (4.4) | on a phone two buttons: film now, or choose a video | the same (1.7.0) | a file field on both, as for a photo (§11.3). The app's camera fills a file in the app's own folder, deleted as soon as the page is done with it (app.filmDone); Chrome's may leave the video in the gallery, and the page says so. An app before 1.7.0 has the button that chooses. Following the body, the figure and the words are the page's own on both (D67) |
+| The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |

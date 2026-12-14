@@ -361,7 +361,7 @@ test('the independent check\'s fixes stay wired (sources; the behaviour was driv
   const tab = read('js/ui/views/workouts.js');
   assert.match(tab, /onAddTo: \(exId\) => this\.openAddTo\(exId, \{ onDismiss: strip \}\)/);
   assert.match(tab, /if \(reason !== 'add'\) strip\(\);/);
-  assert.match(tab, /if \(reason !== 'done'\) onDismiss\?\.\(\);/);
+  assert.match(read('js/ui/add-to-workout.js'), /if \(reason !== 'done'\) onDismiss\?\.\(\);/);   // 4.6: the search opens it too
   // the block rows say when a typed value was kept in range; after a failed Save the checks follow every change
   const edit = read('js/ui/views/edit.js');
   assert.equal([...edit.matchAll(/onChange: \(v\) => set\(\{ (?:rounds: v|\[key\]: v) \}\), onMessage \}\)/g)].length, 2);

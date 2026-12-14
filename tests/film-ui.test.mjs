@@ -205,7 +205,7 @@ test('the sheet promises only what is so: the video stays here, and the app does
 
 test('UX §9.69 holds every word of it, in the code\'s order and in three languages; §7.77 and D67 are written', () => {
   const ux = read('docs/UX_SPEC.md');
-  const part = ux.slice(ux.indexOf('### 9.69 '), ux.indexOf('### 9.40 '));
+  const part = ux.slice(ux.indexOf('### 9.69 '), ux.indexOf('### 9.70 '));
   const rows = [...part.matchAll(/^\| `([\w.]+)` \| (.+?) \| (.+?) \| (.+?) \|$/gm)].map((m) => m.slice(1));
   const keys = Object.keys(STRINGS).filter((k) => k.startsWith('film.') || k.startsWith('rel.r440.'));
   assert.deepEqual(rows.map((r) => r[0]), [...keys, 'ai.know.sent']);

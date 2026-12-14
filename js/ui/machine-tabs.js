@@ -28,6 +28,17 @@ export function machinesOf(settings) {
   return [...(activityOn(settings, 'bike') ? ['bike'] : []), ...(activityOn(settings, 'machines') ? OTHERS : [])];
 }
 
+/**
+ * The machines one by one, for the search (4.6); empty while there is only one, which the category then stands for.
+ * @param {object|null|undefined} settings
+ * @returns {{ id: string, icon: string, name: string, label: string, href: string }[]} label: the name's copy key
+ */
+export function machineList(settings) {
+  const list = machinesOf(settings);
+  return list.length < 2 ? [] : list.map((id) => ({ id, icon: iconOf(id), name: nameOf(id),
+    label: id === 'bike' ? 'bikep.title' : `mach.type.${id}`, href: id === 'bike' ? '#/ride' : `#/machine?show=${id}` }));
+}
+
 /** The category's name: "Machines", or "Bike" while the bike is the only one. @param {object|null|undefined} settings */
 export const machinesTitle = (settings) => t(activityOn(settings, 'machines') ? 'mach.title' : 'bikep.title');
 

@@ -16,12 +16,13 @@ import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
 import { isCardio, isDemo, isMachine, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { statLinks } from '../../core/feature-map.js';
 import { styleOfWorkout } from '../../core/exercises.js';   // 3.2 (E12) a workout's kind, for its icon
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session, take out of it (D57)
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
-import { settingsButton } from '../page-head.js';   // 4.0 (D61)
+import { searchButton, settingsButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69)
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t, totalsParts } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
@@ -104,32 +105,8 @@ export function filterByType(records, type) {
   return list;
 }
 
-/**
- * 3.0 (D46): the links under the Progress tab's top cards — each stats page (#/stats?only=…), the badges, the
- * year and (D54) the weight page — with what each needs: a counted record for Records, a ride for Fitness and Heart rate, a strength workout
- * for Strength.
- * @param {object[]} records
- * @returns {{ id: string, href: string, label: string }[]}
- */
-export function statLinks(records) {
-  const list = (Array.isArray(records) ? records : []).filter((r) => !isDemo(r));
-  const rides = list.some((r) => isRide(r));
-  const strength = list.some((r) => isStrength(r));
-  const outdoor = list.some((r) => isOutdoor(r));   // 3.1 Outside records
-  return [
-    // 3.5.1 (G1): each with its icon and its one word for the grid (`label` stays its name)
-    list.length > 0 && { id: 'records', href: '#/stats?only=records', label: 'stats.records', icon: 'trophy', short: 'pg.records' },
-    rides && { id: 'fitness', href: '#/stats?only=fitness', label: 'stats.fitness', icon: 'activity', short: 'pg.fitness' },
-    rides && { id: 'heart', href: '#/stats?only=heart', label: 'stats.heart', icon: 'heart', short: 'pg.heart' },
-    strength && { id: 'strength', href: '#/stats?only=strength', label: 'stats.strength', icon: 'dumbbell', short: 'pg.strength' },
-    outdoor && { id: 'outdoor', href: '#/stats?only=outdoor', label: 'stats.outdoor', icon: 'route', short: 'pg.outdoor' },
-    { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges', icon: 'flag', short: 'pg.challenges' },
-    { id: 'badges', href: '#/badges', label: 'stats.badges', icon: 'medal', short: 'pg.badges' },
-    { id: 'year', href: '#/year', label: 'stats.year', icon: 'calendar', short: 'pg.year' },
-    // D54 weight control: always there (a weigh-in needs no ride)
-    { id: 'weight', href: '#/weight', label: 'wgt.link', icon: 'weight', short: 'wgt.short' },
-  ].filter(Boolean);
-}
+// 4.6 (D69): the links under the Progress tab's top cards are in js/core/feature-map.js (the search reads them too)
+export { statLinks } from '../../core/feature-map.js';
 
 /** A record's name in the list: a ride's (detail.displayName), a workout's (strength-detail.strengthName). */
 export function recordName(record) {
@@ -649,7 +626,7 @@ class HistoryView {
     // 3.0 (D46): the Progress tab — its title is Progress, its menu still backs up and restores
     this.page = h('div', { class: 'page' },
       h('header', { class: 'page__head' }, h('h1', { class: 'page__title', tabindex: '-1' }, t('prog.title')),
-        h('div', { class: 'page__actions' }, this.menuBtn, settingsButton(this.ctx))),   // 4.0 (D61): the gear
+        h('div', { class: 'page__actions' }, this.menuBtn, searchButton(this.ctx), settingsButton(this.ctx))),   // 4.0 (D61): the gear; 4.6 (D69)
       this.body);
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);

@@ -20,6 +20,7 @@ import {
 import { MACHINE_ICON, machineDistance, pace500Text } from '../machine-format.js';
 import { machineTabs, rememberMachine } from '../machine-tabs.js';   // 4.0.1 (D63)
 import { paceText, paceUnit } from '../outdoor-format.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 const TYPES = Object.freeze(['treadmill', 'rower', 'crosstrainer']);
 const DASH = '--';
@@ -76,11 +77,12 @@ export function readingLine(r, type, units = 'metric') {
 }
 
 class MachineView {
-  constructor(root, ctx) {
+  constructor(root, ctx, params = {}) {
     this.root = root;
     this.ctx = ctx;
     this.alive = true;
-    this.type = machineType() ?? savedType();
+    const show = params?.query?.show;   // 4.6: the search opens one of them, #/machine?show=rower
+    this.type = machineState() === null && TYPES.includes(show) ? show : machineType() ?? savedType();
     this.offs = [];
     this.disposers = [];
     this.mode = null;
@@ -155,7 +157,7 @@ class MachineView {
       h('header', { class: 'topbar' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
-        h('h1', { class: 'topbar__title', tabindex: '-1' }, t('mach.title'))),
+        h('h1', { class: 'topbar__title', tabindex: '-1' }, t('mach.title')), barActions(this.ctx)),
       machineTabs(this.ctx, this.type, (machine) => this.pickType(machine)),
       h('div', { class: 'page__body od-body' },
         h('div', { class: 'card od-card' },
@@ -591,9 +593,9 @@ class MachineView {
 /** View module (CONTRACT_CHANGES §8.6). */
 export default {
   id: 'machine',
-  mount(root, ctx) {
+  mount(root, ctx, params) {
     current?.destroy();
-    current = new MachineView(root, ctx);
+    current = new MachineView(root, ctx, params);
   },
   unmount() {
     current?.destroy();

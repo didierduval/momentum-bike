@@ -131,7 +131,6 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 /* ---- the picker (.sheet--picker: full height; a base sheet, the exercise sheet opens above it) -------------- */
 .sheet.sheet--picker { height: 88dvh; }
 .picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.picker .wt-search { margin-top: 0; }
 .picker-chips + .picker-chips { margin-top: -2px; }
 .picker-none { padding: 0 4px; hyphens: auto; }   /* "Only what I have" hides every match (equipSheet.noneFits) */
 .picker-list { margin-inline: -4px; }
