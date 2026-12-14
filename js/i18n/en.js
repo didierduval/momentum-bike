@@ -6424,5 +6424,9 @@ export const STRINGS = Object.freeze({
   'food.goal.off': 'No goal',
   'food.goal.off.tap': 'Tap to set one',
   'food.goal.off.text': 'Momentum just adds up what you eat, without a goal.',
+  // the release
+  'rel.r490.1': 'New start: a few questions, and your goals, your reminders and your first training week are ready. “Set up my goals” under Settings › Goals does the same for you.',
+  'rel.r490.2': 'Your plan shows everything on one page, says why, and lets you change or switch off each part before you save.',
+  'rel.r490.3': "New under Vitamins: blood results. Type in your values, and Momentum says whether they are inside your laboratory's range.",
   // ---- end 4.9 the setup ----
 });

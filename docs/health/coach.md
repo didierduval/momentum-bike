@@ -51,6 +51,7 @@ permission, and a Max plan's credits would cover it many times over. Start with 
 | Weekly review | AI coach › Weekly review; on Mondays a card offers it |
 | A workout from a wish | AI coach › Make a workout › Make it › Save to my workouts |
 | A name and tips for a filmed exercise | Create › New › Exercise › Film it, then Name and tips from AI › Send to Claude |
+| A training week (4.9) | Set up my goals › Your plan › Ask the AI for a week › Ask now |
 
 **First time:** choose Claude, get a key at platform.claude.com, paste it, *Save and test*. Set a spending limit in the
 Console too.
@@ -131,6 +132,12 @@ app's file list.
     (`js/core/ai-exercise.js`). It fills in the page, never what the rider changed on it or what the film measured; in an
     exercise that was saved already it takes the place of the saved words (4.5.1), and the sheet says so first. Other way:
     the whole video; more to look at, but a face, a home and a voice would go out for a name. ARCHITECTURE §10 D67.
+15. **A training week for the setup (4.9) knows less than the coach does.** It goes with the goals, the age in tens, the training so
+    far, the days, what they like and what is at home, and with the exercises that fit. What the rider takes care of, the weight and
+    blood results are left out, and no switch adds them: the app's own rules have already taken out what does not fit, and the
+    instructions say not to ask why something is missing. The sheet shows the lines word for word. The answer chooses a kind for
+    each day and writes at most two strength workouts; it is checked like a workout from a wish, and again whenever an answer in
+    the setup changes. What it gets wrong is taken from the app's own week. `setup.md`, `js/core/ai-week.js`.
 
 ## Where the facts come from
 

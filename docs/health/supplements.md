@@ -15,6 +15,7 @@ What is due today, what you took, how regular you are and when a pack runs out. 
 - **Good to know**: EFSA's reference intakes and upper levels with links; a calm note when your list passes a level.
 - **Read the label** fills in the form from a photo, only while the AI is set up.
 - **Reminders** at each time of your list: by the Android app itself (1.5.0), or through your calendar.
+- **Blood results** (4.9): values typed in from a laboratory's paper, each inside, below or above that laboratory's own range.
 
 ## How to reach it
 
@@ -25,6 +26,7 @@ What is due today, what you took, how regular you are and when a pack runs out. 
 | Add one | `#/supplements?add=1` | 2 |
 | Settings | `#/supplements?open=settings` | 2 |
 | Reminders | `#/supplements?open=reminders` | 2 |
+| Blood results | `#/supplements?open=labs` | 2 |
 
 ## Decisions
 
@@ -62,6 +64,10 @@ What is due today, what you took, how regular you are and when a pack runs out. 
 16. **Earlier days say "not logged" and "I took it"**, not "still open" and "Take": the day is over.
 17. **A supplement that had ended and goes on again had nothing due in between.**
 18. **A new pack is added to the count**, which goes on from when you first counted.
+19. **Blood results say where a value lies, never what it means** (4.9). The range is the one on the paper, because every
+    laboratory has its own; without one the app says nothing. No diagnosis, no dose, no link from a value to a supplement.
+    Only from 18 and only with a known age. They are in no link, no picture and no question to the AI. The log is `labs`
+    (`js/core/labs.js`: the test, the value, its unit, the range, the day), the sources are in `setup.md`.
 
 ## Sources
 

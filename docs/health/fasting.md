@@ -56,7 +56,8 @@ reminds: `js/ui/phone-reminders.js`.
    fast 15 or 17 hours long.
 5. **14:10 is suggested first**, and the first visit shows the plans. Why: a gentle step after a normal night.
 6. **The safety notes come once**, before the first plan is taken, then stay under "Good to know". Why: a warning on
-   every visit is no longer read. 20:4 and an own plan over 18 hours show one more line on their card.
+   every visit is no longer read. 20:4 and an own plan over 18 hours show one more line on their card. The setup (4.9) shows the
+   same notes as soon as a plan is chosen there, and offers 12, 14 and 16 hours only.
 7. **Under 18: only 12:12.** No own plan, no longer one; a running goal is capped at 12 hours, also when the fast is ended
    from the food page; the note about weight is hidden. Nothing already logged is changed. The year someone turns 18
    counts as under 18 until the date of birth is given; the page offers to give it.

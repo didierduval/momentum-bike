@@ -6421,5 +6421,9 @@ export const STRINGS = Object.freeze({
   'food.goal.off': 'Sans objectif',
   'food.goal.off.tap': 'Touche pour en fixer un',
   'food.goal.off.text': 'Momentum additionne juste ce que tu manges, sans objectif.',
+  // the release
+  'rel.r490.1': 'Nouveau départ : quelques questions, et tes objectifs, tes rappels et ta première semaine de sport sont prêts. « Définir mes objectifs » sous Réglages › Objectifs fait pareil pour toi.',
+  'rel.r490.2': 'Ton plan montre tout sur une page, dit pourquoi, et te laisse changer ou désactiver chaque partie avant d’enregistrer.',
+  'rel.r490.3': 'Nouveau sous Vitamines : analyses de sang. Saisis tes valeurs, et Momentum te dit si elles sont dans la plage de ton laboratoire.',
   // ---- end 4.9 the setup ----
 });

@@ -6107,7 +6107,7 @@ export const STRINGS = Object.freeze({
   'setup.have.signIn': 'Anmelden',
   'setup.have.signIn.sub': 'Mit dem Konto deines anderen Geräts. Deine Daten kommen von allein.',
   'setup.have.file': 'Eine Sicherungsdatei öffnen',
-  'setup.have.file.sub': 'Auf dem anderen Gerät: Optionen, „Alles sichern“.',
+  'setup.have.file.sub': 'Auf dem anderen Gerät: Einstellungen, „Alles sichern“.',
   'setup.have.getting': 'Deine Daten kommen',
   'setup.have.busy': 'Einen Moment …',
   'setup.have.slow': 'Das dauert länger als sonst. Du kannst hier schon anfangen: Sobald deine Daten da sind, nimmt Momentum sie.',
@@ -6421,5 +6421,9 @@ export const STRINGS = Object.freeze({
   'food.goal.off': 'Kein Ziel',
   'food.goal.off.tap': 'Tippe, um eins zu setzen',
   'food.goal.off.text': 'Momentum zählt einfach zusammen, was du isst, ohne Ziel.',
+  // the release
+  'rel.r490.1': 'Neuer Start: ein paar Fragen, und deine Ziele, deine Erinnerungen und deine erste Trainingswoche stehen bereit. „Meine Ziele einrichten“ unter Einstellungen › Ziele macht das auch für dich.',
+  'rel.r490.2': 'Dein Plan zeigt alles auf einer Seite, sagt warum, und du kannst jeden Teil ändern oder ausschalten, bevor du speicherst.',
+  'rel.r490.3': 'Neu unter Vitamine: Blutwerte. Trag deine Werte ein, und Momentum sagt dir, ob sie im Bereich deines Labors liegen.',
   // ---- end 4.9 the setup ----
 });
