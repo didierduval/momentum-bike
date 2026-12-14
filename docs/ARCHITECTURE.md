@@ -2242,7 +2242,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 - **D76 Friends (4.12).** The rider: "friends; followed by/follow; share … with (private, my friends, my followers, etc, public),
   all configurable; motivate someone during a workout …; create challenges (privates, close groups, publics); comments/ reactions/
   pictures/ videos". UX §7.84; the server, its set-up and the stores' rules: docs/social/README.md.
-  **Nothing by itself.** Every default is "only me" (`settings.health.social`), and until somebody takes part `ctx.social.mode` is
+  **Nothing by itself.** Every default of sharing by itself is "only me" (`settings.health.social`); a share made by hand opens on
+  Friends, because its button says "Share with friends", and leaves only with the tap on Share. Until somebody takes part `ctx.social.mode` is
   `'off'`: no request, no tile, no row on a finished activity. *Else*: friends as a default, as others do; a surprise with one's health.
   **One interface, two sides.** `ctx.social` (js/social/index.js) answers from a demo with made-up people on this device
   (js/social/demo.js: they react, comment and cheer within seconds) or from the server (js/social/server.js). The real side is offered

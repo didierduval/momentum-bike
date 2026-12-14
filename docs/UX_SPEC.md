@@ -6997,8 +6997,8 @@ device** gives the draft to the Momentum of this browser at once. **Undo** for e
 ### 7.84 Friends (4.12, ARCHITECTURE §10 D76)
 
 `#/friends`, not a tab: two taps from Today (All features › Friends), from the search, and for who takes part by the tile
-**Feed** on Today (who trains now, else the newest share, and the asks). The bar has a back arrow, **Friends** and one button on the right, + or a person with a +. Under it four pages
-side by side: **Feed · People · Challenges · Groups** (`?tab=people|challenges|groups`). Words: §9.77.
+**Feed** on Today (who trains now, else the newest share, and the asks). The bar has a back arrow, **Friends**, the search, [?] (five steps, §7.82) and +, or a person
+with a + under People. Below it four pages side by side: **Feed · People · Challenges · Groups** (`?tab=people|challenges|groups`). Words: §9.77.
 
 **Nobody took part yet.** A row of animal faces, 🔒 "Only you decide who sees what.", **Try it** "With made-up friends, only on
 this device.", and 🕐 "Real friends: soon". Once the server has its part, the big button is **Sign in for real friends** or
@@ -7017,7 +7017,8 @@ the friends and the groups. At 16 and 17 the last two are not there.
 
 **Sharing.** **Share with friends** stands under a finished activity, a ride, a workout (only for who takes part), and + in the feed
 offers the last activities, the newest badges and the weekly goal. The sheet: the card as others see it, "A few words", Picture,
-Video, **Shape of the route** "Without a map, its start or its end" (off), who sees it, **Share**. A video longer than 15 s: "The first 15 s are
+Video, **Shape of the route** "Without a map, its start or its end" (off), who sees it, **Share**. It opens
+on Friends, or on what I chose for this kind under Share by itself; nothing leaves before the tap on Share. A video longer than 15 s: "The first 15 s are
 shared."
 
 **By itself.** My profile › Share by itself: Sessions, Badges, Goals reached, each with its own audience, all at **Only me**. When
@@ -7038,6 +7039,9 @@ medals for three places and no rank below: the one behind reads "{by} to {name}"
 from the history; nobody types it. **By link, without an account** keeps those of 2.3.2.
 
 **Under 16** nothing of this is shown anywhere, and an invitation says "From 16 years on."
+
+**While a plan is tested** (§7.83) the crown stands on New group, Everybody 🌐 in a new challenge, Picture and Video; looking, sharing,
+joining, cheering and challenges with invited people or a group are free.
 
 **Sizes.** One column of at most 640 px. At 320 px the sub-tabs scroll, the audience shows its icons
 with the chosen one's word. Tap areas are 48 px.
