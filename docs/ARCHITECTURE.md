@@ -1416,12 +1416,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 79 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 84 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
   first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General › Notification
-  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66), every row of 1.5 on
+  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74), every row of 1.5 on
   exactly one page except My workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two
   releases), plus Height, Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays
   reachable), Pedalling beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout
@@ -2183,6 +2183,26 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   that does not know. The keyboard was not counted twice: measured in 4.9.0, the page ends where the keyboard begins.
   tests/app-strips-4-9-1.test.mjs holds both sides.
 
+- **D74 The walkthrough: one table, one overlay, on the real page (4.10).** The rider: after the first start a tour of the most
+  important features, "callable at any time" from a button left of Settings on each page, there "a bit more intensive", a hint
+  to tap it, and settings for it. *One table*, js/core/tours.js (pure): fifteen pages in the order of the whole tour, each with
+  its steps (`id`, `icon`, `at`), and `FIRST_TOUR`, seven steps over three pages. A step is a line there and two texts,
+  `tour.<page>.<id>` and `.s`. *One engine*, js/ui/tour.js (loaded when asked for): it shows the real page, scrolls the step's
+  element into sight, lights it and puts a bubble beside it (`placeBubble`, pure: right or left where the screen is wide, else
+  below, else above). *Why the real page and no pictures*: it is always the app as this person has it, in their colours and
+  language, with nothing to redraw when a page changes. **What is not there is skipped**: an element that does not come within
+  a moment (nothing logged yet, a tile switched off, an activity off) is left out and the bar counts only the rest; `instead`
+  names the step one stands in for. Under 18 the steps marked `adult` and the coach's page are out (D60). **It never traps**:
+  Back, ✕ and Esc; every step has a history entry of its own (`createStepGuard`, as the setup), so Back goes one step back and
+  from the first one closes. Changing pages replaces that entry's address, so that after the tour Back goes where it went
+  before. The page behind is `inert`, the focus is on the bubble's title. A ride, a workout or a page that comes by itself
+  closes it, and `canFind()` (D69) says where it may open. **Who sees what**: the first tour starts by itself only after
+  the setup has closed in this version (`tour.first: 'due'`, kept, so that a closed app shows it at the next start; `'done'`
+  once seen or left). Whoever has the app already gets only the soft glow of the [?], until the first tap and for seven days at
+  most (`tour.seen`, `tour.hintFrom`). All of it is `settings.tour` (js/core/tour-settings.js), synced field by field (§12), so
+  a second device does not begin again. The [?] stands on the pages that have steps and nowhere else: `tourButton(ctx)` in
+  js/ui/page-head.js asks the table. tests/tour-4-10.test.mjs holds pages, words, elements and places.
+
 ## 11. The Android app (3.8.0, 3.9.0)
 
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
@@ -2412,6 +2432,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | A film of an exercise (4.4) | on a phone two buttons: film now, or choose a video | the same (1.7.0) | a file field on both, as for a photo (§11.3). The app's camera fills a file in the app's own folder, deleted as soon as the page is done with it (app.filmDone); Chrome's may leave the video in the gallery, and the page says so. An app before 1.7.0 has the button that chooses. Following the body, the figure and the words are the page's own on both (D67) |
+| The walkthrough (4.10) | yes | same | the page's own on both sides (D74): Back closes it or goes one step back on both, and no browser feature is needed that Safari lacks |
 | The setup, blood results (4.9) | yes | same | the page's own on both sides (D72). Its reminders go the way of each side: the app posts them and asks once for the permission, Chrome gets one calendar file at the end. Back goes one question back on both: the questions are entries in the history, the only thing the app's Back knows |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |

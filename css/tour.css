@@ -1,0 +1,64 @@
+/* The walkthrough (4.10, ARCHITECTURE §10 D74, UX_SPEC §7.82): the [?] and its soft glow, and the tour over the page — a light
+   around the real thing, everything else dimmed, and a bubble beside it. Markup: js/ui/page-head.js tourButton(), js/ui/tour.js.
+   It lies under sheets and dialogs. */
+
+/* The [?]: it glows softly until it was tapped once. Without motion a dot says the same. */
+.head-tour { position: relative; }
+.head-tour.is-hint { color: var(--c-brand-text); }
+.head-tour.is-hint::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--c-brand-soft); box-shadow: 0 0 0 1.5px var(--c-brand);
+                             animation: tour-glow 2.4s var(--ease) infinite; pointer-events: none; }
+@keyframes tour-glow { 0%, 100% { opacity: .25; transform: scale(.86); } 50% { opacity: 1; transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) {
+  .head-tour.is-hint::before { inset: 9px 9px auto auto; width: 8px; height: 8px; background: var(--c-brand); box-shadow: 0 0 0 2px var(--c-bg); animation: none; }
+}
+
+/* Over the page; its padding is the phone's strips, which the script reads. */
+.tour { position: fixed; inset: 0; z-index: var(--z-onb); overflow: hidden; touch-action: none;
+        padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); animation: fade-in var(--t-base) var(--ease-out) both; }
+.tour.is-closing { pointer-events: none; animation: fade-out var(--t-base) var(--ease-in) both; }
+.tour__spot { --dim: rgb(5 6 9 / .7); position: absolute; left: 50%; top: 40%; width: 0; height: 0; border-radius: 16px; pointer-events: none;
+              box-shadow: 0 0 0 2.5px var(--c-brand), 0 0 0 7px var(--c-brand-soft), 0 0 0 200vmax var(--dim);
+              transition: left var(--t-slow) var(--ease), top var(--t-slow) var(--ease), width var(--t-slow) var(--ease), height var(--t-slow) var(--ease),
+                          border-radius var(--t-slow) var(--ease); }
+:root[data-theme="light"] .tour__spot { --dim: rgb(17 20 27 / .58); }
+.tour.is-moving .tour__spot { box-shadow: 0 0 0 200vmax var(--dim); }
+
+.tour__bubble { position: absolute; left: 12px; top: 40%; display: flex; flex-direction: column; gap: 4px; width: min(320px, calc(100% - 24px - var(--safe-left) - var(--safe-right)));
+                max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); padding: 6px 6px 10px 16px; border: 1px solid var(--c-line-strong); border-radius: var(--r-4);
+                background: var(--c-surface-1); color: var(--c-text-1); box-shadow: 0 14px 40px rgb(0 0 0 / .42);
+                transition: opacity var(--t-fast) var(--ease), left var(--t-slow) var(--ease), top var(--t-slow) var(--ease); }
+.tour.is-moving .tour__bubble { opacity: 0; pointer-events: none; transition: none; }
+.tour__arrow { position: absolute; width: 16px; height: 16px; background: inherit; border: inherit; transform: rotate(45deg); }
+.tour__bubble[data-side="below"] .tour__arrow { left: calc(var(--at) - 8px); top: -9px; border-right-color: transparent; border-bottom-color: transparent; }
+.tour__bubble[data-side="above"] .tour__arrow { left: calc(var(--at) - 8px); bottom: -9px; border-left-color: transparent; border-top-color: transparent; }
+.tour__bubble[data-side="right"] .tour__arrow { left: -9px; top: calc(var(--at) - 8px); border-right-color: transparent; border-top-color: transparent; }
+.tour__bubble[data-side="left"] .tour__arrow { right: -9px; top: calc(var(--at) - 8px); border-left-color: transparent; border-bottom-color: transparent; }
+.tour__bubble[data-side="over"] .tour__arrow { display: none; }
+
+.tour__head { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--tap-min); }
+.tour__ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--c-brand-soft); color: var(--c-brand-text); }
+.tour__bubble:is([class*="fam-food"], [class*="fam-water"], [class*="fam-fasting"], [class*="fam-supplements"], [class*="fam-weight"], [class*="fam-measures"], [class*="fam-height"]) .tour__ic {
+  background: var(--fam-bg); color: var(--fam); }
+.tour__ic .ic { width: 22px; height: 22px; }
+.tour__title { flex: 1; min-width: 0; font-size: 18px; font-weight: var(--fw-heavy); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.tour__title:focus { outline: none; }   /* focused by the script for screen readers */
+.tour__close { flex: none; align-self: flex-start; color: var(--c-text-2); }
+.tour__text { position: relative; margin: 0; padding-right: 12px; min-height: 0; overflow-y: auto; font-size: 16px; line-height: 1.4; color: var(--c-text-1); text-wrap: pretty; }
+.tour__foot { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 4px; padding-right: 8px; }
+.tour__back { flex: none; margin-left: -12px; }
+.tour__foot > [hidden] { display: none; }
+.tour__done { margin-left: auto; }
+.tour__bar { flex: 1; min-width: 24px; height: 5px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
+.tour__fill { display: block; height: 100%; border-radius: inherit; background: var(--c-brand); transition: width var(--t-base) var(--ease); }
+.tour__go { flex: none; min-width: 64px; min-height: var(--tap-min); padding: 0 18px; border-radius: var(--r-3); }
+.tour__go .ic { width: 22px; height: 22px; }
+.tour__go--page { flex: 0 1 auto; min-width: 0; gap: 8px; padding: 6px 10px 6px 14px; }
+.tour__go--page .btn__label { min-width: 0; overflow-wrap: anywhere; hyphens: auto; text-align: start; line-height: 1.2; }
+.tour__go--page .ic { flex: none; width: 20px; height: 20px; }
+
+/* Four buttons in a head on a narrow page (large text): the title keeps its share, the longest ones a smaller size. */
+@media (max-width: 379px) {
+  .page__head:has(.head-tour) .page__title { margin-right: -10px; font-size: 6.2vw; }   /* runs into the empty edge of the first button */
+  .page__head:has(.head-tour) { gap: 0; }
+  .cr-head:has(.head-tour) .page__title { font-size: 5.4vw; }
+}

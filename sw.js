@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.9.1';
+const VERSION = '4.10.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -44,6 +44,7 @@ const PRECACHE = [
   './css/coach.css',
   './css/search.css',              // 4.6 the search (D69)
   './css/setup.css',               // 4.9 the setup (D72)
+  './css/tour.css',                // 4.10 the walkthrough (D74)
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -348,6 +349,10 @@ const PRECACHE = [
   './js/ui/supplements-words.js',
   './js/ui/tiles/supplements-tile.js',
   './js/ui/views/supplements.js',
+  // 4.10 the walkthrough (D74)
+  './js/core/tours.js',
+  './js/core/tour-settings.js',
+  './js/ui/tour.js',
   // 4.9 the setup (D72) and blood results
   './js/core/setup.js',
   './js/core/setup-week.js',

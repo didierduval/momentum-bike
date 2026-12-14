@@ -39,7 +39,7 @@ const MOVED_TO_WORKOUTS = Object.freeze(['myWorkouts', 'trainingPlan']);
 const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', 'prepSec', 'autoNext', 'repSets',
   'weightStep', 'figures', 'equipment']);
 const PAGE_TITLES = Object.freeze(['Account', 'Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Appearance',
-  'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Help & about']);   // 3.7 Appearance; 3.10 Account
+  'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Walkthrough', 'Help & about']);   // 3.7 Appearance; 3.10 Account; 4.10 Walkthrough
 /** 3.10: a signed-in account for the view (ctx.cloud), so Settings › Account shows all four rows. */
 const signedInCloud = (calls = []) => ({
   auth: { user: () => ({ id: 'u1', email: 'sam@example.com' }), signOut: async () => { calls.push('signOut'); },
@@ -51,11 +51,11 @@ const signedInCloud = (calls = []) => ({
 
 // ---- pages and rows -------------------------------------------------------------------------------------------------
 
-test('eleven pages in the hub\'s order, each with its key, icon (in the sprite) and title', () => {
+test('twelve pages in the hub\'s order, each with its key, icon (in the sprite) and title', () => {
   assert.deepEqual(S.PAGE_KEYS, ['account', 'profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound',
-    'devices', 'data', 'about']);   // 3.7 Appearance, after General; 3.10 Account, first
+    'devices', 'data', 'tour', 'about']);   // 3.7 Appearance, after General; 3.10 Account, first; 4.10 Walkthrough
   assert.deepEqual(S.HUB_PAGES.map((p) => p.icon),
-    ['cloud', 'user', 'target', 'bike', 'dumbbell', 'globe', 'palette', 'volume', 'bluetooth', 'download', 'help']);
+    ['cloud', 'user', 'target', 'bike', 'dumbbell', 'globe', 'palette', 'volume', 'bluetooth', 'download', 'help', 'info']);
   const index = read('index.html');
   for (const { key, icon } of S.HUB_PAGES) {
     assert.match(index, new RegExp(`<symbol id="i-${icon}"`), `i-${icon} in the sprite`);
@@ -66,14 +66,14 @@ test('eleven pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 79 in all, no row twice (4 · 8 · 4 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 4, 10, 9, 8, 3, 11, 11, 6, 5]);
+test('at most 11 rows a page, 84 in all, no row twice (4 · 8 · 4 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 4, 10, 9, 8, 3, 11, 11, 6, 5, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 79);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 84);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
   // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
   // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget; 4.3 (D66) the app's
-  // General › Also share; 4.9 (D72) Goals › Set up my goals
+  // General › Also share; 4.9 (D72) Goals › Set up my goals; 4.10 (D74) the Walkthrough page
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -97,13 +97,13 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
     'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
-    'widget', 'healthMore', 'setup'].sort(),
+    'widget', 'healthMore', 'setup', 'tourWhole', 'tourFirst', 'tourFull', 'tourButton', 'tourHint'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
     + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect); '
     + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share); '
-    + '4.9 one (Goals › Set up my goals)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 19);
+    + '4.9 one (Goals › Set up my goals); 4.10 five (the Walkthrough page)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 24);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -388,7 +388,7 @@ test('the H6 block holds exactly the keys of UX §9.26, word for word; every key
   for (const p of S.PAGE_KEYS) assert.equal(typeof STRINGS[`set.group.${p}`], 'string', p);
 });
 
-test('UX §5.7: its table holds the eleven pages in order, each with as many rows as the page (the code)', () => {
+test('UX §5.7: its table holds the twelve pages in order, each with as many rows as the page (the code)', () => {
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
   const counts = [];
   for (const line of s57.split('\n')) {
@@ -628,14 +628,14 @@ async function mount(query, { settings = {}, records = [], deps = {}, library = 
 const titleOf = (row) => row.querySelector('.list-row__title')?.textContent ?? null;
 const rowById = (m, id) => m.root.querySelectorAll('.list-row').find((r) => r.dataset.row === id);
 
-test('view: the hub — eleven rows with their titles and summaries; a tap opens the page', async () => {
+test('view: the hub — twelve rows with their titles and summaries; a tap opens the page', async () => {
   const keep = globalThis.document;
   try {
     const m = await mount({}, { settings: { profile: { name: 'Sam', weightKg: 80 } }, records: [],
       deps: { strengthGoalShown: () => true, equipmentRowValue: () => '2 bands' } });
     assert.equal(m.title(), 'Settings');
     const hub = m.root.querySelectorAll('.hub-row');
-    assert.equal(hub.length, 11);   // 3.7 Appearance; 3.10 Account
+    assert.equal(hub.length, 12);   // 3.7 Appearance; 3.10 Account; 4.10 Walkthrough
     assert.deepEqual(hub.map(titleOf), PAGE_TITLES);
     const sums = hub.map((r) => r.querySelector('.hub-row__sum').textContent);
     assert.equal(sums[0], 'Not signed in');   // 3.10 Account
@@ -643,7 +643,8 @@ test('view: the hub — eleven rows with their titles and summaries; a tap opens
     assert.equal(sums[2], '150 min a week · 2 strength days');
     assert.equal(sums[4], 'Rest 1:00 · 2 bands');
     assert.equal(sums[6], 'Dark · Sunset');   // 3.7 Appearance
-    assert.equal(sums[10], '2.1.0 · Up to date');
+    assert.equal(sums[10], '? on every page');   // 4.10
+    assert.equal(sums[11], '2.1.0 · Up to date');
     hub[8].click();
     assert.deepEqual(m.gone.at(-1), ['#/settings?section=devices', null]);
     m.unmount();

@@ -23,10 +23,11 @@ export const HUB_PAGES = Object.freeze([
   Object.freeze({ key: 'sound', icon: 'volume' }),
   Object.freeze({ key: 'devices', icon: 'bluetooth' }),
   Object.freeze({ key: 'data', icon: 'download' }),
-  Object.freeze({ key: 'about', icon: 'help' }),
+  Object.freeze({ key: 'tour', icon: 'help' }),   // 4.10 (D74): the walkthrough; its [?] is this icon
+  Object.freeze({ key: 'about', icon: 'info' }),
 ]);
 
-/** The `?section=` keys of the eleven pages. */
+/** The `?section=` keys of the pages. */
 export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
 
 /**
@@ -55,6 +56,7 @@ export const PAGE_LISTS = Object.freeze({
   devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
     ['set.group.strap', ['strap']]],
   data: [[null, ['backup', 'restore', 'storage', 'recalc', 'demoDelete', 'deleteAll']]],
+  tour: [[null, ['tourWhole', 'tourFirst', 'tourFull', 'tourButton', 'tourHint']]],   // 4.10 (D74)
   about: [[null, ['install', 'version', 'releases', 'shareApp', 'about']]],   // 2.10.2 Share Momentum
 });
 
@@ -125,6 +127,7 @@ export const ROW_TITLES = Object.freeze({
   notListed: 'set.app.help', diagnostics: 'set.bike.diagnostics', strap: 'set.strap.device.add',
   backup: 'set.data.backup', restore: 'set.data.restore', storage: 'set.data.storage', recalc: 'set.data.recalc',
   demoDelete: 'set.data.demoDelete', deleteAll: 'set.data.deleteAll',
+  tourWhole: 'tour.set.whole', tourFirst: 'tour.set.first', tourFull: 'tour.set.full', tourButton: 'tour.set.button', tourHint: 'tour.set.hint',
   install: 'set.app.install', version: 'set.app.version', releases: 'set.rel.row', shareApp: 'set.app.share.row',
   about: 'set.app.about',
 });
@@ -142,11 +145,12 @@ const SHOWN = Object.freeze({
   health: (ctx) => !healthRow(ctx.phone?.health?.status ?? null).hidden,
   healthMore: (ctx) => moreParts(ctx) !== '',
   voiceEvery: (ctx) => ctx.settings?.feedback?.voice === true,
+  tourHint: (ctx) => ctx.settings?.tour?.button !== false,
   demoDelete: (ctx, records) => Array.isArray(records) && records.some((r) => r && isDemoRide(r)),
 });
 
 /** A row that another one switches on: while that is off, the page shows only the switch. */
-const SWITCHED_BY = Object.freeze({ voiceEvery: 'voice' });
+const SWITCHED_BY = Object.freeze({ voiceEvery: 'voice', tourHint: 'tourButton' });
 
 /**
  * One setting as the page shows it now.

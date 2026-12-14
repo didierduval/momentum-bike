@@ -225,8 +225,8 @@ test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (74 rows since 3.10 and H
   assert.ok(s57.indexOf('| | Zone colours |') > s57.indexOf('| | Accent colour |'));
   assert.match(s57, /\[i-palette\] +Appearance +> +Dark · Sunset/);
   assert.match(s57, /\[i-globe\] +General +> +Metric · English/);
-  // 3.15 (D58): Bike rides › Floating numbers, General › Notification numbers and Home-screen widget; 4.3: Also share (D66)
-  assert.match(UX, /\*\*79 rows, at most 11 a page:\*\* Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · /);
+  // 3.15 (D58): Bike rides › Floating numbers, General › Notification numbers and Home-screen widget; 4.3: Also share (D66); 4.10: the Walkthrough page (D74)
+  assert.match(UX, /\*\*84 rows, at most 11 a page:\*\* Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · /);
   assert.match(read('docs/ARCHITECTURE.md'), /\n- \*\*D53 Appearance: the accent colour \(3\.7\)\.\*\*/);
   const cc = read('docs/CONTRACT_CHANGES.md');
   assert.match(cc, /\n {4}accent: 'sunset', +\/\/ NEW 3\.7 \(ARCHITECTURE §10 D53\)/);
