@@ -7,7 +7,7 @@ import { t } from './strings.js';
 import { segControl } from './controls.js';
 import { LANG, fmtDate } from '../core/format.js';
 import { isMinor } from '../core/health-age.js';
-import { featureById, levelById, levelsInOrder, periodEnd, rankOf, textOf, yearSaves } from '../core/levels.js';
+import { codeDeal, featureById, levelById, levelsInOrder, periodEnd, rankOf, textOf, yearSaves } from '../core/levels.js';
 
 /** "3,99 €" in the app's language; whole amounts without cents. */
 export function priceText(value, currency) {
@@ -122,7 +122,9 @@ export async function openLevels(ctx, { feature = null, level = null } = {}) {
       price.replaceChildren(...priceLine(ctx, plans, l, s.period).filter(Boolean), ` / ${t(`lvl.per.${s.period}`)}`);
       const { deal } = ctx.levels.offer(s.level, s.period);
       const who = deal?.kind === 'partner' ? plans.partners.find((p) => p.id === deal.id)?.name : null;
-      said.textContent = who ? t('lvl.code.partner', { name: who }) : ctx.levels.code && !deal ? t('lvl.code.no') : '';
+      const mine = codeDeal(plans, ctx.levels.code, at);
+      said.textContent = who ? t('lvl.code.partner', { name: who }) : mine && deal && deal.id !== mine.id ? t('lvl.code.lower')
+        : ctx.levels.code && deal?.id !== mine?.id ? t('lvl.code.no') : '';
       said.hidden = !said.textContent;
     };
     const input = h('input', { class: 'input', id: codeId, type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '24',

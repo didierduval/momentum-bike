@@ -6465,6 +6465,7 @@ export const STRINGS = Object.freeze({
   'lvl.minor': 'Unter 18 kauft ein Elternteil.',
   'lvl.code': 'Code',
   'lvl.code.no': 'Dieser Code bringt hier nichts.',
+  'lvl.code.lower': 'Dieser Preis ist schon niedriger.',
   'lvl.code.partner': 'Von {name}',
   'lvl.buyTest': 'Kaufen (Test)',
   'lvl.bought': '{level} ist an',

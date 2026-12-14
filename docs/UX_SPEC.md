@@ -6930,7 +6930,7 @@ first row and its plan is chosen. **Show everything** adds the rest. Under 560 p
 fit on 320 px. The button: **Try 14 days** and **Choose Pro** where a trial is left, else **Choose Plus**.
 
 **The order**, in the same sheet: the plan, the price large with "/ year", "Renews on …", "Cancel any time", under 18 "a parent buys", the
-field **Code** (says whose it is, or that it does not work here), **Buy (test)** and **Back**. Then a crown, "Plus is on", "Only a test:
+field **Code** (says whose it is, that the price is lower already, or that it does not work here), **Buy (test)** and **Back**. Then a crown, "Plus is on", "Only a test:
 nothing is paid.", **Done**. No card, no address, no account.
 
 **The Plan page** (`#/plan`, Back to Settings):
@@ -10762,6 +10762,7 @@ in three languages too; admin/ is in English and its words stand in admin/.
 | `lvl.minor` | Under 18, a parent buys. | Avant 18 ans, un parent achète. | Unter 18 kauft ein Elternteil. |
 | `lvl.code` | Code | Code | Code |
 | `lvl.code.no` | This code does nothing here. | Ce code ne change rien ici. | Dieser Code bringt hier nichts. |
+| `lvl.code.lower` | This price is lower already. | Ce prix est déjà plus bas. | Dieser Preis ist schon niedriger. |
 | `lvl.code.partner` | From {name} | De la part de {name} | Von {name} |
 | `lvl.buyTest` | Buy (test) | Acheter (test) | Kaufen (Test) |
 | `lvl.bought` | {level} is on | {level} est activé | {level} ist an |
