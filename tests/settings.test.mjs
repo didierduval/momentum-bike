@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../js/core/settings.js';
 import { HEALTH_DEFAULTS } from '../js/core/health-settings.js';
+import { TOUR_DEFAULTS } from '../js/core/tour-settings.js';
 
 const { DEFAULT_SETTINGS, mergeSettings, validateRideGoal } = S;
 const NOW_YEAR = 2026;
@@ -75,6 +76,7 @@ const V2_DEFAULTS = {
   strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1, switchSec: 5,
     adjustSec: 15 },   // 2.0; 3.4 switchSec; 3.6 adjustSec
   health: HEALTH_DEFAULTS,   // 4.0 (D59; tests/health-base-4-0.test.mjs and each tracker's test)
+  tour: TOUR_DEFAULTS,   // 4.10 (D74; tests/tour-4-10.test.mjs)
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -167,6 +169,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       { id: 'a1B2c3D4e5_', title: null }], refKmh: 25.75 },
     strength: { prepSec: 15, autoNext: false, repSets: 'auto', restSetSec: 45, restMoveSec: 120, weightStep: 2.5,
       switchSec: 15, adjustSec: 8 },   // 3.4 switchSec; 3.6 adjustSec
+    tour: { button: false, hint: false, full: false, first: 'done', seen: 1_764_000_000_000, hintFrom: 1_763_900_000_000 },   // 4.10 (D74)
   };
   assert.deepEqual(merge(custom), custom);
   assert.deepEqual(merge(merge(custom)), custom);

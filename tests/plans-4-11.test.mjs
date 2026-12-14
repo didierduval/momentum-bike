@@ -4,7 +4,7 @@
 // (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number). Run: node --test tests/plans-4-11.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 
 import * as L from '../js/core/levels.js';
@@ -14,6 +14,7 @@ import { STRINGS as FR } from '../js/i18n/fr.js';
 import { createShop, productId } from '../js/shop/index.js';
 import { LEVEL_KEY, TRY_KEY, createLevels } from '../js/ui/levels.js';
 import { RELEASES } from '../js/ui/release-log.js';
+import { TOUR_PAGES, pageAfter, pageOfRoute } from '../js/core/tours.js';
 import { fakeStorage } from './fakes/fake-dom.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -265,6 +266,21 @@ test('wiring: the gate and the sheet are loaded only while a test runs; delete-a
   assert.match(read('js/ui/views/settings.js'), /removeItem\(LEVEL_KEY\)/);
 });
 
+test('an offer, a price, a promotion\'s words: only in the sheet, which only the Plan page and a running test can open', () => {
+  const src = readdirSync(new URL('../js/', import.meta.url), { recursive: true }).map((f) => `js/${String(f).replaceAll('\\', '/')}`).filter((f) => f.endsWith('.js'));
+  const naming = (re) => src.filter((f) => re.test(read(f))).sort();
+  assert.deepEqual(naming(/levels\.offer\(|offerFor\(|\.promotions\b/), ['js/core/levels.js', 'js/ui/level-sheets.js', 'js/ui/levels.js']);
+  assert.deepEqual(naming(/\bopenLevels\(|level-sheets\.js/), ['js/ui/level-sheets.js', 'js/ui/level-test.js', 'js/ui/views/plan.js']);
+  assert.deepEqual(naming(/config\/plans\.json'/), ['js/ui/levels.js']);
+  assert.match(read('js/ui/views/settings.js'), /t\('lvl\.open'\)/, 'the Settings row says that everything is on');
+});
+
+test('the Plan page has its own tour; the whole tour ends before it', () => {
+  assert.equal(pageOfRoute({ route: 'plan', query: {} }).id, 'plan');
+  assert.deepEqual(TOUR_PAGES.filter((p) => p.own).map((p) => p.id), ['plan']);
+  for (const p of TOUR_PAGES) assert.notEqual(pageAfter(p.id, { settings: {}, now: at('2026-12-28') })?.id, 'plan', p.id);
+});
+
 // ---- the service worker --------------------------------------------------------------------------------------------
 
 function worker({ online = true, body = 'new', status = 200 } = {}) {
@@ -301,7 +317,7 @@ test('UX §9.76 holds every text word for word; the three languages have the sam
   assert.ok(keys.length > 30);
   const doc = read('docs/UX_SPEC.md');
   const deck = doc.slice(doc.indexOf('\n### 9.76 '), doc.indexOf('\n## 10', doc.indexOf('\n### 9.76 ')));
-  for (const k of [...keys, 'rel.r4110.1']) {
+  for (const k of [...keys, ...Object.keys(EN).filter((x) => x.startsWith('tour.plan.')), 'rel.r4110.1']) {
     const row = `| \`${k}\` | ${[EN, FR, DE].map((D) => D[k]).join(' | ')} |`;
     assert.ok(deck.includes(`\n${row}\n`), row);
   }

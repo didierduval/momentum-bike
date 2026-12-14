@@ -44,6 +44,7 @@ const PRECACHE = [
   './css/coach.css',
   './css/search.css',              // 4.6 the search (D69)
   './css/setup.css',               // 4.9 the setup (D72)
+  './css/tour.css',                // 4.10 the walkthrough (D74)
   './css/levels.css',              // 4.11 the plans (D75)
   './js/app.js',
   './js/core/calendar.js',
@@ -349,6 +350,10 @@ const PRECACHE = [
   './js/ui/supplements-words.js',
   './js/ui/tiles/supplements-tile.js',
   './js/ui/views/supplements.js',
+  // 4.10 the walkthrough (D74)
+  './js/core/tours.js',
+  './js/core/tour-settings.js',
+  './js/ui/tour.js',
   // 4.9 the setup (D72) and blood results
   './js/core/setup.js',
   './js/core/setup-week.js',

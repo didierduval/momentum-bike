@@ -295,6 +295,10 @@ export function greetDate(now = Date.now(), locale = DATE_LOCALE) {
   return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now));
 }
 
+/** The same in short, "Wed 25 Nov": shown instead on a narrow page, beside four buttons (css/tour.css, 4.10). */
+export const greetDateShort = (now = Date.now(), locale = DATE_LOCALE) => new Intl.DateTimeFormat(locale,
+  { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(now));
+
 /**
  * "Last ride yesterday" from the newest non-demo ride, or "No rides yet" (UX §5.1.3 known bike). 2.0: rides only —
  * a workout is no ride.

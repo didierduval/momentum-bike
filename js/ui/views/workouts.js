@@ -56,7 +56,7 @@ import { listedPlans, openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { friendChallengeRows, openCreateSheet as openChallengeSheet } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
-import { barActions, pageHead, searchButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69)
+import { barActions, pageHead, searchButton, tourButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69), 4.10 (D74)
 import { machinesOf, machinesPlace } from '../machine-tabs.js';   // 4.0.1 (D63) the bike is one of the machines
 import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
@@ -291,7 +291,7 @@ class WorkoutsView {
           h('button', { class: 'btn btn--primary btn--sm cr-new', type: 'button', 'aria-haspopup': 'dialog',
             dataset: { fk: 'new' }, onClick: () => this.openNew() }, this.icon('plus'),
             h('span', { class: 'cr-new__label' }, t('cr.new'))),
-          searchButton(this.ctx),
+          searchButton(this.ctx), tourButton(this.ctx),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
             dataset: { fk: 'menu' }, onClick: () => this.openMenu() }, this.icon('more'))));
     } else {
