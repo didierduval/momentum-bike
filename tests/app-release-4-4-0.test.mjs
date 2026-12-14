@@ -55,7 +55,7 @@ test('Kotlin: the camera app fills a file of Momentum’s own, as long as the pa
 // ---- the release -------------------------------------------------------------------------------------------------------------
 
 test('4.4.0, the newest release: its lines, and the app’s number', () => {
-  assert.deepEqual(RELEASES.slice(0, 2), [{ v: '4.4.0', day: '2026-12-13', lines: 3 }, { v: '4.3.2', day: '2026-12-13', lines: 2 }]);
+  assert.deepEqual(RELEASES.slice(0, 2), [{ v: '4.4.0', day: '2026-12-14', lines: 3 }, { v: '4.3.2', day: '2026-12-13', lines: 2 }]);
   assert.match(read('js/app.js'), /APP_VERSION = '4\.4\.0'/);
   assert.match(read('sw.js'), /const VERSION = '4\.4\.0'/);
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
