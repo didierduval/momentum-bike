@@ -40,8 +40,8 @@ test('what changed, a line each', () => {
     'Fasting: plus → free', 'Trial: 7 days of pro', 'Promotion newyear', 'Partner other: new', 'Partner demo-studio: removed']);
 });
 
-test('every partner\'s link fits a QR code on the live address', () => {
-  for (const p of PLANS.partners) assert.ok(encodeQr(planLink('https://didierduval.github.io/bike/', { code: p.code, ref: p.id })));
+test('every partner\'s link fits a QR code on an address as long as the live one', () => {
+  for (const p of PLANS.partners) assert.ok(encodeQr(planLink('https://example.test/a-longer-folder/app/', { code: p.code, ref: p.id })));
 });
 
 test('no server, no secret, no foreign file; text is never HTML; the app\'s own storage keys', () => {
