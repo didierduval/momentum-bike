@@ -17,7 +17,7 @@ import { listEditor } from '../screen-sheets.js';
 import { createTile } from '../tile.js';
 import { TILES } from '../tiles/index.js';
 import { createUpNext } from '../up-next.js';
-import { greetDate } from './ride-home.js';
+import { greetDate, greetDateShort } from './ride-home.js';
 
 /** The tiles' clock: a running fast, a new day. */
 const CLOCK_MS = 30_000;
@@ -70,7 +70,7 @@ class TodayView {
     this.layout = '';
     this.hub = createHubCards(ctx, { place: 'today' });   // one notice at a time, the week in one row
     this.upNext = createUpNext(ctx, { where: 'today' });
-    this.dateEl = h('span', { class: 'greet__date' }, greetDate(this.env.now));
+    this.dateEl = h('span', { class: 'greet__date', dataset: { short: greetDateShort(this.env.now) } }, greetDate(this.env.now));
     this.body = h('div', { class: 'page__body dayp' });
     this.page = h('div', { class: 'page' },
       pageHead(ctx, { title: t('today.pageTitle'), over: this.dateEl,
@@ -104,7 +104,10 @@ class TodayView {
     if (!this.alive) return;
     this.env = { ...this.env, now: Date.now() };
     const date = greetDate(this.env.now);
-    if (this.dateEl.textContent !== date) this.dateEl.textContent = date;
+    if (this.dateEl.textContent !== date) {
+      this.dateEl.textContent = date;
+      this.dateEl.dataset.short = greetDateShort(this.env.now);
+    }
     this.hub.tick();
     const groups = todayGroups(this.ctx, this.env);
     const layout = JSON.stringify([groups, FEATURE_GROUPS.map((g) => this.places(g))]);

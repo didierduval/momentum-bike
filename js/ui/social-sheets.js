@@ -526,8 +526,8 @@ export async function openNewChallenge(ctx, { group = null } = {}) {
   const goal = h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '1', max: '100000' });
   const goalField = field(t('soc.ch.goal'), goal);
   const usual = () => `${t(`soc.ch.metric.${st.metric}`)} · ${t('unit.days', { n: st.days })}`;   // the name, when nobody writes one
-  const tile = (list, key, icons, word) => {
-    const el = h('div', { class: 'stiles', role: 'group' }, list.map((v) => h('button', { class: 'stile', type: 'button', dataset: { v, fk: `ch-${key}-${v}` }, 'aria-pressed': String(st[key] === v), onClick: () => {
+  const tile = (list, key, icons, word, feat = {}) => {
+    const el = h('div', { class: 'stiles', role: 'group' }, list.map((v) => h('button', { class: 'stile', type: 'button', dataset: { v, fk: `ch-${key}-${v}`, ...(feat[v] ? { feat: feat[v] } : {}) }, 'aria-pressed': String(st[key] === v), onClick: () => {
       st[key] = v;
       for (const b of el.children) b.setAttribute('aria-pressed', String(b.dataset.v === v));
       show();
@@ -559,7 +559,7 @@ export async function openNewChallenge(ctx, { group = null } = {}) {
   close = ctx.ui.sheet([
     tile(METRICS, 'metric', METRIC_ICON, 'soc.ch.metric.'),
     segControl({ label: t('soc.ch.length'), value: 7, options: LENGTHS.map((n) => ({ value: n, label: t('unit.days', { n }) })), onPick: (n) => { st.days = n; show(); } }).el,
-    tile(reach, 'reach', REACH_ICON, 'soc.ch.reach.'), who,
+    tile(reach, 'reach', REACH_ICON, 'soc.ch.reach.', { public: 'friends.challenges.create' }), who,
     field(t('soc.ch.name'), name), goalField,
   ], { title: t('soc.ch.new'), cls: 'sheet--social', actions: go, initialFocus: '.sheet__title' });
 }

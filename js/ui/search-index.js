@@ -104,6 +104,7 @@ export const TRACKER_SETTINGS = Object.freeze([
   { id: 'weightGoal', of: 'weight', label: 'wgt.goal.title', icon: 'target', href: '#/weight?open=goal' },
   { id: 'weightRemind', of: 'weight', label: 'wgt.remind.title', icon: 'clock', href: '#/weight?open=reminder' },
   { id: 'heightRemind', of: 'height', label: 'height.remind.title', icon: 'clock', href: '#/height?open=reminder' },
+  { id: 'plan', of: 'account', label: 'lvl.title', icon: 'crown', href: '#/plan' },   // 4.11 (D75)
   { id: 'coachSettings', of: 'coach', label: 'ai.settings', icon: 'settings', href: '#/coach?open=settings', adult: true },
 ].map(Object.freeze));
 
@@ -242,7 +243,8 @@ export function settingsIndex(ctx, { records = null, now = Date.now(), inSetting
   for (const s of TRACKER_SETTINGS) {
     if (s.adult && minor) continue;
     const f = featureById(s.of);
-    const path = join(t(TAB_PAGES[tabOfFeature(f)].label), t(f.label));
+    const tab = TAB_PAGES[tabOfFeature(f)];
+    const path = tab ? join(t(tab.label), t(f.label)) : from;   // 4.11: the plan is a page of Settings
     out.push(found({ id: `set:${s.id}`, kind: 'setting', name: t(s.label), icon: s.icon, fam: s.of, path, hash: s.href,
       text: textsOf({ name: t(s.label), label: s.label, words: [[TRACKER_WORDS, s.id], ...(minor ? [] : [[ADULT_WORDS, s.id]])],
         about: [top, EN['set.title'], path, EN[f.label]] }) }));

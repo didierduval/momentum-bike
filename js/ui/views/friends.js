@@ -111,8 +111,8 @@ class FriendsView {
     const on = this.mode !== 'off';
     // 4.11's plans put a crown on what needs one (data-feat); without them it says nothing
     const add = { feed: ['plus', 'soc.share.title', () => this.pick()], people: ['user-plus', 'soc.add', () => openAddFriend(ctx)],
-      challenges: ['plus', 'soc.ch.new', () => openNewChallenge(ctx), 'friends.challenges.create'], groups: ['plus', 'soc.group.new', () => openNewGroup(ctx), 'friends.groups.create'] }[this.tab];
-    const plus = on && headButton(add[0], t(add[1]), add[2], 'soc-add');
+      challenges: ['plus', 'soc.ch.new', () => openNewChallenge(ctx)], groups: ['plus', 'soc.group.new', () => openNewGroup(ctx), 'friends.groups.create'] }[this.tab];
+    const plus = on && headButton(add[0], t(add[1]), add[2], this.tab === 'feed' ? 'feed-share' : 'soc-add');
     if (plus && add[3]) plus.dataset.feat = add[3];
     const tag = this.mode === 'demo' && h('div', { class: 'sdemo' }, icon('info'), h('span', null, t('soc.demo.tag')),
       h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'demo-end' }, onClick: () => soc.endDemo() }, t('soc.demo.end')));
@@ -247,7 +247,7 @@ class FriendsView {
     };
     const links = friendChallengeRows(ctx);   // 2.3.2: those made by link stay what they were
     return [list.map(card), !list.length && h('div', { class: 'empty' }, h('p', null, t('soc.ch.none')),
-      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'new-challenge', feat: 'friends.challenges.create' }, onClick: () => openNewChallenge(ctx) }, icon('plus'), t('soc.ch.new'))),
+      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'new-challenge' }, onClick: () => openNewChallenge(ctx) }, icon('plus'), t('soc.ch.new'))),
       links.length > 0 && h('section', { class: 'ssec' }, h('h2', { class: 'overline' }, t('soc.ch.links')), h('div', { class: 'list' }, links))];
   }
 

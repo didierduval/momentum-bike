@@ -56,6 +56,7 @@ export const FEATURES = Object.freeze([
   { id: 'social-media', group: 'friends', icon: 'video', label: 'soc.find.media', href: '#/friends?open=share', search: true, shown: social },
   { id: 'settings', group: 'app', icon: 'settings', label: 'today.feat.settings', href: '#/settings' },
   { id: 'account', group: 'app', icon: 'cloud', label: 'today.feat.account', href: '#/settings?section=account' },
+  { id: 'tour', group: 'app', icon: 'help', label: 'today.feat.tour', href: '#/settings?section=tour' },   // 4.10 (D74)
 ].map(Object.freeze));
 
 /** A group's places the rider uses. @param {string} group @param {object|null} [settings] @returns {Feature[]} */

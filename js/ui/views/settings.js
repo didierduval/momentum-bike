@@ -30,6 +30,7 @@ import {
   ACCENT_KEY, AUTO_START_MODES, LIMITS, OPTIONS, THEME_KEY, autoStartPlan, effectiveFtp, effectiveHrZoneMethod,
   effectiveMaxHr, knownHeight, maxHrSource, ageOn, mergeSettings,
 } from '../../core/settings.js';
+import { LEVEL_KEY } from '../levels.js';   // 4.11 the plans (D75)
 import { autoStartLine } from '../auto-start.js';   // 3.14.1 (D56): Bike rides › Start automatically when I pedal
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
 import { eftp, estimatePower, isDemoRide, recomputeRide, suggestFtp } from '../../ride/metrics.js';
@@ -54,7 +55,8 @@ import {
   choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, snapValue, stepperText,
   switchControl, uid,
 } from '../controls.js';
-import { barActions, searchButton } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { barActions, searchButton, tourButton } from '../page-head.js';   // 4.6 (D69): the magnifier; 4.10 (D74): the [?]
+import { hintOn } from '../../core/tour-settings.js';
 import { findField, nothingFound } from '../find-field.js';   // 4.6: a field on top of the hub
 import { foundRow, openFound } from '../search.js';
 import { findIn, settingsIndex } from '../search-index.js';
@@ -310,6 +312,7 @@ export function hubSummaries(s, deps = HUB_DEPS) {
       state: s?.bike?.status || t('set.bike.device.none') })),
     data: due ? { text: t('set.sum.backupDue', { date: isNum(at) ? fmtDayLabel(at, now) : null }), warn: true }
       : ok(isNum(at) ? t('set.backup.last', { date: fmtDayLabel(at, now) }) : t('set.backup.never')),
+    tour: ok(t(set.tour.button ? 'tour.set.on' : 'tour.set.off')),
     about: ok(t(s?.updateReady ? 'set.app.version.updateReady' : 'set.app.version.upToDate',
       { v: s?.version || DASH })),
   };
@@ -1945,6 +1948,8 @@ function createSettings(root, ctx, params, deps) {
           globalThis.localStorage?.removeItem('momentum.ui');
           globalThis.localStorage?.removeItem(THEME_KEY);   // the theme mirror: the reload paints the default (dark)
           globalThis.localStorage?.removeItem(ACCENT_KEY);   // 3.7: the accent's, so the reload paints the Sunset
+          ctx.levels?.stop();   // 4.11 (D75): a plan being tested
+          globalThis.localStorage?.removeItem(LEVEL_KEY);
         } catch { /* per-device memory is optional */ }
         globalThis.location.reload();
       } catch (err) {
@@ -2334,6 +2339,15 @@ function createSettings(root, ctx, params, deps) {
       render: () => ({ title: t('set.goals.reminders'),
         sub: t(ctx.phone?.remindOn?.() ? 'set.goals.reminders.phone' : 'set.goals.reminders.help'),   // §11.7
         value: remindersValueText(S().goals.reminders) }) }),
+    // 4.10 (D74): the walkthrough
+    tourWhole: () => navRow({ onClick: () => ctx.tour?.open(), render: () => ({ title: t('tour.set.whole'), sub: t('tour.set.whole.help') }) }),
+    tourFirst: () => navRow({ onClick: () => ctx.tour?.open({ first: true }), render: () => ({ title: t('tour.set.first'), sub: t('tour.set.first.help') }) }),
+    tourFull: () => segRow({ title: t('tour.set.full'), options: [{ value: 'short', label: t('tour.set.full.short') }, { value: 'all', label: t('tour.set.full.all') }],
+      render: () => ({ value: S().tour.full ? 'all' : 'short', sub: t('tour.set.full.help') }), onPick: (v) => save({ tour: { full: v === 'all' } }) }),
+    tourButton: () => switchRow({ render: () => ({ title: t('tour.set.button'), sub: t('tour.set.button.help'), checked: S().tour.button }),
+      onToggle: (on) => save({ tour: { button: on } }) }),
+    tourHint: () => switchRow({ render: () => ({ hidden: !S().tour.button, title: t('tour.set.hint'), sub: t('tour.set.hint.help'), checked: hintOn(S().tour, Date.now()) }),
+      onToggle: (on) => save({ tour: on ? { hint: true, seen: null, hintFrom: Date.now() } : { hint: false } }) }),
     // Bike rides
     ftp: () => navRow({ onClick: openFtpSheet, render: () => ({ title: t('set.you.ftp'), sub: t('set.you.ftp.help'),
       value: ftpValueText(S().profile) }) }),
@@ -2620,6 +2634,14 @@ function createSettings(root, ctx, params, deps) {
     hubRows[key] = el;
     return { el, sumEl, sumText, warnIc };
   };
+  /** 4.11 (D75): the plan, right under the account: its page is #/plan, not one of Settings' own. */
+  const planRow = () => {
+    const sub = h('span', { class: 'list-row__sub hub-row__sum' });
+    updaters.push(() => setText(sub, ctx.levels?.on ? t('lvl.test') : t('lvl.open')));
+    return h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: 'plan' }, onClick: () => ctx.router.go('#/plan') },
+      icon('crown', 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('lvl.title')), sub),
+      icon('chevron-right', 'list-row__chev'));
+  };
   const buildHub = () => {
     const made = HUB_PAGES.map(hubRow);
     updaters.push(() => {
@@ -2635,12 +2657,12 @@ function createSettings(root, ctx, params, deps) {
     });
     const titleId = uid('hub');
     const list = h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
-      h('div', { class: 'list hub__list' }, made.map((r) => r.el)));
+      h('div', { class: 'list hub__list' }, [made[0].el, planRow(), made.slice(1).map((r) => r.el)]));
     return h('div', { class: 'page hub' },
       // 4.0 (D61): Settings left the tab bar: a page with a way back
       h('header', { class: 'page__head hub-head--back' }, h('button', { class: 'icon-btn', type: 'button',
         'aria-label': t('common.back'), onClick: () => ctx.router.back() }, icon('arrow-left')),
-      h('h1', { class: 'page__title', id: titleId }, t('set.title')), h('div', { class: 'page__actions' }, searchButton(ctx))),
+      h('h1', { class: 'page__title', id: titleId }, t('set.title')), h('div', { class: 'page__actions' }, searchButton(ctx), tourButton(ctx))),
       h('div', { class: 'page__body' }, hubFind(list), banner, list));
   };
 
