@@ -1,11 +1,11 @@
 // The pieces the health trackers' pages are built from (4.0, ARCHITECTURE §10 D61, docs/health/README.md), so Food, Water,
-// Fasting, Vitamins, Weight and Height look and work alike: the big ring with the day's number, the day switcher, the
-// row of days as bars, quick buttons, a log's rows, the "when" fields of an add sheet, and one way to save and to undo.
-// Elements only: no state of their own; a page redraws them whole (js/ui/tracker-view.js). Styles: css/health.css.
+// Fasting, Vitamins, Weight, Measurements and Height look and work alike: the big ring with the day's number, the day
+// switcher, the row of days as bars, quick buttons, a log's rows, the "when" fields of an add sheet, and one way to save and
+// to undo. Elements only: no state of their own; a page redraws them whole (js/ui/tracker-view.js). Styles: css/health.css.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
-import { DATE_LOCALE, fmtClock } from '../core/format.js';
+import { DATE_LOCALE, decimal, fmtClock } from '../core/format.js';
 import { dayKey, keyStart, shiftDay } from '../core/day.js';
 import { maybeAdult } from '../core/health-age.js';
 import { uid } from './controls.js';
@@ -142,6 +142,24 @@ export function section(title, content, { id, action = null } = {}) {
   const tid = id ?? uid('sec');
   return h('section', { class: 'trk-sec', 'aria-labelledby': tid },
     h('div', { class: 'trk-sec__head' }, h('h2', { class: 'overline', id: tid }, title), action), content);
+}
+
+/** Where a value sits on a bar from min to max (0–1), or null. @param {unknown} v @param {{ min: number, max: number }} bar */
+export function scalePos(v, { min, max }) {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, (v - min) / (max - min))) : null;
+}
+
+/**
+ * A value on a bar of coloured parts, with their limits under it (BMI, 4.7 body fat). A picture only: the words next to it
+ * say the same. @param {{ min: number, max: number, parts: { to: number, level: 'ok'|'raised'|'high' }[], value: number }} o
+ */
+export function scaleBar({ min, max, parts, value }) {
+  const left = (v) => `${(scalePos(v, { min, max }) * 100).toFixed(1)}%`;
+  return h('div', { class: 'wgt-scale', 'aria-hidden': 'true' },
+    h('div', { class: 'wgt-scale__bar' }, parts.map((p, i) => h('span', { class: 'wgt-scale__seg', dataset: { level: p.level },
+      style: { flexGrow: String(p.to - (parts[i - 1]?.to ?? min)) } })),
+    h('span', { class: 'wgt-scale__mark', style: { left: left(value) } })),
+    h('div', { class: 'wgt-scale__ticks' }, parts.slice(0, -1).map((p) => h('span', { style: { left: left(p.to) } }, decimal(String(p.to))))));
 }
 
 /** A quiet note with the info sign. @param {Node|string} text */

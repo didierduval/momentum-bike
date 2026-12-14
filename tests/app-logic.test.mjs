@@ -59,7 +59,7 @@ test('parseRoute: unknown hashes, encoded ids and hostile query keys', () => {
 test('routeHash: canonical round trip', () => {
   for (const hash of ['#/ride', '#/ride?go=1', '#/ride/r17', '#/ride/r17?new=1', '#/history', '#/progress',
     '#/settings', '#/diagnostics', '#/workouts', '#/stats', '#/stats?only=fitness', '#/today', '#/food', '#/water?add=1',
-    '#/fasting', '#/supplements', '#/height', '#/coach']) {
+    '#/fasting', '#/supplements', '#/measures', '#/height', '#/coach']) {
     assert.equal(app.routeHash(app.parseRoute(hash)), hash);
   }
   assert.equal(app.routeHash(app.parseRoute('')), '#/today');   // 4.0 (D61): Today
@@ -107,7 +107,7 @@ test('tabFor and parentHash', () => {
   assert.equal(app.tabFor('history'), '#/progress');
   assert.equal(app.tabFor('diagnostics'), null, '4.0: Settings is the gear, no tab');
   for (const r of ['food', 'water', 'fasting', 'supplements']) assert.equal(app.tabFor(r), '#/food', r);
-  for (const r of ['weight', 'height']) assert.equal(app.tabFor(r), '#/weight', r);
+  for (const r of ['weight', 'measures', 'height']) assert.equal(app.tabFor(r), '#/weight', r);
   for (const r of ['today', 'coach']) assert.equal(app.tabFor(r), '#/today', r);
   assert.equal(app.tabFor('summary'), null);
   assert.equal(app.tabFor('toString'), null);
@@ -120,7 +120,7 @@ test('tabFor and parentHash', () => {
   assert.equal(app.parentHash(p('#/ride')), '#/workouts', '3.0: the Bike page goes back to Train');
   assert.equal(app.parentHash(null), '#/workouts');
   assert.equal(app.parentHash(p('#/water?add=1')), '#/water', '4.0: a tracker\'s sheet goes back to its page');
-  for (const hash of ['#/water', '#/weight', '#/height', '#/coach', '#/settings']) assert.equal(app.parentHash(p(hash)), '#/today', hash);
+  for (const hash of ['#/water', '#/weight', '#/measures', '#/height', '#/coach', '#/settings']) assert.equal(app.parentHash(p(hash)), '#/today', hash);
 });
 
 // ---- 2.0 routes and tabs (UX §3.2, §3.5, PLAN §3.11, §4.1, ARCHITECTURE §10 D36, D39) ---------------------------------

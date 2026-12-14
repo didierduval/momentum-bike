@@ -37,6 +37,7 @@ export const FEATURES = Object.freeze([
   { id: 'fasting', group: 'eat', icon: 'fasting', label: 'today.feat.fasting', href: '#/fasting', sub: true },
   { id: 'supplements', group: 'eat', icon: 'pill', label: 'today.feat.supplements', href: '#/supplements', sub: true },
   { id: 'weight', group: 'body', icon: 'weight', label: 'today.feat.weight', href: '#/weight', sub: true },
+  { id: 'measures', group: 'body', icon: 'tape', label: 'today.feat.measures', href: '#/measures', sub: true },
   { id: 'height', group: 'body', icon: 'height', label: 'today.feat.height', href: '#/height', sub: true },
   { id: 'history', group: 'insight', icon: 'progress', label: 'today.feat.history', href: '#/progress' },
   { id: 'badges', group: 'insight', icon: 'medal', label: 'badge.title', href: '#/badges' },

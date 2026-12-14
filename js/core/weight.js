@@ -163,12 +163,6 @@ export function latestWeighIn(rec) {
   return list.length ? list[list.length - 1] : null;
 }
 
-/** The latest waist measurement, or null. @param {unknown} rec */
-export function latestWaist(rec) {
-  const list = (isObj(rec) && Array.isArray(rec.entries) ? rec.entries : []).filter((e) => isNum(e?.waistCm));
-  return list.length ? list[list.length - 1] : null;
-}
-
 /**
  * The profile weight the log sets (D54: the latest weigh-in is the weight used for calories and W/kg): its kg when it
  * differs from `profileKg` by a gram or more, else null (nothing to save). An empty log sets nothing.
@@ -419,20 +413,27 @@ export function waistBand(ratio) {
 // ---- the graph ---------------------------------------------------------------------------------------------------
 
 /**
- * What the graph shows for a range: the weigh-ins in it with their trend (computed over the whole log, so the first
- * days of a range have a full week behind them) and BMI, the range's start and end (ms; 'all' starts at the first
- * weigh-in), the goal weight and the healthy band for the height (kg).
+ * A range's start and end (ms) for values in the order of time: 'all' starts at the first one.
+ * @param {{ at: number }[]} series @param {string} range a WEIGHT_RANGES key @param {number} now
+ */
+export function graphSpan(series, range, now) {
+  const spec = WEIGHT_RANGES.find((r) => r.key === range) ?? WEIGHT_RANGES[1];
+  const to = Math.max(now, series.at(-1)?.at ?? now);
+  if (spec.days !== null) return { from: to - spec.days * DAY, to };
+  return { from: series.length ? Math.min(series[0].at, to - DAY) : to - 30 * DAY, to };
+}
+
+/**
+ * What the graph shows for a range (graphSpan): the weigh-ins in it with their trend (computed over the whole log, so the
+ * first days of a range have a full week behind them) and BMI, the goal weight and the healthy band for the height (kg).
  * @param {unknown} rec
  * @param {{ range?: string, now: number, heightCm?: number|null, goalKg?: number|null }} opts
  * @returns {{ points: { at: number, kg: number, avg: number, bmi: number|null }[], from: number, to: number,
  *   goalKg: number|null, band: { minKg: number, maxKg: number }|null }}
  */
 export function graphData(rec, { range = '90d', now, heightCm = null, goalKg = null }) {
-  const spec = WEIGHT_RANGES.find((r) => r.key === range) ?? WEIGHT_RANGES[1];
   const series = trendSeries(rec);
-  const to = Math.max(now, series.length ? series[series.length - 1].at : now);
-  const from = spec.days === null ? (series.length ? Math.min(series[0].at, to - DAY) : to - 30 * DAY)
-    : to - spec.days * DAY;
+  const { from, to } = graphSpan(series, range, now);
   const points = series.filter((p) => p.at >= from && p.at <= to)
     .map((p) => ({ at: p.at, kg: p.kg, avg: p.avg, bmi: bmiOf(p.kg, heightCm) }));
   return { points, from, to, goalKg: isNum(goalKg) ? goalKg : null, band: healthyRange(heightCm) };

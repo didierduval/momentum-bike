@@ -89,7 +89,8 @@ app's file list.
 4. **Adults only.** Under 18 (by the date of birth) the tile is gone and the page says why in one line. With no date of
    birth the rider switches on "I am 18 or older"; a date of birth always counts more. Why: Google's terms require it, and
    eating and weight advice from a machine is no thing for a teenager.
-5. **The summary is made of numbers.** Age in years, sex, height, goals, and per tracker the sums and averages. Never the
+5. **The summary is made of numbers.** Age in years, sex, height, goals, and per tracker the sums and averages. The weight's part
+   also has the waist and the body-fat estimate (4.7), each with its change and the days it took, under the same switch. Never the
    name, the date of birth, places, routes, or the names of foods, supplements and workouts. "What I send" shows the very
    lines that go out, made by the same function. Up to four earlier questions with their answers go along, and that page
    says so. What the rider types goes as typed. Yoga, stretching and Pilates go by their own name, not as strength.
@@ -107,7 +108,7 @@ app's file list.
     chat, with Undo. A question that failed goes back into the field.
 11. **The review covers the seven complete days before today,** so that a half day does not count as a bad one. It is
     offered on Mondays and only ever made after a tap. With nothing logged in those seven days, nothing is sent: a workout
-    of the week before or an old weigh-in is not enough for a review.
+    of the week before, an old weigh-in or an old waist is not enough for a review.
 12. **The workout maker picks from the app's own exercises only.** The list is cut before the AI sees it: jumps go when
     the wish says so in English, French or German or the switch is on, and equipment the rider does not have when that
     switch is on. The answer passes the app's own check for workouts; an unknown exercise is dropped, and if more than

@@ -1,7 +1,7 @@
 // 4.4.0 with the Android app 1.7.0 ("Film it": ARCHITECTURE §10 D67, §11.3; UX §7.77): the app's camera takes the film —
 // what the page asks of the app, what an app before 1.7.0 gets, and what the Kotlin side must keep. The film itself, the
-// form and the AI's words are tested in film*.test.mjs. The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION
-// and the APK's number (move them on at the next release, as they moved here from app-release-4-3-0.test.mjs).
+// form and the AI's words are tested in film*.test.mjs. The APK's number is pinned here until the next app; the newest web
+// release's pins (RELEASES[0], APP_VERSION, sw.js VERSION) moved on to measures-4-7.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,11 +54,9 @@ test('Kotlin: the camera app fills a file of Momentum’s own, as long as the pa
 
 // ---- the release -------------------------------------------------------------------------------------------------------------
 
-test('4.5.1, the newest release, 4.5.0 and 4.4.0: their lines, and the app’s number', () => {
-  assert.deepEqual(RELEASES.slice(0, 3), [{ v: '4.5.1', day: '2026-12-14', lines: 1 }, { v: '4.5.0', day: '2026-12-14', lines: 3 },
+test('4.5.1, 4.5.0 and 4.4.0: their lines, and the app’s number', () => {
+  assert.deepEqual(RELEASES.filter((r) => /^4\.[45]\./.test(r.v)), [{ v: '4.5.1', day: '2026-12-14', lines: 1 }, { v: '4.5.0', day: '2026-12-14', lines: 3 },
     { v: '4.4.0', day: '2026-12-14', lines: 3 }]);
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.5\.1'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.5\.1'/);
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const d of [EN, FR, DE]) {
     const way = ['today.tab.train', 'train.create', 'cr.new', 'train.create.exercise'].map((k) => d[k]).join(' › ');

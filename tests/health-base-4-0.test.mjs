@@ -61,6 +61,7 @@ const SAMPLES = Object.freeze({
   doses: { sid: 's1', day: '2026-12-12', time: '08:00' },
   people: { name: 'Alex', sex: 'f', birthDate: '2013-05-04' },
   heights: { who: 'me', cm: 171.4 },
+  measures: { waistCm: 84.5 },
 });
 
 // ---- entries and stores ---------------------------------------------------------------------------------------------
@@ -388,7 +389,7 @@ test('three taps at most: from any page the tab bar, a tab\'s sub-tabs, Today\'s
     assert.ok(taps.get(f.href) <= 2, `${f.id}: ${taps.get(f.href)} taps to its page, so at most three to do something there`);
   }
   // each tracker's add sheet opens by its address too (the tiles' buttons, a widget, a reminder)
-  for (const id of ['food', 'water', 'supplements', 'fasting', 'weight', 'height']) {
+  for (const id of ['food', 'water', 'supplements', 'fasting', 'weight', 'measures', 'height']) {
     assert.deepEqual(app.parseRoute(`#/${id}?add=1`).query, { add: '1' });
     assert.equal(app.parentHash(app.parseRoute(`#/${id}?add=1`)), `#/${id}`, 'Back closes to the page');
     assert.equal(app.parentHash(app.parseRoute(`#/${id}`)), '#/today');

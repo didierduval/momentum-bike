@@ -11,7 +11,7 @@ import { summaryLines } from '../ai/summary-text.js';
 /** The summary of the rider's log right now. @param {object} ctx @param {{ review?: boolean, off?: string[] }} [o] */
 export async function logSummary(ctx, { review = false, off } = {}) {
   const { health } = ctx;
-  return summarize({ settings: ctx.settings, records: await ctx.db.rides.list(), weights: ctx.weights.get(),
+  return summarize({ settings: ctx.settings, records: await ctx.db.rides.list(), weights: ctx.weights.get(), measures: health.measures.entries(),
     water: health.water.entries(), food: health.food.entries(), fasts: health.fasts.entries(),
     supplements: health.supplements.entries(), doses: health.doses.entries() }, { now: Date.now(), review, off });
 }

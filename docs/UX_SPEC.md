@@ -2565,7 +2565,7 @@ The Settings tab stays current.
 | | Weight | `.num-stepper` sheet, step 0.5 kg / 1 lb | 30–250 kg | 75 kg | "Used for watts per kg and calories." |
 | | Height | `.num-stepper` sheet, step 1 cm / 1 in (2.1: the existing `profile.heightCm` gets a row) | 120–230 cm (48–90 in) | 175 cm | "Used for calories from heart rate." |
 | | Age | `.num-stepper` sheet (stores birth year) | 10–100 | not set | "Used to estimate your max heart rate." |
-| | Sex | `.seg` | Female · Male · Not set | Not set | "Only used for heart-rate calories." |
+| | Sex | `.seg` | Female · Male · Not set | Not set | "Used for calories, body fat and reference values." |
 | | Max heart rate | `.choice` sheet: "From my age (≈ {n} bpm)" / "I know mine" + input | 120–230 bpm | from age | "Sets your heart-rate zones." |
 | | Resting heart rate | number sheet | 30–100 bpm or not set | not set | "Only needed for heart-rate-reserve zones." |
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
@@ -6400,16 +6400,16 @@ height in feet and inches) with the decimal sign of the language.
   Save, Remove the goal.
 - **BMI**: the value and its WHO category (from the value rounded to 0.1: under 18.5, 18.5–24.9, 25–29.9, 30–34.9,
   35–39.9, 40 and over), a bar from 15 to 40 with a marker, the healthy weight range for the height, and what BMI can't
-  tell (`wgt.bmi.note`). Under 18 no category (`wgt.bmi.young`): BMI is read on growth charts. No height → **Add your
-  height** (#/settings?open=height). From the latest weigh-in, else the profile weight.
+  tell (`wgt.bmi.note`; 4.7: once there is a body-fat estimate, what the two say together, `msr.case.*`). Under 18 no category
+  (`wgt.bmi.young`): BMI is read on growth charts. No height → **Add your height** (#/settings?open=height). From the latest
+  weigh-in, else the profile weight.
+- **Measurements** (4.7; until 4.6 a card for the waist): one row to #/measures (§7.79) with the latest waist and the body fat
+  (`msr.row.both`), the waist alone, or **Measure your waist**.
 - **Energy**: the resting rate (Mifflin–St Jeor; no sex set: the average of the two), with everyday life (Mostly
   sitting × 1.2 · Some walking × 1.375 · On your feet × 1.55, `profile.lifestyle`), the workouts Momentum counted in
   the last 7 days (their own estimates, demo rides left out) spread over the days, and the total a day; with a goal,
   what its pace means a day (7 700 kcal per kg). Needs the date of birth, the height and a weight
   (`wgt.energy.need` → Settings › Profile). 4.0: under 18 only `wgt.energy.young`, no numbers (ARCHITECTURE §10 D60).
-- **Waist**: the latest measurement, its waist-to-height ratio and band (under 0.5 no raised risk, 0.5–0.59 raised,
-  0.6 and over high: NICE), how to measure; **Add a waist measurement** opens the weigh-in sheet on the waist, the weight
-  left empty.
 - **Log**: every entry, newest first — the weight and/or the waist, the day and time, the change from the weigh-in
   before; the first 10, then **Show all {n}**. A tap opens the entry in the weigh-in sheet.
 - **Weigh-in reminder**: the ride reminders' sheet (§7.21) with its own key, title, lead, event and file
@@ -6731,6 +6731,44 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
 - **From then on** the exercise moves in the player and stands still in lists and pictures like one of the catalogue's, also in
   workouts, links, backups and past sessions. Filmed again, it changes everywhere at once. With figures set to still, or
   reduced motion, it stands still in the form too.
+
+### 7.79 Body measurements and body fat (4.7, ARCHITECTURE §10 D70)
+
+The rider wanted to measure chest, waist and arm, for a truer fat level and BMI. The Body tab gets a page between Weight and
+Height: **Measurements** (`#/measures`, `i-tape`). The equation, the limits and their sources: docs/health/measures.md. From top
+to bottom:
+
+- **Body fat** (`msr.fat.title`), the big card: "about **24 %**" and the day it was measured; its word as on the BMI card (Low,
+  Healthy range, Raised, High); the bar with the limits for the rider's sex; "Fat about 18 kg, everything else about 60 kg."
+  (whole numbers that add up to the weight); "Give or take 3 points."; and, from two estimates at least 14 days apart within
+  90 days, "Since 3 Nov: fat −1.9 kg, everything else +0.3 kg." With Low, one plain line about a doctor. When the weight is
+  an old one or the profile's, a line says which. **Where this comes from** opens the numbers that went in, the study, what
+  "give or take" means, and that chest, arm and thigh do not move the number.
+  - No waist yet: one sentence and **Measure your waist**.
+  - Something else is missing: "For the estimate, Momentum still needs:" and a row for each thing, which leads there: the sex
+    (Settings › Profile), the date of birth, the height, a weigh-in (their sheets).
+  - Numbers that do not fit together: a sentence with the three to check.
+  - Under 18: `msr.fat.young` and the date-of-birth button (`of18`), no number. The waist's card then has the button to measure.
+- **BMI and body fat**: one of four sentences (`msr.case.*`), with both numbers: a high BMI where muscle may be the reason, a
+  healthy BMI where the waist says more, both healthy, both above. They state what is so and ask for nothing. No card where
+  none of them fits.
+- **Waist**: the card of §7.68 as it was: the value, the risk's word, the ratio to the height, how to measure.
+- **Your measurements**: the graph, then a row for body fat and for every place ever measured, with its latest value and what
+  changed in 90 days, or the day when there is nothing to compare. A tap on a row shows it in the graph, which comes back into
+  sight; the row is marked. 90 days · 1 year · All; until one is picked, the shortest with two values. Body fat has the healthy
+  range in soft green. Before anything was measured twice there is no graph and the rows are no buttons.
+- **Log**: every measuring, newest first, ten and then **Show all {n}**: the day and time, then each value. A tap changes it. A
+  waist typed with a weigh-in says so and opens the weigh-in.
+- A note on how to measure (`msr.note`).
+
+**The sheet "Measure"** (+ at the top, on Today's tile, or `#/measures?add=1`): Waist, Chest and Upper arm, and every place of the
+last time; the others under **More places**. One value is enough (`msr.nothing`). The last value stands pale in each field. Under
+the field in use, one line says where the tape goes. Enter goes to the next field. The day and time as everywhere, Undo instead
+of a question. Centimetres or inches with one decimal, and a typo past the limits is set to the limit and shown first.
+
+**Elsewhere**: the Weight page has one row to it and the sentence on its BMI card (§7.68). Today has a tile after Weight, from the
+first measuring on: "≈ 24 %", else the latest waist. What I send to the coach has the waist and the body fat in the weight's
+part. Chrome and the Android app are the same.
 
 ## 8. Feedback events
 
@@ -9579,7 +9617,7 @@ Keys `wgt.*` and `set.you.born*` (the D54 group at the end of `js/i18n/en.js`). 
 | `wgt.energy.sex` | Set your sex in your profile for a closer estimate. |
 | `wgt.energy.note` | Estimates: the resting rate by Mifflin–St Jeor, your workouts as Momentum counted them. Real needs vary by 10 % or more. |
 | `wgt.waist.title` | Waist |
-| `wgt.waist.add` | Add a waist measurement |
+| `wgt.waist.add` | Measure your waist |
 | `wgt.waist.lead` | Your waist tells more than BMI about health. Measure it now and then. |
 | `wgt.waist.how` | Measure halfway between your lowest rib and the top of your hip bone, after breathing out. |
 | `wgt.waist.ratio` | Waist-to-height ratio: {v}. Under 0.5 is the aim. |
@@ -9988,6 +10026,81 @@ feet of the distance tips. `tests/film-ui.test.mjs` checks this table against th
 | `film.ai.done` | {who} filled in this page, except what you changed here yourself. AI can be wrong: check it and change what you like. | {who} a rempli cette page, sauf ce que tu y as changé toi-même. L’IA peut se tromper : vérifie et change ce que tu veux. | {who} hat diese Seite ausgefüllt, außer was du hier selbst geändert hast. KI kann sich irren: Prüfe es und ändere, was du möchtest. |
 | `ai.know.sent` | Sent only when you tap: your question with a short summary of your log, the photo you chose, made smaller and without its place, or the pictures you chose of an exercise you filmed, your face covered. | Envoyé seulement quand tu appuies : ta question avec un court résumé de ton journal, la photo choisie, réduite et sans son lieu, ou les images que tu as choisies d’un exercice filmé, ton visage couvert. | Gesendet wird nur, wenn du tippst: deine Frage mit einer kurzen Übersicht aus deinem Tagebuch, das gewählte Foto, verkleinert und ohne Ort, oder die Bilder, die du von einer gefilmten Übung ausgewählt hast, dein Gesicht verdeckt. |
 
+### 9.71 4.7: body measurements and body fat
+The words of §7.79: the page and the sheet, the coach's line, What's new. FR *tu*, DE *du*. The page's name is
+`today.feat.measures` (Measurements · Mensurations · Körpermaße, with a soft hyphen for the narrow tiles); the waist's card keeps its
+words of §9.62. `tests/measures-4-7.test.mjs` checks this table against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `msr.add` | Measure | Ajouter des mesures | Maße eintragen |
+| `msr.edit` | Change the measurements | Modifier les mesures | Maße ändern |
+| `msr.about` | about {v} | environ {v} | etwa {v} |
+| `msr.points` | {n} points | {n} points | {n} Punkte |
+| `msr.points.one` | {n} point | {n} point | {n} Punkt |
+| `msr.place.waist` | Waist | Tour de taille | Taille |
+| `msr.place.chest` | Chest | Poitrine | Brust |
+| `msr.place.arm` | Upper arm | Bras | Oberarm |
+| `msr.place.hips` | Hips | Hanches | Hüfte |
+| `msr.place.thigh` | Thigh | Cuisse | Oberschenkel |
+| `msr.place.calf` | Calf | Mollet | Wade |
+| `msr.place.neck` | Neck | Cou | Hals |
+| `msr.how.chest` | At nipple height, arms hanging down, after breathing out. | À hauteur des mamelons, les bras le long du corps, après avoir expiré. | Auf Höhe der Brustwarzen, die Arme hängen, nach dem Ausatmen. |
+| `msr.how.arm` | The middle of the upper arm, hanging loose. Always the same side. | Au milieu du haut du bras, relâché. Toujours le même côté. | In der Mitte des Oberarms, der Arm hängt locker. Immer dieselbe Seite. |
+| `msr.how.hips` | Where they are widest. | Là où elles sont le plus larges. | An der breitesten Stelle. |
+| `msr.how.thigh` | Halfway between groin and knee. Always the same leg. | À mi-chemin entre l’aine et le genou. Toujours la même jambe. | In der Mitte zwischen Leiste und Knie. Immer dasselbe Bein. |
+| `msr.how.calf` | Where it is widest. Always the same leg. | Là où il est le plus large. Toujours la même jambe. | An der dicksten Stelle. Immer dasselbe Bein. |
+| `msr.how.neck` | Just below the Adam's apple. | Juste sous la pomme d’Adam. | Direkt unter dem Adamsapfel. |
+| `msr.more` | More places | Autres endroits | Weitere Stellen |
+| `msr.nothing` | Enter at least one measurement. | Saisis au moins une mesure. | Gib mindestens ein Maß ein. |
+| `msr.toast.added` | Measurements added. | Mesures ajoutées. | Maße eingetragen. |
+| `msr.toast.saved` | Measurements saved. | Mesures enregistrées. | Maße gespeichert. |
+| `msr.toast.deleted` | Measurements deleted. | Mesures supprimées. | Maße gelöscht. |
+| `msr.fat.title` | Body fat | Masse grasse | Körperfett |
+| `msr.fat.low` | Low | Basse | Niedrig |
+| `msr.fat.ok` | Healthy range | Zone saine | Gesunder Bereich |
+| `msr.fat.raised` | Raised | Un peu élevée | Erhöht |
+| `msr.fat.high` | High | Élevée | Hoch |
+| `msr.fat.kg` | Fat about {fat}, everything else about {rest}. | Graisse : environ {fat}, tout le reste : environ {rest}. | Fett etwa {fat}, alles andere etwa {rest}. |
+| `msr.fat.give` | Give or take {points}. | À {points} près. | Plus oder minus {points}. |
+| `msr.fat.change` | Since {date}: fat {fat}, everything else {rest}. | Depuis le {date} : graisse {fat}, tout le reste {rest}. | Seit dem {date}: Fett {fat}, alles andere {rest}. |
+| `msr.fat.doctor` | If you lost weight without wanting to, talk to a doctor. | Si tu as perdu du poids sans le vouloir, parles-en à un médecin. | Wenn du ungewollt abgenommen hast, hol dir ärztlichen Rat. |
+| `msr.fat.oldWeight` | Worked out with your weight from {date}: {kg}. A new weigh-in makes it closer. | Calculé avec ton poids du {date} : {kg}. Une nouvelle pesée rendra le chiffre plus juste. | Gerechnet mit deinem Gewicht vom {date}: {kg}. Neu wiegen macht die Zahl genauer. |
+| `msr.fat.profileWeight` | Worked out with the weight in your profile: {kg}. A weigh-in makes it closer. | Calculé avec le poids de ton profil : {kg}. Une pesée rendra le chiffre plus juste. | Gerechnet mit dem Gewicht aus deinem Profil: {kg}. Einmal wiegen macht die Zahl genauer. |
+| `msr.fat.empty` | Measure your waist once, and Momentum estimates how much of your weight is fat. | Mesure ton tour de taille une fois, et Momentum estime la part de graisse dans ton poids. | Miss einmal deine Taille, und Momentum schätzt, wie viel von deinem Gewicht Fett ist. |
+| `msr.fat.need` | For the estimate, Momentum still needs: | Pour l’estimation, il manque encore : | Für die Schätzung fehlt noch: |
+| `msr.fat.need.sex` | Set your sex | Indiquer ton sexe | Geschlecht angeben |
+| `msr.fat.odd` | Waist {waist}, weight {kg} and height {height} do not fit together. Check which one is wrong. | Tour de taille {waist}, poids {kg} et taille {height} ne vont pas ensemble. Vérifie lequel est faux. | Taille {waist}, Gewicht {kg} und Größe {height} passen nicht zusammen. Sieh nach, welche Angabe falsch ist. |
+| `msr.fat.young` | Under 18, Momentum shows no body fat: the formula is made for adults, and your body is still growing. | Avant 18 ans, Momentum n’affiche pas de masse grasse : la formule est faite pour les adultes, et ton corps grandit encore. | Unter 18 zeigt Momentum kein Körperfett: Die Formel ist für Erwachsene gemacht, und dein Körper wächst noch. |
+| `msr.why.title` | Where this comes from | D’où vient ce chiffre | Woher die Zahl kommt |
+| `msr.why.how` | A formula works it out from your waist ({waist}), weight ({kg}), height ({height}) and age ({age}). It comes from a study with whole-body scans of {people} adults (Lee and others, 2017). | Une formule le calcule à partir de ton tour de taille ({waist}), de ton poids ({kg}), de ta taille ({height}) et de ton âge ({age}). Elle vient d’une étude où {people} adultes ont passé un examen du corps entier aux rayons X (Lee et autres, 2017). | Eine Formel berechnet sie aus Taille ({waist}), Gewicht ({kg}), Größe ({height}) und Alter ({age}). Sie stammt aus einer Studie mit Ganzkörper-Scans von {people} Erwachsenen (Lee und andere, 2017). |
+| `msr.why.close` | For about 2 out of 3 people, a scan is within {points} of this number. | Pour environ 2 personnes sur 3, cet examen donne un chiffre à moins de {points} de celui-ci. | Bei etwa 2 von 3 Menschen liegt ein Scan höchstens {points} neben dieser Zahl. |
+| `msr.why.male` | Your waist counts most. Chest, arm and thigh do not move the number: they show where you change. | C’est ton tour de taille qui compte le plus. Poitrine, bras et cuisse ne changent pas ce chiffre : ils montrent où ton corps change. | Deine Taille zählt am meisten. Brust, Arm und Oberschenkel ändern die Zahl nicht: Sie zeigen, wo du dich veränderst. |
+| `msr.why.female` | In the formula for women, weight counts most and the waist only a little. Chest, arm and thigh do not move the number: they show where you change. | Dans la formule pour les femmes, c’est le poids qui compte le plus, et le tour de taille seulement un peu. Poitrine, bras et cuisse ne changent pas ce chiffre : ils montrent où ton corps change. | In der Formel für Frauen zählt das Gewicht am meisten und die Taille nur wenig. Brust, Arm und Oberschenkel ändern die Zahl nicht: Sie zeigen, wo du dich veränderst. |
+| `msr.case.title` | BMI and body fat | IMC et masse grasse | BMI und Körperfett |
+| `msr.case.muscle` | Your BMI ({bmi}) is above the healthy range, your body fat (about {pct}) is not: muscle weighs too, and BMI cannot tell it from fat. | Ton IMC ({bmi}) est au-dessus de la zone saine, ta masse grasse (environ {pct}) ne l’est pas : les muscles pèsent aussi, et l’IMC ne les distingue pas de la graisse. | Dein BMI ({bmi}) liegt über dem gesunden Bereich, dein Körperfett (etwa {pct}) nicht: Auch Muskeln wiegen, und der BMI kann sie nicht von Fett unterscheiden. |
+| `msr.case.waist` | Your BMI ({bmi}) is in the healthy range, but your body fat (about {pct}) is above it. Here your waist says more than BMI. | Ton IMC ({bmi}) est dans la zone saine, mais ta masse grasse (environ {pct}) est au-dessus. Ici, ton tour de taille en dit plus que l’IMC. | Dein BMI ({bmi}) liegt im gesunden Bereich, dein Körperfett (etwa {pct}) aber darüber. Hier sagt deine Taille mehr als der BMI. |
+| `msr.case.ok` | Your BMI ({bmi}) and your body fat (about {pct}) are both in the healthy range. | Ton IMC ({bmi}) et ta masse grasse (environ {pct}) sont tous les deux dans la zone saine. | Dein BMI ({bmi}) und dein Körperfett (etwa {pct}) liegen beide im gesunden Bereich. |
+| `msr.case.raised` | Your BMI ({bmi}) and your body fat (about {pct}) are both above the healthy range. The tape shows what changes, even while the scale stands still. | Ton IMC ({bmi}) et ta masse grasse (environ {pct}) sont tous les deux au-dessus de la zone saine. Le mètre ruban montre ce qui change, même quand la balance ne bouge pas. | Dein BMI ({bmi}) und dein Körperfett (etwa {pct}) liegen beide über dem gesunden Bereich. Das Maßband zeigt, was sich verändert, auch wenn die Waage stillsteht. |
+| `msr.list.title` | Your measurements | Tes mensurations | Deine Maße |
+| `msr.list.fat` | Fat {change} since {date} | Graisse {change} depuis le {date} | Fett {change} seit dem {date} |
+| `msr.graph.hint` | Tap a line below to see it here. | Touche une ligne ci-dessous pour la voir ici. | Tippe unten auf eine Zeile, um sie hier zu sehen. |
+| `msr.graph.empty` | Nothing measured in this time. | Rien de mesuré sur cette période. | In diesem Zeitraum nichts gemessen. |
+| `msr.graph.aria` | {what}: {n} values, from {from} to {to} | {what} : {n} valeurs, de {from} à {to} | {what}: {n} Werte, von {from} auf {to} |
+| `msr.graph.aria.one` | {what}: {n} value, {to} | {what} : {n} valeur, {to} | {what}: {n} Wert, {to} |
+| `msr.log.weighIn` | typed with a weigh-in | noté avec une pesée | beim Wiegen eingetragen |
+| `msr.note` | Measure at the same time of day, with the tape flat and snug but not tight. Every 2 to 4 weeks is enough. | Mesure-toi à la même heure de la journée, le mètre ruban bien à plat, ajusté mais pas serré. Toutes les 2 à 4 semaines, c’est assez. | Miss zur gleichen Tageszeit, das Maßband flach und eng, aber nicht fest. Alle 2 bis 4 Wochen genügt. |
+| `msr.row.both` | Waist {waist} · body fat about {pct} | Tour de taille {waist} · masse grasse environ {pct} | Taille {waist} · Körperfett etwa {pct} |
+| `ai.sum.waist` | waist {v} | tour de taille {v} | Taille {v} |
+| `ai.sum.measured` | measured {n} days ago | mesuré il y a {n} jours | gemessen vor {n} Tagen |
+| `ai.sum.measured.one` | measured yesterday | mesuré il y a {n} jour | gemessen gestern |
+| `ai.sum.bodyFat` | body fat about {pct} | masse grasse environ {pct} | Körperfett etwa {pct} |
+| `ai.sum.inDays` | {d} in {n} days | {d} en {n} jours | {d} in {n} Tagen |
+| `ai.sum.inDays.one` | {d} in {n} day | {d} en {n} jour | {d} in {n} Tag |
+| `rel.r470.1` | New in Body: Measurements. Measure your waist, chest, upper arm and more, and see what changes. | Nouveau sous Corps : Mensurations. Mesure ton tour de taille, ta poitrine, ton bras et plus encore, et vois ce qui change. | Neu unter Körper: Körpermaße. Miss Taille, Brust, Oberarm und mehr und sieh, was sich verändert. |
+| `rel.r470.2` | From your waist, weight, height and age, Momentum estimates your body fat, and says how far off the number may be. | À partir de ton tour de taille, de ton poids, de ta taille et de ton âge, Momentum estime ta masse grasse et dit à combien de points près. | Aus Taille, Gewicht, Größe und Alter schätzt Momentum dein Körperfett und sagt dazu, wie weit die Zahl danebenliegen kann. |
+| `rel.r470.3` | Your BMI card now says what BMI alone cannot, for example when a high BMI may come from muscle. | La carte de l’IMC dit maintenant ce que l’IMC seul ne voit pas, par exemple quand un IMC élevé peut venir des muscles. | Beim BMI steht jetzt, was der BMI allein nicht sagen kann, zum Beispiel wenn ein hoher BMI von Muskeln kommen kann. |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
@@ -10262,6 +10375,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-fullscreen` | four corner brackets | full-screen row |
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
 | `i-weight` | bathroom scale | onboarding weight label |
+| `i-tape` (4.7) | a tape measure: the roll and its end, pulled out | Measurements: the sub-tab, Today's tile, the log (§7.79) |
 | `i-calendar` | month grid | History month card header |
 | `i-workout` (1.3) | a stepped profile over a baseline | Today's ride workout option, the summary's workout card (§7.24) |
 | `i-beat` (1.3) | metronome: a tall trapezoid with a swinging arm | the workout panel's pedalling-beat switch (§5.2.10) |

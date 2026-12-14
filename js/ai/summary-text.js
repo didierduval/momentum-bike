@@ -2,7 +2,7 @@
 // units. The same lines are what "What I send" shows and what is sent, so the rider reads exactly what the AI reads.
 
 import { t } from '../ui/strings.js';
-import { DATE_LOCALE, distance, fmtDec, fmtInt, fmtSigned, kgToLb, weight } from '../core/format.js';
+import { DATE_LOCALE, distance, fmtDec, fmtInt, fmtPct, fmtSigned, kgToLb, weight } from '../core/format.js';
 import { AI_PARTS } from '../core/ai-settings.js';
 import { keyStart } from '../core/day.js';
 
@@ -42,10 +42,16 @@ const LINES = {
   },
   weight: (x, { units }) => {
     const kg = (v) => { const w = weight(v, units); return `${w.value} ${w.unit}`; };
-    const pace = x.perWeekKg === null ? null : units === 'imperial' ? kgToLb(x.perWeekKg) : x.perWeekKg;
-    return [dots([kg(x.kg), x.daysAgo > 0 && t('ai.sum.daysAgo', { n: x.daysAgo }),
-      pace !== null && t('ai.sum.pace', { d: `${fmtSigned(pace, 2)} ${units === 'imperial' ? 'lb' : 'kg'}` }),
-      x.goalKg !== null && t('ai.sum.goalKg', { d: kg(x.goalKg) })])];
+    const change = (v, digits) => `${fmtSigned(units === 'imperial' ? kgToLb(v) : v, digits)} ${units === 'imperial' ? 'lb' : 'kg'}`;
+    const inch = (cm) => (units === 'imperial' ? cm / 2.54 : cm);
+    const len = (text) => `${text} ${units === 'imperial' ? t('wgt.unit.in') : t('unit.cm')}`;
+    const over = (c, d) => (c ? ` (${t('ai.sum.inDays', { d, n: c.days })})` : '');
+    const { waist, fat } = x;
+    return [x.kg !== null && dots([kg(x.kg), x.daysAgo > 0 && t('ai.sum.daysAgo', { n: x.daysAgo }),
+      x.perWeekKg !== null && t('ai.sum.pace', { d: change(x.perWeekKg, 2) }), x.goalKg !== null && t('ai.sum.goalKg', { d: kg(x.goalKg) })]),
+    waist && dots([t('ai.sum.waist', { v: len(fmtDec(inch(waist.cm), 1)) }) + over(waist.change, waist.change && len(fmtSigned(inch(waist.change.cm), 1))),
+      waist.daysAgo > 0 && t('ai.sum.measured', { n: waist.daysAgo }),
+      fat && t('ai.sum.bodyFat', { pct: fmtPct(fat.pct / 100) }) + over(fat.change, fat.change && change(fat.change.kg, 1))])].filter(Boolean);
   },
   food: (x) => [x.today && dots([t('ai.sum.today', { x: food(x.today) }), x.goalKcal !== null && t('ai.sum.goalToday', { x: `${fmtInt(x.goalKcal)} ${t('unit.kcal')}` })]),
     x.avg && t('ai.sum.avg', { x: food(x.avg), n: x.days, of: x.of })].filter(Boolean),

@@ -1,7 +1,8 @@
 // The weight graph (UX §7.68, §10; ARCHITECTURE §10 D54): the weigh-ins as small dots, the 7-day trend as the accent
 // line with an end dot, the goal as a dashed line with its value, and the healthy band (BMI 18.5–24.9 for the height)
 // as a soft green band; or BMI over time with the category limits (18.5 · 25 · 30) and the same band. Values arrive
-// in the rider's unit (kg or lb; BMI has none). Nice y steps labelled in the right gutter, four dates under the plot;
+// in the rider's unit (kg or lb; BMI has none). 4.7 (D70): also one body measurement or body fat over time, the values
+// themselves as the line, in the page's own colour. Nice y steps labelled in the right gutter, four dates under the plot;
 // tap or drag → hairline and readout. Drawn on js/ui/charts.js's shell, so it reads the colours at every draw, redraws
 // on a theme or accent change and sizes itself like every §10 chart. Returns { update(data), destroy() }.
 
@@ -56,8 +57,10 @@ export const tickLabel = (v) => decimal(String(Math.round(v * 100) / 100));
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ mode: 'weight'|'bmi', points: { at: number, v: number, avg: number }[], from: number, to: number,
- *   goal?: number|null, band?: { lo: number, hi: number }|null, unit?: string, aria?: string }} data
+ * @param {{ mode: 'weight'|'bmi'|'measure', points: { at: number, v: number, avg?: number }[], from: number, to: number,
+ *   goal?: number|null, band?: { lo: number, hi: number }|null, unit?: string, aria?: string, label?: string,
+ *   empty?: string, read?: (p: { at: number, v: number }) => string }} data 'measure' (4.7): points without a trend, and the
+ *   words that differ: the line's `label`, a range without a value (`empty`), a point (`read`)
  * @returns {{ update(data): void, destroy(): void }}
  */
 export function weightChart(canvas, data) {
@@ -69,9 +72,10 @@ export function weightChart(canvas, data) {
     st.d = d && Array.isArray(d.points) ? d : null;
     if (st.d?.aria) chart.aria(st.d.aria);
     const bmi = st.d?.mode === 'bmi';
+    const measure = st.d?.mode === 'measure';
     chart.legend(st.d && st.d.points.length ? [
-      { label: t(bmi ? 'wgt.chart.bmi' : 'wgt.chart.weighIns'), series: 'weigh' },
-      { label: t('wgt.chart.trend'), series: 'trend' },
+      measure ? { label: st.d.label, series: 'measure' } : { label: t(bmi ? 'wgt.chart.bmi' : 'wgt.chart.weighIns'), series: 'weigh' },
+      !measure && { label: t('wgt.chart.trend'), series: 'trend' },
       !bmi && isNum(st.d.goal) && { label: t('wgt.chart.goal'), series: 'goal', dash: true },
       st.d.band && { label: t('wgt.chart.healthy'), series: 'healthy' },
     ].filter(Boolean) : []);
@@ -80,8 +84,9 @@ export function weightChart(canvas, data) {
 
   function draw({ ctx, w, h, pal, scrubX }) {
     const d = st.d;
-    if (!d || !d.points.length) return { empty: t('wgt.chart.empty') };
+    if (!d || !d.points.length) return { empty: d?.empty ?? t('wgt.chart.empty') };
     const bmi = d.mode === 'bmi';
+    const measure = d.mode === 'measure';
     const L = 0;
     const R = w - GUTTER;
     const B = h - XAXIS;
@@ -135,26 +140,27 @@ export function weightChart(canvas, data) {
         label(ctx, pal, str, Math.max(L + 2, R - tw - 4), gy - 4, { weight: 600, color: '--c-text-2' });
       }
     }
-    // the weigh-ins, then the trend over them
+    // the weigh-ins, then the trend over them; a measurement has no trend: its line runs through its own values
+    const color = pal.get(measure ? '--fam' : '--c-brand');
     ctx.save();
-    ctx.fillStyle = pal.get('--c-text-3');
+    ctx.fillStyle = measure ? color : pal.get('--c-text-3');
     for (const p of d.points) {
       ctx.beginPath();
-      ctx.arc(x(p.at), y(p.v), 2.4, 0, Math.PI * 2);
+      ctx.arc(x(p.at), y(p.v), measure ? 3 : 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
-    const trend = d.points.map((p) => ({ x: x(p.at), y: y(p.avg) }));
-    polyline(ctx, trend, pal.get('--c-brand'), 2.5);
+    const trend = d.points.map((p) => ({ x: x(p.at), y: y(measure ? p.v : p.avg) }));
+    polyline(ctx, trend, color, 2.5);
     const end = trend[trend.length - 1];
-    ringDot(ctx, pal, end.x, end.y, 3, pal.get('--c-brand'));
+    ringDot(ctx, pal, end.x, end.y, measure ? 4 : 3, color);
     if (scrubX === null) return {};
     let best = 0;
     trend.forEach((p, i) => { if (Math.abs(p.x - scrubX) < Math.abs(trend[best].x - scrubX)) best = i; });
     const p = d.points[best];
     hairline(ctx, pal, trend[best].x, TOP, B);
     const unit = d.unit ? ` ${d.unit}` : '';
-    const text = bmi
+    const text = measure ? d.read(p) : bmi
       ? t('wgt.chart.readBmi', { date: tickDate(p.at, 0), v: decimal(p.v.toFixed(1)) })
       : t('wgt.chart.read', { date: tickDate(p.at, 0), v: `${decimal(p.v.toFixed(1))}${unit}`,
         avg: `${decimal(p.avg.toFixed(1))}${unit}` });

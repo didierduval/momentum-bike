@@ -1,6 +1,6 @@
 // The Today page (#/today, 4.0, ARCHITECTURE §10 D61, docs/health/README.md): the app's start page. The day at a glance
 // in groups — Move (Up next with its Start, the week), Eat & drink (Food, Water, Fasting, Supplements), Body (Weight,
-// Height) and the AI coach — each tracker a tile (js/ui/tile.js) that opens its page and logs with one tap; then All
+// Measurements, Height) and the AI coach — each tracker a tile (js/ui/tile.js) that opens its page and logs with one tap; then All
 // features, every place of the app by group (js/core/feature-map.js). "Edit" chooses the tiles and their order
 // (settings.health.tiles): the groups stand in the order of their first tile. Everything redraws in place on the
 // tiles' events, every half minute and at midnight.

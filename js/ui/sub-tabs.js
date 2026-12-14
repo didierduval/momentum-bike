@@ -1,6 +1,6 @@
 // The pages of one tab side by side (4.0, ARCHITECTURE §10 D61): a row of links under the page's head — Nutrition: Food,
-// Water, Fasting, Supplements; Body: Weight, Height — so every tracker is one tap from its neighbours and two from
-// anywhere. The pages are ordinary routes; the row marks the one shown.
+// Water, Fasting, Supplements; Body: Weight, Measurements, Height — so every tracker is one tap from its neighbours and
+// two from anywhere. The pages are ordinary routes; the row marks the one shown.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';

@@ -1,6 +1,7 @@
 // ctx.health (4.0, ARCHITECTURE §10 D59): one log store per health tracker (js/data/log-store.js) from the list in
-// js/core/health-logs.js — ctx.health.water, .food, .myfoods, .fasts, .supplements, .doses, .people, .heights — their
-// cloud sync sources, loading them all, and the restore of a backup's `health`. Browser-free: tests pass a fake kv.
+// js/core/health-logs.js — ctx.health.water, .food, .myfoods, .fasts, .supplements, .doses, .people, .heights,
+// .measures — their cloud sync sources, loading them all, and the restore of a backup's `health`. Browser-free: tests
+// pass a fake kv.
 
 import { HEALTH_LOGS } from '../core/health-logs.js';
 import { createLogStore, logSource } from './log-store.js';

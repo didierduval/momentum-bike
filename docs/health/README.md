@@ -1,10 +1,10 @@
 # Momentum 4.0 — one app for all of your health
 
-Since 4.0 Momentum holds more than workouts: food, water, fasting, vitamins and supplements, weight, height and an AI
-coach. This page says how the parts fit together and what a tracker may rely on. Each tracker has its own page here
-(`food.md`, `water.md`, `fasting.md`, `supplements.md`, `height.md`, `coach.md`) with what it does, its decisions and
-its sources. The lead decisions are in `docs/ARCHITECTURE.md` §10: **D59** data, **D60** under 18, **D61** the pages,
-**D62** AI.
+Since 4.0 Momentum holds more than workouts: food, water, fasting, vitamins and supplements, weight, body measurements (4.7),
+height and an AI coach. This page says how the parts fit together and what a tracker may rely on. Each tracker has its own
+page here (`food.md`, `water.md`, `fasting.md`, `supplements.md`, `measures.md`, `height.md`, `coach.md`) with what it does,
+its decisions and its sources. The lead decisions are in `docs/ARCHITECTURE.md` §10: **D59** data, **D60** under 18, **D61** the
+pages, **D62** AI.
 
 ## 1. Where everything is
 
@@ -16,7 +16,7 @@ tab's first page (it left the bar); Create is a page of Train.
 | Today | `#/today` (the start page) | the day at a glance: Up next with ▶, the week, a tile per tracker, All features |
 | Train | `#/workouts` | what you start; Create (`#/create`) for what you make |
 | Nutrition | `#/food` · `#/water` · `#/fasting` · `#/supplements` | four pages side by side (sub-tabs) |
-| Body | `#/weight` · `#/height` | two pages side by side |
+| Body | `#/weight` · `#/measures` · `#/height` | three pages side by side |
 | Progress | `#/progress` | the history and the stats |
 
 **Three taps at most** to any feature: a tracker's page is one tap from Today (its tile) and two from anywhere (tab,
@@ -29,8 +29,8 @@ group and address; Today's "All features", the sub-tabs and the test of the thre
 | --- | --- |
 | a tracker's pure rules (entry, goals, sums) | `js/core/<f>.js` (+ `js/core/<f>-settings.js`, import-free) |
 | its page, its sheets, its Today tile | `js/ui/views/<f>.js`, `js/ui/<f>-sheets.js`, `js/ui/tiles/<f>-tile.js` |
-| its styles, its texts | `css/<f>.css`; the block `4.0 <f>` in `js/i18n/{en,fr,de}.js` with its own key prefix |
-| its tests, its page here | `tests/<f>-4-0.test.mjs`, `docs/health/<f>.md` |
+| its styles, its texts | `css/<f>.css`; the block `4.0 <f>` (or its own release's number) in `js/i18n/{en,fr,de}.js` with its own key prefix |
+| its tests, its page here | `tests/<f>-4-0.test.mjs` (or its release's number), `docs/health/<f>.md` |
 | shared: days, entries, logs | `js/core/day.js`, `log-entry.js`, `health-logs.js`, `js/data/log-store.js`, `health-stores.js` |
 | shared: pages | `js/ui/tracker-view.js`, `tracker-parts.js`, `page-head.js`, `sub-tabs.js`, `tile.js`, `css/health.css` |
 
@@ -39,7 +39,7 @@ Every new file is listed in `sw.js` `PRECACHE` under its tracker's `// 4.0 <f>` 
 ## 3. Data (D59)
 
 **Logs.** A tracker's entries live in a log: `ctx.health.<log>` — `water`, `food`, `myfoods`, `fasts`, `supplements`,
-`doses`, `people`, `heights` (`js/core/health-logs.js`). One kv record per log, oldest first, entries frozen.
+`doses`, `people`, `heights`, `measures` (`js/core/health-logs.js`). One kv record per log, oldest first, entries frozen.
 
 - `entries()`, `find(id)`, `get()` read at once; `put(entry)` adds (no id) or replaces (its id) and returns the entry as
   stored; `remove(id)` returns the removed entry (put it back to undo); `update(fn)` for many at once.
@@ -49,6 +49,9 @@ Every new file is listed in `sw.js` `PRECACHE` under its tracker's `// 4.0 <f>` 
 - The tracker's `clean<X>()` is the gate: an entry that does not pass is refused (`err.code 'invalid'`) or dropped when
   read. Adding a field: give it a safe default in `clean`, so older entries stay valid; never rename or remove one.
 - Everything in metric base units (ml, g, kcal, cm, kg, hours, ms); the rider's units only in `js/ui`.
+
+**A waist lives in two logs** (4.7, D70): typed in a weigh-in it is in the weight log, measured on the Measurements page in
+`measures`. Whoever needs a waist asks `waistsOf(weights, measures)` (`js/core/measures.js`), never one of the two alone.
 
 **Cloud sync and backup come free**: each entry is one cloud document (`<kind>:<id>`), each log is in the JSON backup and
 in Restore (merge or replace). A device that updates to 4.0 fetches the new kinds once from the start (`learn()` in
@@ -95,13 +98,14 @@ button that logs without leaving Today. `shown()` hides it from a rider it says 
 **One rule for a day, everywhere**: a page, its tile, Progress › Health and the coach's summary ask the same function what a
 day's goal was and whether it was reached — `dayGoal()` (food), `waterGoal(settings, { now, sec })` with that day's workouts
 (`workoutSecByDay()`) and `goalReached()`, `fastsByDay()` and `plannedDay()`, `dosesOn()` and `countDay()`; what one tap on
-the Vitamins tile takes is `doseNow()`.
+the Vitamins tile takes is `doseNow()`. The same for body fat (4.7): `bodyFat()` (`js/core/body-fat.js`), an estimate that is never
+stored.
 
 ## 5. Under 18 (D60)
 
 `isMinor(settings, now)` (`js/core/health-age.js`) reads the profile's date of birth. Under 18: no calorie goal and no
 energy estimate (the formulas are made for adults), no "lose weight" wording, no fasting plan longer than 12:12 (a night), no
-AI (the providers ask for 18 or older), the weight read on growth charts instead of adult BMI classes. With only a year of
+AI (the providers ask for 18 or older), no body fat, the weight read on growth charts instead of adult BMI classes. With only a year of
 birth, the year someone turns 18 counts as under 18; show `of18(ctx)` next to the reason, it offers to give the date.
 
 A height counts only when the rider gave it: use `knownHeight(profile)`, never `profile.heightCm`, for BMI and energy.
