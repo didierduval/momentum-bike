@@ -2855,6 +2855,7 @@ async function render() {
     renderSeq += 1;                   // and drop a render for another route still loading its module
     return;
   }
+  closeFind?.('done');                // 4.6: the search, and what it opened, go with the page they stand on
   const seq = ++renderSeq;
   const mod = await loadView(r.view);
   if (seq !== renderSeq || dead || !routerOn) return;
@@ -3043,7 +3044,7 @@ function openFind(opts) {
 }
 
 /** "/" and Ctrl+K open it on a computer (not from a sheet: that may hold something not saved), and whatever starts by
- * itself meanwhile — a ride as one pedals, a treadmill — has the screen. */
+ * itself meanwhile — a ride as one pedals, a treadmill — has the screen: the search goes, and what was opened from it. */
 function wireFind() {
   window.addEventListener('keydown', (e) => {
     if (!isFindKey(e) || !canFind() || document.querySelector('#overlay-root > *')) return;

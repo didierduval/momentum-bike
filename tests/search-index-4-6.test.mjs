@@ -20,6 +20,7 @@ import { ADULT_WORDS } from '../js/core/search-words.js';
 import { DEFAULT_SETTINGS } from '../js/core/settings.js';
 import { STRENGTH_LIBRARY } from '../js/core/strength-library.js';
 import { STRINGS } from '../js/i18n/en.js';
+import { exerciseWords } from '../js/ui/exercise-words.js';
 import { machineList } from '../js/ui/machine-tabs.js';
 import { RUN } from '../js/ui/search.js';
 import {
@@ -30,6 +31,7 @@ import { t } from '../js/ui/strings.js';
 import { STAT_SECTIONS } from '../js/ui/views/progress.js';
 import { wantedRow } from '../js/ui/views/settings.js';
 import { workoutsRoute } from '../js/ui/views/workouts.js';
+import { exerciseTiles } from '../js/ui/workouts-model.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const NOW = Date.UTC(2026, 11, 14, 9);
@@ -292,6 +294,25 @@ test('what only the Android app has is found there and nowhere else; what waits 
 test('the rider\'s own workouts, sessions, plans and challenges are found by their names', () => {
   const own = { 'garage half': '#/workout/ws-1', 'sunday double': '#/combo/cm-1', 'spring block': '#/myplan/mp-1', hundred: '#/challenge/fc-1' };
   for (const [query, hash] of Object.entries(own)) assert.equal(findIn(query, ALL).groups[0].items[0].hash, hash, query);
+});
+
+test('an exercise the rider named comes first by any word of its name, before all that trains the same; an exact name stays first', () => {
+  const made = (id, name, area) => ({ id, name, equip: 'none', area, pattern: 'pull', mode: 'reps', dose: { sets: 3, reps: 10, restSec: 60 } });
+  const exercises = [made('cx-1', 'Arm circles', ['shoulders']), made('cx-2', 'Morning stretch', ['back']), made('cx-3', 'Plank with a twist', ['core']),
+    made('cx-4', 'Rope swings', ['back'])];
+  const index = indexOf({ library: { ...LIBRARY, exercises } });
+  const everywhere = (q) => findIn(q, index).groups.find((g) => g.kind === 'exercise')?.items.map((x) => x.name) ?? [];
+  // the fields of Train, Create and the picker
+  const field = (q) => exerciseTiles([...CATALOGUE, ...exercises], { query: q, nameOf: (x) => x.name ?? t(`ex.${x.id}.name`), wordsOf: exerciseWords }).map((x) => x.name);
+  for (const names of [everywhere, field]) {
+    for (const [q, name] of [['arm', 'Arm circles'], ['ar', 'Arm circles'], ['circle arm', 'Arm circles'], ['swings', 'Rope swings'], ['stretch', 'Morning stretch'],
+      ['twist', 'Plank with a twist']]) {
+      assert.equal(names(q)[0], name, q);
+    }
+    assert.ok(names('arm').length > 5, 'all that trains the arms comes after it');
+    assert.deepEqual(names('plank').slice(0, 2), ['Plank', 'Plank with a twist']);
+  }
+  assert.equal(findIn('stretch', index).groups[0].kind, 'place', 'and a page before an exercise that shares the word');
 });
 
 test('PLACES and the kinds: their names exist, and no place repeats one of feature-map.js', () => {

@@ -229,6 +229,31 @@ test('an exercise opens over the results, so that several can be looked at', () 
   assert.deepEqual([sheets[1].closed, sheets.length], ['add', 3]);
 }));
 
+test('a ride that starts by itself, or another page: what was opened from the search goes with it, nothing lies over the ride', () => onPage(async ({ ctx, sheets }) => {
+  const opened = () => sheets.filter((s) => !s.closed).map((s) => s.opts.cls);
+  const toExercise = async () => {
+    const shut = openSearch(ctx, { text: 'goblet squat' });
+    sheets.at(-1).el.querySelector('.find-row').click();
+    await tick();
+    return shut;
+  };
+  const over = await toExercise();
+  assert.deepEqual(opened(), ['sheet--find', 'sheet--exercise']);
+  over('done');
+  assert.deepEqual(opened(), [], 'the exercise over the results');
+  const add = await toExercise();
+  sheets.at(-1).opts.actions.click();
+  assert.equal(opened().at(-1), 'sheet--wt-add-to');
+  add('done');
+  assert.deepEqual(opened(), [], 'and what was opened from the exercise');
+  const late = openSearch(ctx, { text: t('myex.menu') });
+  sheets.at(-1).el.querySelector('.find-row').click();   // its file is still on its way
+  late('done');
+  await tick(60);
+  assert.equal(sheets.at(-1).opts.cls, 'sheet--myex-list', 'it came');
+  assert.deepEqual(opened(), [], 'and went at once');
+}));
+
 test('a list of one\'s own or something new opens its sheet, and what cannot be loaded says so', () => onPage(async ({ ctx, sheets }) => {
   const said = [];
   ctx.ui.toast = (text) => said.push(text);
@@ -378,6 +403,7 @@ test('app.js: never over a ride, a workout or a session that runs, nor on what i
     assert.ok(wire.includes(on), on);
   }
   assert.match(wire, /if \(closeFind && livePin\(\)\) closeFind\('done'\);/);
+  assert.match(src, /if \(shown && sameRoute\(shown, r\)\) \{[^}]*\}\n {2}closeFind\?\.\('done'\);/, 'another page: a tapped reminder, a link, the ride');
   assert.match(src, /\n {4}wireFind\(\);/);
   assert.match(src, /search: \(opts = \{\}\) => openFind\(opts\)/);
   // the page itself: only Diagnostics is reachable during a ride, and hides it then

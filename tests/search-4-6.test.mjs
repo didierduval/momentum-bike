@@ -113,6 +113,10 @@ test('where nothing fits with its numbers, what fits without them and their unit
   assert.deepEqual(find('run 5 km', items), ['Outside', 'Run 6 × 1 min']);
   assert.deepEqual(find('run 30min', items), ['Outside', 'Run 6 × 1 min'], 'written together, too');
   assert.deepEqual(find('20 min', items), [], 'numbers alone: nothing');
+  const more = things({ name: 'Account', alias: ['second phone', 'x'] }, { name: 'Plank' });
+  for (const q of ['plank 60 seconds', 'plank 30 sec', '3 x 12 plank', 'plank 45 secondes', 'plank 60 Sekunden', 'plank 10 fois', 'plank 12 Wiederholungen']) {
+    assert.deepEqual(find(q, more), ['Plank'], `${q}: the unit goes too`);
+  }
 });
 
 test('where nothing has all the words, what has the most of them', () => {

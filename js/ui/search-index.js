@@ -260,7 +260,7 @@ function exerciseLine(x) {
 
 function exercises(ctx) {
   const own = ownExerciseList(ctx.library?.get?.());
-  return [...CATALOGUE, ...own].map((x) => {
+  return [...own, ...CATALOGUE].map((x) => {   // of equals the rider's own first
     const name = text(exerciseName(x.id, { exercises: own }));
     return found({ id: `ex:${x.id}`, kind: 'exercise', name, icon: 'dumbbell', path: exerciseLine(x), run: 'exercise', arg: x.id,
       fig: figureOf(x), boost: activityOn(ctx.settings, styleOf(x)) ? 0 : OFF_BOOST,

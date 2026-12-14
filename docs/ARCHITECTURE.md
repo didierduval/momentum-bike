@@ -2047,18 +2047,22 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Where there is none**: while a ride, a workout, a machine or an outdoor session runs, in the player, in a workout
   that is not saved yet, on the page right after an activity, and before the welcome pages are done. A live activity
   pins its own page, so no result could open, and a search must never hide or end it; what starts by itself meanwhile
-  (pedalling) closes an open search. Diagnostics, the one other page a ride lets one open, hides its magnifier then.
+  (pedalling) closes an open search and what was opened from it (`keep()`), and so does another page below it (a tapped
+  reminder), as a page's own sheets go with their page. Diagnostics, the one other page a ride lets one open, hides its
+  magnifier then.
   **One engine, js/core/search.js**, pure. `fold()` makes accents, capitals, œ, ß and the invisible marks of a break
   alike; `fitScore()` says how well typed words fit a thing: its name first, then its other names, then what it is
   about, then its explanation. `search()` asks in steps, and each only where the one before found nothing better: as
   typed (parts, any order, a plural, "pushup"), without the small words of a question, in the other languages, with one
-  wrong letter, with most of the words. The foods (food-search.js) keep the order they had and gain the last step but
-  one; `searchExercises()` and Settings use the same. *Why rules of our own and no library, index file or AI*: it is a
-  few hundred things, 1 to 20 ms a letter on a computer, it works offline, and what is typed stays on the device.
+  wrong letter, without a number and its unit, with most of the words. The foods (food-search.js) keep the order they had
+  and gain the wrong letter; `searchExercises()` and Settings use the same. *Why rules of our own and no library, index
+  file or AI*: it is a few hundred things, 1 to 20 ms a letter on a computer, it works offline, and what is typed stays on
+  the device.
   **The words people use** stand in js/core/search-words.js, English, French and German side by side: "dark mode" finds
   Theme, "BMI" Weight, "calories" Food. An exercise gets its words from its body areas, equipment, kind and movement
   (exercise-words.js), so a new one is found by "legs" or "band" without a line. English names are known in every
-  language.
+  language. Each word of a name the rider gave counts as another name: "arm" finds their "Arm circles" before everything
+  that trains the arms.
   **The index is read, not written** (js/ui/search-index.js): the places from feature-map.js, the exercises from the
   catalogue and the library, the settings from js/ui/settings-map.js. That file is Settings' own list of pages and rows,
   moved out of views/settings.js (which builds its pages from it) together with each row's name and when it shows. Three
@@ -2067,9 +2071,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   its own name in each language, leads nowhere, or is called or hidden otherwise on its page than the search says.
   *Else*: a list kept by hand, wrong with the next release.
   **A tap leads to the thing itself.** `#/settings?section=…&row=…` brings the row to the middle of its page, marked for
-  a moment and with the focus on its control; `?open=` a tracker's sheet; `#/machine?show=…` a machine. An exercise
-  opens over the results, as one looks at several. The router does nothing for the address it is at, so the same one
-  again gets `&again=1` (`freshHash()`).
+  a moment and with the focus on its control; `?open=` a tracker's sheet, on `#/ride` the race's or the scenic video's;
+  `#/machine?show=…` a machine. An exercise opens over the results, as one looks at several. The router does nothing for
+  the address it is at, so the same one again gets `&again=1` (`freshHash()`).
   **The app's rules hold.** Of an activity switched off the page is found, says "Off" and leads to the switch; its
   ready-made workouts are left out and its exercises come last. Under 18 there is no coach, no calorie goal and none of
   the words for losing weight, long fasts or photos of meals (`ADULT_WORDS`; docs/health/README.md §5). What only the

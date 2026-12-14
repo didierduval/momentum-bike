@@ -5,7 +5,7 @@
 
 import { styleOf } from '../core/exercises.js';
 import { LANG } from '../core/format.js';
-import { ready } from '../core/search.js';
+import { fold, ready } from '../core/search.js';
 import { AREA_WORDS, EQUIP_WORDS, EXERCISE_WORDS, PATTERN_WORDS, STYLE_WORDS, wordsOf } from '../core/search-words.js';
 import { STRINGS as EN } from '../i18n/en.js';   // the English names, in every language
 import { STRINGS, t } from './strings.js';
@@ -37,7 +37,9 @@ export function exerciseWords(x) {
     words.push(...more.near);
     far.push(...more.far);
   }
-  const out = ready({ alias: [EN[`ex.${x.id}.name`] ?? '', ...own.near], words, far });
+  // a word of the name the rider gave is as good as another name: "arm" finds their "Arm circles" before all that trains the arms
+  const given = x.id.startsWith('cx-') ? fold(x.name).split(' ').filter((w) => w.length > 2) : [];
+  const out = ready({ alias: [EN[`ex.${x.id}.name`] ?? '', ...own.near, ...given], words, far });
   known.set(x, out);
   return out;
 }

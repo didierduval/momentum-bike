@@ -26,12 +26,12 @@ const SAY_MS = 700;
 
 /**
  * What opens a result that is no page (search-index.js `run`). `page`: it goes to a new page by itself, so the search
- * closes first; a sheet takes the search's place.
- * @type {Readonly<Record<string, { page?: boolean, open: (ctx: object, arg: string) => unknown }>>}
+ * closes first; a sheet takes the search's place. Each gives back what closes it; keep() takes what it opens later on.
+ * @type {Readonly<Record<string, { page?: boolean, open: (ctx: object, arg: string, keep: (close: unknown) => void) => unknown }>>}
  */
 export const RUN = Object.freeze({
   // over the results, which are there again when it closes: one looks at several
-  exercise: { open: (ctx, id) => openExerciseSheet(ctx, id, { over: true, onAddTo: (exId) => openAddTo(ctx, exId) }) },
+  exercise: { open: (ctx, id, keep) => openExerciseSheet(ctx, id, { over: true, onAddTo: (exId) => keep(openAddTo(ctx, exId)) }) },
   ownExercises: { open: (ctx) => import('./my-exercise-sheet.js').then((m) => m.openMyExercises(ctx)) },
   tiles: { open: (ctx) => import('./views/today.js').then((m) => m.openTilesSheet(ctx)) },
   readySessions: { open: (ctx) => import('./views/workouts.js').then((m) => m.openReadySessions(ctx)) },
@@ -92,9 +92,10 @@ export function foundRow(item, onOpen) {
 /**
  * Go to a result.
  * @param {object} ctx app context @param {import('./search-index.js').Found} item
- * @param {{ close?: () => void }} [opts] close: the search closes before the page changes
+ * @param {{ close?: () => void, keep?: (close: unknown) => void }} [opts] close: the search closes before the page changes;
+ *   keep: takes what closes the sheet the result opened
  */
-export function openFound(ctx, item, { close = () => {} } = {}) {
+export function openFound(ctx, item, { close = () => {}, keep = () => {} } = {}) {
   writeUiMemory({ found: withLast(readUiMemory().found, item.id) });
   if (item.hash) {
     const { hash, again } = freshHash(item.hash, ctx.router.current);
@@ -106,7 +107,7 @@ export function openFound(ctx, item, { close = () => {} } = {}) {
   if (!run) return;
   if (run.page) close();
   try {
-    Promise.resolve(run.open(ctx, item.arg)).catch((err) => failed(ctx, err));
+    Promise.resolve(run.open(ctx, item.arg, keep)).then((shut) => { if (!run.page) keep(shut); }).catch((err) => failed(ctx, err));
   } catch (err) {
     failed(ctx, err);
   }
@@ -123,14 +124,20 @@ function failed(ctx, err) {
  * Open the search.
  * @param {object} ctx app context
  * @param {{ text?: string }} [opts] text: what was typed elsewhere already (Settings)
- * @returns {(reason?: string) => void} close
+ * @returns {(reason?: string) => void} close: the search, and what was opened from it
  */
 export function openSearch(ctx, { text = '' } = {}) {
-  const st = { text: '', all: new Set(), index: searchIndex(ctx), alive: true, say: 0 };
+  const st = { text: '', all: new Set(), index: searchIndex(ctx), alive: true, say: 0, opened: [], gone: false };
   const out = h('div', { class: 'find__out' });
   const said = h('p', { class: 'u-sr', role: 'status' });
   let close = () => {};
-  const go = (item) => openFound(ctx, item, { close: () => close('done') });
+  /** A page's sheets go with their page; what is opened from here goes with the search (also what is still loading). */
+  const keep = (shut) => {
+    if (typeof shut !== 'function') return;
+    if (st.gone) shut('done');
+    else st.opened.push(shut);
+  };
+  const go = (item) => openFound(ctx, item, { close: () => close('done'), keep });
   const rows = (items) => h('div', { class: 'list find__list' }, items.map((item) => foundRow(item, go)));
 
   const say = () => {
@@ -229,5 +236,9 @@ export function openSearch(ctx, { text = '' } = {}) {
     st.index = searchIndex(ctx, { records });
     if (!out.contains(globalThis.document.activeElement)) draw();
   }).catch((err) => console.warn('[search] records not read', err));
-  return close;
+  return (reason) => {
+    st.gone = true;
+    for (const shut of st.opened.splice(0).reverse()) shut(reason);   // the top one first
+    close(reason);
+  };
 }

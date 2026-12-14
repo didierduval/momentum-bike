@@ -608,7 +608,7 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 
 | Route | View | `data-route` | Tab bar | Header |
 |---|---|---|---|---|
-| `#/ride` (default; `?go=1` from the manifest shortcut focuses the Connect button) | Ride: **home** when `data-ride="idle"`, **live** when `riding`/`paused` | `ride` | visible on home; **hidden while a ride is active (riding and paused)** | home: none (greeting); live: ride header |
+| `#/ride` (default; `?go=1` from the manifest shortcut focuses the Connect button; 4.6 `?open=race \| video` opens the race's or the scenic video's sheet) | Ride: **home** when `data-ride="idle"`, **live** when `riding`/`paused` | `ride` | visible on home; **hidden while a ride is active (riding and paused)** | home: none (greeting); live: ride header |
 | `#/history` | History | `history` | visible | `.page__head` "History" |
 | `#/ride/<id>` | Ride detail | `detail` | visible (History tab active) | `.topbar` back · name · ⋯ |
 | `#/ride/<id>?new=1` | Post-ride summary | `summary` | **hidden** | `.topbar` ✕ · "Ride saved" · share |
@@ -6740,25 +6740,28 @@ sessions, plans and challenges.
 - **The magnifier** (`i-search`, `find.title`) is in the head of every page, left of the gear, or first of the buttons
   of a page with a way back. On a computer "/" and Ctrl+K do the same. Not there: while something runs, in the player,
   in a workout that is not saved yet, on the page right after an activity, on the welcome pages.
-- **The sheet** takes the whole screen of a phone; with a mouse it stands in the middle, 640 px wide. On top a back
-  arrow and the field, which has the keyboard at once; they stay while the rest scrolls. Back, Escape and the arrow
-  return to the page as it was.
+- **The sheet** is as high on a phone as a sheet gets (88 %, or all the room above the keyboard) and keeps that height
+  while one types; on a computer it is as wide as every sheet (560 px). On top a back arrow and the field, which has the
+  keyboard at once; they stay while the rest scrolls. Back, Escape and the arrow return to the page as it was.
 - **Before a letter is typed**: one line on what can be found, three words to try (an exercise, a page, a setting), then
   Last opened (up to five, with Clear). With a mouse the keys stand below.
 - **Results** come with each letter, in groups under small headings: Pages · Exercises · Settings · Workouts and plans,
-  the one with the best result first. The first group shows five, the others three, then "Show all (n)". A row is 56 px:
-  icon or still figure, name, where it lives ("Settings › General") or what it trains. A screen reader hears the number
-  once the typing rests.
-- **A tap** opens the thing itself: the page, the sheet, or the setting in the middle of its page, marked for 2.6
-  seconds and with the focus. An exercise opens over the results: Back returns to them, "Add to a workout…" works from
-  there.
+  the one with the best result first. The first group shows five, the others three, then "Show all (n)". A row is 60 px:
+  icon or still figure, name, where it lives ("Settings › General") or what it trains. What the rider made comes first
+  among its like: "arm" finds their "Arm circles" before all that trains the arms. A screen reader hears the number once
+  the typing rests.
+- **A tap** opens the thing itself: the page, the sheet (the ready-made sessions, the race, the scenic video, a tracker's
+  goal), or the setting in the middle of its page, marked for 2.6 seconds and with the focus. An exercise opens over the
+  results: Back returns to them, "Add to a workout…" works from there.
+- **A ride that starts by itself has the screen**, as does every other page that is opened meanwhile (a tapped reminder):
+  the search closes, and with it what was opened from it.
 - **Forgiving**: accents, capitals, parts of words, their order, plurals, small words, words written together, one wrong
-  letter, and the words of the other two languages.
+  letter, the words of the other two languages, and a number nothing knows ("plank 60 seconds" finds the plank).
 - **Switched off** (Settings › General › Activities): the page is still found, its line says "Off. Switch it on in
   Activities." and the tap leads there. A setting that waits for another one says which. Nothing found: one sentence,
   and a tip.
 - **Keyboard**: Enter opens the first result (on a phone it closes the keyboard), the arrow keys walk through the
-  results and back to the field, Ctrl+K returns to it.
+  results and back to the field, "/" and Ctrl+K return to it.
 - **Settings** has the same field under its title (`find.settings`). What is typed finds the settings of every page,
   each with the page it is on, in the place of the pages; "Search all of Momentum" takes the words along. Back from a
   setting brings the words and the results back.
@@ -6766,8 +6769,9 @@ sessions, plans and challenges.
   and on top of the picker. While something is typed the page makes room for rows: figure, name, "Band · 3 × 12", Yours.
   Chips that are set stay and count, the others and Only what I have wait until the field is empty; every kind is looked
   through, the page's own first. Below the rows: "Search all of Momentum".
-- On a phone + New in the head of Create is the plus alone (its name stays for screen readers): three buttons and the
-  title share 320 px.
+- **The heads on a phone**: + New in the head of Create is the plus alone (its name stays for screen readers). Under 380 px
+  the buttons of a head stand side by side and a title keeps its share of the width (6.8 % of it, in Create 5.8 %), so that
+  "Aujourd’hui", "Einstellungen" and "Erstellen" stay whole down to 285 px. Diagnostics' Copy report stands in two lines.
 
 ## 8. Feedback events
 

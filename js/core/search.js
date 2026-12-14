@@ -220,8 +220,10 @@ const FILLERS = new Set(('a an the of to in on off my me i for with and or how d
   + 'der die das den dem ein eine einen einem und oder im am an auf aus zu zum zur mit fur mein meine meinen ich wie kann ist wo '
   + 'was andern einstellen einschalten ausschalten abschalten finden zeigen offnen').split(' '));
 
-/** A number, with its unit behind it. */
-const NUMBERS = /(^| )\d\S*(?: (?:km|mi|m|min|sec|s|h|kg|g|lbs?|ml|cl|l|w))?(?= |$)/g;
+/** A number, with its unit behind it: "30 min", "60 seconds", "12 fois", "10 Wiederholungen". */
+const UNITS = 'km|mi|m|min|sec|s|h|kg|g|lbs?|ml|cl|l|w|x|fois|mal|reps?|repetitions?|wiederholung(?:en)?|secondes?|seconds?|sekunden?|minutes?|minuten?'
+  + '|hours?|heures?|stunden?|lit(?:re|er)s?|(?:kilo)?met(?:re|er)s?|kilos?|miles?|meilen?|watts?';
+const NUMBERS = new RegExp(`(^| )\\d\\S*(?: (?:${UNITS}))?(?= |$)`, 'g');
 
 /** What fits without them comes after what has every word ("my exercises": the rider's own before all of them). */
 const WITHOUT_SMALL = 0.75;
