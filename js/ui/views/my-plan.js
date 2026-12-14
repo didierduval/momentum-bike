@@ -15,6 +15,7 @@ import {
 } from '../../core/my-plans.js';
 import { reminderDays } from '../reminders.js';
 import { bikeOn, dayWord, itemName, planLookups, plansOf, ruleText, whatSelect, whatText } from '../up-next.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 let current = null;
 
@@ -59,7 +60,7 @@ class MyPlanView {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         this.title,
-        h('div', { class: 'topbar__actions' }, this.menuBtn)),
+        barActions(this.ctx, this.menuBtn)),
       this.body);
     this.root.replaceChildren(this.page);
   }

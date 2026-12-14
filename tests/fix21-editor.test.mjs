@@ -192,7 +192,7 @@ test('E8: the picker says equipSheet.noneFits when Only what I have hides every 
   assert.ok(has(src, "const none = h('p', { class: 'dq picker-none', hidden: true }, icon('info'),\n"
     + "h('span', null, t('equipSheet.noneFits')));"));
   assert.ok(has(src, 'none.hidden = !hidden;'));
-  assert.ok(has(src, 'count,\nnone,\nrows), {'), 'under the count');
+  assert.ok(has(src, 'count,\nnone,\nmissed,\nrows), {'), 'under the count');
 });
 
 // ---- W2, settings-2, R3: a kind switched off keeps its list and counts nowhere --------------------------------------

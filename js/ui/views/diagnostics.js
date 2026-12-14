@@ -16,6 +16,7 @@ import { CHR } from '../../ble/uuids.js';
 import { rideFileName } from '../../data/export.js';
 import { switchControl, downloadText, formatBytes } from './settings.js';
 import { machineConn } from '../machine-run.js';   // 3.13 (D55): a treadmill's or rower's log joins the bike's
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 const REFRESH_MS = 500;          // ≤ 4 updates / s (UX §7.1); ages and counters move every half second
 const RATE_WINDOW_MS = 10000;
@@ -376,13 +377,14 @@ function createDiagnostics(root, ctx) {
 
   // ---- top bar ----
   const leftSlot = h('div');
-  const copyBtn = btn('btn btn--text', t('diag.copy'), () => shareReport());
+  const copyBtn = btn('btn btn--text diag-copy', t('diag.copy'), () => shareReport());
   const topbar = h('header', { class: 'topbar' }, leftSlot, h('h1', { class: 'topbar__title' }, t('diag.title')),
-    h('div', { class: 'topbar__actions' }, copyBtn));
+    barActions(ctx, copyBtn));
   const renderTopbar = () => {
     const riding = rideActive();
     if (leftSlot.dataset.mode === String(riding)) return;
     leftSlot.dataset.mode = String(riding);
+    topbar.querySelector('.head-find').hidden = riding;   // 4.6: no search over a ride
     leftSlot.replaceChildren(riding
       // Back to the live ride's own entry (its Back guard) instead of pushing another #/ride: the router steps back
       // when there is an earlier in-app entry, else replaces this one with #/ride (lifecycle-2)

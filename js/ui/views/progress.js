@@ -34,6 +34,7 @@ import { HR_TREND_RULES, hrTrendModel, rideHrPoint } from '../../ride/hr-trend.j
 import { outdoorRecords } from '../../outdoor/outdoor-records.js';   // 3.1 Outside records (D47)
 import { paceText, paceUnit } from '../outdoor-format.js';
 import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the day strip's planned days
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** 3.0 (D46): the cards at the top of the Progress tab, above the month and the list. */
 export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal']);   // 3.5.1 (G1): the streaks are the goal's line
@@ -382,7 +383,7 @@ class ProgressView {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
         onClick: () => this.ctx.router?.back?.() }, this.icon('arrow-left')),
       h('h1', { class: 'topbar__title', tabindex: '-1' }, t(`stats.title.${this.section ?? 'all'}`)),
-      h('div', { class: 'topbar__actions' }));
+      barActions(this.ctx));
     this.page = h('div', { class: 'page stats-page' }, head, this.body);
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);

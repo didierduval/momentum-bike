@@ -8,6 +8,7 @@
 import { isNum } from '../../core/format.js';
 import { badgePageModel, medal } from '../badges.js';
 import { t } from '../strings.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /**
  * Back from a ride opened from a badge within this long → the page opens where it was, not at the top (UX §5.6.1;
@@ -55,13 +56,12 @@ class BadgesView {
     const { h } = this;
     this.body = h('div', { class: 'page__body' });
     const back = () => this.ctx.router.back();   // the router falls back to the parent route (#/progress)
-    // A third, empty grid cell keeps the title centred between the back button and the right edge (as Diagnostics).
     this.page = h('div', { class: 'page' },
       h('header', { class: 'topbar' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: back },
           this.ctx.dom.icon('arrow-left')),
         h('h1', { class: 'topbar__title' }, t('badge.title')),
-        h('div', { class: 'topbar__actions' })),
+        barActions(this.ctx)),
       this.body);
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);

@@ -21,6 +21,7 @@ import { t, tParts } from '../strings.js';
 import { monthChart } from '../year-chart.js';
 import { dayLabel, rideEstimates } from './detail.js';
 import { shortDistance } from './history.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** Narrow no-break space: integers of 10 000 and more are grouped with it ("48 210", UX §6 Formatting). */
 export const GROUP_SPACE = ' ';
@@ -353,8 +354,7 @@ class YearView {
     this.chips = h('div', { class: 'chips', role: 'group', 'aria-label': t('year.chips'), hidden: true });
     this.content = h('div', { class: 'stack' });
     this.page = h('div', { class: 'page year' },
-      // the empty third cell keeps the title centred (.topbar is a 3-column grid)
-      h('header', { class: 'topbar' }, back, this.title, h('span', { 'aria-hidden': 'true' })),
+      h('header', { class: 'topbar' }, back, this.title, barActions(this.ctx)),
       h('div', { class: 'page__body' }, this.chips, this.content));
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);

@@ -30,6 +30,7 @@ import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page (UX §7.5
 import { mergeSavedLap, resplitSavedLaps, setSavedLapTrigger } from '../../ride/lap-edit.js';
 import { settingLapRule } from '../../core/lap-rule.js';   // 2.15.0 re-split a saved ride's laps
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -899,8 +900,8 @@ class DetailView {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: () => this.back() },
         icon('arrow-left')),
       h('h1', { class: 'topbar__title' }, name),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('menu.title'), 'aria-haspopup': 'dialog',
-        disabled: !this.ride, onClick: () => this.openMenu() }, icon('more')));
+      barActions(this.ctx, h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('menu.title'), 'aria-haspopup': 'dialog',
+        disabled: !this.ride, onClick: () => this.openMenu() }, icon('more'))));
   }
 
   estTag() {

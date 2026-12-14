@@ -38,6 +38,7 @@
  */
 
 import { checkMove } from './moves.js';
+import { fold, search } from './search.js';   // 4.6: the search of the whole app (D69)
 
 /** Equipment kinds, in the order the filters show them. */
 export const EQUIPMENT = Object.freeze(['none', 'band', 'miniband', 'dumbbell', 'kettlebell']);
@@ -773,12 +774,6 @@ function whole(v, [min, max], fallback) {
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
 }
 
-/** Text folded for matching: accents and marks removed, lower case, every run of non-letters one space. */
-function fold(text) {
-  return String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-
 /** One collator per locale, made on first use (never at import time). */
 const collators = new Map();
 
@@ -802,18 +797,20 @@ function plainName(x) {
 }
 
 /**
- * Exercises matching a search, case- and accent-blind in the UI language, sorted by name (Intl.Collator; ties by id).
- * Every word of the query must appear in the name, in any order ("band press" finds Band chest press and Band overhead
- * press; "epaule" finds « Élévation … épaules »); spaces and dashes don't matter, inside a word or between words
- * ("pushup", "push up", "pushup knee" find Push-up or Knee push-up). An empty query keeps every exercise. Returns a
- * new array of the same entries; never throws (also with null or missing options).
+ * Exercises matching a search, best first, of equals by name in the UI language (Intl.Collator; ties by id). The rules
+ * are the whole app's (js/core/search.js, 4.6): accents, capitals, spaces and dashes don't matter ("pushup", "push up",
+ * "pushup knee" find Push-up or Knee push-up; "epaule" finds « Élévation … épaules »), every word of the query must fit,
+ * in any order, and where nothing fits as typed one wrong letter is forgiven. The name counts first; with `wordsOf` also
+ * what people call it and what it is about ("legs", "band"). An empty query keeps every exercise, by name. Returns a new
+ * array of the same entries; never throws (also with null or missing options).
  * @param {string} query
- * @param {{ exercises?: readonly (Exercise|OwnExercise)[], nameOf?: (x: Exercise|OwnExercise) => string,
- *   locale?: string }} [opts] nameOf: the displayed name (t(`ex.${id}.name`) for a catalogue entry)
+ * @param {{ exercises?: readonly (Exercise|OwnExercise)[], nameOf?: (x: Exercise|OwnExercise) => string, locale?: string,
+ *   wordsOf?: ((x: Exercise|OwnExercise) => { alias?: string[], words?: string[] })|null }} [opts] nameOf: the displayed
+ *   name (t(`ex.${id}.name`) for a catalogue entry); wordsOf: its other words, folded (js/ui/exercise-words.js)
  * @returns {(Exercise|OwnExercise)[]}
  */
 export function searchExercises(query, opts = {}) {
-  const { exercises = CATALOGUE, nameOf = plainName, locale = 'en' } = opts !== null && typeof opts === 'object'
+  const { exercises = CATALOGUE, nameOf = plainName, locale = 'en', wordsOf = null } = opts !== null && typeof opts === 'object'
     ? opts : {};
   const list = Array.isArray(exercises) ? exercises.filter((x) => x && typeof x === 'object' && typeof x.id === 'string')
     : [];
@@ -825,13 +822,11 @@ export function searchExercises(query, opts = {}) {
     } catch {
       name = plainName(x);
     }
-    // the folded name without its spaces: a word of the query matches across the name's spaces and dashes
-    return { x, name, compact: fold(name).replace(/ /g, '') };
+    return { x, name };
   });
-  const words = fold(query).split(' ').filter(Boolean);
-  const hits = named.filter(({ compact }) => words.every((w) => compact.includes(w)));
   const collator = collatorFor(locale);
-  return hits
-    .sort((a, b) => collator.compare(a.name, b.name) || (a.x.id < b.x.id ? -1 : a.x.id > b.x.id ? 1 : 0))
-    .map(({ x }) => x);
+  named.sort((a, b) => collator.compare(a.name, b.name) || (a.x.id < b.x.id ? -1 : a.x.id > b.x.id ? 1 : 0));
+  if (!fold(query)) return named.map(({ x }) => x);
+  const textOf = ({ x, name }) => ({ ...wordsOf?.(x), name: fold(name) });
+  return search(query, named, { textOf }).map(({ item }) => item.x);
 }

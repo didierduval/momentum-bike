@@ -73,12 +73,13 @@ export function dotParts(h, line) {
  * @param {object} ctx app context
  * @param {string} id a catalogue id or 'cx-…'
  * @param {{ context?: 'catalogue'|'workout'|'player'|'picker'|'editor', onClose?: (reason: string) => void,
- *   onAdd?: ((id: string) => void)|null, onAddTo?: ((id: string) => void)|null }} [opts]
+ *   onAdd?: ((id: string) => void)|null, onAddTo?: ((id: string) => void)|null, over?: boolean }} [opts]
  *   context decides the footer (2.1, UX §5.15): the picker's primary "Add to workout" (onAdd: the exercise shown, then
- *   the sheet closes), the catalogue's "Add to a workout…" (onAddTo), none elsewhere; onClose: the sheet went away
+ *   the sheet closes), the catalogue's "Add to a workout…" (onAddTo), none elsewhere; onClose: the sheet went away;
+ *   over: the sheet below stays open (4.6: the results of the search)
  * @returns {() => void} close
  */
-export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = null, onAdd = null, onAddTo = null } = {}) {
+export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = null, onAdd = null, onAddTo = null, over = false } = {}) {
   const first = findExercise(ctx, id);
   if (!first || !ctx?.dom) return () => {};
   const { h, icon } = ctx.dom;
@@ -275,6 +276,7 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
       : null;
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, {
     cls: 'sheet--exercise',
+    over,
     actions: footer ?? undefined,
     initialFocus: name,
     onClose: (reason) => {

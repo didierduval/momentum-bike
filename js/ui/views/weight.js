@@ -407,13 +407,18 @@ class WeightView {
       list, more);
   }
 
+  /** The weigh-in reminder's sheet (its card, and #/weight?open=reminder). */
+  openReminder() {
+    openRemindersSheet(this.ctx, { openSheet: this.ctx.ui.sheet, save: (patch) => this.ctx.saveSettings(patch),
+      switches: phoneSwitches }, WEIGH_IN);
+  }
+
   reminderCard(m) {
     const value = remindersValueText(m.s.goals?.weighIn);
     const link = this.ctx.phone?.reminders;   // 4.2: the Android app posts it itself; days it has not switched on are a calendar's
     const byApp = link && (link.on(WEIGH_IN.phone.name) || !m.s.goals?.weighIn?.days?.length);
     return h('div', { class: 'list wgt-remind' },
-      h('button', { class: 'list-row', type: 'button', dataset: { fk: 'weigh-remind' }, onClick: () => openRemindersSheet(this.ctx,
-        { openSheet: this.ctx.ui.sheet, save: (patch) => this.ctx.saveSettings(patch), switches: phoneSwitches }, WEIGH_IN) },
+      h('button', { class: 'list-row', type: 'button', dataset: { fk: 'weigh-remind' }, onClick: () => this.openReminder() },
       icon('calendar', 'list-row__ic'),
       h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('wgt.remind.title')),
         h('span', { class: 'list-row__sub' }, t(byApp ? 'set.goals.reminders.phone' : 'wgt.remind.help'))),
@@ -439,10 +444,14 @@ export default {
   /**
    * @param {HTMLElement} root view outlet
    * @param {object} ctx app context
+   * @param {{ query?: Record<string, string> }} [params] query.open: 'goal' | 'reminder' opens that sheet (4.6, the search)
    */
-  mount(root, ctx) {
+  mount(root, ctx, params = {}) {
     active?.destroy();
     active = new WeightView(root, ctx);
+    const open = params?.query?.open;
+    if (open === 'goal') openWeightGoalSheet(ctx);
+    else if (open === 'reminder') active.openReminder();
   },
   unmount() {
     active?.destroy();

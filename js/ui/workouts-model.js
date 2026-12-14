@@ -177,15 +177,17 @@ export function tileDose(x) {
  * The catalogue's tiles after the filters and the search (UX §5.14): kind chips (2.12), equipment chips OR within their
  * row (an exercise's equipment or its alternative), area chips OR within theirs, the rows AND; then the search — case- and
  * accent-blind in the UI language, sorted by name with Intl.Collator — through exercises.searchExercises. A tile's
- * line names every kind an exercise takes ("Dumbbells or kettlebell · 3 × 10", the goblet squat).
+ * line names every kind an exercise takes ("Dumbbells or kettlebell · 3 × 10", the goblet squat). 4.6 (D69): a search
+ * lists the best first, and with `wordsOf` finds an exercise by what it trains and needs too ("legs", "band").
  * @param {readonly object[]} exercises
  * @param {{ query?: string, styles?: string[], equip?: string[], areas?: string[], nameOf?: (x: object) => string,
- *   locale?: string }} [opts] nameOf: the displayed name (t(`ex.${id}.name`) for a catalogue entry)
+ *   locale?: string, wordsOf?: ((x: object) => object)|null }} [opts] nameOf: the displayed name (t(`ex.${id}.name`)
+ *   for a catalogue entry); wordsOf: its other words (exercise-words.js)
  * @returns {{ id: string, fig: string|null, name: string, perSide: boolean, own: boolean,
  *   meta: { key: string, params: object } }[]}
  */
 export function exerciseTiles(exercises, opts = {}) {
-  const { query = '', styles = [], equip = [], areas = [], nameOf = (x) => x.name ?? x.id, locale = 'en' } = isObj(opts)
+  const { query = '', styles = [], equip = [], areas = [], nameOf = (x) => x.name ?? x.id, locale = 'en', wordsOf = null } = isObj(opts)
     ? opts : {};
   const ki = new Set(list(styles));
   const eq = new Set(list(equip));
@@ -194,7 +196,7 @@ export function exerciseTiles(exercises, opts = {}) {
     && (!ki.size || ki.has(styleOf(x)))
     && (!eq.size || [x.equip, ...list(x.equipAlt)].some((k) => eq.has(k)))
     && (!ar.size || list(x.area).some((a) => ar.has(a))));
-  return searchExercises(String(query ?? ''), { exercises: filtered, nameOf, locale }).map((x) => ({
+  return searchExercises(String(query ?? ''), { exercises: filtered, nameOf, locale, wordsOf }).map((x) => ({
     id: x.id,
     fig: figureOf(x),
     name: String(nameOf(x) ?? x.id),
