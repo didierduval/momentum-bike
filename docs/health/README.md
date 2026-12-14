@@ -39,7 +39,7 @@ Every new file is listed in `sw.js` `PRECACHE` under its tracker's `// 4.0 <f>` 
 ## 3. Data (D59)
 
 **Logs.** A tracker's entries live in a log: `ctx.health.<log>` — `water`, `food`, `myfoods`, `fasts`, `supplements`,
-`doses`, `people`, `heights`, `measures` (`js/core/health-logs.js`). One kv record per log, oldest first, entries frozen.
+`doses`, `people`, `heights`, `measures`, `labs` (`js/core/health-logs.js`). One kv record per log, oldest first, entries frozen.
 
 - `entries()`, `find(id)`, `get()` read at once; `put(entry)` adds (no id) or replaces (its id) and returns the entry as
   stored; `remove(id)` returns the removed entry (put it back to undo); `update(fn)` for many at once.

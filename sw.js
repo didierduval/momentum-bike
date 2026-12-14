@@ -348,6 +348,12 @@ const PRECACHE = [
   './js/ui/supplements-words.js',
   './js/ui/tiles/supplements-tile.js',
   './js/ui/views/supplements.js',
+  // 4.9 the setup (D72) and blood results
+  './js/core/setup.js',
+  './js/core/setup-week.js',
+  './js/core/setup-settings.js',
+  './js/core/ai-week.js',
+  './js/core/labs.js',
   // 4.7 measures
   './js/core/measures.js',
   './js/core/body-fat.js',

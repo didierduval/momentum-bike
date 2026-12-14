@@ -6,6 +6,7 @@ import { AI_DEFAULTS, validateAiSettings } from './ai-settings.js';
 import { FASTING_DEFAULTS, validateFastingSettings } from './fasting-settings.js';
 import { FOOD_DEFAULTS, validateFoodSettings } from './food-settings.js';
 import { HEIGHT_DEFAULTS, validateHeightSettings } from './height-settings.js';
+import { SETUP_DEFAULTS, validateSetupSettings } from './setup-settings.js';   // 4.9 (D72)
 import { SUPPLEMENTS_DEFAULTS, validateSupplementsSettings } from './supplements-settings.js';
 import { WATER_DEFAULTS, validateWaterSettings } from './water-settings.js';
 
@@ -25,6 +26,7 @@ export const HEALTH_DEFAULTS = Object.freeze({
   supplements: SUPPLEMENTS_DEFAULTS,
   height: HEIGHT_DEFAULTS,
   ai: AI_DEFAULTS,
+  setup: SETUP_DEFAULTS,
 });
 
 /** Known tile ids, each once. */
@@ -42,6 +44,7 @@ export function validateHealth(raw) {
     supplements: validateSupplementsSettings(s.supplements),
     height: validateHeightSettings(s.height),
     ai: validateAiSettings(s.ai),
+    setup: validateSetupSettings(s.setup),
   };
 }
 
