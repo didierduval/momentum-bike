@@ -5088,6 +5088,7 @@ export const STRINGS = Object.freeze({
   'rel.r450.1': 'Übung filmen: Du wählst aus, welche Bilder deiner Bewegung an deine KI gehen, und kannst Hinweise dazuschreiben, zum Beispiel, was du hältst.',
   'rel.r450.2': 'Die Figur macht es dir besser nach: Gestreckte Arme bleiben gestreckt, bei gekreuzten Armen wechselt der obere, wenn du wechselst, und schnelle Bewegungen behalten ihr Tempo.',
   'rel.r450.3': 'Behoben: Auf manchen Handys bekam die KI ein Bild vom Anfang des Videos, vor der Bewegung.',
+  'rel.r451.1': 'Behoben: Filme eine gespeicherte Übung neu und frage deine KI, dann ersetzen der neue Name und die neuen Tipps die alten. Bisher änderte ihre Antwort dort nichts.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5956,6 +5957,7 @@ export const STRINGS = Object.freeze({
   'film.found.hold': 'Gefunden: eine Haltung, die gehalten wird.',
   'film.found.close': 'Ähnelt: {name}. Diese Seite geht davon aus. Prüfe sie und ändere, was du möchtest.',
   'film.found.far': 'Am ähnlichsten in der App: {name}, aber nicht gleich. Prüfe unten die Bewegung und die Bereiche.',
+  'film.found.saved': 'Die Figur ist neu. Was schon ausgefüllt war, steht noch da: Prüfe, ob es noch passt.',
   'film.copies': 'Die Figur macht nach, was die Kamera gesehen hat, und schätzt die Krümmung deines Rückens. Ob eine Bewegung gut ausgeführt oder ungefährlich ist, kann die App nicht sagen.',
   'film.hands': 'Die App sieht nicht, was du hältst: Wähle es hier.',
   'film.again': 'Neu filmen',
@@ -5971,6 +5973,7 @@ export const STRINGS = Object.freeze({
   'film.pace.sec': '{sec} s',
   'film.ai.title': 'Name und Tipps von der KI',
   'film.ai.lead': '{who} schaut sich die Bilder an, die du auswählst, und schlägt Name, Bewegung, Ausrüstung, Bereiche, Sätze und Tipps vor. Danach prüfst du alles.',
+  'film.ai.leadSaved': '{who} schaut sich die Bilder an, die du auswählst, und schlägt Name, Bewegung, Ausrüstung, Bereiche, Sätze und Tipps vor, anstelle der gespeicherten. Du prüfst alles, bevor du speicherst.',
   'film.ai.pics': 'Welche Bilder sollen gesendet werden?',
   'film.ai.pic': 'Bild {i} von {n}',
   'film.ai.count': 'Ausgewählt: {k} von {n}. Tippe ein Bild an, um es dazuzunehmen oder wegzulassen.',
@@ -5992,7 +5995,7 @@ export const STRINGS = Object.freeze({
   'film.ai.send': 'An {who} senden',
   'film.ai.busy': '{who} schaut sich deine Bilder an…',
   'film.ai.none': 'Die KI konnte nicht sagen, welche Übung das ist. Füll die Seite selbst aus.',
-  'film.ai.done': '{who} hat ausgefüllt, was du offen gelassen hattest. KI kann sich irren: Prüfe es und ändere, was du möchtest.',
+  'film.ai.done': '{who} hat diese Seite ausgefüllt, außer was du hier selbst geändert hast. KI kann sich irren: Prüfe es und ändere, was du möchtest.',
   // ---- end 4.4 film it ----
 
   // ---- 4.6 search (js/ui/search.js, js/ui/search-index.js, js/ui/page-head.js, views/settings.js; UX_SPEC §9.70) ----

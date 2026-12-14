@@ -53,8 +53,9 @@ test('Kotlin: the camera app fills a file of Momentum’s own, as long as the pa
 
 // ---- the release -------------------------------------------------------------------------------------------------------------
 
-test('4.5.0 and 4.4.0: their lines', () => {
-  for (const v of ['4.5.0', '4.4.0']) assert.deepEqual(RELEASES.find((r) => r.v === v), { v, day: '2026-12-14', lines: 3 });
+test('4.5.1, 4.5.0 and 4.4.0: their lines', () => {
+  const lines = { '4.5.1': 1, '4.5.0': 3, '4.4.0': 3 };
+  for (const [v, n] of Object.entries(lines)) assert.deepEqual(RELEASES.find((r) => r.v === v), { v, day: '2026-12-14', lines: n });
   for (const d of [EN, FR, DE]) {
     const way = ['today.tab.train', 'train.create', 'cr.new', 'train.create.exercise'].map((k) => d[k]).join(' › ');
     assert.ok(d['rel.r440.1'].startsWith(d['film.it']), 'the button by its own name');
@@ -63,5 +64,7 @@ test('4.5.0 and 4.4.0: their lines', () => {
     assert.equal(d['rel.r440.4'], undefined);
     assert.ok(d['rel.r450.1'].startsWith(d['film.it']), '4.5 names the button as well');
     assert.equal(d['rel.r450.4'], undefined);
+    assert.equal(typeof d['rel.r451.1'], 'string');
+    assert.equal(d['rel.r451.2'], undefined);
   }
 });

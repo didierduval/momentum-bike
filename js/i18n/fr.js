@@ -5088,6 +5088,7 @@ export const STRINGS = Object.freeze({
   'rel.r450.1': 'Filmer l’exercice : tu choisis quelles images de ton mouvement vont à ton IA, et tu peux ajouter des consignes, par exemple ce que tu tiens.',
   'rel.r450.2': 'La figure t’imite mieux : les bras tendus restent tendus, le bras qui passe au-dessus change quand tu en changes, et les mouvements rapides gardent leur rythme.',
   'rel.r450.3': 'Corrigé : sur certains téléphones, l’IA recevait une image du début de la vidéo, avant le mouvement.',
+  'rel.r451.1': 'Corrigé : quand tu filmes de nouveau un exercice enregistré et que tu demandes à ton IA, le nouveau nom et les nouveaux conseils remplacent les anciens. Jusqu’ici, sa réponse n’y changeait rien.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5956,6 +5957,7 @@ export const STRINGS = Object.freeze({
   'film.found.hold': 'Trouvé : une posture que l’on tient.',
   'film.found.close': 'Ressemble à : {name}. Cette page part de là. Vérifie-la et change ce que tu veux.',
   'film.found.far': 'Le plus proche dans l’appli : {name}, mais pas pareil. Vérifie le mouvement et les zones plus bas.',
+  'film.found.saved': 'La figure est nouvelle. Ce qui était déjà rempli est toujours là : vérifie si ça convient encore.',
   'film.copies': 'La figure copie ce que la caméra a vu et devine la courbe de ton dos. L’appli ne peut pas dire si un mouvement est bien fait ou sans danger.',
   'film.hands': 'L’appli ne voit pas ce que tu tiens : choisis-le ici.',
   'film.again': 'Filmer de nouveau',
@@ -5971,6 +5973,7 @@ export const STRINGS = Object.freeze({
   'film.pace.sec': '{sec} s',
   'film.ai.title': 'Nom et conseils par l’IA',
   'film.ai.lead': '{who} regarde les images que tu choisis et propose un nom, le mouvement, le matériel, les zones, les séries et des conseils. Ensuite, tu vérifies tout.',
+  'film.ai.leadSaved': '{who} regarde les images que tu choisis et propose un nom, le mouvement, le matériel, les zones, les séries et des conseils à la place de ceux qui sont enregistrés. Tu vérifies tout avant d’enregistrer.',
   'film.ai.pics': 'Quelles images envoyer ?',
   'film.ai.pic': 'Image {i} sur {n}',
   'film.ai.count': 'Images choisies : {k} sur {n}. Touche une image pour l’ajouter ou l’enlever.',
@@ -5992,7 +5995,7 @@ export const STRINGS = Object.freeze({
   'film.ai.send': 'Envoyer à {who}',
   'film.ai.busy': '{who} regarde tes images…',
   'film.ai.none': 'L’IA n’a pas pu dire quel exercice c’est. Remplis la page toi-même.',
-  'film.ai.done': '{who} a rempli ce que tu avais laissé ouvert. L’IA peut se tromper : vérifie et change ce que tu veux.',
+  'film.ai.done': '{who} a rempli cette page, sauf ce que tu y as changé toi-même. L’IA peut se tromper : vérifie et change ce que tu veux.',
   // ---- end 4.4 film it ----
 
   // ---- 4.6 search (js/ui/search.js, js/ui/search-index.js, js/ui/page-head.js, views/settings.js; UX_SPEC §9.70) ----

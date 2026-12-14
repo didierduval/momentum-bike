@@ -6706,7 +6706,8 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
 - **When it does**, the form is back with the moving figure on top (pause on it), how many reps were found and how long each
   takes, or that it is a pose one holds, and which exercise it looks like. Under that: the figure copies what the camera saw,
   and the app cannot tell whether a movement is done well or is safe. **Film again** and **Remove the figure** (Looks like is
-  back then).
+  back then). In an exercise that was saved already a new film changes the figure, its pace and each side; what was filled in
+  before stays, and the line says that instead of what it looks like (4.5.1).
 - **Name** then starts as that exercise's with a number ("Push-up 2"; the app has the plain one), or as the movement ("Squat")
   when it is not the same. A tap on it marks it, so typing takes its place; a name the rider typed stays.
 - **The form then** has Movement (chips) in place of Looks like, and **Pace**: There, Hold, Back, in halves of a second, tenths
@@ -6723,8 +6724,10 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
   adds a picture or leaves it out, and the line below counts them. With none chosen it says so and Send waits. **Your
   instructions (optional)** is a field for up to 300 characters, with an example. Then the lines that go along, word for word,
   what does not go, and the cost. **Send to Claude** sends it; while it is on its way nothing can be changed, and Stop calls
-  it off. Pictures and words stay for another try as long as the form is open. The answer fills in what the rider had left
-  open, the line on top says so, and the film's own measures stay.
+  it off. Pictures and words stay for another try as long as the form is open. The answer fills in the page, all but what the
+  rider changed on it themself, the line on top says so, and the film's own measures stay. In an exercise that was saved
+  already it takes the place of the saved name, movement, equipment, areas, sets and tips; the sheet says so before
+  anything is sent, and only Save stores it (4.5.1; until then it changed nothing there).
 - **From then on** the exercise moves in the player and stands still in lists and pictures like one of the catalogue's, also in
   workouts, links, backups and past sessions. Filmed again, it changes everywhere at once. With figures set to still, or
   reduced motion, it stands still in the form too.
@@ -9932,8 +9935,8 @@ The words of §7.76. FR *tu*, DE *du*. The privacy text Android shows (`health_r
 | `rel.r432.2` | “Check for updates” no longer says you have the latest version when a newer one didn’t arrive complete. | « Rechercher une mise à jour » ne dit plus que tu as la dernière version quand une plus récente n’est pas arrivée complète. | „Nach Updates suchen“ sagt nicht mehr, dass du die neueste Version hast, wenn eine neuere nicht vollständig angekommen ist. |
 
 ### 9.69 4.4: film it
-The words of §7.77 as they are now (4.5 changed those for the AI's pictures), the lines of What's new of 4.4 and 4.5, and the
-coach's line on what is sent, which names the pictures of a filmed exercise. FR *tu*, DE *du*. French and German leave out the
+The words of §7.77 as they are now (4.5 changed those for the AI's pictures, 4.5.1 those for an exercise that is saved
+already), the lines of What's new of 4.4 to 4.5.1, and the coach's line on what is sent, which names the pictures of a filmed exercise. FR *tu*, DE *du*. French and German leave out the
 feet of the distance tips. `tests/film-ui.test.mjs` checks this table against the code.
 
 | Key | English | French | German |
@@ -9944,6 +9947,7 @@ feet of the distance tips. `tests/film-ui.test.mjs` checks this table against th
 | `rel.r450.1` | Film it: you choose which pictures of your movement go to your AI, and you can add instructions, such as what you hold. | Filmer l’exercice : tu choisis quelles images de ton mouvement vont à ton IA, et tu peux ajouter des consignes, par exemple ce que tu tiens. | Übung filmen: Du wählst aus, welche Bilder deiner Bewegung an deine KI gehen, und kannst Hinweise dazuschreiben, zum Beispiel, was du hältst. |
 | `rel.r450.2` | The figure copies you better: straight arms stay straight, crossing arms switch which one goes on top when you do, and quick moves keep their pace. | La figure t’imite mieux : les bras tendus restent tendus, le bras qui passe au-dessus change quand tu en changes, et les mouvements rapides gardent leur rythme. | Die Figur macht es dir besser nach: Gestreckte Arme bleiben gestreckt, bei gekreuzten Armen wechselt der obere, wenn du wechselst, und schnelle Bewegungen behalten ihr Tempo. |
 | `rel.r450.3` | Fixed: on some phones the AI got a picture from the start of the video, before the movement. | Corrigé : sur certains téléphones, l’IA recevait une image du début de la vidéo, avant le mouvement. | Behoben: Auf manchen Handys bekam die KI ein Bild vom Anfang des Videos, vor der Bewegung. |
+| `rel.r451.1` | Fixed: film a saved exercise again and ask your AI, and its new name and tips take the place of the old ones. Until now its answer changed nothing there. | Corrigé : quand tu filmes de nouveau un exercice enregistré et que tu demandes à ton IA, le nouveau nom et les nouveaux conseils remplacent les anciens. Jusqu’ici, sa réponse n’y changeait rien. | Behoben: Filme eine gespeicherte Übung neu und frage deine KI, dann ersetzen der neue Name und die neuen Tipps die alten. Bisher änderte ihre Antwort dort nichts. |
 | `film.it` | Film it | Filmer l’exercice | Übung filmen |
 | `film.itSub` | Do it in front of your phone: the app makes the moving figure and fills in this page. | Fais-le devant ton téléphone : l’appli crée la figure animée et remplit cette page. | Mach sie vor deinem Handy: Die App erstellt die bewegte Figur und füllt diese Seite aus. |
 | `film.lead` | The app follows your body in a short video and makes its own figure move the same way. | L’appli suit ton corps dans une courte vidéo et fait bouger sa propre figure de la même façon. | Die App folgt deinem Körper in einem kurzen Video und bewegt ihre eigene Figur genauso. |
@@ -9980,6 +9984,7 @@ feet of the distance tips. `tests/film-ui.test.mjs` checks this table against th
 | `film.found.hold` | Found: a pose you hold. | Trouvé : une posture que l’on tient. | Gefunden: eine Haltung, die gehalten wird. |
 | `film.found.close` | Looks like: {name}. This page starts from it. Check it and change what you like. | Ressemble à : {name}. Cette page part de là. Vérifie-la et change ce que tu veux. | Ähnelt: {name}. Diese Seite geht davon aus. Prüfe sie und ändere, was du möchtest. |
 | `film.found.far` | Nearest in the app: {name}, but not the same. Check the movement and the areas below. | Le plus proche dans l’appli : {name}, mais pas pareil. Vérifie le mouvement et les zones plus bas. | Am ähnlichsten in der App: {name}, aber nicht gleich. Prüfe unten die Bewegung und die Bereiche. |
+| `film.found.saved` | The figure is new. What was filled in before is still there: check whether it still fits. | La figure est nouvelle. Ce qui était déjà rempli est toujours là : vérifie si ça convient encore. | Die Figur ist neu. Was schon ausgefüllt war, steht noch da: Prüfe, ob es noch passt. |
 | `film.copies` | The figure copies what the camera saw and guesses the curve of your back. The app cannot tell whether a movement is done well or is safe. | La figure copie ce que la caméra a vu et devine la courbe de ton dos. L’appli ne peut pas dire si un mouvement est bien fait ou sans danger. | Die Figur macht nach, was die Kamera gesehen hat, und schätzt die Krümmung deines Rückens. Ob eine Bewegung gut ausgeführt oder ungefährlich ist, kann die App nicht sagen. |
 | `film.hands` | The app cannot see what you hold: choose it here. | L’appli ne voit pas ce que tu tiens : choisis-le ici. | Die App sieht nicht, was du hältst: Wähle es hier. |
 | `film.again` | Film again | Filmer de nouveau | Neu filmen |
@@ -9995,6 +10000,7 @@ feet of the distance tips. `tests/film-ui.test.mjs` checks this table against th
 | `film.pace.sec` | {sec} s | {sec} s | {sec} s |
 | `film.ai.title` | Name and tips from AI | Nom et conseils par l’IA | Name und Tipps von der KI |
 | `film.ai.lead` | {who} looks at the pictures you choose and suggests a name, movement, equipment, areas, sets and tips. You check them all afterwards. | {who} regarde les images que tu choisis et propose un nom, le mouvement, le matériel, les zones, les séries et des conseils. Ensuite, tu vérifies tout. | {who} schaut sich die Bilder an, die du auswählst, und schlägt Name, Bewegung, Ausrüstung, Bereiche, Sätze und Tipps vor. Danach prüfst du alles. |
+| `film.ai.leadSaved` | {who} looks at the pictures you choose and suggests a new name, movement, equipment, areas, sets and tips in place of the saved ones. You check them all before you save. | {who} regarde les images que tu choisis et propose un nom, le mouvement, le matériel, les zones, les séries et des conseils à la place de ceux qui sont enregistrés. Tu vérifies tout avant d’enregistrer. | {who} schaut sich die Bilder an, die du auswählst, und schlägt Name, Bewegung, Ausrüstung, Bereiche, Sätze und Tipps vor, anstelle der gespeicherten. Du prüfst alles, bevor du speicherst. |
 | `film.ai.pics` | Which pictures should be sent? | Quelles images envoyer ? | Welche Bilder sollen gesendet werden? |
 | `film.ai.pic` | Picture {i} of {n} | Image {i} sur {n} | Bild {i} von {n} |
 | `film.ai.count` | Chosen: {k} of {n}. Tap a picture to add it or leave it out. | Images choisies : {k} sur {n}. Touche une image pour l’ajouter ou l’enlever. | Ausgewählt: {k} von {n}. Tippe ein Bild an, um es dazuzunehmen oder wegzulassen. |
@@ -10016,7 +10022,7 @@ feet of the distance tips. `tests/film-ui.test.mjs` checks this table against th
 | `film.ai.send` | Send to {who} | Envoyer à {who} | An {who} senden |
 | `film.ai.busy` | {who} is looking at it… | {who} regarde tes images… | {who} schaut sich deine Bilder an… |
 | `film.ai.none` | The AI could not tell which exercise this is. Fill in the page yourself. | L’IA n’a pas pu dire quel exercice c’est. Remplis la page toi-même. | Die KI konnte nicht sagen, welche Übung das ist. Füll die Seite selbst aus. |
-| `film.ai.done` | {who} filled in what you had left open. AI can be wrong: check it and change what you like. | {who} a rempli ce que tu avais laissé ouvert. L’IA peut se tromper : vérifie et change ce que tu veux. | {who} hat ausgefüllt, was du offen gelassen hattest. KI kann sich irren: Prüfe es und ändere, was du möchtest. |
+| `film.ai.done` | {who} filled in this page, except what you changed here yourself. AI can be wrong: check it and change what you like. | {who} a rempli cette page, sauf ce que tu y as changé toi-même. L’IA peut se tromper : vérifie et change ce que tu veux. | {who} hat diese Seite ausgefüllt, außer was du hier selbst geändert hast. KI kann sich irren: Prüfe es und ändere, was du möchtest. |
 | `ai.know.sent` | Sent only when you tap: your question with a short summary of your log, the photo you chose, made smaller and without its place, or the pictures you chose of an exercise you filmed, your face covered. | Envoyé seulement quand tu appuies : ta question avec un court résumé de ton journal, la photo choisie, réduite et sans son lieu, ou les images que tu as choisies d’un exercice filmé, ton visage couvert. | Gesendet wird nur, wenn du tippst: deine Frage mit einer kurzen Übersicht aus deinem Tagebuch, das gewählte Foto, verkleinert und ohne Ort, oder die Bilder, die du von einer gefilmten Übung ausgewählt hast, dein Gesicht verdeckt. |
 
 ### 9.70 4.6: search

@@ -5091,6 +5091,7 @@ export const STRINGS = Object.freeze({
   'rel.r450.1': 'Film it: you choose which pictures of your movement go to your AI, and you can add instructions, such as what you hold.',
   'rel.r450.2': 'The figure copies you better: straight arms stay straight, crossing arms switch which one goes on top when you do, and quick moves keep their pace.',
   'rel.r450.3': 'Fixed: on some phones the AI got a picture from the start of the video, before the movement.',
+  'rel.r451.1': 'Fixed: film a saved exercise again and ask your AI, and its new name and tips take the place of the old ones. Until now its answer changed nothing there.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5959,6 +5960,7 @@ export const STRINGS = Object.freeze({
   'film.found.hold': 'Found: a pose you hold.',
   'film.found.close': 'Looks like: {name}. This page starts from it. Check it and change what you like.',
   'film.found.far': 'Nearest in the app: {name}, but not the same. Check the movement and the areas below.',
+  'film.found.saved': 'The figure is new. What was filled in before is still there: check whether it still fits.',
   'film.copies': 'The figure copies what the camera saw and guesses the curve of your back. The app cannot tell whether a movement is done well or is safe.',
   'film.hands': 'The app cannot see what you hold: choose it here.',
   'film.again': 'Film again',
@@ -5974,6 +5976,7 @@ export const STRINGS = Object.freeze({
   'film.pace.sec': '{sec} s',
   'film.ai.title': 'Name and tips from AI',
   'film.ai.lead': '{who} looks at the pictures you choose and suggests a name, movement, equipment, areas, sets and tips. You check them all afterwards.',
+  'film.ai.leadSaved': '{who} looks at the pictures you choose and suggests a new name, movement, equipment, areas, sets and tips in place of the saved ones. You check them all before you save.',
   'film.ai.pics': 'Which pictures should be sent?',
   'film.ai.pic': 'Picture {i} of {n}',
   'film.ai.count': 'Chosen: {k} of {n}. Tap a picture to add it or leave it out.',
@@ -5995,7 +5998,7 @@ export const STRINGS = Object.freeze({
   'film.ai.send': 'Send to {who}',
   'film.ai.busy': '{who} is looking at it…',
   'film.ai.none': 'The AI could not tell which exercise this is. Fill in the page yourself.',
-  'film.ai.done': '{who} filled in what you had left open. AI can be wrong: check it and change what you like.',
+  'film.ai.done': '{who} filled in this page, except what you changed here yourself. AI can be wrong: check it and change what you like.',
   // ---- end 4.4 film it ----
 
   // ---- 4.6 search (js/ui/search.js, js/ui/search-index.js, js/ui/page-head.js, views/settings.js; UX_SPEC §9.70) ----

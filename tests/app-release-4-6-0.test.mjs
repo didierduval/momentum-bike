@@ -15,6 +15,7 @@ const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'
 
 test('4.6.0, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
   assert.deepEqual(RELEASES[0], { v: '4.6.0', day: RELEASES[0].day, lines: 3 });
+  assert.deepEqual(RELEASES.slice(0, 4).map((r) => r.v), ['4.6.0', '4.5.1', '4.5.0', '4.4.0'], 'and it comes right after 4.5.1, whose line stays');
   assert.match(read('js/app.js'), /APP_VERSION = '4\.6\.0'/);
   assert.match(read('sw.js'), /const VERSION = '4\.6\.0'/);
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);

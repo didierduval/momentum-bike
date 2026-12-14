@@ -10,7 +10,8 @@
 // opened) makes a moving figure from a video of the rider. It stands on top of the form, "Movement" takes the place of
 // "Looks like", the pace can be changed, and the other fields start from the catalogue's nearest exercise, except the
 // ones the rider chose already (filmedForm). `fig` stays that nearest one: older versions of the app draw it. With their
-// own AI key a tap more asks it for a better name, areas, a dose and tips (js/ui/film-ai.js, wordedForm).
+// own AI key a tap more asks it for a better name, areas, a dose and tips (js/ui/film-ai.js, wordedForm). An exercise that
+// is saved already keeps its words when it is filmed again; the AI, asked for new ones, takes their place (4.5.1).
 // Copy: `myex.*` (the H5 block of js/i18n/en.js), `film.*` (4.4), the dose's words `sed.dose.*`; styles css/editor.css.
 // The pure rules are exported for tests/editor-ui.test.mjs and tests/film-ui.test.mjs.
 
@@ -168,8 +169,19 @@ export function filmedForm(form, found, { kept = new Set(), tips = [], names = [
 }
 
 /**
- * The form with the AI's words (4.4): they take the place of what the film had started, never of what the rider chose or
- * typed. What the film measured stays (the movement, its pace, reps or seconds, each side).
+ * The fields a saved exercise comes with (4.5.1): a new film leaves them as they are, the AI may fill them anew.
+ * @param {object|null} x the OwnExercise that is opened, null for a new one
+ * @returns {Set<string>} fields of the form
+ */
+export function savedFields(x) {
+  return new Set(!x ? [] : ['name', 'equip', 'mode', 'dose', ...(list(x.area).length ? ['area'] : []),
+    ...(list(x.tips).some(Boolean) ? ['tips'] : []), ...(x.move ? ['pattern'] : [])]);
+}
+
+/**
+ * The form with the AI's words (4.4): they take the place of what the film had started and of what was saved (4.5.1),
+ * never of what the rider chose or typed on this visit. What the film measured stays (the movement, its pace, reps or
+ * seconds, each side).
  * @param {ReturnType<typeof formOf>} form @param {object} words js/core/ai-exercise.js cleanExercise()
  * @param {{ kept?: Set<string>, names?: string[] }} [o] as for filmedForm() @returns {ReturnType<typeof formOf>}
  */
@@ -313,9 +325,10 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   const prev = id ? ownExerciseList(lib()).find((x) => x.id === id) ?? null : null;
   const options = looksLikeOptions();
   let form = formOf(prev, { looksLike: options });
-  // what the rider chose, here or when they made it: a video fills in only the rest (4.4)
-  const kept = new Set(prev ? ['name', 'equip', 'mode', 'dose', ...(prev.area.length ? ['area'] : []),
-    ...(prev.tips.some(Boolean) ? ['tips'] : []), ...(prev.move ? ['pattern'] : [])] : []);
+  // a video fills in only what is open (4.4): not what was saved, nor what the rider chooses on this visit. The AI is asked
+  // for new words, so it leaves only the second alone (4.5.1; until then its answer changed nothing in a saved exercise).
+  const saved = savedFields(prev);
+  const kept = new Set();
   const otherNames = () => ownExerciseList(lib()).filter((x) => x.id !== id).map((x) => x.name);
   let found = null;      // what the video of this visit showed
   let worded = null;     // who filled in the words, once the rider asked their AI
@@ -338,9 +351,10 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     form.name = nameInput.value;
     kept[form.name.trim() ? 'add' : 'delete']('name');
     if (form.name.trim()) showErr(null);
+    else saved.delete('name');   // emptied: open again
   });
   // a name the video or the AI suggested is marked, so typing takes its place
-  nameInput.addEventListener('focus', () => { if (!kept.has('name')) nameInput.select(); });
+  nameInput.addEventListener('focus', () => { if (!kept.has('name') && (worded || !saved.has('name'))) nameInput.select(); });
   const field = (labelId, label, ...content) => h('div', { class: 'field' }, h('span', { class: 'field__label', id: labelId }, label), content);
   const chips = (labelledBy, values, isOn, onTap, cls = '') => {
     const buttons = values.map((v) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(isOn(v.id)),
@@ -387,8 +401,8 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       if (!open) return;
       found = seen;
       worded = null;
-      form = filmedForm(form, seen, { kept, tips: [1, 2, 3].map((i) => t(`ex.${seen.like[0].id}.cue.${i}`)),
-        names: otherNames() });
+      form = filmedForm(form, seen, { kept: new Set([...saved, ...kept]), names: otherNames(),
+        tips: [1, 2, 3].map((i) => t(`ex.${seen.like[0].id}.cue.${i}`)) });
       more = false;
       live.playing = true;
       draw();
@@ -408,7 +422,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       return;
     }
     if (!open || found?.stills !== stills) return;
-    sheet.openFilmAi(ctx, { stills, lines: sheet.measuredLines(found, form), timed: form.mode === 'time', onAnswer: (words) => {
+    sheet.openFilmAi(ctx, { stills, lines: sheet.measuredLines(found, form), timed: form.mode === 'time', saved: prev !== null, onAnswer: (words) => {
       if (!open) return;
       worded = t(`ai.who.${ctx.ai.info().provider}`);
       form = wordedForm(form, words, { kept, names: otherNames() });
@@ -431,7 +445,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     const sec = form.tempo ? form.tempo.down + form.tempo.up + form.tempo.hold : 0;
     return h('div', { class: 'myex-found', tabindex: '-1' },
       h('p', null, found.held ? t('film.found.hold') : t('film.found.reps', { n: found.reps, sec: fmtDec(sec, sec % 1 ? 1 : 0) }), ' ',
-        worded ? t('film.ai.done', { who: worded })
+        worded ? t('film.ai.done', { who: worded }) : prev ? t('film.found.saved')
           : t(found.close ? 'film.found.close' : 'film.found.far', { name: text(exerciseName(found.like[0].id)) })),
       h('p', { class: 'dq' }, icon('info'), h('span', null, t('film.copies'))));
   };
