@@ -1,13 +1,13 @@
 // The body tracker (4.4, ARCHITECTURE §10 D67): the only code in Momentum that others wrote. What lies in
 // vendor/mediapipe-pose/ is what js/film/tracker.js expects, byte for byte; it names no address outside this app; it has
-// its licence beside it; and the app never loads it by itself. Which body is followed when there are two, and what happens
-// when it gives up in the middle of a video.
+// its licence beside it; and the app never loads it by itself. Which body is followed when there are two, what happens
+// when it gives up in the middle of a video, and that a picture kept for the rider's AI (4.5) is the one it looked at.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { FilmError, filmPoints } from '../js/film/camera.js';
+import { FilmError, filmPoints, KEEP } from '../js/film/camera.js';
 import { CACHE, FILES, follower, isWhole, PEOPLE, SIZE_MB, trackerIsHere } from '../js/film/tracker.js';
 import { filmOf } from '../dev/film-mock.js';
 
@@ -114,17 +114,53 @@ class TwoSeconds extends EventTarget {
   removeAttribute() {}
   load() {}
 }
+/** A canvas that knows which moment of the video it shows; packing it copies that at once, as a browser does. */
 function paper() {
-  const canvas = { width: 0, height: 0, setAttribute() {} };
-  const g = new Proxy({ canvas, getImageData: () => ({ data: new Uint8ClampedArray(64).fill(128) }) },
-    { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
-  return Object.assign(canvas, { getContext: () => g });
+  const canvas = { width: 0, height: 0, shows: null, setAttribute() {} };
+  const g = new Proxy({ canvas, getImageData: () => ({ data: new Uint8ClampedArray(64).fill(128) }),
+    drawImage: (from) => { canvas.shows = from instanceof TwoSeconds ? Math.round(from.currentTime * 1000) : from.shows; } },
+  { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
+  return Object.assign(canvas, { getContext: () => g, toBlob: (done) => {
+    const blob = { shows: canvas.shows, size: [canvas.width, canvas.height] };
+    queueMicrotask(() => done(blob));   // this video runs through without a pause, too
+  } });
 }
-
-test('a tracker that gives up in the middle: the video is read again from its start, once; then this device cannot do it', async (c) => {
+function pretendBrowser(c) {
   globalThis.document = { createElement: (tag) => (tag === 'video' ? new TwoSeconds() : paper()), documentElement: null };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
-  c.after(() => { delete globalThis.document; delete globalThis.getComputedStyle; });
+  globalThis.createImageBitmap = async (blob) => blob;
+  c.after(() => { for (const name of ['document', 'getComputedStyle', 'createImageBitmap']) delete globalThis[name]; });
+}
+
+test('a picture that is kept for the AI is the very one the tracker looked at, however the video goes on (4.5)', async (c) => {
+  pretendBrowser(c);
+  const body = filmOf('bodyweight-squat').frames[0];
+  const read = async (keep, seen = () => ({ people: 1, others: 0, points: body.points, world: body.world })) => {
+    const saw = [];
+    const open = async () => ({ close() {}, find: (canvas, ms) => { saw.push(canvas.shows); return seen(ms); } });
+    const film = await filmPoints(new Blob(['x']), { signal: new AbortController().signal, onStep() {}, stage: { replaceChildren() {} }, open, keep });
+    return { film, saw };
+  };
+  const { film, saw } = await read(true);
+  const with_ = film.frames.filter((f) => f.still);
+  assert.ok(with_.length >= film.frames.length / KEEP.every / 2 && with_.length <= Math.ceil(film.frames.length / KEEP.every), `${with_.length} of ${film.frames.length}`);
+  for (const [i, f] of film.frames.entries()) {
+    assert.ok(Math.abs(saw[i] - f.t) <= 1);
+    if (!f.still) continue;
+    const picture = await f.still();
+    assert.equal(picture.shows, saw[i], `the picture of ${f.t} ms`);
+    assert.ok(picture.size[0] <= KEEP.side && picture.size[0] >= film.width, 'sharper than what the tracker looks at, not larger than the video');
+  }
+  assert.equal((await read(false)).film.frames.some((f) => f.still), false, 'without a key none is kept');
+  assert.equal((await read(undefined)).film.frames.some((f) => f.still), false);
+  const nobody = await read(true, () => ({ people: 0, others: 0, points: null, world: null }));
+  assert.equal(nobody.film.frames.some((f) => f.still), false, 'no body: there is no telling where a face is');
+  const two = await read(true, () => ({ people: 1, others: 1, points: body.points, world: body.world }));
+  assert.equal(two.film.frames.some((f) => f.still), false, 'somebody else: that face would show');
+});
+
+test('a tracker that gives up in the middle: the video is read again from its start, once; then this device cannot do it', async (c) => {
+  pretendBrowser(c);
   const read = async (...good) => {   // how many pictures each tracker does before it gives up
     const used = [];
     const open = async () => {

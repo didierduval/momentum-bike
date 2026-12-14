@@ -109,7 +109,7 @@ js/train/strength-week.js  2.1: strength days — the week's count, when the goa
 js/figure/              2.0: the figure rig and one pose file per figure helper (pure, §10 D37); 4.4: move.js, a filmed
                         movement as a figure, and which figure an exercise has (D67)
 js/film/                4.4: Film it — from a video to the movement of an exercise (pure but for the video, the model and
-                        the AI's picture, §10 D67)
+                        the pictures for the AI, §10 D67)
 js/core/moves.js        4.4: a filmed movement as data: its format, its check, the copies in workouts (pure, §10 D67)
 js/ui/film-sheet.js, film-ai.js  4.4: the sheet that films and the one that asks the rider's AI (§10 D67)
 dev/film-mock.js        4.4: made-up films of the catalogue's figures, for the tests and localhost (§10 D67)
@@ -1929,6 +1929,22 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   there, it was only a part of a longer rep (a flow: arms up, bow, squat, bow, arms up). Reps that are alike are laid over one
   another, and the middle of them is the clean one. *Else*: the best single rep; its wobbles would stay in the figure for
   good. Still for long enough is a hold.
+  **A straight arm stays straight** (4.5). An arm that points at the phone looks short, its hand large and far up or down, and
+  a little bend of the elbow looks like a lot; the tracker sees only about half of how far it points. The first real video,
+  arms swinging in front of the body, therefore came out with bent forearms. Now track.js undoes the perspective, and body.js
+  asks for the arm as a whole: the hand is on the line from the phone through its place in the picture, as far from the
+  shoulder as the arm is long. One that hardly bends and points well out of the picture becomes one line, which may swing past
+  the viewer to the other side. An arm that really bends and an elbow that comes toward the phone cannot always be told
+  apart, so the nearest exercise has a say: where it keeps its arms straight a little more bend is let through, where it
+  bends them none is. *Else*: believe the points; or straighten every arm, and a punch would lose its elbow.
+  **Where the arms cross, one goes over, and it may be the other one's turn next** (4.5, the rider: "i switch which one goes
+  over after each rep"). The middle of such reps has both arms level. The depth says nothing, but two arms cannot be in one
+  place, so the one that goes over has the higher hand: body.js compares the hands' heights rep by rep, what every rep does
+  alike and what every other one does the other way round, and takes only what is clearly more than the film's trembling. The
+  figure lifts one hand and lowers the other there, and draws the higher arm over the lower one. Taking turns is one word
+  in the movement, `alt: 1`: the loop is two reps, the second with the arms exchanged, while the tempo, the pictures and
+  everything that counts stay one rep's. *Else*: two reps as two sets of poses, for which 13 are too few; and an older app
+  would refuse it, while this word it only drops, and shows the first rep over and over.
   **The film gives directions, the mannequin keeps its own lengths.** This thigh points there, this heel stays on its spot;
   solve.js finds the pose that fits both best. *Else*: the rider's own proportions; the figures would look like different
   people. No model sees how a back bends, so its curve is guessed from the hips and the head, and the page says so.
@@ -1950,6 +1966,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **The pace is the exercise's own too**: `tempo { down, up, hold }`, up to 10 s a way and 60 s held, for the moving figure, the
   estimate and sets that end on their own. The page calls it There, Hold and Back: which way is down depends on the movement.
   A movement of several parts (a burpee: down, out, in, up) has no one far end to wait at: it keeps the time its parts have.
+  Reps of under 2 s follow each other without a rest (4.5), so together the three numbers are as long as they are apart.
   **Who decides what.** Measured: the movement, its pace, reps or seconds, each side. From the nearest exercise, when it is
   really alike (the joints 10 cm apart or less on average): name, movement, areas, dose, equipment, tips. When it is not:
   movement, areas and dose only, marked as not the same, and the movement's word as a name. What the rider chose already is
@@ -1974,7 +1991,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **It looks for two bodies, though one is filmed.** Then it says when somebody else is there, and gives every picture as it
   sees it: asked for one it evens its points out, and its mistakes with them, so that they cannot be put right any more.
   Followed is the largest body, later the one nearest to where it was; somebody who looks less than 60 % as tall is farther
-  back and does not count. But then there is no picture for the AI: only the followed face would be covered. Somebody more
+  back and does not count. But then there are no pictures for the AI: only the followed face would be covered. Somebody more
   than about twice as far away as the one who films is not seen at all, not even in the cut-out picture itself; that is why
   the rider sees it first, and the words there say what to look for.
   **What it gets wrong, the maths puts right**, fitted to what it saw of the 88 figures drawn as a clothed person. How far a
@@ -1991,11 +2008,19 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   which; a body that turns over on the floor; lying on the side, where the figure may come out facing the other way.
   **The video stays on the device.** It is read from the file, shown while it is read, at most 90 s of it, and let go when the
   sheet closes; the points go too. The page says what is so and no more: a phone's camera app may keep its own copy.
-  **The AI gets one picture** (stills.js): up to three moments of one rep side by side, the body with a little room around it
-  and a grey disc, larger than a head, where the face was found. It is made only when a key is set up, shown before
-  anything is sent together with the very lines that go along, and never stored. It answers with a name, the kind of movement,
-  equipment, areas, a dose and three tips, checked like every answer (js/core/ai-exercise.js), and never touches what was
-  measured. *Why one picture*: the disc, the rider's look and the cost are for one, not for three.
+  **The AI gets the pictures the rider chooses** (4.5, stills.js): up to nine of one rep, or three of a hold, the body with a
+  little room around it and a grey disc, larger than a head, where the face was found. The ones that show the movement best
+  are chosen at the start, up to three, of a hold one; at least one has to be. They go side by side as one JPEG: the AI sees
+  their order, and it is paid for one. They are shown before anything is sent, with the very lines that go along, and never
+  stored. It answers with a name, the kind of movement, equipment, areas, a dose and three tips, checked like every answer
+  (js/core/ai-exercise.js), and never touches what was measured. *Why not the whole video's pictures*: what comes before and
+  after the movement, such as a hand that starts the camera, was taken for a part of it.
+  **They are the very pictures the tracker looked at** (camera.js): while the video is read, every other one with exactly one
+  body in it is kept as a small JPEG, in memory and with a key only; the ones to choose from stay as long as the form is open.
+  4.4.0 went back in the video for them, and the rider's phone then said "there" and handed over the picture it had, one from
+  the start. *Else*: wait longer after the jump; no browser says when the new picture is really there.
+  **What the rider writes along** (4.5) is up to 300 characters in a tag of its own (`exerciseTurn`, js/ai/prompts.js): it
+  counts more than what the pictures seem to show, and changes none of the rules or the shape of the answer.
   **The camera** is a file field, as for a photo (§11.3): no camera permission, and the phone's own camera app with its
   zoom and its countdown. *Else*: a camera inside the page with a live check of the distance; nicer, but the app would need
   the permission. Once the rider has tried it, that is the first thing to look at again.
@@ -2007,7 +2032,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   of them only because they face the other way. Each number of the pace is 0.2 s off on average, and for one exercise in ten
   one of them is a second off. *Real video files* of that drawn person, read in the browser as the app does it: sixteen,
   upright and lengthwise, one nearly dark, one with somebody farther back: the right exercise first for thirteen, the right
-  reason why not for three (two people, nobody, feet out of the picture). A real person's video: none yet.
+  reason why not for three (two people, nobody, feet out of the picture). *A real person's video*: one, the rider's own, on 14
+  December 2026; what it showed to be wrong is what 4.5 puts right. It is not kept, and no number of it is written down.
 - **D69 One search for the whole app (4.6, web only).** The rider: "add a search for the exercises, but also for the
   settings and global search for all features/exercise/settings of the app reacheable from everywhere". The app had
   grown to some 25 places, 88 exercises and 80 settings, and only who knew where a thing lives found it.

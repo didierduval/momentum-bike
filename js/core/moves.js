@@ -7,7 +7,8 @@
 //
 // The format, flat so that it lives inside every stored copy of an exercise (strength.js keeps six levels):
 //   { v: 1, view: 'side'|'front', d: ms a loop, t: [0, … < 1], c: { channel: number | number[] }, p?: pinned point,
-//     h?: which hands are flat, fo?: [parts in colour], mat?: 1, sd?: 'R'|'L' the side it works, bx?: [x, y] a bench }
+//     h?: which hands are flat, fo?: [parts in colour], mat?: 1, sd?: 'R'|'L' the side it works, bx?: [x, y] a bench,
+//     alt?: 1 (4.5) the arms take turns: the next rep is done with the left one's way for the right one and the other way round }
 // A channel is one number (the same in every pose) or one number for each time in `t`. Lengths are the rig's units (a
 // standing figure is 99 tall), angles are degrees.
 
@@ -102,6 +103,7 @@ function checked(raw) {
   if (fo.length) move.fo = fo;
   if (raw.mat === 1) move.mat = 1;
   if (raw.sd === 'L' || raw.sd === 'R') move.sd = raw.sd;
+  if (raw.alt === 1 && raw.view === 'front' && n > 1 && N_F.every((s) => Object.hasOwn(c, `ua${s}`))) move.alt = 1;
   if (Array.isArray(raw.bx) && raw.bx.length === 2 && isNum(raw.bx[0]) && Math.abs(raw.bx[0]) <= 200 && isNum(raw.bx[1])
     && raw.bx[1] >= 8 && raw.bx[1] <= 60) move.bx = raw.bx.map(tenth);
   return JSON.stringify(move).length > MOVE_RULES.chars ? null : move;

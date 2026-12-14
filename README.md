@@ -49,7 +49,7 @@ Momentum informs; it is not a medical device and does not replace a doctor.
 
 ## The AI coach (optional)
 
-Ask about your training, your food or your week, get a weekly review, have a workout made from a wish, estimate a meal from a photo or a few words, or get a name and tips for an exercise you filmed (from one picture, your face covered). It needs **your own key** for Claude (Anthropic) or Gemini (Google), and you pay that service directly, usually a few cents a question. Set it up from the **Coach** tile on Today. The key stays on your device. Without a key nothing is ever sent, and everything else works. **AI coach › What I send** shows the exact lines that go along and lets you switch parts off.
+Ask about your training, your food or your week, get a weekly review, have a workout made from a wish, estimate a meal from a photo or a few words, or get a name and tips for an exercise you filmed (from the pictures you choose, your face covered). It needs **your own key** for Claude (Anthropic) or Gemini (Google), and you pay that service directly, usually a few cents a question. Set it up from the **Coach** tile on Today. The key stays on your device. Without a key nothing is ever sent, and everything else works. **AI coach › What I send** shows the exact lines that go along and lets you switch parts off.
 
 ## Your first ride
 

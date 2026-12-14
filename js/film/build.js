@@ -3,7 +3,7 @@
 // poses that tell the movement (js/core/moves.js has the format). Pure maths, phase by phase.
 
 import { B, FOOT, FRONT, norm, outline, solve, util } from '../figure/rig.js';
-import { MAT_H, poseAt } from '../figure/move.js';
+import { armsExchanged, MAT_H, poseAt } from '../figure/move.js';
 import { TRACK, smooth } from './track.js';
 import { PADS, least, points, wrap } from './solve.js';
 
@@ -42,6 +42,8 @@ function unroll(list) {
   const winds = Math.round((out[out.length - 1] + wrap(list[0] - out[out.length - 1]) - out[0]) / 360);
   return { out, winds };
 }
+/** Whether a loop of numbers leaps from one phase to the next. */
+const jumps = (list) => list.some((v, k) => Math.abs(v - list[(k + 1) % list.length]) > 120);
 /** Directions over a loop in which the ones that are not clear lie between the clear ones around them, the short way. */
 function across(list, clear) {
   const n = list.length;
@@ -54,6 +56,47 @@ function across(list, clear) {
     const from = list[(k - a + n) % n];
     return from + (wrap(list[(k + b) % n] - from) * a) / (a + b);
   });
+}
+
+/** An arm is drawn straight that bends less than `bend` degrees on the whole and `most` at times, and points out of the
+ * picture by `lean` or more for a while: there a little bend looks like a lot (js/film/body.js armsOf()). Less than `like`
+ * is enough when the nearest exercise of the catalogue keeps its arms straight, and nothing when the film shows an exercise
+ * that bends them: an elbow that comes toward the viewer looks straight too. */
+const STRAIGHT = Object.freeze({ bend: 33, most: 80, lean: 45, like: 45 });
+
+/**
+ * A straight arm's way as the rig says it: an angle in the picture and a tilt out of it. An arm that swings past the point
+ * where it points right at the viewer goes on to the other side: its angle stays as it is and the tilt goes on past 90,
+ * instead of the angle turning round in a moment.
+ * @param {number[][]} way directions of length 1, phase by phase
+ * @returns {{ a: number[], tilt: number[], share: number[] }}
+ */
+function swing(way) {
+  const n = way.length;
+  const v = [0, 1, 2].map((d) => ring(way.map((x) => x[d]), 1));
+  const flat = v[0].map((x, k) => Math.hypot(x, v[1][k]));
+  const dir = v[0].map((x, k) => Math.atan2(v[1][k], x) / RAD);
+  let a = unroll(dir).out;
+  const clear = flat.map((f, k) => f > 0.4 * Math.hypot(f, v[2][k]));
+  if (n > 4 && clear.includes(true) && runs(clear.map((c) => !c)).every(([from, to]) => to - from < 0.35 * n)) {
+    // each time it passes the viewer the angle is kept; once round the loop it has to be back on its own side
+    const first = clear.indexOf(true);
+    let over = 0;
+    const kept = [...dir];
+    for (let i = 1, last = first; i <= n; i += 1) {
+      const k = (first + i) % n;
+      if (!clear[k]) continue;
+      if (!clear[(k + n - 1) % n] && Math.abs(wrap(dir[k] - dir[last])) > 110) over = 180 - over;
+      if (i < n) kept[k] = dir[k] + over;
+      last = k;
+    }
+    if (!over) a = unroll(across(kept, clear)).out;
+  }
+  // the side on which the arm is seen at its longest is the one it belongs to
+  const long = flat.indexOf(Math.max(...flat));
+  if (Math.abs(wrap(a[long] - dir[long])) > 90) a = a.map((x) => x + 180);
+  const tilt = a.map((x, k) => Math.atan2(v[2][k], v[0][k] * Math.cos(x * RAD) + v[1][k] * Math.sin(x * RAD)) / RAD);
+  return { a, tilt, share: tilt.map((t) => Math.max(0.12, Math.abs(Math.cos(t * RAD)))) };
 }
 
 // ── what the film shows ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -305,12 +348,15 @@ function handOf(frames, on, s, floor) {
 /**
  * Fit the rig to the frames.
  * @param {object[]} frames bodyFrames(): one for each phase of a loop, or a single held pose
- * @param {{ view: 'side'|'front', trunkLen?: number }} o trunkLen: the trunk's length when it was seen straight
+ * @param {{ view: 'side'|'front', trunkLen?: number, arms?: ReturnType<typeof import('./body.js').armsOf>|null,
+ *   likely?: 'straight'|'bent'|null, cross?: ReturnType<typeof import('./body.js').overOf> }} o trunkLen: the trunk's
+ *   length when it was seen straight; arms: how they point as a whole; likely: what the nearest exercise does with its
+ *   arms; cross: which arm goes over where they cross
  * @returns {{ n: number, front: boolean, c: Record<string, number[]>, pin: string|null, flat: string|null, mat: boolean,
- *   same: { legs: boolean, arms: boolean }, bench: number[]|null, spots: object[] }} c: every channel of js/core/moves.js,
- *   phase by phase, the floor at 0
+ *   same: { legs: boolean, arms: boolean }, bench: number[]|null, spots: object[], turns: boolean }} c: every channel of
+ *   js/core/moves.js, phase by phase, the floor at 0; turns: the next rep has the arms exchanged
  */
-export function fitBody(frames, { view, trunkLen = 0 }) {
+export function fitBody(frames, { view, trunkLen = 0, arms = null, likely = null, cross = null }) {
   const front = view === 'front';
   const n = frames.length;
   const m = measure(frames, front, trunkLen);
@@ -338,15 +384,47 @@ export function fitBody(frames, { view, trunkLen = 0 }) {
   // which limbs are led by their end (held in place, or on a path) and which by their directions
   const legEnd = {};
   const armEnd = {};
+  const stays = {};
   for (const s of S) {
     const knee = share(on[`knee${s}`]);
     legEnd[s] = !front && feet[s].touches && knee <= 0.4 && !(lying && knee > 0) && !points3.legs[s];
-    armEnd[s] = m[s].ua.winds !== 0 || m[s].fa.winds !== 0 || (!front && hands[s].held && !points3.arms[s] && share(on[`elbow${s}`]) < 0.5);
+    stays[s] = !front && hands[s].held && !points3.arms[s] && share(on[`elbow${s}`]) < 0.5;
+    armEnd[s] = stays[s] || m[s].ua.winds !== 0 || m[s].fa.winds !== 0;
   }
   if (same.legs) legEnd.N = legEnd.F = legEnd.N && legEnd.F;
-  if (same.arms) armEnd.N = armEnd.F = armEnd.N || armEnd.F;
+  if (same.arms) {
+    stays.N = stays.F = stays.N || stays.F;
+    armEnd.N = armEnd.F = armEnd.N || armEnd.F;
+  }
 
-  const tilt = (s, k, i) => ((LEG.includes(k) ? legEnd[s] : armEnd[s]) ? 0 : soft(m[s][k].tilt[i], front ? 13 : 22, front ? 24 : 34));
+  // an arm that stays straight is one line, whatever its elbow looks like while it points at the viewer; its two bones
+  // may seem to turn all the way round there, the arm as a whole tells whether it does (then its hand leads it)
+  const line = {};
+  for (const s of S) {
+    if (!arms || stays[s] || likely === 'bent') continue;
+    const of = (name) => mean((same.arms ? S : [s]).map((q) => arms[q][name]));
+    if (of('bend') >= (likely === 'straight' ? STRAIGHT.like : STRAIGHT.bend) || of('most') >= STRAIGHT.most || of('lean') <= STRAIGHT.lean) continue;
+    const one = swing(arms[s].way.slice(0, n));
+    if (!jumps(one.a) && !jumps(one.tilt)) line[s] = one;
+  }
+  const straight = S.filter((s) => (same.arms ? line.N && line.F : line[s]));
+  for (const s of straight) {
+    const one = line[s];
+    armEnd[s] = false;
+    // both arms alike: the far one's way is told from the same side as the near one's
+    if (s === 'F' && same.arms && mean(one.a.map((a, k) => Math.abs(wrap((front ? -180 - a : a) - m.N.ua.a[k])))) > 90) {
+      one.a = one.a.map((a) => a + 180);
+      one.tilt = one.tilt.map((t) => (t < 0 ? -180 : 180) - t);
+    }
+    for (const k of ['ua', 'fa']) Object.assign(m[s][k], one);
+  }
+
+  const tilt = (s, k, i) => {
+    if (LEG.includes(k) ? legEnd[s] : armEnd[s]) return 0;
+    const t = m[s][k].tilt[i];
+    const [lo, hi] = front ? [13, 24] : [22, 34];
+    return Math.abs(t) > 90 ? Math.sign(t) * 180 - soft(Math.sign(t) * 180 - t, lo, hi) : soft(t, lo, hi);
+  };
   const start = Array.from({ length: n }, (_, k) => {
     const st = { x: frames[k].hip[0], y: frames[k].hip[1] - floor, tr: back.tr[k], sp: back.sp[k], nk: 0, tw: back.tw[k] };
     for (const s of S) {
@@ -470,6 +548,8 @@ export function fitBody(frames, { view, trunkLen = 0 }) {
 
   // a touch-down is no jump: what the contacts pulled straight is evened out over the phases beside it
   if (n > 4) fitted = evenOut(fitted);
+  const turns = cross?.turns === true && front && !armEnd.N && !armEnd.F;
+  if (turns || (cross && front && same.arms && !armEnd.N)) overCross(fitted, cross, straight);
 
   // every channel, phase by phase
   const P = fitted.map((st) => points(st, front));
@@ -525,7 +605,31 @@ export function fitBody(frames, { view, trunkLen = 0 }) {
   const high = spots.find((r) => r.part === 'hand' && r.y === null && r.Y > 12 && r.Y < 50);
   const flats = S.filter((s) => c[`ha${s}`]);
   return { n, front, c, pin, flat: flats.length === 2 ? 'flat' : flats.length ? `flat${flats[0]}` : null, mat: matted, same, even,
-    bench: high ? [high.X, high.Y - PADS.wrist] : null, on, spots, floor, fitted, lying };
+    bench: high ? [high.X, high.Y - PADS.wrist] : null, on, spots, floor, fitted, lying, turns };
+}
+
+/** A hand less far across than this (units) is hardly moved: a small turn of the arm would not lift it. */
+const ACROSS = 4;
+/**
+ * Where the arms cross, one goes over the other: its hand up, the other one's down, by a turn of the whole arm when it is
+ * straight and of the forearm when it is bent. Out to their own side both stay as they are.
+ * @param {object[]} fitted changed here @param {{ lift: number[], turns: boolean }} cross @param {string[]} straight
+ */
+function overCross(fitted, cross, straight) {
+  const n = fitted.length;
+  const one = cross.lift.slice(0, n);
+  const lift = ring([...one, ...one.map((v) => (cross.turns ? -v : v))], 1.5);
+  fitted.forEach((st, k) => {
+    const P = points(st, true);
+    for (const s of S) {
+      const whole = straight.includes(s);
+      const x = P[`wrist${s}`][0] - P[(whole ? 'sho' : 'elbow') + s][0];
+      if (s === 'N' ? x <= 0 : x >= 0) continue;
+      const turn = ((s === 'N' ? lift[k] : -lift[k]) * x) / (x * x + ACROSS * ACROSS) / RAD;
+      st[s].fa += turn;
+      if (whole) st[s].ua += turn;
+    }
+  });
 }
 
 /** The fitted loop, its numbers smoothed a little over their neighbours. */
@@ -649,12 +753,14 @@ export function fewPoses(f, { ms, rest = 0.05, wait = 0.06, most = 12, fine = 1.
   const deep = want.map(under);
   const result = (idx, step = 1) => {
     const t = idx.map((k) => k / n);
-    const tracks = names.map((name) => util.track(t, idx.map((k) => c[name][k])));
+    const own = Object.fromEntries(names.map((name) => [name, idx.map((k) => c[name][k])]));
+    const next = f.turns ? armsExchanged({ c: own }).c : own;   // the rep after this one
+    const tracks = names.map((name) => util.track([...t, ...t.map((u) => 1 + u)].map((u) => u / 2), [...own[name], ...next[name]]));
     let worst = 0;
     let at = 0;
     let sum = 0;
     for (let k = 0; k < n; k += step) {
-      const sol = solveAt((name, i) => tracks[i](k / n));
+      const sol = solveAt((name, i) => tracks[i](k / n / 2));
       const d = Math.max(gap(want[k], sol), 3 * (under(sol) - deep[k]));   // sinking into the floor shows more than a wrong angle
       sum += d * d;
       if (d > worst) { worst = d; at = k; }
@@ -715,5 +821,6 @@ export function fewPoses(f, { ms, rest = 0.05, wait = 0.06, most = 12, fine = 1.
   const move = { v: 1, view, d: Math.round(clamp((ms * (moves / n)) / (1 - kept) / (1 - pause), 400, 20000)), t: t.map((v) => Math.round(v * 1000) / 1000), c: channels, ...meta };
   if (f.mat) move.mat = 1;
   if (f.bench) move.bx = [round(f.bench[0]), round(f.bench[1])];
+  if (f.turns) move.alt = 1;
   return { move, off };
 }

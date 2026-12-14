@@ -1,15 +1,21 @@
-// One picture of a filmed exercise for the rider's AI (4.4, ARCHITECTURE §10 D67): up to three moments of one rep side by
-// side, the body with a little room around it and a grey disc over the face. It is made while the video is at hand, and
-// only when the rider's own AI key is set up; it stays in memory, is shown before anything is sent (js/ui/film-ai.js) and
-// is never stored. The disc is larger than a head and lies where the tracker found the face, so the rider looks first.
-// When somebody else was seen in the film there is no such picture: that face would show. The tracker does not see somebody
-// more than about twice as far away, so the sheet asks to look for that as well.
+// Pictures of a filmed exercise for the rider's AI (4.4, ARCHITECTURE §10 D67): up to nine moments of one rep, the body with
+// a little room around it and a grey disc over the face. The rider chooses which of them go (4.5, js/ui/film-ai.js), and
+// those are sent as one picture. Each is the very picture the tracker looked at while the video was read (js/film/camera.js
+// KEEP), so the disc lies where the face is in that one. They are made only when the rider's own AI key is set up, stay in
+// memory and are never stored. The disc is larger than a head; the rider looks first all the same.
+// When somebody else was seen in the film there are none: that face would show. The tracker does not see somebody more than
+// about twice as far away, so the sheet asks to look for that as well.
 
 import { median, pixelsPerMetre, POINTS } from './track.js';
 
-/** side, high: the picture at most, px; gap: between two moments; room: around the body, metres (a dumbbell in the hand);
+/** side: the width of the picture that is sent, px; high: of one moment in it, at most; gap: between two; wide: a body lying
+ * down, wider than high by so much, has two in a row, others three; room: around the body, metres (a dumbbell in the hand);
  * head: the disc's radius, metres (a head's is 0.12); cover: its colour. */
-export const STRIP = Object.freeze({ side: 1200, high: 640, gap: 8, room: 0.35, head: 0.18, cover: '#6b7280', quality: 0.85 });
+export const STRIP = Object.freeze({ side: 1200, high: 640, gap: 8, wide: 1.1, room: 0.35, head: 0.18, cover: '#6b7280', quality: 0.85 });
+
+/** most: pictures to choose from; apart: ms from one to the next at least. A pose that is held looks the same all the time.
+ * edge: a picture so many ms before the rep or after it still shows its first pose, or its last. */
+export const CHOICE = Object.freeze({ rep: Object.freeze({ most: 9, apart: 90 }), held: Object.freeze({ most: 3, apart: 1000 }), edge: 80 });
 
 /** The points 0–10 are the face's: nose, eyes, ears, mouth. */
 const FACE = 11;
@@ -35,7 +41,7 @@ export function faceDisc(film, ms) {
   const away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const c = centre(seen[i]);
   const widest = Math.max(...seen[i].points.slice(0, FACE).map((p) => away([p.x * W, p.y * H], c)));
-  // the video may stop a picture earlier or later: what the head moves in that time is covered too
+  // in a quick movement the tracker sees the head a little early or late: what it moves from picture to picture is covered too
   const moved = Math.max(0, ...[seen[i - 1], seen[i + 1]].filter((f) => f && Math.abs(f.t - seen[i].t) < 300).map((f) => away(centre(f), c)));
   const metre = pixelsPerMetre(seen[i], W, H);
   return { x: c[0], y: c[1], r: Math.max(metre > 0 ? STRIP.head * metre : 0.1 * H, 1.7 * widest) + moved };
@@ -80,38 +86,71 @@ export function isAlone(film, at) {
 }
 
 /**
- * @param {{ at: (ms: number) => Promise<CanvasImageSource & { width: number, videoWidth?: number }> }} pictures the video's, by
- *   their time (js/film/camera.js videoPictures())
- * @param {{ width: number, height: number, frames: object[] }} film @param {number[]} at js/film/index.js understand()
- * @returns {Promise<Blob>} a JPEG
+ * The pictures the rider can choose from, in the film's order: the ones that show the movement best, then always the one
+ * farthest from those that are there already.
+ * @param {{ frames: object[] }} film its kept pictures are the frames with `still`
+ * @param {{ at: number[], span: [number, number], held: boolean }} found js/film/index.js understand()
+ * @returns {{ frame: object, on: boolean }[]} on: one of the best, chosen from the start
  */
-export async function stillStrip(pictures, film, at) {
-  if (!isAlone(film, at)) throw new Error('film: somebody else is in it');
-  const box = bodyBox(film, at);
-  const n = at.length;
-  const scale = Math.min((STRIP.side - STRIP.gap * (n - 1)) / n / box.w, STRIP.high / box.h);
-  const w = Math.max(2, Math.round(box.w * scale));
-  const high = Math.max(2, Math.round(box.h * scale));
-  const canvas = Object.assign(document.createElement('canvas'), { width: n * w + (n - 1) * STRIP.gap, height: high });
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, canvas.width, high);
-  for (let i = 0; i < n; i += 1) {
-    const picture = await pictures.at(at[i]);
-    const k = (picture.videoWidth || picture.width) / film.width;   // the video is larger than what the tracker looked at
-    const disc = faceDisc(film, at[i]);
-    const x = i * (w + STRIP.gap);
-    g.save();
-    g.beginPath();
-    g.rect(x, 0, w, high);
-    g.clip();
-    g.drawImage(picture, box.x * k, box.y * k, box.w * k, box.h * k, x, 0, w, high);
+export function choiceOf(film, { at, span, held }) {
+  const kept = film.frames.filter((f) => f.still && f.t >= span[0] - CHOICE.edge && f.t <= span[1] + CHOICE.edge && isAlone(film, [f.t]));
+  if (!kept.length) return [];
+  const { most, apart } = held ? CHOICE.held : CHOICE.rep;
+  const best = new Set(at.map((ms) => kept.reduce((a, b) => (Math.abs(b.t - ms) < Math.abs(a.t - ms) ? b : a))));
+  const picked = [...best];
+  const away = (f) => Math.min(...picked.map((p) => Math.abs(p.t - f.t)));
+  while (picked.length < most) {
+    const next = kept.reduce((a, b) => (away(b) > away(a) ? b : a));
+    if (away(next) < apart) break;
+    picked.push(next);
+  }
+  return picked.sort((a, b) => a.t - b.t).map((frame) => ({ frame, on: best.has(frame) }));
+}
+
+/**
+ * Those pictures, cut to the body and with the face covered.
+ * @param {{ width: number, height: number, frames: object[] }} film @param {object} found js/film/index.js understand()
+ * @returns {Promise<{ cells: { canvas: HTMLCanvasElement, on: boolean }[], across: number, note: string }|null>} on: goes to the
+ *   AI, the rider's choice; across: how many in a row; note: what the rider adds in words (both js/ui/film-ai.js); null: none
+ */
+export async function stillsOf(film, found) {
+  const choice = choiceOf(film, found);
+  if (!choice.length) return null;
+  const box = bodyBox(film, choice.map((c) => c.frame.t));   // the same for all: what moves in them is the body
+  const across = box.w > STRIP.wide * box.h ? 2 : 3;
+  const scale = Math.min((STRIP.side - STRIP.gap * (across - 1)) / across / box.w, STRIP.high / box.h);
+  const [width, height] = [box.w, box.h].map((v) => Math.max(2, Math.round(v * scale)));
+  const cells = [];
+  for (const { frame, on } of choice) {
+    const picture = await frame.still();
+    const k = picture.width / film.width;   // it is larger than what the tracker looked at
+    const disc = faceDisc(film, frame.t);
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const g = canvas.getContext('2d', { willReadFrequently: true });   // not on the graphics chip, where it can be lost
+    g.drawImage(picture, box.x * k, box.y * k, box.w * k, box.h * k, 0, 0, width, height);
+    picture.close?.();
     g.fillStyle = STRIP.cover;
     g.beginPath();
-    g.arc(x + (disc.x - box.x) * scale, (disc.y - box.y) * scale, disc.r * scale, 0, 2 * Math.PI);
+    g.arc((disc.x - box.x) * scale, (disc.y - box.y) * scale, disc.r * scale, 0, 2 * Math.PI);
     g.fill();
-    g.restore();
+    cells.push({ canvas, on });
   }
+  return { cells, across, note: '' };
+}
+
+/**
+ * The chosen ones as one picture: side by side, row by row.
+ * @param {{ cells: { canvas: HTMLCanvasElement, on: boolean }[], across: number }} stills stillsOf() @returns {Promise<Blob>} a JPEG
+ */
+export async function stripOf({ cells, across }) {
+  const on = cells.filter((c) => c.on).map((c) => c.canvas);
+  const [w, high] = [on[0].width + STRIP.gap, on[0].height + STRIP.gap];
+  const canvas = Object.assign(document.createElement('canvas'),
+    { width: Math.min(on.length, across) * w - STRIP.gap, height: Math.ceil(on.length / across) * high - STRIP.gap });
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  on.forEach((cell, i) => g.drawImage(cell, (i % across) * w, Math.floor(i / across) * high));
   const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', STRIP.quality); });
   if (!blob) throw new Error('film: no picture');
   return blob;

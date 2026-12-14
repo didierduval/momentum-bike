@@ -14,6 +14,9 @@ export const FILM_EQUIPMENT = Object.freeze(['none', 'band', 'miniband', 'dumbbe
 /** The lengths of the form's fields, and a dose somebody would do at home (one set: reps, or seconds). */
 export const FILM_WORDS = Object.freeze({ name: 40, tip: 80, tips: 3, areas: 3, sets: [1, 6], reps: [1, 50], sec: [5, 180], restSec: [0, 180] });
 
+/** What the rider may add in their own words, characters. */
+export const NOTE_LENGTH = 300;
+
 export const EXERCISE_SCHEMA = closed({
   possible: { type: 'boolean', description: 'a person doing an exercise or holding a pose can be seen' },
   name: { type: 'string', description: 'the exercise\'s usual name in the rider\'s language, at most 40 characters' },

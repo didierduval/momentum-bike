@@ -101,14 +101,13 @@ function standing(phase = null) {
 }
 
 /**
- * A made-up film's pictures: the body drawn plainly, as a person in a room (js/film/camera.js videoPictures()'s shape).
- * @param {ReturnType<typeof filmOf>} film @param {{ w?: number, h?: number }} [o]
+ * A made-up film with pictures, as js/film/camera.js keeps them of a real one: the body drawn plainly, a person in a room.
+ * @param {ReturnType<typeof filmOf>} film @param {{ w?: number, h?: number, every?: number }} [o] every: one of so many has one
  */
-export function filmPictures(film, { w = 960, h = 540 } = {}) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-  const g = canvas.getContext('2d');
-  const draw = (ms) => {
-    const f = film.frames.reduce((a, b) => (Math.abs(b.t - ms) < Math.abs(a.t - ms) ? b : a));
+export function withStills(film, { w = 960, h = 540, every = 2 } = {}) {
+  const drawn = (f) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const g = canvas.getContext('2d');
     g.fillStyle = '#b9c2cc';
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#7a6a58';
@@ -134,8 +133,9 @@ export function filmPictures(film, { w = 960, h = 540 } = {}) {
     g.beginPath();
     g.arc(...P(0), 5 * (h / 360), 0, 7);
     g.fill();
+    return canvas;
   };
-  return { async at(ms) { draw(ms); return canvas; }, draw, canvas, close() { canvas.width = 1; } };
+  return { ...film, frames: film.frames.map((f, i) => (i % every ? f : { ...f, still: async () => drawn(f) })) };
 }
 
 /**
@@ -143,18 +143,21 @@ export function filmPictures(film, { w = 960, h = 540 } = {}) {
  * @param {string} id an exercise of the catalogue
  * @param {{ reps?: number, yaw?: number, flip?: boolean, distance?: number, height?: number, fps?: number, noise?: number,
  *   depth?: number, bias?: number, missing?: number, jitter?: number, pause?: number, walk?: boolean, hold?: number,
- *   people?: number, light?: number, seed?: number, ear?: number, scale?: number, cut?: string|null, tempo?: object|null }} [o]
+ *   people?: number, light?: number, seed?: number, ear?: number, scale?: number, cut?: string|null, tempo?: object|null,
+ *   deep?: number, upright?: boolean }} [o]
  *   yaw: how far from side on (or front on) the phone stands, degrees; flip: filmed from the other side; noise, depth,
  *   bias: the points' trembling in and out of the picture and their constant error (the figure's units: 1 is 1.8 cm);
  *   missing: the share of unseen points; jitter: how unevenly the reps are done; walk: comes into the picture before and
- *   leaves it after; hold: seconds a held pose is filmed; cut: 'feet' | 'head' outside the picture
+ *   leaves it after; hold: seconds a held pose is filmed; cut: 'feet' | 'head' outside the picture; deep: how much the
+ *   pose model sees of what an arm or a leg points out of the picture (the real one hardly half of an arm's); upright: the
+ *   phone stands on its short side
  * @returns {{ fps: number, width: number, height: number, frames: { t: number, people: number, light: number,
  *   points: { x: number, y: number, z: number, v: number }[], world: { x: number, y: number, z: number, v: number }[] }[],
  *   truth: { id: string, tempo: object|null, reps: number } }}
  */
 export function filmOf(id, { reps = 4, yaw = 0, flip = false, distance = 3.4, height = 0.8, fps = 15, noise = 0.6, depth = 2,
   bias = 0.8, missing = 0.03, jitter = 0.08, pause = 0.35, walk = false, hold = 12, people = 1, light = 0.5, seed = 1, ear = 6,
-  scale = 1, cut = null, tempo = null } = {}) {
+  scale = 1, cut = null, tempo = null, deep = 1, upright = false } = {}) {
   const x = exerciseById(id);
   const fig = figureById(x?.fig ?? id);
   const rnd = seeded(seed * 7919 + id.length * 131 + id.charCodeAt(0));
@@ -183,12 +186,14 @@ export function filmOf(id, { reps = 4, yaw = 0, flip = false, distance = 3.4, he
     for (let k = 0, n = Math.round(hold * fps); k < n; k += 1) add(still);
   } else {
     for (let k = 0, n = Math.round(1.2 * fps); k < n; k += 1) add(start);
+    let rest = start;
     for (let r = 0; r < reps; r += 1) {
       const long = (line.periodMs / 1000) * (1 + jitter * normal(rnd));
-      for (let s = 0; s < long; s += step) add(at(line.uAt(Math.min(0.9999, s / long))));
-      for (let s = 0; s < pause * (0.6 + 0.8 * rnd()); s += step) add(start);
+      for (let s = 0; s < long; s += step) add(at(line.uAt(r + Math.min(0.9999, s / long))));
+      rest = at(line.uAt(r + 1));   // a loop of two reps (4.5): the arms are the other way round now
+      for (let s = 0; s < pause * (0.6 + 0.8 * rnd()); s += step) add(rest);
     }
-    for (let k = 0, n = Math.round(0.9 * fps); k < n; k += 1) add(start);
+    for (let k = 0, n = Math.round(0.9 * fps); k < n; k += 1) add(rest);
   }
   if (walk) {
     const last = shots[shots.length - 1][1];
@@ -197,11 +202,10 @@ export function filmOf(id, { reps = 4, yaw = 0, flip = false, distance = 3.4, he
       add(bodyPoints(standing((k / fps) * 0.95), { ear }).map((p) => [p[0] + 190 * (k / n), p[1], p[2]]));
     }
   }
-  // the camera: in front of the body's middle, 16:9, 45° high
+  // the camera: in front of the body's middle, 16:9, 45° high, or 67° when it stands upright
   const turn = yaw + (flip ? 180 : 0);
-  const W = 1280;
-  const H = 720;
-  const focal = H / 2 / Math.tan(22.5 * RAD);
+  const [W, H] = upright ? [720, 1280] : [1280, 720];
+  const focal = H / 2 / Math.tan((upright ? 33.7 : 22.5) * RAD);
   const all = start;
   const mid = (Math.max(...all.map((p) => p[0])) + Math.min(...all.map((p) => p[0]))) / 2;
   const u = UNIT_M * scale;
@@ -213,8 +217,10 @@ export function filmOf(id, { reps = 4, yaw = 0, flip = false, distance = 3.4, he
       for (let k = 0; k < 3; k += 1) drift[i][k] = 0.6 * drift[i][k] + 0.8 * normal(rnd);
       const turned = [rx * cos(turn) + c * sin(turn), b, -rx * sin(turn) + c * cos(turn)];
       const far = turned[2] < -2 ? 1.7 : 1;   // the side away from the phone is seen less well
+      const root = pts[i < 13 ? i : i < 23 ? 11 + ((i + 1) % 2) : 23 + ((i + 1) % 2)];   // its shoulder or its hip
+      const from = -(root[0] - mid) * sin(turn) + root[2] * cos(turn);
       return [(turned[0] + off[i][0] + drift[i][0] * noise * far) * u, (turned[1] + off[i][1] + drift[i][1] * noise * far) * u,
-        turned[2] * u, (turned[2] + 1.5 * off[i][2] + drift[i][2] * depth * far) * u, far];
+        turned[2] * u, (from + (turned[2] - from) * deep + 1.5 * off[i][2] + drift[i][2] * depth * far) * u, far];
     });
     const hip = [0, 1, 3].map((k) => (room[POINT.hipL][k] + room[POINT.hipR][k]) / 2);
     const seen = (i, far) => (rnd() < missing * far ? 0.05 + 0.2 * rnd() : far > 1 ? 0.45 + 0.4 * rnd() : 0.85 + 0.15 * rnd());

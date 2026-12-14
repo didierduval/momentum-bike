@@ -1466,8 +1466,11 @@ twist, three props and `keyPhases()` without changing a side-view drawing (a tes
 pure (no DOM, no copy, imports only itself); `js/ui/figure.js` is the browser side.
 ```js
 // js/figure/rig.js — the pose format, documented in full in the file (JSDoc PoseDef, Pose)
-PoseDef = { id, view?: 'side' | 'front', dur? /* ms a loop */, base?, keys: [[u, Pose], …] /* key 0 = the start pose */,
-  focus?, far?, farArm?, props?, order?, minH?, box?, mass? }            // POSE_FIELDS; no copy, no form checks
+PoseDef = { id, view?: 'side' | 'front', dur? /* ms a rep */, base?, keys: [[u, Pose], …] /* key 0 = the start pose */,
+  focus?, far?, farArm?, props?, order?, minH?, box?, mass?,             // POSE_FIELDS; no copy, no form checks
+  reps? /* 4.5: 2 = the loop is two reps, the second one's keys 0.5 later, its arms exchanged */,
+  higherOver? /* 4.5, front view: of two arms that cross the one with the higher hand is drawn on top */ }
+  // both are set by js/figure/move.js for filmed movements only (`alt: 1` in js/core/moves.js; ARCHITECTURE §10 D67)
 Pose channels: x y trunk spine neck pin hands(N|F) · hip knee ankle sh el wr (+N/F) · abs.<seg>(N|F) · ik.arm|leg(N|F)
   · headRest · NEW twist (thorax about the spine, default 0) · NEW fwd.hip|knee|sh|el(N|F) (a tilt out of the
   picture toward the viewer — front view: forward, side view: sideways — drawn foreshortened)
@@ -1489,7 +1492,7 @@ define(def) → figure { …def, pose(u), solve(u), order }      // registers in
 checkPoseDef(def) → string[]                                 // + an unknown prop
 NEW keyPhases(fig) → { start, end, clear, hold, s0, s1, e0, e1, first: 'down' | 'up' }   // from the keys: the start
   // plateau, the farthest pose's plateau; first = the tempo phase of the move start → end ('up' when a band
-  // stretches or the hips, shoulders and near hand rise)
+  // stretches or the hips, shoulders and near hand rise); of a loop of two reps (4.5) the first one's, 0 to 0.5
 NEW outline(sol, fig) → [x, y, r, part][]                    // the circles the body's shapes are hulls of (checks)
 fit(fig) → [left, bottom, width, height] · frame(fig, u, uid, vb) → [{ t, a }] · markup(els) · defs(uid, vb)
 svg(id, u, label) · ankleFromHeel(x, y, a) · util { at, loc, angTo, dist, wrap, track, cs, sn }
@@ -1507,8 +1510,9 @@ mountFigure(el, figId, { mode = 'animated' | 'still', tempo = { down, up, hold }
     destroy(), playing /* asked */, moving /* frames running */ }
 stillFigure(figId, { pose = 'clear' | 'start' | 'end' | u, size, label, mirror }) → SVGElement | null
 figureInfo(figId) → { start, end, clear, hold, first, s0, s1, e0, e1, vb } | null
-repTimeline(fig, tempo|null) → { hold, periodMs, uAt(w) }   // pure: one rep = down + up + hold s; start → end takes
+repTimeline(fig, tempo|null) → { hold, reps, periodMs, uAt(w) }   // pure: one rep = down + up + hold s; start → end takes
   // tempo[first], the hold sits at the end pose, the authored pauses keep their share; null → dur, authored timing
+  // 4.5: reps = the loop's (1, or 2 when the arms take turns); periodMs is one rep's; w in [1, 2) is the second rep
 createFigureLoop({ timeline, draw, now, raf, caf, maxFps }) → { running, phase, set(key, on), setPhase, setTimeline,
   redraw, stop }     // keys: playing visible onScreen suspended still; ≤ maxFps; frames only while all allow
 figureMotion = { claim(loop, el?), release(loop), size }     // one moving figure at a time: of those that claimed,
