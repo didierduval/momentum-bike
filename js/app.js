@@ -2218,7 +2218,7 @@ function trainsNow() {
   if (machineLive()) return { what: machineType(), sec: machineStats()?.movingSec ?? 0 };
   if (outdoorLive()) return { what: outdoorStats()?.sport ?? 'walk', sec: outdoorStats()?.movingSec ?? 0 };
   const kind = liveKind();
-  if (kind === 'ride') return { what: 'bike', sec: recorder.stats().movingSec ?? 0 };
+  if (kind === 'ride') return sim && ctx.social.mode === 'real' ? null : { what: 'bike', sec: recorder.stats().movingSec ?? 0 };   // a ride on the demo bike is told to no real friend
   if (kind === 'strength') return { what: styleOfWorkout(strength.workout), sec: strength.stats().clockSec ?? 0 };
   return kind === 'combo' ? { what: 'session', sec: 0 } : null;
 }

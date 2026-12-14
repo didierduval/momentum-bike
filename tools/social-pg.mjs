@@ -107,7 +107,7 @@ export async function startPg(name = 'momentum-social-test') {
     async rpc(uid, fn, args = {}) {
       const list = Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(', ');
       const text = await as(uid, `select to_json(public.${fn}(${list}))`);
-      return text === '' ? null : JSON.parse(text);
+      return text === '' || text === '""' ? null : JSON.parse(text);   // a function without a result: PostgREST says nothing
     },
     /** Run a file as the dashboard's SQL Editor does. */
     file: (file) => query(`set role editor;\n${sqlFile(file)}\n;\nreset role;`),

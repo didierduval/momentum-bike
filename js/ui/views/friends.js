@@ -38,7 +38,13 @@ class FriendsView {
     this.page = h('div', { class: 'page' });
     clear(root).append(this.page);
     this.offs.push(ctx.events.on('social', (p) => { if (p?.what !== 'tick' && p?.what !== 'glance') this.load(p?.what === 'all'); }));
-    this.offs.push(ctx.events.on('cloud', () => { if (this.soc.mode === 'off') this.load(true); }));
+    let who = ctx.cloud?.auth?.user()?.id;
+    this.offs.push(ctx.events.on('cloud', () => {   // signed in or out meanwhile: another door
+      const now = ctx.cloud?.auth?.user()?.id;
+      if (now === who) return;
+      who = now;
+      if (this.soc.mode === 'off') this.load(true);
+    }));
     this.load(true);
     this.beat();
   }
@@ -78,6 +84,7 @@ class FriendsView {
       this.draw();
     } catch (err) {
       if (!this.alive) return;
+      if (!err?.code) console.error('[social] page', err);
       if (!this.told) this.body.replaceChildren(this.wrong(err));
     }
   }
@@ -134,18 +141,20 @@ class FriendsView {
 
   async welcome() {
     const { ctx, soc } = this;
-    const door = h('div', { class: 'swelcome__door' });
     const crowd = ['fox-1', 'panda-2', 'lion-3', 'penguin-4', 'rabbit-5', 'unicorn-6', 'turtle-7'].map((f) => h('span', { class: 'sface sface--l', dataset: { c: f.split('-')[1] } }, faceEmoji(f)));
+    const demo = (first) => [h('button', { class: `btn ${first ? 'btn--primary btn--xl' : 'btn--ghost btn--block'}`, type: 'button', dataset: { fk: 'demo-start' },
+      onClick: (e) => act(ctx, e.currentTarget, () => soc.startDemo()) }, icon('play'), t('soc.demo.try')), h('p', { class: 'swelcome__sub' }, t('soc.demo.sub'))];
+    const ways = h('div', { class: 'swelcome__door' }, demo(true));
     this.body.replaceChildren(h('section', { class: 'swelcome' },
       h('div', { class: 'swelcome__crowd', 'aria-hidden': 'true' }, crowd),
-      h('p', { class: 'swelcome__lead' }, icon('lock'), h('span', null, t('soc.off.lead'))),
-      h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'demo-start' }, onClick: (e) => act(ctx, e.currentTarget, () => soc.startDemo()) }, icon('play'), t('soc.demo.try')),
-      h('p', { class: 'swelcome__sub' }, t('soc.demo.sub')), door));
+      h('p', { class: 'swelcome__lead' }, icon('lock'), h('span', null, t('soc.off.lead'))), ways));
     const state = await soc.door(true).catch(() => 'soon');
     if (!this.alive || this.mode !== 'off') return;
-    door.replaceChildren(state === 'soon' ? h('p', { class: 'swelcome__soon' }, icon('clock'), h('span', null, t('soc.door.soon')))
-      : state === 'signin' ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'soc-signin' }, onClick: () => openSignInSheet(ctx, { native: ctx.native }) }, icon('user'), t('soc.door.signin'))
-        : h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'soc-join' }, onClick: () => openJoinSheet(ctx) }, icon('users'), t('soc.door.join')));
+    // real friends first as soon as there can be any; until then the demo, and "soon"
+    const real = (fk, ic, word, onClick) => h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk }, onClick }, icon(ic), t(word));
+    if (state === 'soon') ways.append(h('p', { class: 'swelcome__soon' }, icon('clock'), h('span', null, t('soc.door.soon'))));
+    else ways.replaceChildren(state === 'signin' ? real('soc-signin', 'user', 'soc.door.signin', () => openSignInSheet(ctx, { native: ctx.native }))
+      : real('soc-join', 'users', 'soc.door.join', () => openJoinSheet(ctx)), ...demo(false));
   }
 
   // ---- drawing ----------------------------------------------------------------------------------------------------------------

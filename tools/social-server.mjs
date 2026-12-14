@@ -4,9 +4,10 @@
 //
 //   node tools/social-server.mjs 5313
 //   http://localhost:5213/?db=mira&cloud=http://localhost:5313#/friends      the app of one made-up person per ?db
-//   then, in that page's console:  await __momentum.social.standIn('mira')    signs Mira in there
+//   then, in that page's console, as any of the names below (and reload):
+//     await __momentum.db.kv.set('account', await (await fetch('http://localhost:5313/session/mira')).json())
 //
-// People: GET /people. Ctrl+C takes the container away.
+// Ctrl+C takes the container away.
 
 import { createServer } from 'node:http';
 import { SQL_FILES, canRun, lit, startPg } from './social-pg.mjs';
@@ -35,7 +36,10 @@ async function answer(req, url) {
   const json = () => (body.length ? JSON.parse(body.toString()) : {});
   let m;
   if ((m = /^\/rest\/v1\/rpc\/(soc_\w+)$/.exec(url.pathname))) return [200, await pg.rpc(me, m[1], json())];
-  if (url.pathname === '/people') return [200, PEOPLE];
+  if ((m = /^\/session\/(\w+)$/.exec(url.pathname)) && PEOPLE[m[1]]) {   // what js/cloud/auth.js keeps of who is signed in
+    const id = PEOPLE[m[1]];
+    return [200, { access: `at-${id}`, refresh: `rt-${id}`, expiresAt: Math.floor(Date.now() / 1000) + 86400, user: { id, email: `${m[1]}@example.org` } }];
+  }
   if (url.pathname === '/auth/v1/token') {   // a refresh: the same person again
     const id = String(json().refresh_token ?? '').slice(3);
     return [200, { access_token: `at-${id}`, refresh_token: `rt-${id}`, expires_in: 3600, user: { id, email: 'made-up@example.org' } }];

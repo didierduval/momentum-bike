@@ -31,7 +31,7 @@ export async function act(ctx, button, fn) {
   if (button?.disabled) return undefined;
   if (button) button.disabled = true;
   try {
-    return (await fn()) ?? true;
+    return (await fn()) || true;
   } catch (err) {
     failed(ctx, err);
     return undefined;
@@ -209,7 +209,7 @@ export function tableView(c, { most = 5 } = {}) {
 
 /** What everybody did together: the number that only grows, and its bar when the challenge has a goal. */
 export function togetherView(c) {
-  if (c.metric === 'days') return null;
+  if (c.metric === 'days' || (!c.goal && c.n < 2)) return null;
   const part = c.goal ? Math.min(1, c.sum / c.goal) : null;
   return h('div', { class: 'stogether' }, h('span', { class: 'stogether__ic', 'aria-hidden': 'true' }, '🤝'),
     h('div', { class: 'stogether__main' }, h('span', null, t('soc.ch.together'), ' ', h('strong', { class: 'u-num' }, valueWords(c.metric, c.sum)),

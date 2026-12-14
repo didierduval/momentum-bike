@@ -454,7 +454,9 @@ export function openJoinSheet(ctx) {
     if (!ok) return undefined;
     if (!known) await ctx.saveSettings({ profile: { birthDate: b, birthYear: Number(b.slice(0, 4)) } });
     close('done');
-    return openMeSheet(ctx);
+    const inv = waiting;
+    waiting = null;
+    return inv ? openInvite(ctx, inv) : openMeSheet(ctx);   // who came by a link goes on with it
   }, 'join-go');
   go.disabled = true;
   close = ctx.ui.sheet([
@@ -522,6 +524,7 @@ export async function openNewChallenge(ctx, { group = null } = {}) {
   const name = h('input', { class: 'input', type: 'text', maxlength: String(SOCIAL_LIMITS.challenge), dataset: { fk: 'ch-name' } });
   const goal = h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '1', max: '100000' });
   const goalField = field(t('soc.ch.goal'), goal);
+  const usual = () => `${t(`soc.ch.metric.${st.metric}`)} · ${t('unit.days', { n: st.days })}`;   // the name, when nobody writes one
   const tile = (list, key, icons, word) => {
     const el = h('div', { class: 'stiles', role: 'group' }, list.map((v) => h('button', { class: 'stile', type: 'button', dataset: { v, fk: `ch-${key}-${v}` }, 'aria-pressed': String(st[key] === v), onClick: () => {
       st[key] = v;
@@ -533,6 +536,8 @@ export async function openNewChallenge(ctx, { group = null } = {}) {
   const who = h('div', { class: 'sshare__chosen' });
   const show = () => {
     goalField.hidden = st.metric === 'days';
+    goal.placeholder = st.metric === 'km' || st.metric === 'min' ? t(`unit.${st.metric}`) : t(`soc.ch.metric.${st.metric}`);
+    name.placeholder = usual();
     const pick = (on, pic, text, onClick) => h('button', { class: 'spick', type: 'button', 'aria-pressed': String(on), onClick }, pic, h('span', null, text));
     who.replaceChildren(...(st.reach === 'private' ? circle.friends.map((w) => pick(st.people.has(w.id), face(w), w.name, () => { if (st.people.has(w.id)) st.people.delete(w.id); else st.people.add(w.id); show(); }))
       : st.reach === 'group' ? groups.map((g) => pick(st.group === g.id, groupIcon(g.icon), g.name, () => { st.group = g.id; show(); })) : []));
@@ -540,7 +545,7 @@ export async function openNewChallenge(ctx, { group = null } = {}) {
   };
   const reach = ['private', 'group', ...(soc.me.minor ? [] : ['public'])];
   const go = btn('btn--primary', 'trophy', t('soc.ch.start'), async () => {
-    const n = name.value.trim() || `${t(`soc.ch.metric.${st.metric}`)} · ${t('unit.days', { n: st.days })}`;
+    const n = name.value.trim() || usual();
     if (st.reach === 'group' && !st.group) return failed(ctx, { code: 'nobody' });
     const id = await act(ctx, go, () => soc.challengeMake({ name: n, metric: st.metric, goal: st.metric !== 'days' && Number(goal.value) > 0 ? Math.round(Number(goal.value)) : null,
       first: dayKeyOf(Date.now()), days: st.days, reach: st.reach, group: st.reach === 'group' ? st.group : null, people: [...st.people] }));
@@ -552,7 +557,7 @@ export async function openNewChallenge(ctx, { group = null } = {}) {
   show();
   close = ctx.ui.sheet([
     tile(METRICS, 'metric', METRIC_ICON, 'soc.ch.metric.'),
-    segControl({ label: t('soc.ch.length'), value: 7, options: LENGTHS.map((n) => ({ value: n, label: t('unit.days', { n }) })), onPick: (n) => { st.days = n; } }).el,
+    segControl({ label: t('soc.ch.length'), value: 7, options: LENGTHS.map((n) => ({ value: n, label: t('unit.days', { n }) })), onPick: (n) => { st.days = n; show(); } }).el,
     tile(reach, 'reach', REACH_ICON, 'soc.ch.reach.'), who,
     field(t('soc.ch.name'), name), goalField,
   ], { title: t('soc.ch.new'), cls: 'sheet--social', actions: go, initialFocus: '.sheet__title' });
@@ -591,6 +596,9 @@ export async function openChallengeSheet(ctx, c) {
   ], { title: c.name, cls: 'sheet--social sheet--qr', actions: mine || c.last < dayKeyOf(Date.now()) ? null : join, initialFocus: '.sheet__title' });
 }
 
+/** The invitation somebody opened before they took part: it goes on once they joined. */
+let waiting = null;
+
 // ---- an invitation that was opened --------------------------------------------------------------------------------------------
 
 /**
@@ -601,8 +609,10 @@ export async function openInvite(ctx, inv) {
   const soc = S(ctx);
   if (!soc?.shown) return;
   if (soc.mode !== 'real') {
-    const door = await soc.door().catch(() => 'soon');
+    if (soc.mode === 'demo' && await soc.there()) await soc.endDemo();   // a real friend asks: the made-up ones go
+    const door = soc.mode === 'demo' ? 'soon' : await soc.door().catch(() => 'soon');
     if (door !== 'in') {   // the page says what is missing: an account, a name — or that it is not open yet
+      waiting = inv;
       ctx.router.go('#/friends');
       ctx.ui.toast(t(`soc.inv.door.${door}`, { name: inv.name }));
       return;

@@ -84,6 +84,9 @@ export function createSocial({ kv, auth, config, events, t, now = Date.now, getS
       return 'in';
     },
 
+    /** Whether the server has the friends' tables; asked without an account. */
+    there: () => real.there(),
+
     /** Try it with made-up friends: one tap, no account. */
     async startDemo() {
       const p = getSettings()?.profile ?? {};
@@ -124,9 +127,11 @@ export function createSocial({ kv, auth, config, events, t, now = Date.now, getS
     },
     /** Another account, or none: forget what this device knew of the last one. */
     async signedIn(user) {
-      if (mode === 'demo' || (mode === 'off' && !note) || note?.user === user?.id) return;
-      mode = 'off';
-      me = null;
+      if (mode === 'demo' || !note) return;
+      const back = Boolean(user) && note.user === user.id && Boolean(note.me) && api.shown;
+      if ((mode === 'real') === back) return;
+      mode = back ? 'real' : 'off';
+      me = back ? note.me : null;
       changed();
     },
 
