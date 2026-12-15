@@ -162,10 +162,12 @@ const BODY = {
   </tbody></table>${SITE.friends === 'new' ? `
   <h2 id="friends">${t('pv.fr.h')}</h2>
   ${line('user', 'pv.fr.who')}
+  ${line('calendar', 'pv.fr.young')}
   ${line('share', 'pv.fr.share')}
   ${line('close', 'pv.fr.never')}
   ${line('clock', 'pv.fr.live')}
   ${line('shield', 'pv.fr.rules')}
+  ${line('lock', 'pv.fr.out')}
   ${line('trash', 'pv.fr.leave')}` : ''}
   <h2>${t('pv.web.h')}</h2>
   ${line('globe', 'pv.site')}

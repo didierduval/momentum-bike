@@ -249,7 +249,7 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     await refused(share('ana', 'me', { card: { ...RUN.card, kg: 70 } }), 'card');
     await refused(share('ana', 'me', { text: 'look at www.example.org' }), 'link');
     await refused(share('ana', 'me', { text: 'x'.repeat(281) }), 'long');
-    assert.equal(await pg.query(`select social.clean(${lit('a‮b⁦c‏d؜e\u0007f')}, 40)`), 'abcdef', 'no direction or control characters');
+    assert.equal(await pg.query(`select social.clean(${lit('a\u202eb\u2066c\u200fd\u061ce\u0007f')}, 40)`), 'abcdef', 'no direction or control characters');
   });
 
   test('hole: a picture\'s name is exactly <own id>/<uuid>.jpg|mp4|webm, of its own kind', async () => {
