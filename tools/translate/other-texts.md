@@ -16,9 +16,9 @@ dictionaries. These texts had a plain space:
   Fromage blanc 3 %, Crème fraîche 30 %, Steak haché 10 %, Chocolat noir 70 % (in `tools/food-picks.txt` and
   `js/core/food-list.js` alike, since the list is made from the picks).
 
-## Suggestions to accept or reject
+## Suggestions: all 31 applied
 
-Answer with the numbers, e.g. "take 1–5, 13–18, skip the rest".
+The rider took all 31 on 15 Dec 2026; they are in the files (4.16.0). The tables keep the old and the new text.
 
 ### Android app
 

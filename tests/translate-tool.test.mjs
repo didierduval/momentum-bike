@@ -14,6 +14,7 @@ import { applyChanges, encodeLiteral, scanDictionary, textProblem } from '../too
 import { fixTypography } from '../tools/translate/typography.mjs';
 import { ROOT, saveChanges } from '../tools/translate/save.mjs';
 import { setOverlay, t, translateModeWanted } from '../js/ui/strings.js';
+import { RELEASES } from '../js/ui/release-log.js';
 
 const LANGS = ['en', 'de', 'fr'];
 const src = (lang) => readFileSync(join(ROOT, 'js', 'i18n', `${lang}.js`), 'utf8');
@@ -176,3 +177,17 @@ test('the one-file copy for a reviewer holds the page, the texts and the suggest
   }
 });
 
+test('4.16.0, the newest release: its line in the three languages and UX_SPEC, the numbers; the Android app stays 1.7.0', async () => {
+  assert.deepEqual(RELEASES[0], { v: '4.16.0', day: '2026-12-15', lines: 1 });
+  assert.equal(RELEASES[1].v, '4.15.0');
+  const [EN, FR, DE] = await Promise.all(['en', 'fr', 'de'].map(mod));
+  for (const D of [EN, FR, DE]) {
+    assert.ok(D['rel.r4160.1'], 'the line');
+    assert.equal(D['rel.r4160.2'], undefined, 'one line');
+  }
+  const ux = readFileSync(join(ROOT, 'docs', 'UX_SPEC.md'), 'utf8');
+  assert.ok(ux.includes(`| \`rel.r4160.1\` | ${EN['rel.r4160.1']} | ${FR['rel.r4160.1']} | ${DE['rel.r4160.1']} |`), 'UX §9.81');
+  assert.match(readFileSync(join(ROOT, 'js', 'app.js'), 'utf8'), /APP_VERSION = '4\.16\.0'/);
+  assert.match(readFileSync(join(ROOT, 'sw.js'), 'utf8'), /const VERSION = '4\.16\.0'/);
+  assert.match(readFileSync(join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+});

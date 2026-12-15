@@ -87,7 +87,7 @@ c9683;180;Couscous, cooked;Couscous cuit;Couscous, gekocht;semoule cuscuz
 c9691;180;Bulgur, cooked;Boulgour cuit;Bulgur, gekocht;
 c9340;60;Quinoa, dry;Quinoa cru;Quinoa, roh;
 c25510;200;Gnocchi, cooked;Gnocchis cuits;Gnocchi, gekocht;
-b45125;100p;Bread dumpling;Quenelle de pain (Knödel);Semmelknödel;
+b45125;100p;Bread dumpling;Boulette de pain (Knödel);Semmelknödel;
 ## pulses
 c20360;200;Lentils, cooked;Lentilles cuites;Linsen, gekocht;lentilhas
 c20507;150;Chickpeas, cooked;Pois chiches cuits;Kichererbsen, gekocht;grão de bico
@@ -99,10 +99,10 @@ c20904;100;Tofu;Tofu;Tofu;
 c20917;100;Tempeh;Tempeh;Tempeh;
 ## bread and breakfast
 c7001;60;Baguette;Baguette;Baguette;french bread pain cacete
-c7000;40p;Bread (average), slice;Pain (moyenne), tranche;Brot (Durchschnitt), Scheibe;pão toast
+c7000;40p;Bread (average), slice;Pain (valeur moyenne), tranche;Brot (Durchschnitt), Scheibe;pão toast
 c7110;40p;Wholemeal bread, slice;Pain complet, tranche;Weizenvollkornbrot, Scheibe;pão integral
 b38110;50p;Wholegrain rye bread, slice;Pain de seigle complet, tranche;Roggenvollkornbrot, Scheibe;
-b38112;45p;Rye and wheat bread, slice;Pain bis au seigle, tranche;Roggenmischbrot, Scheibe;graubrot
+b38112;45p;Rye and wheat bread, slice;Pain de seigle et froment, tranche;Roggenmischbrot, Scheibe;graubrot
 b40367;40p;Pumpernickel, slice;Pumpernickel, tranche;Pumpernickel, Scheibe;schwarzbrot
 b38113;50p;White bread roll;Petit pain blanc;Brötchen;semmel weggli pãozinho
 c7200;25p;Sandwich bread, slice;Pain de mie, tranche;Toastbrot, Scheibe;pão de forma
@@ -136,7 +136,7 @@ c19542;125;Fruit yogurt;Yaourt aux fruits;Fruchtjoghurt;
 b38683;150;Skyr;Skyr;Skyr;
 b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;
 b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;
-c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;
+c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Quark (Fromage blanc), 3 % Fett;
 b38685;200;Cottage cheese;Cottage cheese;Körniger Frischkäse;hüttenkäse
 c12115;30;Emmental;Emmental;Emmentaler;queijo
 c12110;30;Comté;Comté;Comté;
@@ -201,14 +201,14 @@ c26040;80;Sardines in olive oil;Sardines à l’huile d’olive;Sardinen in Oliv
 c26019;130;Mackerel, cooked;Maquereau cuit;Makrele, gegart;cavala
 c27006;130;Trout, cooked;Truite cuite;Forelle, gegart;truta
 c27031;130;Sea bream, cooked;Dorade cuite;Goldbrasse, gegart;dourada
-c26030;100;Breaded fish;Poisson pané;Backfisch, paniert;fish fingers fischstäbchen
+c26030;100;Breaded fish;Poisson pané;Backfisch;fish fingers fischstäbchen
 c10007;100;Prawns, cooked;Crevettes cuites;Garnelen, gekocht;shrimp camarão
 c10013;150;Mussels, cooked;Moules cuites;Miesmuscheln, gekocht;mexilhão
 c10037;130;Squid, cooked;Calamar cuit;Tintenfisch, gegart;lulas
 c10079;130;Octopus, cooked;Poulpe cuit;Krake, gegart;polvo
 c26046;15p;Surimi stick;Bâtonnet de surimi;Surimi-Stick;
 ## dishes
-c25516;350;Pizza (average);Pizza (moyenne);Pizza (Durchschnitt);
+c25516;350;Pizza (average);Pizza (valeur moyenne);Pizza (Durchschnitt);
 c25404;350;Pizza Margherita;Pizza margherita;Pizza Margherita;
 c25085;350;Pasta bolognese;Pâtes à la bolognaise;Nudeln mit Bolognese;spaghetti
 c25135;350;Pasta carbonara;Pâtes à la carbonara;Nudeln Carbonara;spaghetti
@@ -227,7 +227,7 @@ c25405;150p;Quiche Lorraine;Quiche lorraine;Quiche Lorraine;
 c25009;300;Cottage pie;Hachis parmentier;Hackfleisch-Kartoffel-Auflauf;shepherd empadão
 c25137;300;Tartiflette;Tartiflette;Tartiflette;
 c25003;400;Sauerkraut with meats;Choucroute garnie;Sauerkraut mit Fleisch und Wurst;
-c25033;300;Beef bourguignon;Bœuf bourguignon;Rinderschmorgericht Burgunder Art;
+c25033;300;Beef bourguignon;Bœuf bourguignon;Bœuf bourguignon (Rindfleisch in Rotwein);
 c25001;300;Veal stew in white sauce;Blanquette de veau;Kalbsragout;
 c25099;350;Cassoulet;Cassoulet;Cassoulet;
 c25089;130p;Veal cordon bleu;Cordon bleu de veau;Kalbs-Cordon-bleu;
@@ -242,7 +242,7 @@ b46303;200;Potato salad with mayonnaise;Salade de pommes de terre mayonnaise;Kar
 b45256;150p;Wiener schnitzel;Escalope viennoise;Wiener Schnitzel;
 b45665;150p;Breaded pork schnitzel;Escalope de porc panée;Schweineschnitzel, paniert;
 b45773;200;Currywurst;Currywurst;Currywurst;
-b40720;300;Beef goulash;Goulasch de bœuf;Rindergulasch;
+b40720;300;Beef goulash;Goulash de bœuf;Rindergulasch;
 b45664;250;Sauerbraten with sauce;Sauerbraten (bœuf mariné);Sauerbraten mit Sauce;
 b45427;300;Cheese spaetzle;Spätzle au fromage;Käsespätzle;
 b45560;200;Maultaschen;Maultaschen (gros raviolis);Maultaschen;
@@ -258,7 +258,7 @@ r2=c26024*.3+c4032*.3+c22502*.3+c20035*.08+c17270*.02;300;Bacalhau à Brás (cod
 r3=c23426*.45+c19684*.55;70p;Pastel de nata;Pastel de nata;Pastel de nata;custard tart nata
 r4=b38113*.45+c28301*.5+c17270*.05;160p;Bifana (pork sandwich);Bifana (sandwich au porc);Bifana (Schweinefleischbrötchen);
 ## soups
-c25969;250;Soup (average);Soupe (moyenne);Suppe (Durchschnitt);sopa
+c25969;250;Soup (average);Soupe (valeur moyenne);Suppe (Durchschnitt);sopa
 c25914;250;Tomato soup;Soupe à la tomate;Tomatensuppe;
 c25945;250;Pumpkin soup;Soupe au potiron;Kürbissuppe;
 b45429;300;Lentil soup with vegetables;Soupe de lentilles aux légumes;Linsensuppe mit Gemüse;

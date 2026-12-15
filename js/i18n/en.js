@@ -6994,4 +6994,6 @@ export const STRINGS = Object.freeze({
   'tour.first.friends': 'Your friends',
   'tour.first.friends.s': 'Share, cheer, challenge.',
   'rel.r4150.1': 'Friends have their own tab. Progress is a tile on Today, with the month\u2019s challenge.',
+  // ---- 4.16.0 Clearer German and French (the texts check) ----
+  'rel.r4160.1': 'Clearer German and French in Settings › Plan and in the food names.',
 });

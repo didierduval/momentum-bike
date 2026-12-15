@@ -90,20 +90,18 @@ test('index.html: Progress and Friends both in the bar (one is hidden); the coun
   assert.match(read('js/ui/views/history.js'), /friendsTab\(this\.ctx\.settings\)/);
 });
 
-test('4.15.0, the newest release: its line, the numbers, the new files offline; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.15.0', day: '2026-12-15', lines: 1 });
-  assert.equal(RELEASES[1].v, '4.14.0');
+test('4.15.0: its line, the new files offline (the newest release\'s pins moved on to 4.16.0, tests/translate-tool.test.mjs)', () => {
+  const at = RELEASES.findIndex((r) => r.v === '4.15.0');
+  assert.deepEqual(RELEASES[at], { v: '4.15.0', day: '2026-12-15', lines: 1 });
+  assert.equal(RELEASES[at + 1].v, '4.14.0');
   for (const D of [EN, FR, DE]) {
     assert.ok(D['rel.r4150.1'] && D['tour.first.friends'] && D['tour.first.friends.s']);
     assert.equal(D['rel.r4150.2'], undefined);
   }
   const ux = read('docs/UX_SPEC.md');
   assert.ok(ux.includes(`| \`rel.r4150.1\` | ${EN['rel.r4150.1']} | ${FR['rel.r4150.1']} | ${DE['rel.r4150.1']} |`), 'UX §9.80');
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.15\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.15\.0'/);
   for (const f of ['js/core/main-tabs.js', 'js/ui/tiles/progress-tile.js']) {
     assert.ok(read('sw.js').includes(`'./${f}'`), `${f}: in the precache`);
     assert.doesNotMatch(read(f), /\r/, `${f}: LF`);
   }
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
 });
