@@ -66,7 +66,8 @@ test('fasting: once when the running fast reaches its goal; the next start on th
   const health = { fasting: { plan: '16:8', eatUntil: '20:00', days: ['MO', 'TU'], noted: true } };
   const none = await rider({ health });
   const end = phoneReminder('fast-end', none, { now: NOW });
-  assert.deepEqual([end.at, end.slots, end.hash], [null, [], '#/fasting?end=1'], 'no fast: nothing rings, and it stays on');
+  assert.deepEqual([end.at, end.slots, end.hash], [null, [{ time: '12:00', days: ['MO', 'TU'], until: null, quiet: 0 }], '#/fasting?end=1'],
+    'no fast: the eating window opens on the plan’s days (docs/reminders.md), and it stays on');
   const start = phoneReminder('fast-start', none, { now: NOW });
   assert.deepEqual(start.slots, [{ time: '20:00', days: ['MO', 'SU'], until: null, quiet: 0 }], 'the fast for a day starts the evening before');
   assert.equal(start.title, 'The fast starts (16:8)');

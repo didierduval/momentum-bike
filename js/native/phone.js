@@ -90,6 +90,8 @@ export function reminderAlarm(reminders, on, t, words = '') {
  *   remindState: () => Promise<object|null>, remind: (alarm: object) => Promise<object|null>,
  *   reminders: () => Promise<object|null>, putReminder: (reminder: object) => Promise<object|null>,
  *   exactTimes: () => Promise<any>, scan: () => Promise<{ code: string|null, loading: boolean }|null>,
+ *   takeActions: () => Promise<object|null>, doneActions: (seqs: number[]) => Promise<any>,
+ *   remindPrefs: (prefs: object) => Promise<object|null>, onAction: (fn: Function) => Function,
  *   buzz: (pattern: number[]) => Promise<any> }}
  */
 export function createPhone(bridge) {
@@ -142,6 +144,34 @@ export function createPhone(bridge) {
       await ready;
       if (!features.has('reminders')) return null;
       return bridge.call('remind.exact').catch(quiet('remind.exact'));
+    },
+    /**
+     * The buttons tapped in reminders (app 'remindActions', reminder-actions.js), oldest first, not done yet: { items:
+     * [{ seq, name, id, at, due, value }] }; null without the feature.
+     */
+    async takeActions() {
+      await ready;
+      if (!features.has('remindActions')) return null;
+      return bridge.call('remind.actions').catch(quiet('remind.actions'));
+    },
+    /** These are done: the app forgets them. @param {number[]} seqs */
+    async doneActions(seqs) {
+      await ready;
+      if (!features.has('remindActions')) return null;
+      return bridge.call('remind.done', { seqs }).catch(quiet('remind.done'));
+    },
+    /**
+     * The app's quiet hours and Later, with Later's word: reminders()'s answer, with `prefs`.
+     * @param {{ quiet: { from: string, to: string }|null, later: number, laterLabel: string }} prefs
+     */
+    async remindPrefs(prefs) {
+      await ready;
+      if (!features.has('remindActions')) return null;
+      return bridge.call('remind.prefs', prefs).catch(quiet('remind.prefs'));
+    },
+    /** A button was tapped while the page is there. @param {Function} fn @returns {Function} off */
+    onAction(fn) {
+      return bridge.on('remind.action', fn) ?? (() => {});
     },
     /** 4.1 (app 1.5.0): Google's barcode scanner over the app. code null: the rider went back; null: it did not work. */
     async scan() {

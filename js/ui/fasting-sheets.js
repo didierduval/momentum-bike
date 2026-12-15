@@ -413,7 +413,14 @@ export const sentIsOld = (s, plan) => s.sent !== null
 /** The reminders row's value: "20:00 · 12:00", or Off. */
 export const sentText = (s) => (s.sent ? `${clockText(s.sent.fast)} · ${clockText(s.sent.eat)}` : t('common.off'));
 
-const byPhone = (ctx) => ['fast-end', 'fast-start'].some((name) => ctx.phone?.reminders?.on(name));
+/** The fasting reminders this phone can post itself (4.1; the soon, forgotten and timer ones: docs/reminders.md). */
+export const FAST_REMINDERS = Object.freeze(['fast-start', 'fast-soon', 'fast-end', 'fast-forgot', 'fast-timer']);
+const byPhone = (ctx) => FAST_REMINDERS.some((name) => ctx.phone?.reminders?.on(name));
+/** The fasting sheet's switches, in order; the timer only where the app can show it. @param {object} ctx */
+export const fastSwitchRows = (ctx) => [
+  { name: 'fast-start', label: t('fast.remind.start') }, { name: 'fast-soon', label: t('rem.fast.soon') },
+  { name: 'fast-end', label: t('rem.fast.eat') }, { name: 'fast-forgot', label: t('rem.fast.forgot') },
+  { name: 'fast-timer', label: t('rem.fast.timer') }].filter((r) => ctx.phone?.reminders?.shows?.(r.name) ?? r.name !== 'fast-timer');
 
 /** The reminders row's value: that this phone does it (4.1), that the calendar has old times, its times, or Off. */
 export const remindText = (ctx, plan) => (byPhone(ctx) ? t('trk.remind.here')
@@ -464,8 +471,7 @@ export function openFastingSettings(ctx, { focus = 'plan' } = {}) {
   const dayNote = h('p', { class: 'field__hint' });
 
   // the reminders: 4.1 by this phone (the Android app, from 1.5.0), else, and while it does none, through a calendar
-  const here = phoneSwitches(ctx, [{ name: 'fast-end', label: t('fast.remind.end') }, { name: 'fast-start', label: t('fast.remind.start') }],
-    () => update());
+  const here = phoneSwitches(ctx, fastSwitchRows(ctx), () => update());
   const sent = () => save({ sent: { fast: planNow().until, eat: planNow().from, days: [...S(ctx).days] } });
   const events = () => fastReminders(S(ctx), planNow(), globalThis.location?.href);
   const google = (id) => h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: `fast-google-${id}` }, onClick: () => {

@@ -111,7 +111,8 @@ export const SECTION_ALIASES = Object.freeze({
 /** The `open` values of 1.x links (the value sheets they open) and the page each opens on. */
 export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals',
   height: 'profile',   // D54: ?open=height (the weight page's BMI card); ?open=age opens the date of birth
-  widget: 'general' });   // 3.15 (D58): the Android widget's configure screen opens General › Home-screen widget
+  widget: 'general',   // 3.15 (D58): the Android widget's configure screen opens General › Home-screen widget
+  reminders: 'general' });   // every reminder in one place (docs/reminders.md): General › Reminders
 
 /** Rows only the Android app shows (ARCHITECTURE §11.7): hidden in a browser. */
 export const APP_ONLY_ROWS = Object.freeze(['health', 'healthMore', 'widget']);   // 3.15: the home-screen widget
@@ -1766,6 +1767,23 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
+  /** Every reminder in one place (docs/reminders.md): General › Reminders, also ?open=reminders. */
+  const openAllReminders = () => import('../all-reminders.js')
+    .then((mod) => { if (!state.disposed) closeSheet = mod.openAllReminders(ctx); })
+    .catch(toastError);
+  let remindersCount = null;   // the row's value: how many this phone posts, once all-reminders.js is loaded
+  const allRemindersValue = () => {
+    if (!ctx.phone) return '';
+    if (remindersCount === null) {
+      remindersCount = 0;
+      import('../all-reminders.js').then((mod) => {
+        remindersCount = mod.remindersOn;
+        if (!state.disposed) refresh();
+      }).catch(() => {});
+    }
+    const n = typeof remindersCount === 'function' ? remindersCount(ctx) : 0;
+    return n ? t('rem.title.on', { n }) : '';
+  };
   /** 3.15 (D58): General › Home-screen widget — also what the widget's configure screen opens (?open=widget). */
   const openWidget = () => openWidgetSheet({ openSheet, save, S });
 
@@ -2453,6 +2471,9 @@ function createSettings(root, ctx, params, deps) {
     // 3.15 (D58, UX §7.72): the numbers in the phone's notifications (the app's live one, the alerts' in both)
     notices: () => navRow({ onClick: () => openNotifySheet({ openSheet, save, S, inApp: !!ctx.phone }), render: () => ({
       title: t('scr.notify.title'), sub: t(ctx.phone ? 'scr.notify.rowApp' : 'scr.notify.row'), value: notifyValue(S()) }) }),
+    // every reminder in one place (docs/reminders.md): its own sheet, in the app with quiet hours and Later
+    allReminders: () => navRow({ onClick: openAllReminders, render: () => ({ title: t('rem.title'),
+      sub: t(ctx.phone ? 'rem.title.helpApp' : 'rem.title.help'), value: allRemindersValue() }) }),
     // 3.15: the Android app's home-screen widget (APP_ONLY_ROWS: an app from before 3.15 or Chrome has none)
     widget: () => navRow({ onClick: openWidget, render: () => ({ hidden: !ctx.phone?.canWidget?.(),
       title: t('scr.widget.title'), sub: t('scr.widget.row'), value: widgetValue(S()) }) }),
@@ -2772,7 +2793,7 @@ function createSettings(root, ctx, params, deps) {
   };
   const needsRides = page === null || page === 'goals' || page === 'data';
   for (const type of ['settings', 'installed', 'install-available', 'lock', 'library', 'cloud',
-    'health-connect']) on(ctx.events, type, refresh);   // 4.3: back from Android's settings
+    'health-connect', 'reminders']) on(ctx.events, type, refresh);   // 4.3: back from Android's settings; reminders: General › Reminders
   for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) {
     on(ctx.events, type, () => { if (needsRides) reloadRides(); else state.rides = null; });
   }
@@ -2823,7 +2844,8 @@ function createSettings(root, ctx, params, deps) {
   // goes to the Workouts tab's My workouts (1.3's row moved there in 2.1).
   if (route.redirect) later(() => ctx.router.go(route.redirect, { replace: true }), 0);
   const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet,
-    height: openHeightSheet, widget: ctx.phone ? openWidget : null }[route.open];   // 3.15: the widget only in the app
+    height: openHeightSheet, widget: ctx.phone ? openWidget : null,   // 3.15: the widget only in the app
+    reminders: openAllReminders }[route.open];
   if (opener) later(opener, 0);
   // Back from a page: its row on the hub takes the focus again (after app.js focuses the view), scrolled into sight
   // when it sits below the fold (a short window such as 412 × 430, landscape)

@@ -5,64 +5,125 @@
 // it syncs. When they ring follows the trackers' settings and logs, so a change there sends the reminder again
 // (phone-extras.js calls refresh). What is done does not ring: no water once the day's goal is reached, no vitamins
 // already taken or skipped, no start of a fast while one runs, no weigh-in twice a day.
+// Reminders (docs/reminders.md): the eating window's opening when no timer runs, 30 minutes before a fast starts, a
+// fast forgotten for 36 h, a streak about to end and the week's summary — by name too, so app 1.5.0 has them. An app that
+// lists 'remindActions' also gets buttons (Add a glass, Taken: done in the background, applied here through the stores by
+// reminder-actions.js; End the fast: opens its sheet), Later and quiet hours (the app's own); 'fastTimer': the running
+// fast's timer in the notifications.
 
 import { t } from './strings.js';
 import { dayKey, keyStart, ofDay, shiftDay } from '../core/day.js';
-import { fastingNow } from '../core/fasting.js';
+import { FORGOT_HOURS, fastingNow, shiftClock } from '../core/fasting.js';
+import { FAST_DAYS } from '../core/fasting-settings.js';
 import { isMinor } from '../core/health-age.js';
 import { nextRemindAt } from '../core/height.js';
 import { DAY_PARTS, dosesOn, reminderSlots } from '../core/supplements.js';
 import { dayCodes } from '../core/tracker-calendar.js';
 import { goalReached, remindTimes, totalMl, waterGoal, workoutSecByDay } from '../core/water.js';
 import { latestWeighIn } from '../core/weight.js';
-import { fastReminders, planName } from './fasting-sheets.js';
+import { streak, weekProgress } from '../ride/insights.js';
+import { clockText, fastReminders, planName } from './fasting-sheets.js';
+import { fluidText, quickAmounts } from './water-words.js';
 
 /** A burst of changes (a synced log, a time being typed) sends a reminder once. */
 export const SEND_DELAY_MS = 400;
+const HOUR = 3_600_000;
+/** The heads-up before the eating window closes (minutes). */
+export const SOON_MIN = 30;
+/** A day that does not count for the streak yet is reminded at this time. */
+export const STREAK_TIME = '19:00';
+/** The week's summary: on Sunday, at this time. */
+export const WEEK_TIME = '18:00';
 
 /**
  * Each reminder's logs (ctx.health): until they are read nobody knows when it rings, so it stays as the app has it. The
- * weigh-in's days and time are settings; its log (ctx.weights) only says whether today's is done.
+ * weigh-in's days and time are settings; its log (ctx.weights) only says whether today's is done. The streak and the
+ * week read the saved records (RECORDS) instead.
  */
 const LOGS = Object.freeze({ water: ['water'], supplements: ['supplements', 'doses'], 'fast-end': ['fasts'], 'fast-start': ['fasts'],
-  'weigh-in': [], height: ['people', 'heights'] });
+  'weigh-in': [], height: ['people', 'heights'], 'fast-soon': ['fasts'], 'fast-forgot': ['fasts'], 'fast-timer': ['fasts'],
+  streak: [], week: [] });
 export const PHONE_REMINDERS = Object.freeze(Object.keys(LOGS));
+/** The ones that need the saved rides and workouts. */
+const RECORDS = new Set(['water', 'streak', 'week']);
+/** The ones only an app with the feature can show. */
+export const NEEDS = Object.freeze({ 'fast-timer': 'fastTimer' });
 
 const nextMidnight = (now) => keyStart(shiftDay(dayKey(now), 1));
 const everyDay = (time, quiet) => ({ time, days: dayCodes(null), until: null, quiet });
+/** One day only: its weekday, that day as the last one. @param {string} key 'YYYY-MM-DD' @param {string} time */
+const oneDay = (key, time) => ({ time, days: [FAST_DAYS[(new Date(keyStart(key)).getDay() + 6) % 7]], until: key, quiet: 0 });
+const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+/** Weekdays one day earlier, Monday first: a time moved back over midnight rings the evening before. */
+const dayBefore = (days) => FAST_DAYS.filter((d) => days.includes(FAST_DAYS[(FAST_DAYS.indexOf(d) + 1) % 7]));
+/** Where the rider is with fasting now (js/core/fasting.js fastingNow). */
+const fastNow = ({ settings, health }, now) => fastingNow(health.fasts.entries(), settings.health.fasting,
+  { now, minor: isMinor(settings, now) });
+/** End the fast: the end sheet, in the app (its time can be changed there, and Undo is at hand). */
+const endButton = () => ({ label: t('rem.act.end'), hash: '#/fasting?end=1' });
 
 const BUILD = {
   /** The times from the settings (null: the rider stopped them), quiet until tomorrow once the day's goal is reached. */
-  water({ settings, health }, { now, sec }) {
+  water({ settings, health }, { now, sec, can }) {
     const { remind } = settings.health.water;
     if (!remind) return null;
     const drunk = totalMl(ofDay(health.water.entries(), dayKey(now)));
     const quiet = goalReached(drunk, waterGoal(settings, { now, sec })) ? nextMidnight(now) : 0;
+    const ml = quickAmounts(settings)[0];
     return { channel: t('today.feat.water'), title: t('water.remind.event'), hash: '#/water',
-      slots: remindTimes(remind).map((time) => everyDay(time, quiet)) };
+      slots: remindTimes(remind).map((time) => everyDay(time, quiet)),
+      ...(can.actions && { actions: [{ id: 'water.add', value: ml, label: t('rem.act.glass', { amount: fluidText(ml, settings.units) }) }] }) };
   },
   /** The list's times, days and last days; a time is quiet until tomorrow when nothing is open at it today. */
-  supplements({ health }, { now }) {
+  supplements({ health }, { now, can }) {
     const list = health.supplements.entries();
     const open = new Set(dosesOn(list, health.doses.entries(), dayKey(now)).filter((d) => !d.dose)
       .map((d) => d.time || DAY_PARTS[0].time));   // any time of the day: rings with the morning's, as in a calendar
     return { channel: t('today.feat.supplements'), title: t('supp.remind.event'), hash: '#/supplements',
       slots: reminderSlots(list, dayKey(now)).map(({ time, days, until }) => ({ time, days: dayCodes(days), until: until ?? null,
-        quiet: open.has(time) ? 0 : nextMidnight(now) })) };
+        quiet: open.has(time) ? 0 : nextMidnight(now) })),
+      ...(can.actions && { actions: [{ id: 'supp.done', label: t('rem.act.taken') }] }) };
   },
-  /** Once, when the fast that runs reaches its goal (the app leaves out a moment that is over); the next fast sets it again. */
-  'fast-end': ({ settings, health }, { now }) => {
-    const st = fastingNow(health.fasts.entries(), settings.health.fasting, { now, minor: isMinor(settings, now) });
-    return { channel: t('fast.remind.end'), title: t('fast.event.eat', { plan: planName(st.plan) }), hash: '#/fasting?end=1',
-      at: st.run ? st.goalAt : null };
+  /**
+   * Once, when the fast that runs reaches its goal (the app leaves out a moment that is over); the next fast sets it again.
+   * Without a running fast: when the eating window opens on the plan's days, but not on a day whose fast has ended.
+   */
+  'fast-end': (ctx, { now, can }) => {
+    const st = fastNow(ctx, now);
+    const base = { channel: t('rem.fast.eat'), title: t('fast.event.eat', { plan: planName(st.plan) }), hash: '#/fasting?end=1' };
+    if (st.run) return { ...base, at: st.goalAt, ...(can.actions && { actions: [endButton()] }) };
+    const last = ctx.health.fasts.entries().at(-1);
+    const quiet = last?.end != null && dayKey(last.end) === dayKey(now) ? nextMidnight(now) : 0;
+    return { ...base, at: null,
+      slots: [{ time: st.plan.from, days: FAST_DAYS.filter((d) => ctx.settings.health.fasting.days.includes(d)), until: null, quiet }] };
   },
   /** When the eating window closes, on the plan's days; quiet while a fast runs towards its goal. */
-  'fast-start': ({ settings, health }, { now }) => {
-    const s = settings.health.fasting;
-    const st = fastingNow(health.fasts.entries(), s, { now, minor: isMinor(settings, now) });
-    const { days, time, title } = fastReminders(s, st.plan, '').find((r) => r.id === 'fast');
+  'fast-start': (ctx, { now }) => {
+    const st = fastNow(ctx, now);
+    const { days, time, title } = fastReminders(ctx.settings.health.fasting, st.plan, '').find((r) => r.id === 'fast');
     return { channel: t('fast.remind.start'), title, hash: '#/fasting?start=1',
       slots: [{ time, days, until: null, quiet: st.run ? st.goalAt : 0 }] };
+  },
+  /** 30 minutes before the eating window closes (the evening before, when that is over midnight); quiet as the start's. */
+  'fast-soon': (ctx, { now }) => {
+    const st = fastNow(ctx, now);
+    const { days, time } = fastReminders(ctx.settings.health.fasting, st.plan, '').find((r) => r.id === 'fast');
+    const soon = shiftClock(time, -SOON_MIN);
+    return { channel: t('rem.ch.fastSoon'), title: t('rem.fast.soonTitle', { time: clockText(time) }), hash: '#/fasting',
+      slots: [{ time: soon, days: toMin(soon) > toMin(time) ? dayBefore(days) : days, until: null, quiet: st.run ? st.goalAt : 0 }] };
+  },
+  /** A timer still running 36 h after its start was probably forgotten (the page's own word for it): once, then. */
+  'fast-forgot': (ctx, { now }) => {
+    const { run } = fastNow(ctx, now);
+    return { channel: t('rem.ch.fastForgot'), title: t('rem.fast.forgotTitle'), text: t('rem.fast.forgotText', { h: FORGOT_HOURS }),
+      hash: '#/fasting?end=1', at: run ? run.at + FORGOT_HOURS * HOUR : null };
+  },
+  /** The running fast's timer, a quiet notification that stays while it runs (app 'fastTimer'); none without a fast. */
+  'fast-timer': (ctx, { now, can }) => {
+    const st = fastNow(ctx, now);
+    return { channel: t('rem.ch.fastTimer'), title: t('rem.fast.timerTitle', { plan: planName(st.plan) }),
+      text: st.run ? t('rem.fast.timerText', { time: clockText(clockOf(st.goalAt)) }) : '', hash: '#/fasting',
+      timer: st.run ? { since: st.run.at } : null, ...(can.actions && st.run && { actions: [endButton()] }) };
   },
   /** 4.2: the weight page's days and time (no day: the rider stopped it), quiet until tomorrow after a weigh-in today. */
   'weigh-in'({ settings, weights }, { now }) {
@@ -78,15 +139,42 @@ const BUILD = {
     return { channel: t('today.feat.height'), title: t('height.remind.alarm'), hash: '#/height',
       at: nextRemindAt(settings, health.people.entries(), health.heights.entries(), now) };
   },
+  /**
+   * A streak about to end: at 19:00 on the day it needs (today, or tomorrow when today counts already); nothing without
+   * a streak. A workout saved meanwhile sends it again, for the next day.
+   */
+  streak({ settings }, { now, records }) {
+    const st = streak(records, now, { weeklyMinutes: settings.goals.weeklyMinutes });
+    const key = st.todayCounted ? shiftDay(dayKey(now), 1) : dayKey(now);
+    return { channel: t('rem.ch.streak'), title: t('streak.days', { n: st.days }), text: t('streak.makeIt', { n: st.days + 1 }),
+      hash: '#/train', slots: st.days > 0 ? [oneDay(key, STREAK_TIME)] : [] };
+  },
+  /** The week's minutes against the goal, on Sunday at 18:00: this week's, or next week's once this one has rung. */
+  week({ settings }, { now, records }) {
+    const today = dayKey(now);
+    const sunday = shiftDay(today, (7 - new Date(now).getDay()) % 7);
+    const key = sunday === today && clockOf(now) >= WEEK_TIME ? shiftDay(today, 7) : sunday;
+    const w = weekProgress(records, settings.goals.weeklyMinutes, keyStart(key));
+    return { channel: t('rem.ch.week'), title: t('rem.week.title'),
+      text: t(w.met ? 'rem.week.met' : 'rem.week.left', { min: w.minutes, goal: w.goal, left: w.remaining }),
+      hash: '#/progress', slots: [oneDay(key, WEEK_TIME)] };
+  },
 };
+
+/** 'HH:MM' of a moment, local time. @param {number} ms */
+function clockOf(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 
 /**
  * One reminder as the app keeps it (remind.put without its switches); null: the rider stopped it.
  * @param {string} name a PHONE_REMINDERS name @param {{ settings: object, health: object, weights?: object }} ctx
- * @param {{ now: number, sec?: number }} day sec: today's active time in workouts (water's goal)
+ * @param {{ now: number, sec?: number, records?: object[], can?: { actions?: boolean } }} day sec: today's active time in
+ *   workouts (water's goal); records: every saved record (the streak, the week); can.actions: the app shows buttons
  */
-export function phoneReminder(name, ctx, { now, sec = 0 }) {
-  const r = BUILD[name](ctx, { now, sec });
+export function phoneReminder(name, ctx, { now, sec = 0, records = [], can = {} }) {
+  const r = BUILD[name](ctx, { now, sec, records, can });
   return r && { name, text: '', at: null, slots: [], ...r };
 }
 
@@ -98,6 +186,7 @@ export function phoneReminder(name, ctx, { now, sec = 0 }) {
 export function linkReminders(ctx, phone) {
   const sent = new Map();   // the reminders that are on here: what the app got last (JSON), null before that
   let android = { exact: true, notify: true };
+  let prefs = null;   // the app's quiet hours and Later ('remindActions'), null without
   let timer = 0;
   let chain = Promise.resolve();
   const queue = (job) => {
@@ -105,28 +194,32 @@ export function linkReminders(ctx, phone) {
     chain = run.catch((err) => console.warn('[phone] reminders', err));
     return run;
   };
+  const can = () => ({ actions: phone.has('remindActions') });
+  /** Whether this app can show it at all (the timer needs 'fastTimer'). */
+  const shows = (name) => !NEEDS[name] || phone.has(NEEDS[name]);
 
   /** The app's answer: which are on, and what Android allows. @returns {object|null} null: there was none */
   const heard = (answer) => {
     if (!Array.isArray(answer?.items)) return null;
-    const before = JSON.stringify([[...sent.keys()], android]);
+    const before = JSON.stringify([[...sent.keys()], android, prefs]);
     const names = PHONE_REMINDERS.filter((name) => answer.items.some((x) => x?.name === name));
     for (const name of PHONE_REMINDERS) {
       if (!names.includes(name)) sent.delete(name);
       else if (!sent.has(name)) sent.set(name, null);
     }
     android = { exact: answer.exact !== false, notify: answer.notify !== false };
-    if (JSON.stringify([[...sent.keys()], android]) !== before) ctx.events.emit('reminders', { ...android });
+    if (can().actions && answer.prefs) prefs = cleanPrefs(answer.prefs);
+    if (JSON.stringify([[...sent.keys()], android, prefs]) !== before) ctx.events.emit('reminders', { ...android });
     return android;
   };
 
-  const workoutSec = async (now) => {
-    const records = await Promise.resolve(ctx.db?.rides?.list?.()).catch(() => null);
-    return workoutSecByDay(records).get(dayKey(now)) ?? 0;
-  };
+  const records = () => Promise.resolve(ctx.db?.rides?.list?.()).catch(() => null);
   const put = async (name, { ask = false } = {}) => {
     const now = Date.now();
-    const r = phoneReminder(name, ctx, { now, sec: name === 'water' ? await workoutSec(now) : 0 });
+    const list = RECORDS.has(name) ? await records() : [];
+    if (!Array.isArray(list) && name !== 'water') return android;   // not read: the app keeps what it has
+    const sec = name === 'water' ? workoutSecByDay(list).get(dayKey(now)) ?? 0 : 0;
+    const r = phoneReminder(name, ctx, { now, sec, records: list ?? [], can: can() });
     if (!r) return heard(await phone.putReminder({ name, on: false }));   // stopped on another device
     const text = JSON.stringify(r);
     if (!ask && sent.get(name) === text) return android;   // the app has it like this already
@@ -137,24 +230,49 @@ export function linkReminders(ctx, phone) {
   /** Settings or a log that could not be read say nothing about when it rings. */
   const known = (name) => !ctx.dbError && LOGS[name].every((log) => ctx.health[log].loaded());
 
+  // the buttons tapped in the notifications (reminder-actions.js), done here once their logs are read
+  let doing = null;
+  let waiting = false;   // a tap waits for its log to be read
+  const actions = () => {
+    if (!can().actions || doing) return doing;
+    doing = queue(async () => {
+      const { applyActions } = await import('./reminder-actions.js');
+      waiting = await applyActions(ctx, phone);
+    }).finally(() => { doing = null; });
+    return doing;
+  };
+  const words = () => ({ laterLabel: t('rem.act.later') });
+
   const refresh = () => {
     clearTimeout(timer);
     timer = setTimeout(() => queue(async () => {
       for (const name of [...sent.keys()]) if (known(name)) await put(name);
     }), SEND_DELAY_MS);
   };
-  const check = () => queue(async () => heard(await phone.reminders()));
+  const check = () => queue(async () => {
+    const answer = heard(await phone.reminders());
+    // the Later button's word follows the page's language
+    if (answer && prefs && prefs.laterLabel !== words().laterLabel) heard(await phone.remindPrefs({ ...prefs, ...words() }));
+  });
 
-  check().then(refresh);
+  check().then(() => { refresh(); actions(); });
+  phone.onAction?.(() => actions());   // a button tapped while the page is there
+  for (const log of ['water', 'supplements', 'doses']) ctx.events?.on?.(log, () => { if (waiting) actions(); });
   globalThis.document?.addEventListener?.('visibilitychange', () => {   // back from Android's settings, or on a new day
-    if (globalThis.document.visibilityState === 'visible') check().then(refresh);
+    if (globalThis.document.visibilityState === 'visible') check().then(() => { refresh(); actions(); });
   });
 
   return {
     /** Whether this phone posts the reminder. @param {string} name */
     on: (name) => sent.has(name),
+    /** Whether this app can show it (the fast's timer: app 'fastTimer'). @param {string} name */
+    shows,
     /** What Android allows: { exact: to the minute, notify: notifications at all }. */
     android: () => android,
+    /** The app's quiet hours and Later: { quiet: { from, to }|null, later: minutes }; null: an app without them. */
+    prefs: () => (can().actions ? prefs ?? cleanPrefs(null) : null),
+    /** Change them. @param {{ quiet?: { from: string, to: string }|null, later?: number }} next @returns {Promise<object|null>} */
+    setPrefs: (next) => queue(async () => heard(await phone.remindPrefs({ ...cleanPrefs({ ...prefs, ...next }), ...words() }))),
     /**
      * The rider's switch; the first time Android asks whether Momentum may notify.
      * @param {string} name @param {boolean} on @param {{ ask?: boolean }} [o] ask: 4.9, false: the setup has asked already
@@ -173,4 +291,15 @@ export function linkReminders(ctx, phone) {
       return Promise.all(names.map((name) => phone.putReminder({ name, on: false })));
     },
   };
+}
+
+/** The quiet hours ('HH:MM' to 'HH:MM', or none) and Later's minutes (0: no button), as the app keeps them. */
+export const LATER_CHOICES = Object.freeze([0, 10, 30, 60]);
+const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** @param {unknown} raw @returns {{ quiet: { from: string, to: string }|null, later: number, laterLabel: string }} */
+export function cleanPrefs(raw) {
+  const q = raw?.quiet;
+  const quiet = q && CLOCK_RE.test(q.from) && CLOCK_RE.test(q.to) && q.from !== q.to ? { from: q.from, to: q.to } : null;
+  return { quiet, later: LATER_CHOICES.includes(raw?.later) ? raw.later : 30,
+    laterLabel: typeof raw?.laterLabel === 'string' ? raw.laterLabel : '' };
 }

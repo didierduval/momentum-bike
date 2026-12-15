@@ -76,6 +76,8 @@ const PRECACHE = [
   './js/native/health-logs.js',    // 4.3: the heights, drinks and foods, too
   './js/ui/phone-extras.js',
   './js/ui/phone-reminders.js',   // 4.1: the trackers' reminders the Android app posts itself
+  './js/ui/reminder-actions.js',   // the reminders' buttons, done through the stores (docs/reminders.md)
+  './js/ui/all-reminders.js',   // Settings › General › Reminders
   './js/ble/base.js',
   './js/ble/bike.js',
   './js/ble/gatt-queue.js',
