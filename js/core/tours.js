@@ -177,9 +177,10 @@ export const FIRST_TOUR = Object.freeze([
   Object.freeze({ page: 'today', ...step('week', 'calendar', '.dweek', { instead: 'day' }) }),
   Object.freeze({ page: 'today', ...step('eat', 'apple', ['.dayp__group--eat', '#tabs a[href="#/food"]']) }),
   Object.freeze({ page: 'today', ...step('body', 'body', ['.dayp__group--body', '#tabs a[href="#/weight"]']) }),
+  Object.freeze({ page: 'today', ...step('friends', 'users', '#tabs a[href="#/friends"]') }),   // 4.15 (D79): from 16
+  Object.freeze({ page: 'today', ...step('progress', 'progress', '#tabs a[href="#/progress"]', { instead: 'friends' }) }),   // under 16
   Object.freeze({ page: 'train', ...step('start', 'play', '.upnext-slot .tr-today') }),
   Object.freeze({ page: 'train', ...step('kinds', 'dumbbell', '.tr-tiles', { instead: 'start' }) }),
-  Object.freeze({ page: 'progress', ...step('progress', 'progress', ['.prog-stats', '.hweek', '#tabs a[href="#/progress"]']) }),
   Object.freeze({ page: 'progress', ...step('find', 'search', ['[data-fk="find"]']) }),
   Object.freeze({ page: 'progress', ...step('help', 'help', ['[data-fk="tour"]']) }),
 ]);

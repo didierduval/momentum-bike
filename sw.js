@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.14.0';
+const VERSION = '4.15.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -416,6 +416,7 @@ const PRECACHE = [
   './js/social/index.js', './js/social/demo.js', './js/social/server.js', './js/social/error.js', './js/social/media.js',
   './js/ui/social-parts.js', './js/ui/social-sheets.js', './js/ui/social-share.js', './js/ui/social-cheer.js', './js/ui/tiles/friends-tile.js',
   './js/ui/views/friends.js',
+  './js/core/main-tabs.js', './js/ui/tiles/progress-tile.js',   // 4.15 Friends in the bar (D79)
   // 4.6 the search of the whole app (D69): the rules, the words, what can be found, the sheet
   './js/core/search.js',
   './js/core/search-words.js',

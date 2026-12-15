@@ -6987,4 +6987,8 @@ export const STRINGS = Object.freeze({
   'rel.r4130.1': 'Sur une tablette, les onglets passent sur le côté et les pages prennent toute la largeur.',
   // ---- end 4.13.0 tablets ----
   'rel.r4140.1': 'Momentum demande maintenant ton accord avant de garder tes données de santé sur le serveur\u00A0: une case à cocher à la connexion. Tu peux le retirer à tout moment dans Réglages › Compte.',   // 4.14 consent for health data on the server (D78)
+  // ---- 4.15.0 Friends in the bar (D79) ----
+  'tour.first.friends': 'Tes amis',
+  'tour.first.friends.s': 'Partager, encourager, se défier.',
+  'rel.r4150.1': 'Les amis ont leur onglet. Progrès est une tuile d\u2019Accueil, avec le défi du mois.',
 });

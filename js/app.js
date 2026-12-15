@@ -75,6 +75,7 @@ import { wireLevels } from './ui/level-test.js';   // 4.11 the plans: Free, Plus
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { createSocial, socialCloud } from './social/index.js';   // 4.12 (D76)
+import { friendsTab } from './core/main-tabs.js';   // 4.15 (D79)
 import { styleOfWorkout } from './core/exercises.js';
 import { startCheers } from './ui/social-cheer.js';
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
@@ -84,7 +85,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.14.0';
+export const APP_VERSION = '4.15.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -200,10 +201,11 @@ const TAB_OF = Object.freeze({
   today: '#/today', coach: '#/today',   // 4.0 (D61)
   food: '#/food', water: '#/food', fasting: '#/food', supplements: '#/food',   // Nutrition
   weight: '#/weight', measures: '#/weight', height: '#/weight',   // Body
-  friends: '#/today',   // 4.12 (D76)
+  friends: '#/friends',   // 4.12 (D76); 4.15 (D79): a tab
 });
 /**
- * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D61): Today · Train · Nutrition · Body · Progress. Today is the start
+ * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D61): Today · Train · Nutrition · Body · Friends (4.15, D79; under 16:
+ * Progress, TABS_YOUNG, and Progress is a page of Today for everybody else). Today is the start
  * page: the whole day at a glance and every feature (js/ui/views/today.js). Train holds what you start (#/workouts) and,
  * a tap further, what you make (#/create); Nutrition food, water, fasting and supplements (#/food, with sub-tabs); Body
  * weight, measurements and height (#/weight); Progress the history and the stats. Settings is the gear on every tab's first page.
@@ -216,8 +218,11 @@ export const TABS = Object.freeze([
   Object.freeze({ id: 'train', href: '#/workouts', icon: 'activity', label: 'today.tab.train' }),
   Object.freeze({ id: 'nutrition', href: '#/food', icon: 'apple', label: 'today.tab.nutrition' }),
   Object.freeze({ id: 'body', href: '#/weight', icon: 'body', label: 'today.tab.body' }),
-  Object.freeze({ id: 'progress', href: '#/progress', icon: 'progress', label: 'tab.progress' }),
+  Object.freeze({ id: 'friends', href: '#/friends', icon: 'users', label: 'soc.title' }),   // 4.15 (D79)
 ]);
+/** 4.15 (D79): the bar of who is under 16 — Progress where Friends would be. */
+export const TABS_YOUNG = Object.freeze([...TABS.slice(0, 4),
+  Object.freeze({ id: 'progress', href: '#/progress', icon: 'progress', label: 'tab.progress' })]);
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 /** 2.0 (PLAN §3.9): the crash-safety snapshot of a live strength workout (per device, never in a backup). */
 export const STRENGTH_KV = 'activeStrength';
@@ -405,6 +410,16 @@ export function tabFor(route, query = null) {
 }
 
 /**
+ * 4.15 (D79): the tab the bar lights for a route — tabFor(), or Today where this rider's bar has no such tab (Progress's
+ * pages beside Friends: Progress is a page of Today then).
+ * @param {string} route @param {Record<string, string>|null} query @param {object|null|undefined} settings
+ */
+export function litTab(route, query, settings) {
+  const tab = tabFor(route, query);
+  return tab && !tabsFor(settings).some((x) => x.href === tab) ? '#/today' : tab;
+}
+
+/**
  * Where router.back() goes when there is no earlier in-app history entry: the pin while an activity is live, else
  * the route's parent — a sub-page or a sub-list (a query) of a tab goes to the tab's root. 2.1: the editor goes to
  * its workout page (a new workout: to its `from` workout's page, else #/workouts), #/diagnostics to the Bike &
@@ -421,6 +436,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
+  if (r?.route === 'progress') return Object.keys(r.query ?? {}).length ? '#/progress' : '#/today';   // 4.15 (D79)
   // 4.0 (D61): a tracker's own address with a query (its add or settings sheet) → its page; its page → Today
   if (HEALTH_PAGES.has(r?.route)) return Object.keys(r.query ?? {}).length ? `#/${r.route}` : '#/today';
   if (r?.route === 'settings' && !Object.keys(r.query ?? {}).length) return '#/today';   // the gear's page
@@ -479,11 +495,8 @@ export function activityKind({ rideState = null, strengthState = null, comboActi
  * @returns {readonly { id: string, href: string, icon: string, label: string }[]}
  */
 export function tabsFor(settings) {
-  return usesBike(settings) ? TABS : TABS_NO_BIKE;
+  return friendsTab(settings) ? TABS : TABS_YOUNG;   // 4.15 (D79); since 3.0 the same with or without the bike
 }
-
-/** 2.3.1 (H3): the tabs without the bike — since 3.0 the same ones. */
-const TABS_NO_BIKE = TABS;
 
 /**
  * Whether the rider uses an exercise bike (settings.activities.bike; true unless switched off).
@@ -1833,6 +1846,7 @@ function build(db, settings) {
   // 4.12 (D76): friends, shares, cheers and challenges — made-up friends on this device, or the server's
   ctx.social = createSocial({ kv: db.kv, auth, config: friendsCloud, events: ctx.events, t, getSettings: () => ctx.settings,
     saveSettings: (patch) => saveSettings(patch) });
+  ctx.events.on('social', () => syncFriendsCount());   // 4.15 (D79): the count on the Friends tab
   ctx.native = nativeApp;   // the Android app's bridge (null in a browser): its native Google sign-in
 }
 
@@ -1879,6 +1893,7 @@ function applySettings(next, prev) {
   const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
   if (html.dataset.zones !== zones) html.dataset.zones = zones;
   if (!prev) return;
+  if (routerOn && friendsTab(prev) !== friendsTab(next)) syncTabs();   // 4.15 (D79): Friends or Progress, by the age
   if (usesBike(prev) !== usesBike(next) && routerOn) {   // 2.3.1: the Ride tab comes and goes with the bike
     syncTabs();
     if (!usesBike(next) && current?.route === 'ride' && !rideActive()) go(defaultRoute(next), { replace: true });
@@ -2999,7 +3014,7 @@ function swapView(mod, r) {
 
 function setRouteAttrs(r) {
   rootEl().dataset.route = r.route;
-  const want = tabFor(r.route, r.query);
+  const want = litTab(r.route, r.query, ctx?.settings);
   for (const a of tabsEl()?.querySelectorAll('a.tab') ?? []) {
     if (a.getAttribute('href') === want) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -3043,6 +3058,32 @@ function syncTabs() {
     if (label && label.textContent !== text) label.textContent = text;
   }
   nav.style.setProperty('--tabs', String(cells));
+  if (current) setRouteAttrs(current);   // 4.15 (D79): Progress's pages light Today or Progress, by the bar
+  syncFriendsCount();
+}
+
+/**
+ * 4.15 (D79): on the Friends tab, how many ask (to be friends, to follow, to join a challenge), as the server last
+ * said — nothing is asked for it. The words for a screen reader are in the link.
+ */
+function syncFriendsCount() {
+  const a = tabsEl()?.querySelector('a.tab[href="#/friends"]');
+  if (!a) return;
+  const n = ctx?.social?.mode === 'off' ? 0 : Math.max(0, Math.floor(Number(ctx?.social?.me?.asks) || 0));
+  let badge = a.querySelector('.tab__count');
+  if (!n) {
+    badge?.remove();
+    return;
+  }
+  if (!badge) {
+    badge = h('span', { class: 'tab__count' }, h('span', { class: 'u-num', 'aria-hidden': 'true' }), h('span', { class: 'u-sr' }));
+    a.querySelector('.tab__ic')?.append(badge);
+  }
+  const shown = n > 99 ? '99+' : format.fmtInt(n);
+  const [num, sr] = badge.children;
+  if (num.textContent !== shown) num.textContent = shown;
+  const said = t('soc.asks.n', { n: format.fmtInt(n) });
+  if (sr.textContent !== said) sr.textContent = said;
 }
 
 function renderViewError(root, r) {

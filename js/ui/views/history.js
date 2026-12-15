@@ -22,7 +22,8 @@ import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's part
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session, take out of it (D57)
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
-import { searchButton, settingsButton, tourButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69), 4.10 (D74)
+import { barActions, searchButton, settingsButton, tourButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69), 4.10 (D74)
+import { friendsTab } from '../../core/main-tabs.js';   // 4.15 (D79)
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t, totalsParts } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
@@ -624,10 +625,14 @@ class HistoryView {
     }, this.icon('more'));
     this.body = h('div', { class: 'page__body prog' });   // 4.13 (D77): .prog, .prog-weeks: two columns on a tablet
     // 3.0 (D46): the Progress tab — its title is Progress, its menu still backs up and restores
-    this.page = h('div', { class: 'page' },
-      h('header', { class: 'page__head' }, h('h1', { class: 'page__title', tabindex: '-1' }, t('prog.title')),
-        h('div', { class: 'page__actions' }, this.menuBtn, searchButton(this.ctx), tourButton(this.ctx), settingsButton(this.ctx))),   // 4.0 (D61): the gear; 4.6 (D69)
-      this.body);
+    // 4.15 (D79): beside the Friends tab, Progress is a page of Today: back · title · its buttons
+    const head = friendsTab(this.ctx.settings)
+      ? h('header', { class: 'topbar' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
+        h('h1', { class: 'topbar__title', tabindex: '-1' }, t('prog.title')), barActions(this.ctx, this.menuBtn))
+      : h('header', { class: 'page__head' }, h('h1', { class: 'page__title', tabindex: '-1' }, t('prog.title')),
+        h('div', { class: 'page__actions' }, this.menuBtn, searchButton(this.ctx), tourButton(this.ctx), settingsButton(this.ctx)));   // 4.0 (D61): the gear; 4.6 (D69)
+    this.page = h('div', { class: 'page' }, head, this.body);
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);
   }

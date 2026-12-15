@@ -14,7 +14,7 @@ import { WATER_DEFAULTS, validateWaterSettings } from './water-settings.js';
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Every tile the Today page can show, in the order it starts with (js/ui/tiles/index.js draws them). */
-export const TODAY_TILES = Object.freeze(['week', 'food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach',
+export const TODAY_TILES = Object.freeze(['week', 'progress', 'food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach',
   'friends']);
 
 /** An empty `order` and `off`: the starting order, every tile that has something to say. */

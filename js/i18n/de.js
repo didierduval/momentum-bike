@@ -6987,4 +6987,8 @@ export const STRINGS = Object.freeze({
   'rel.r4130.1': 'Auf dem Tablet stehen die Tabs an der Seite, und die Seiten nutzen die ganze Breite.',
   // ---- end 4.13.0 tablets ----
   'rel.r4140.1': 'Momentum fragt jetzt, bevor es deine Gesundheitsdaten auf dem Server speichert: ein Häkchen bei der Anmeldung. Zurücknehmen kannst du es jederzeit unter Einstellungen › Konto.',   // 4.14 consent for health data on the server (D78)
+  // ---- 4.15.0 Friends in the bar (D79) ----
+  'tour.first.friends': 'Deine Freunde',
+  'tour.first.friends.s': 'Teilen, anfeuern, herausfordern.',
+  'rel.r4150.1': 'Freunde haben einen eigenen Tab. Fortschritt ist eine Kachel auf Heute, mit der Monats-Challenge.',
 });

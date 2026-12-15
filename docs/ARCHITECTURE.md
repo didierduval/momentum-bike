@@ -2348,6 +2348,19 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   running elsewhere, then writes nothing after a withdrawal: its round fails and its changes wait. *Why* `auth.users`: the
   token's `user_metadata` can be an hour old after a withdrawal. *Else*: the token (late), or the clients alone (an old one
   knows nothing). `supabase/consent-undo.sql` takes it back; tests/consent-server.test.mjs runs both on a real Postgres.
+- **D79 Friends in the bar, Progress on Today (4.15).** The rider (15 Dec 2026): friends are the best marketing, so they need to
+  be much more visible, perhaps a tab of their own; maybe Progress could go into Today. Of three proposals (A: Progress into
+  Today, Friends takes its tab; B: Food and Body as one Health tab; C: keep the bar, friends everywhere else) the rider chose A.
+  UX §7.87. **The fifth tab is Friends where friends may be shown** (`js/core/main-tabs.js` `friendsTab()`: from 16, or while
+  the age is not known), **else Progress** (`TABS_YOUNG`). *Why*: a feed brings people back each day and a count on the tab
+  asks for an answer; Progress's charts are looked at now and then. *Else*: a sixth tab (too narrow at 320 px), or Friends
+  only on Today (missed, as the rider found).
+  **Progress stays one page, now under Today**: `#/progress` keeps its address, sub-pages and search paths; `tabFor()` still
+  says which tab owns a route, and `litTab()` lights Today when the bar has no such tab. Its door on Today is a tile of Move
+  (`js/ui/tiles/progress-tile.js`) with what the week card lacks, the month's challenge. *Else*: Progress's cards spread over
+  Today, which would make it a long page.
+  **The count** is `ctx.social.me.asks`, what the server said last; it asks nothing of its own (D76's "nothing is asked for
+  somebody who did nothing"). No app change for Android: the bar is the page's own (parity table).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2566,6 +2579,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
 | Home-screen shortcut (Start ride) | yes | yes | the manifest's shortcut as the app icon's shortcut (res/xml/shortcuts.xml), the same `#/ride?go=1` (app 1.2.0); with Momentum already open, Chrome takes it from the launch queue (launchRide) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor) |
 | Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
+| Friends in the bar, Progress on Today (4.15) | yes | same | the page's own on both sides (D79) |
 | Consent for health data on the server (4.14) | the sheets and the switch | same | the page's own on both sides (D78). The privacy link: a new tab in Chrome, the browser in the app (app.open), because a page of this site would open inside the app |
 | Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: the file is ready (android/well-known/), the repository waits for the rider's OK |
 | Floating numbers | yes | bridge | Chrome: video picture-in-picture; the app: Android's picture-in-picture of the activity, which shows the same picture (pip.*, js/native/pip.js, §11.7) |

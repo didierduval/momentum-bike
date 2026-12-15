@@ -693,6 +693,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
 - Tablet (4.13, §7.85): the same 80 px rail on the left (+ left inset), 64 px items 12 px apart, centred top to bottom;
   hidden wherever the tab bar is (a ride, the player, the editor, the summary, outside, a machine running).
+- 4.15 (§7.87, ARCHITECTURE §10 D79): Today · Train · Nutrition · Body · **Friends**, with a red count of who asks; under 16
+  Progress where Friends would be. Progress's pages light Today then.
 - Tapping the active tab scrolls its page to the top; 2.0: on a sub-page or a query of that tab (a Workouts sub-list,
   `#/workout/<id>`, `#/badges`; 2.1 a Settings page) it returns to the tab's root (`app.js` `tabTap()`).
 
@@ -7121,6 +7123,24 @@ Account warns while an answer is missing. The search finds the switch by consent
 
 The decision belongs to the account, not to the device: every device follows it at its next sync (ARCHITECTURE §12.5).
 
+### 7.87 Friends in the bar, Progress on Today (4.15, ARCHITECTURE §10 D79)
+
+The rider: friends are the best way to make the app known, so they need to be far more visible. Words: §9.80.
+
+**The bar**: Today · Train · Nutrition · Body · **Friends** (`i-users`). Under 16 (no friends, §7.84) the fifth is **Progress**,
+as before. On the Friends icon a red count (18 px, white figures, 99+) says how many ask to be a friend, to follow or to join a
+challenge, as the server last said; a screen reader hears "2 requests". Nothing is asked for it.
+
+**Friends is a tab's first page**: its head is the title, +, the magnifier, [?] and the gear (§7.84's back arrow is gone).
+
+**Progress is a page of Today**, with a back arrow (to Today), its title, ⋯, the magnifier and [?]; Today stays lit in the bar on
+Progress and its pages (a ride, the stats pages, the badges, the year). Three doors on Today: the week card (as before), the new
+**Progress** tile in Move, and All features › Progress. The tile shows what the week card does not: the month's minutes, the
+bar towards gold and the next medal ("Bronze reached · 30 min to silver"; its check at gold). Edit can move or hide it.
+
+**The first walkthrough** (§7.82) points at the Friends tab after Body: "Your friends" · "Share, cheer, challenge." Under 16 it
+points at the Progress tab instead, with Progress's words. Still seven steps at most.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -10932,6 +10952,8 @@ not. `tour.<page>.<step>` and `tour.<page>.<step>.s`; the first tour is `tour.fi
 | `tour.first.eat.s` | Log food, water, fasting and vitamins here. | Note ici repas, eau, jeûne et vitamines. | Trag hier Essen, Wasser, Fasten und Vitamine ein. |
 | `tour.first.body` | Your body | Ton corps | Dein Körper |
 | `tour.first.body.s` | Weight, measurements and height, with their curves. | Poids, mensurations et taille, avec leurs courbes. | Gewicht, Maße und Größe, mit ihren Kurven. |
+| `tour.first.friends` | Your friends | Tes amis | Deine Freunde |
+| `tour.first.friends.s` | Share, cheer, challenge. | Partager, encourager, se défier. | Teilen, anfeuern, herausfordern. |
 | `tour.first.start` | Start a workout | Commence une séance | Training starten |
 | `tour.first.start.s` | One tap on ▶ and you are off. | Un appui sur ▶ et c’est parti. | Ein Tipp auf ▶, und los geht’s. |
 | `tour.first.kinds` | Start a workout | Commence une séance | Training starten |
@@ -11514,6 +11536,15 @@ The words of §7.86 and the line of What's new. FR *tu*, DE *du*. `tests/consent
 | `acc.row.ask` | Sync waits for your consent. | La synchro attend ton accord. | Synchronisieren wartet auf deine Einwilligung. |
 | `acc.row.off` | Sync is off: your data stays on this device. | Synchro désactivée : tes données restent sur cet appareil. | Synchronisieren ist aus: Deine Daten bleiben auf diesem Gerät. |
 | `rel.r4140.1` | Momentum now asks before it keeps your health data on the server: one tick when you sign in. Take it back any time in Settings › Account. | Momentum demande maintenant ton accord avant de garder tes données de santé sur le serveur : une case à cocher à la connexion. Tu peux le retirer à tout moment dans Réglages › Compte. | Momentum fragt jetzt, bevor es deine Gesundheitsdaten auf dem Server speichert: ein Häkchen bei der Anmeldung. Zurücknehmen kannst du es jederzeit unter Einstellungen › Konto. |
+
+### 9.80 4.15: Friends in the bar
+
+The tab's name is `soc.title`, the count's words `soc.asks.n` (§9.77); the walkthrough's two lines are in §9.75. The line of
+What's new; `tests/friends-tab-4-15.test.mjs` checks it against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4150.1` | Friends have their own tab. Progress is a tile on Today, with the month’s challenge. | Les amis ont leur onglet. Progrès est une tuile d’Accueil, avec le défi du mois. | Freunde haben einen eigenen Tab. Fortschritt ist eine Kachel auf Heute, mit der Monats-Challenge. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

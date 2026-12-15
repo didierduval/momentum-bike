@@ -6990,4 +6990,8 @@ export const STRINGS = Object.freeze({
   'rel.r4130.1': 'On a tablet, the tabs move to the side and the pages use the whole width.',
   // ---- end 4.13.0 tablets ----
   'rel.r4140.1': 'Momentum now asks before it keeps your health data on the server: one tick when you sign in. Take it back any time in Settings › Account.',   // 4.14 consent for health data on the server (D78)
+  // ---- 4.15.0 Friends in the bar (D79) ----
+  'tour.first.friends': 'Your friends',
+  'tour.first.friends.s': 'Share, cheer, challenge.',
+  'rel.r4150.1': 'Friends have their own tab. Progress is a tile on Today, with the month\u2019s challenge.',
 });

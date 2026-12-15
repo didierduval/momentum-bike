@@ -342,17 +342,18 @@ test('Today: a tile per tracker, in groups by their first tile; the rider\'s ord
   for (const [id, tile] of Object.entries(TILES)) {
     assert.equal(tile.id, id);
     assert.ok(Object.hasOwn(EN, tile.title), `${id}: ${tile.title}`);
-    assert.ok(tile.events.length > 0 && tile.icon === featureById(id).icon
-      && tile.href === (id === 'friends' ? '#/friends' : featureById(id).href), id);   // 4.12: the tile opens the feed
+    const feature = featureById(id === 'progress' ? 'history' : id);   // 4.15 (D79): Progress's place is 'history'
+    assert.ok(tile.events.length > 0 && tile.icon === feature.icon
+      && tile.href === (id === 'friends' ? '#/friends' : feature.href), id);   // 4.12: the tile opens the feed
   }
   const env = { now: NOW, records: [] };
   const groups = (s) => todayGroups(fakeCtx(s), env).map((g) => `${g.group}: ${g.tiles.join(' ')}`);
-  assert.deepEqual(groups(), ['move: week', 'eat: food water fasting supplements', 'body: weight', 'coach: coach'],
+  assert.deepEqual(groups(), ['move: week progress', 'eat: food water fasting supplements', 'body: weight', 'coach: coach'],
     'height: nobody is growing here');
   assert.deepEqual(groups({ health: { tiles: { order: ['weight', 'water'], off: ['fasting', 'week'] } } }),
-    ['body: weight', 'eat: water food supplements', 'coach: coach']);
+    ['body: weight', 'eat: water food supplements', 'move: progress', 'coach: coach']);
   assert.deepEqual(groups({ profile: { birthDate: '2012-02-03' } }),
-    ['move: week', 'eat: food water fasting supplements', 'body: weight height'], 'a teenager: height, no AI');
+    ['move: week progress', 'eat: food water fasting supplements', 'body: weight height'], 'a teenager: height, no AI');
   assert.deepEqual(todayTiles({}).map((x) => x.id), [...TODAY_TILES]);
 });
 
