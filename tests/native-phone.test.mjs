@@ -374,7 +374,9 @@ test('a reminder pops up on screen: a high-importance channel with a new id, and
   assert.match(kt, /^private const val REMIND_CHANNEL = "reminders-v2"$/m);
   assert.match(kt, /^private const val OLD_REMIND_CHANNEL = "reminders"$/m);
   assert.match(kt, /nm\.deleteNotificationChannel\(OLD_REMIND_CHANNEL\)\s+nm\.createNotificationChannel\(NotificationChannel\(REMIND_CHANNEL, [^)]*\),\s+NotificationManager\.IMPORTANCE_HIGH\)/);
-  assert.doesNotMatch(kt, /IMPORTANCE_DEFAULT|IMPORTANCE_LOW/);
+  // the fast's timer (docs/reminders.md) is no reminder: a quiet notification that counts, in a channel of its own
+  assert.match(kt, /private fun showTimer[\s\S]*?NotificationManager\.IMPORTANCE_LOW/);
+  assert.doesNotMatch(kt.replace(/private fun showTimer[\s\S]*?\n {8}\}\n/, ''), /IMPORTANCE_DEFAULT|IMPORTANCE_LOW/);
 });
 
 test('Health Connect asks through Android\'s runtime permissions on Android 14+, its contract only before (3.13)', () => {

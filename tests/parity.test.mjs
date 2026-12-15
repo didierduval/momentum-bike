@@ -58,6 +58,7 @@ const ROW = Object.freeze({
   buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
   friends: 'Friends: shares, cheers, challenges (4.12)',
   clip: 'A short video for friends (4.12)',
+  buttons: 'Buttons in reminders, Later and quiet hours',   // docs/reminders.md (app 'remindActions')
 });
 
 /** Members of `navigator` the web code reads (directly or through `const x = globalThis.navigator;`) → row. */
@@ -126,6 +127,7 @@ const NATIVE = Object.freeze({
   'pip.enter': ROW.floating, 'pip.exit': ROW.floating, 'pip.change': ROW.floating,
   'remind.get': ROW.reminders, 'remind.set': ROW.reminders,
   'remind.list': ROW.trackers, 'remind.put': ROW.trackers, 'remind.exact': ROW.trackers,
+  'remind.actions': ROW.buttons, 'remind.done': ROW.buttons, 'remind.prefs': ROW.buttons, 'remind.action': ROW.buttons,
   'scan.code': ROW.barcode,
   'health.status': ROW.health, 'health.enable': ROW.health, 'health.disable': ROW.health, 'health.install': ROW.health,
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,

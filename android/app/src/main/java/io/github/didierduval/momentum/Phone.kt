@@ -11,7 +11,7 @@ class PhoneExtras(private val activity: MainActivity, bridge: NativeBridge) {
     val health = Health(activity)
     val pip = Pip(activity, bridge)
     private val widget = WidgetOps(activity)
-    private val remind = Reminders(activity)
+    private val remind = Reminders(activity, bridge)
     private val scanner = Scanner(activity)
 
     fun handles(op: String) = op.substringBefore('.') in PREFIXES
@@ -35,7 +35,7 @@ class PhoneExtras(private val activity: MainActivity, bridge: NativeBridge) {
         val route = when (intent?.action) {
             WeekWidget.ACTION_START -> "#/ride?go=1"
             WeekWidget.ACTION_SETUP -> "#/settings?open=widget"
-            Reminders.ACTION_OPEN -> Reminders.route(activity, intent.data?.schemeSpecificPart) ?: return null
+            Reminders.ACTION_OPEN -> Reminders.route(activity, intent.data) ?: return null
             else -> return null
         }
         val base = (current?.takeIf { activity.isAppUrl(it) } ?: BuildConfig.HOME_URL).substringBefore('#')
@@ -46,13 +46,18 @@ class PhoneExtras(private val activity: MainActivity, bridge: NativeBridge) {
      * What hello adds to its features: 1.4.0 'widgetParts', the widget draws the parts the rider chose (3.15); 1.5.0
      * (4.1) 'reminders', reminders by name beside the workouts' one, and 'camera', an input that asks for the camera
      * opens it (MainActivity); 1.7.0 (4.4) 'film', also for a film; picture-in-picture and the barcode scanner only where
-     * the phone has them.
+     * the phone has them. Reminders (docs/reminders.md): 'remindActions', buttons in a reminder, Later and quiet hours;
+     * 'fastTimer', the running fast's timer in the notifications.
      */
     fun features() = listOf("health", "widget", "widgetParts", "remind", "reminders", "camera", "film") +
+        listOf("remindActions", "fastTimer") +
         (if (pip.supported()) listOf("pip") else emptyList()) +
         (if (scanner.supported()) listOf("scan") else emptyList())
 
-    fun dispose() = health.dispose()
+    fun dispose() {
+        health.dispose()
+        remind.dispose()
+    }
 
     companion object {
         private val PREFIXES = setOf("health", "pip", "widget", "remind", "scan")

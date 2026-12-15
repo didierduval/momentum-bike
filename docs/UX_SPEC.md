@@ -2618,6 +2618,7 @@ The Settings tab stays current.
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
 | | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
 | | Notification numbers | order sheet (3.15, §7.72; `display.notify`) | 0–4 of Power, Heart rate, Cadence, Speed, Distance, Calories, in order | Power · Heart rate · Cadence · Distance | The app: "What the notification shows while you ride"; Chrome: "What an alert’s notification adds". Value "{n} numbers" or "None". |
+| | Reminders | sheet (docs/reminders.md) | every reminder, a row each that opens its sheet; in the app the streak and the week, quiet hours, Later | — | "Every reminder in one place, for your calendar"; the app: "Every reminder in one place, quiet hours and Later". Value "{n} on this phone" in the app. |
 | | Home-screen widget | switches sheet, the Android app 1.4.0 on only (3.15, §7.72; `display.widget`) | This week · Strength days · Streak · Up next · Last activity · Start ride, at least one | This week · Start ride | "What Momentum’s widget shows" Value "{n} parts". |
 | | Health Connect | switch, the Android app only (ARCHITECTURE §11.7); on asks for Health Connect's permissions | | off | "Share with your other health apps: {what}." On: "Shared with Health Connect: {what}." ({what}: the parts, §7.76) |
 | | Also share: {what} | row, the Android app 1.6.0 on only, while Health Connect is on and does not get everything (4.3, §7.76); opens Android's question | | — | "Health Connect asks you first, then gets what you log from now on." |
@@ -5437,7 +5438,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **85 rows, at most 11 a page:** Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
+- **86 rows, at most 11 a page:** Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 9 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Walkthrough 5 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
@@ -5445,7 +5446,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
   numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76), 4.9 Goals › Set up my goals, first on its page
   (§7.81), 4.10 a twelfth page, Walkthrough, before Help & about (`i-help`, whose own icon is now `i-info`, §7.82), 4.14 Account › Health
-  data on the server (§7.86). General's last three rows, Home-screen
+  data on the server (§7.86); General › Reminders, after Notification numbers, is every reminder in one place (docs/reminders.md). General's last three rows, Home-screen
   widget, Health Connect and Also share, show in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts

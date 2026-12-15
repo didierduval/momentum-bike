@@ -1429,12 +1429,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 85 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 86 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
   first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General › Notification
-  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74; 4.14 Account › Health data on the server, D78), every row of 1.5 on
+  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74; 4.14 Account › Health data on the server, D78; General › Reminders, docs/reminders.md), every row of 1.5 on
   exactly one page except My workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two
   releases), plus Height, Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays
   reachable), Pedalling beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout
@@ -2600,6 +2600,8 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | A short video for friends (4.12) | recorded anew by MediaRecorder from a canvas, without sound | same | the WebView has both. A browser without them (an older iPhone) sends the film itself with its place and date blanked (`cleanMp4`, js/social/media.js); an iPhone's Safari and WKWebView write MP4, Chrome and the WebView MP4 or WebM, and both play each other's MP4; a WebM from an older Chrome plays on newer iPhones only |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
+| Reminders for a fast (before it starts, the window's opening, forgotten), a streak and the week | a calendar for the fast's start and the window's opening; none for the rest | its own (app 1.5.0) | by name as in the next row, so the web release brings them (docs/reminders.md). A forgotten fast, a streak and the week's summary follow the logs and records, which a calendar cannot know: Chrome has none of them |
+| Buttons in reminders, Later and quiet hours | no | yes (an app that lists `remindActions`) | Chrome cannot post a reminder at all while Momentum is closed (no scheduled notifications without a push server, which Momentum does not have). In the app: Add a glass and Taken are done in the background, kept by the app and done by the page through the logs' stores when it runs (remind.actions, remind.done, the event remind.action); End the fast opens its sheet; Later posts it again; quiet hours move a reminder to their end (remind.prefs). The fast's timer in the notifications needs `fastTimer` (docs/reminders.md) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
 
@@ -2612,10 +2614,10 @@ page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure pa
 `js/ui/phone-extras.js`, which wires them to the app's events and is `ctx.phone` (null in a browser), with
 `js/ui/phone-reminders.js` (4.1) for the trackers' reminders. hello's
 `features` lists `health`, `widget`, `remind` (1.4.0 also `widgetParts`, 1.5.0 also `reminders` and `camera`, 1.7.0 also
-`film`) and, when the
+`film`; with docs/reminders.md `remindActions` and `fastTimer`) and, when the
 phone has picture-in-picture, `pip`, with Google Play services (1.5.0) `scan`; an app from before has
 none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs, tests/app-release-4-1-0.test.mjs,
-tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
+tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/reminders-more.test.mjs.
 
 - **Health Connect.** Settings › General › Health Connect, a switch shown in the app only (`APP_ONLY_ROWS`), is the
   only place that asks for its permissions (Health Connect's own screen: on Android 14 and later through Android's
@@ -2727,6 +2729,20 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
   not posted late.
   The workouts' reminder has no name; its storage, its alarm (request code 30, no data) and its notification are 1.4.0's.
   Delete all data stops every one.
+- **More reminders, buttons, Later, quiet hours, the fast's timer (docs/reminders.md).** Five more names need no new app:
+  `fast-soon` (30 minutes before the eating window closes), `fast-forgot` (36 hours after a fast started), `streak`,
+  `week`, and `fast-end` also rings when the window opens without a running fast. The app that says `remindActions` in
+  hello also shows the page's buttons (`actions`, two at most): one with `hash` opens that page as a tap does (End the
+  fast: its end sheet); one with `id` (`water.add`, `supp.done`) is kept by the app with its moment and the time its
+  reminder stood for (`due`), the notification goes, and the page does it through the logs' stores (`remind.actions` →
+  `{ items }`, `remind.done { seqs }` → `{ left }`, the event `remind.action` when the page is there;
+  `js/ui/reminder-actions.js`), so sync and Today follow. Later and quiet hours are the app's: `remind.prefs { quiet,
+  later, laterLabel }`, also in the list's answer as `prefs`; Later is a broadcast that sets an alarm (request code 34,
+  `later:<name>`, `_` for the workouts') and posts the reminder again as it is then; quiet hours move a ring to their end
+  (`RemindTimes.afterQuiet`, which also finds one due up to a day before that ends after now). `fastTimer`: a reminder
+  with `timer: { since }` is an ongoing, quiet notification (its channel IMPORTANCE_LOW) with Android's chronometer and End;
+  `timer: null` takes it away; it has no alarm, and it is shown again at each start, restart and update. Settings ›
+  General › Reminders (`js/ui/all-reminders.js`) is the one place for them all.
 - **Barcodes (1.5.0, 4.1, D64).** `scan.code` → `{ code, loading }`: Google's code scanner (`play-services-code-scanner`) for
   EAN-13, EAN-8 and UPC-A. The barcode sheet opens it at once, and again with its button; `code` null: the rider went
   back (Android's Back reaches the app as the library's error `INTERNAL`, 13; a camera that does not work has its own
