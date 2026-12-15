@@ -180,6 +180,9 @@ class WeekWidget : AppWidgetProvider() {
             val dm = ctx.resources.displayMetrics
             if (size.w > 0) {
                 val inner = Glance.dp(dm, size.w - PADDING_DP)
+                val title = week.optString("title").ifBlank { ctx.getString(R.string.widget_week) }
+                v.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP,
+                    GlanceModel.fitSp(13f, 10f, inner) { sp -> Glance.widthPx(dm, sp, title, false) })
                 v.setTextViewTextSize(R.id.widget_start, TypedValue.COMPLEX_UNIT_SP, GlanceModel.fitSp(15f, 10f,
                     inner - Glance.dp(dm, Glance.BUTTON_SIDE_DP)) { sp -> Glance.widthPx(dm, sp, start, true) })
                 val goalText = week.optString("goalText").ifBlank { ctx.getString(R.string.widget_goal, goal) }
