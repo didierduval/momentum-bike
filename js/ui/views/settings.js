@@ -2275,7 +2275,7 @@ function createSettings(root, ctx, params, deps) {
       await cloud()?.sync?.forgetAccount?.();
       ctx.ui.toast(t('acc.deleted'));
     } catch (err) {
-      const text = (await import('../account.js')).signInErrorText(err);
+      const text = err?.code === 'files' ? t('soc.err.files') : (await import('../account.js')).signInErrorText(err);   // 4.12.1
       ctx.ui.toast(text ?? t('acc.err.failed'), { kind: 'error' });
     }
   };

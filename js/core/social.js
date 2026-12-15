@@ -88,7 +88,7 @@ export function seesShare(v, s, rel) {
   if (!friends && (rel.minor(v) || rel.minor(s.author))) return false;
   switch (s.audience) {
     case 'chosen':
-      return (friends && (s.people ?? []).includes(v)) || (s.groups ?? []).some((g) => rel.inGroup(v, g));
+      return (friends && (s.people ?? []).includes(v)) || (s.groups ?? []).some((g) => rel.inGroup(v, g) && rel.inGroup(s.author, g));   // 4.12.1: while the author is in it
     case 'friends': return friends;
     case 'followers': return friends || rel.follows(v, s.author);
     case 'all': return true;

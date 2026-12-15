@@ -1,6 +1,7 @@
 // A real Postgres on this PC standing in for the friends' server (4.12.0, D76): a Docker container of its own from the image
 // postgres:17-alpine (it must be there already: nothing is downloaded), with the few things Supabase brings along: the
-// roles anon, authenticated and service_role with Supabase's default rights, auth.users, auth.uid() and the storage tables.
+// roles anon, authenticated and service_role with Supabase's default rights, auth.users, auth.identities, auth.uid() and the storage
+// tables.
 // Only for tests (tests/social-server.test.mjs) and for trying the app (tools/social-server.mjs). Never the live project.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -26,10 +27,13 @@ grant anon, authenticated, service_role, supabase_storage_admin to editor;
 create schema auth;
 create schema storage authorization supabase_storage_admin;
 create table auth.users (id uuid primary key, email text);
+create table auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade,
+  provider text not null, provider_id text not null);
 create function auth.uid() returns uuid language sql stable as $$
   select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
 grant usage on schema auth to anon, authenticated, service_role, editor;
 grant select, delete, references on auth.users to editor;
+grant select on auth.identities to editor;
 alter schema public owner to editor;
 grant create on database postgres to editor;
 grant usage on schema public, storage to anon, authenticated, service_role, editor;

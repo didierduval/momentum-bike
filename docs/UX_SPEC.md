@@ -7046,6 +7046,11 @@ joining, cheering and challenges with invited people or a group are free.
 **Sizes.** One column of at most 640 px. At 320 px the sub-tabs scroll, the audience shows its icons
 with the chosen one's word. Tap areas are 48 px.
 
+**4.12.1.** Blocked people: the name only when it was known at the moment of blocking, else "Somebody". 💬 stops at 99+. A share
+the app cannot read shows its card plain, the rest of the page as ever. A link whose code names nothing: "It is no longer there."
+Settings › Account › Delete account deletes the pictures and videos first; when that fails: "Your pictures and videos could not be
+deleted, so the account stays. Try again." Changing a hidden share: "Somebody looks at it first."
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -11382,6 +11387,8 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `soc.err.not-live` | The training is over. | La séance est finie. | Das Training ist vorbei. |
 | `soc.err.over` | The challenge is over. | Le défi est fini. | Die Challenge ist vorbei. |
 | `soc.err.out` | This account was closed after reports. | Ce compte a été fermé après des signalements. | Dieses Konto wurde nach Meldungen gesperrt. |
+| `soc.err.held` | Somebody looks at it first. | Quelqu’un le regarde d’abord. | Jemand schaut es sich zuerst an. |
+| `soc.err.files` | Your pictures and videos could not be deleted, so the account stays. Try again. | Tes photos et vidéos n’ont pas pu être effacées, donc le compte reste. Réessaie. | Deine Fotos und Videos ließen sich nicht löschen, darum bleibt das Konto. Versuch es noch mal. |
 | `soc.err.picture` | This picture cannot be read. | Cette photo est illisible. | Dieses Bild lässt sich nicht lesen. |
 | `soc.err.video` | This video cannot be read. | Cette vidéo est illisible. | Dieses Video lässt sich nicht lesen. |
 | `soc.err.long-video` | At most 15 seconds, please. | 15 secondes au plus, s’il te plaît. | Bitte höchstens 15 Sekunden. |
@@ -11400,6 +11407,8 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `rel.r4120.1` | New: Friends. Share a session, a badge or a goal, and choose who sees it: only you, chosen people, friends, followers or everybody. | Nouveau : Amis. Partage une séance, un badge ou un objectif, et choisis qui le voit : toi, des personnes choisies, tes amis, tes abonnés ou tout le monde. | Neu: Freunde. Teile ein Training, ein Abzeichen oder ein Ziel und wähle, wer es sieht: nur du, ausgewählte Personen, Freunde, Follower oder alle. |
 | `rel.r4120.2` | Cheer friends on while they train, join groups and challenges, add a picture or a short video. | Encourage tes amis pendant leur séance, rejoins des groupes et des défis, ajoute une photo ou une courte vidéo. | Feuere Freunde beim Training an, mach bei Gruppen und Challenges mit, füge ein Bild oder ein kurzes Video hinzu. |
 | `rel.r4120.3` | Try it now with made-up friends under Today › All features. Nothing is shared before you choose it. | Essaie maintenant avec des amis inventés, sous Aujourd’hui › Toutes les fonctions. Rien n’est partagé sans ton choix. | Probier es jetzt mit erfundenen Freunden aus, unter Heute › Alle Funktionen. Nichts wird geteilt, bevor du es wählst. |
+| `rel.r4121.1` | Friends: deleting your account first deletes your pictures and videos, and stops if that fails. | Amis : supprimer ton compte efface d’abord tes photos et vidéos, et s’arrête si cela échoue. | Freunde: Beim Löschen deines Kontos gehen zuerst deine Fotos und Videos; klappt das nicht, bleibt alles. |
+| `rel.r4121.2` | Stricter rules on the server: each person sees only what they may see, and nobody's account. | Des règles plus strictes sur le serveur : chacun ne voit que ce qu’il peut voir, et le compte de personne. | Strengere Regeln auf dem Server: Jede Person sieht nur, was sie sehen darf, und kein fremdes Konto. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

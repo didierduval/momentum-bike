@@ -11,7 +11,7 @@ import { segControl } from '../controls.js';
 import { openSignInSheet } from '../account.js';
 import { friendChallengeRows } from '../friend-challenge.js';
 import { KIND_ICON, METRIC_ICON, REACH_ICON, challengeTime, faceEmoji } from '../../core/social.js';
-import { act, face, faces, failed, groupIcon, kindWord, nameOf, shareView, tableView, togetherView } from '../social-parts.js';
+import { act, face, faces, failed, groupIcon, kindWord, nameOf, safely, shareView, tableView, togetherView } from '../social-parts.js';
 import {
   openAddFriend, openAudienceSheet, openChallengeSheet, openCheerSheet, openCommentsSheet, openGroupSheet, openJoinSheet, openMeSheet,
   openNewChallenge, openNewGroup, openPersonSheet, openPickSheet, openShareMenu, personRow, whenWords, yesNo,
@@ -181,13 +181,13 @@ class FriendsView {
     return [this.strip(),
       !soc.me?.minor && segControl({ label: t('soc.feed.from'), value: this.from, options: [{ value: 'people', label: t('soc.feed.people') }, { value: 'all', label: t('soc.aud.all') }],
         onPick: (v) => { this.from = v; this.told = ''; this.load(false); } }).el,
-      list.length ? h('div', { class: 'sfeed' }, list.map((s) => shareView(ctx, s, {
+      list.length ? h('div', { class: 'sfeed' }, list.map((s) => safely(() => shareView(ctx, s, {
         onWho: () => (s.mine ? openMeSheet(ctx) : openPersonSheet(ctx, s.who)),
         onMenu: () => openShareMenu(ctx, s),
         onAudience: () => openAudienceSheet(ctx, s),
         onComments: () => openCommentsSheet(ctx, s),
         onReact: async (kind) => { ctx.feedback?.tapBuzz?.(12); if (await act(ctx, null, () => soc.react(s.id, kind))) this.load(false); },
-      })), list.length === 20 && h('button', { class: 'btn btn--ghost btn--block', type: 'button', onClick: (e) => this.more(e.currentTarget) }, icon('chevron-down'), t('soc.more')))
+      }))), list.length === 20 && h('button', { class: 'btn btn--ghost btn--block', type: 'button', onClick: (e) => this.more(e.currentTarget) }, icon('chevron-down'), t('soc.more')))
         : h('div', { class: 'empty' }, h('p', null, t('soc.feed.none')), h('button', { class: 'btn btn--primary', type: 'button', onClick: () => this.pick() }, icon('plus'), t('soc.share.title')))];
   }
 
