@@ -6642,7 +6642,7 @@ export const STRINGS = Object.freeze({
   'tour.settings.tour': 'This tour',
   'tour.settings.tour.s': 'Short, thorough or off.',
   // all features and the release
-  'today.feat.tour': 'Walkthrough',
+  'today.feat.tour': 'Walk\u00ADthrough',   // where it may break: four places a row on a narrow phone
   'rel.r4100.1': 'New: a walkthrough. Tap ? at the top of a page, and it shows you what it can do.',
   'rel.r4100.2': 'At the end of a page you can go on to the next one, through the whole app.',
   'rel.r4100.3': 'Short, thorough or off: Settings › Walkthrough.',
