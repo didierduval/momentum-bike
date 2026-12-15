@@ -2315,10 +2315,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   nothing behind. Each device keeps its own data and forgets the account's cursor: consent given again joins afresh (§12.3).
   *Why*: without consent there is no ground to keep health data (art. 7(3), 9 and 17(1)(b)). *Else*: only stop syncing and
   keep the copy, which the page would then have to say.
-  **Limits.** A tab or app still on 4.12.1 knows nothing of it and syncs until it updates (at its next start). Something
-  deleted on one device while sync was off comes back from a device that still has it when sync is on again. The server does
-  not check consent itself: once every device runs 4.14, `items`' policies can also ask for it in the token's
-  `user_metadata` (SQL, the rider's yes).
+  **Limits.** A tab or app still on 4.12.1 knows nothing of it and syncs until it updates (at its next start), unless the
+  server's rule below is in. Something deleted on one device while sync was off comes back from a device that still has it
+  when sync is on again.
+  **The server checks it too** (`supabase/consent.sql`, run by hand once 4.14 is live and the account has said Keep syncing;
+  the rider's yes). Two restrictive policies on `items`: a row is added or changed only for an account whose consent is
+  given, read from `auth.users` as `consentState()` reads it (`consent.given()`, security definer, in a schema the API does
+  not offer); reading and deleting stay, so a withdrawal can still delete the copy. A device on 4.12.1, or a round still
+  running elsewhere, then writes nothing after a withdrawal: its round fails and its changes wait. *Why* `auth.users`: the
+  token's `user_metadata` can be an hour old after a withdrawal. *Else*: the token (late), or the clients alone (an old one
+  knows nothing). `supabase/consent-undo.sql` takes it back; tests/consent-server.test.mjs runs both on a real Postgres.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2705,6 +2711,7 @@ works offline as before and syncs when it can.
   signed-in person reads and writes only their own rows (`auth.uid() = user_id`); `anon` gets nothing. A trigger keeps
   the newest write (the larger `updated_at`, the device's time of the change; on a tie the larger device id) and stamps
   `changed_at = clock_timestamp()`. `delete_my_account()` (security definer) deletes the person's rows and the user.
+  4.14: **`supabase/consent.sql`** adds that a row is written only with the account's consent (§12.5, D78).
 - **`js/cloud/config.js`**: the project URL, its publishable key and the Google web client id. All three are public
   by design (every copy of the page carries them); what keeps data private is row-level security. No secret is in the
   repository: no service-role or secret key, no database password, no Google client secret
@@ -2832,8 +2839,15 @@ works offline as before and syncs when it can.
   the next start; sync waits meanwhile.
 - **Settings › Account**: the switch (row `consent`, settings map and search), the email row's line, the Sync row only while
   consent lets sync run (`consentSyncs`). The status of `sync.status()` carries `consent`.
+- **The server's rule** (`supabase/consent.sql`, D78; not in before the rider's yes): `items` refuses an insert or update
+  (also both upserts) with 42501 unless `consent.given()` says so: `user_metadata.health_consent` read from `auth.users`,
+  `v` a whole number from 1 on, `given` later than `withdrawn`, times only in the app's form, to the millisecond. A value of
+  that form which is no time (31 February) refuses; only a hand-made one can be like that. Select and delete stay as in
+  3.10. A refused push is an ordinary failed round: the notes stay.
 - **Tests:** tests/consent-4-14.test.mjs: the decisions, the copy, the round's gate against a fake server with
   `/auth/v1/user` and DELETE, two devices, the sheets in a fake page, the Settings rows, the words.
+  tests/consent-server.test.mjs: the server's rule on a real Postgres (MOMENTUM_PG=docker, as for the friends), each decision
+  read as the app reads it.
 
 ## 13. Selling the plans: what comes next (4.11)
 
