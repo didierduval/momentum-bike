@@ -483,6 +483,14 @@ test('4.12.1: deleting the account takes every picture and video first, page aft
   assert.match(read('js/ui/views/settings.js'), /err\?\.code === 'files' \? t\('soc\.err\.files'\)/);
 });
 
+test('the server part of round 3 (soc_version 3) is offered by this app as it is', async () => {
+  const at = (answer) => createServer({ auth: { user: () => null, token: async () => null, request: async () => null },
+    config: { url: 'https://example.org/', key: 'k' }, fetch: async () => ({ ok: true, status: 200, json: async () => answer }) });
+  for (const v of [1, 2, 3]) assert.equal(await at(v).there(), true, `soc_version ${v}`);
+  assert.equal(await at(0).there(), false);
+  assert.match(read('supabase/social-1.sql'), /returns integer\nlanguage sql immutable set search_path = '' as \$\$ select 3 \$\$;/);
+});
+
 test('4.12.1: a code that names nothing is "gone" (the server counts it), too young is an answer', async () => {
   const answers = { soc_code: null, soc_friend: 'gone', soc_group_join: null, soc_challenge_join: 'gone', soc_join: { refused: 'age' } };
   const server = createServer({ auth: { user: () => ({ id: 'u1' }), token: async () => 'tk', request: async (path) => answers[path.split('/').at(-1)] },
