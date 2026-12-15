@@ -6,7 +6,7 @@
 export const SITE = {
   url: 'https://didierduval.github.io/momentum-bike/site/',
   preview: true,
-  friends: 'soon',
+  friends: 'new',
   // the owner's details (imprint, contact): null leaves a marked blank on the page
   owner: { name: null, street: null, city: null, country: null, email: null, vat: null },
 };
