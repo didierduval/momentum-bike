@@ -69,7 +69,7 @@ test('every place of the app is there: feature-map.js, the machines, the pages o
   assert.ok(links.length >= 9, 'with a record of each kind, all of them');
   for (const l of links) assert.ok(ALL.some((x) => x.hash === l.href), `Progress › ${l.id}`);
   assert.deepEqual(Object.entries(TAB_PAGES).map(([id, { href, label }]) => ({ id, href, label })),
-    app.TABS.map(({ id, href, label }) => ({ id, href, label })), 'the tabs of app.js');
+    [...app.TABS_YOUNG, app.TABS[4]].map(({ id, href, label }) => ({ id, href, label })), 'the tabs of app.js (4.15: Progress or Friends)');
   for (const { href } of Object.values(TAB_PAGES)) assert.ok(ALL.some((x) => x.kind === 'place' && x.hash === href), href);
 });
 
@@ -154,7 +154,7 @@ test('where a result lives is what is said: its path begins with the tab or the 
     if (!x.hash || x.note) continue;
     const { route, query } = app.parseRoute(x.hash);
     const tab = app.tabFor(route, query);
-    const under = tab ? t(app.TABS.find((y) => y.href === tab).label) : '';
+    const under = tab ? t([...app.TABS, ...app.TABS_YOUNG].find((y) => y.href === tab).label) : '';
     if (route === 'settings') assert.ok(x.path === t('set.title') || x.path.startsWith(`${t('set.title')} › `) || x.id === 'feature:settings', `${x.id}: ${x.path}`);
     else if (x.path === '') assert.ok(['place:today', 'place:train', 'feature:history'].includes(x.id), `${x.id} has no path`);
     else if (tab) assert.ok(x.path === under || x.path.startsWith(`${under} › `), `${x.id}: ${x.path}, not under ${under}`);

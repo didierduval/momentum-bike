@@ -5,7 +5,7 @@
 
 import { clear, h, icon } from '../dom.js';
 import { t } from '../strings.js';
-import { barActions, headButton } from '../page-head.js';
+import { headButton, pageHead } from '../page-head.js';
 import { subTabs } from '../sub-tabs.js';
 import { segControl } from '../controls.js';
 import { openSignInSheet } from '../account.js';
@@ -116,9 +116,8 @@ class FriendsView {
     if (plus && add[3]) plus.dataset.feat = add[3];
     const tag = this.mode === 'demo' && h('div', { class: 'sdemo' }, icon('info'), h('span', null, t('soc.demo.tag')),
       h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'demo-end' }, onClick: () => soc.endDemo() }, t('soc.demo.end')));
-    this.page.replaceChildren(h('header', { class: 'topbar' },
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: () => ctx.router.back() }, icon('arrow-left')),
-      h('h1', { class: 'topbar__title', tabindex: '-1' }, t('soc.title')), barActions(ctx, plus)),
+    // 4.15 (D79): a tab's first page — its title, +, the magnifier, [?] and the gear
+    this.page.replaceChildren(pageHead(ctx, { title: t('soc.title'), actions: [plus] }),
     on ? subTabs(ctx, 'friends', TABS[this.tab]) : '', tag || '', this.body);
     this.body.replaceChildren(on ? h('span', { class: 'spinner social__wait', 'aria-hidden': 'true' }) : '');
   }

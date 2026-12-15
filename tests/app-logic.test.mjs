@@ -181,10 +181,10 @@ test('2.0 pins: pinRoute, activityKind, and redirectFor / parentHash with a pin 
   assert.equal(app.parentHash(p('#/diagnostics'), { pin: '#/train' }), '#/train');
 });
 
-test('4.0 tabs: Today · Train · Nutrition · Body · Progress — TABS, tabsFor, index.html, labels and icons', () => {
-  assert.deepEqual(app.TABS.map((x) => x.href), ['#/today', '#/workouts', '#/food', '#/weight', '#/progress']);
+test('4.0 tabs: Today · Train · Nutrition · Body · Friends (4.15; under 16 Progress) — TABS, tabsFor, index.html, labels and icons', () => {
+  assert.deepEqual(app.TABS.map((x) => x.href), ['#/today', '#/workouts', '#/food', '#/weight', '#/friends']);
   assert.deepEqual(app.TABS.map((x) => x.label), ['today.tab.today', 'today.tab.train', 'today.tab.nutrition', 'today.tab.body',
-    'tab.progress']);
+    'soc.title']);
   assert.equal(app.tabsFor({}), app.TABS, '3.0: the same tabs with or without the bike');
   assert.equal(app.tabsFor(null), app.TABS);
   assert.deepEqual(app.tabsFor({ activities: { bike: false } }), app.TABS);
@@ -194,15 +194,16 @@ test('4.0 tabs: Today · Train · Nutrition · Body · Progress — TABS, tabsFo
   const index = readFileSync(join(ROOT, 'index.html'), 'utf8');
   const nav = index.slice(index.indexOf('<nav id="tabs"'), index.indexOf('</nav>'));
   const links = [...nav.matchAll(/<a class="tab" href="(#\/[a-z]+)"[^>]*>\s*<span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-([a-z-]+)"\/><\/svg><\/span>\s*<span class="tab__label">([^<]+)<\/span><\/a>/g)];
-  assert.deepEqual(links.map((m) => m[1]), app.TABS.map((x) => x.href), 'index.html holds the five links in order');
-  assert.deepEqual(links.map((m) => m[2]), app.TABS.map((x) => x.icon));
-  assert.deepEqual(links.map((m) => m[3]), app.TABS.map((x) => t(x.label)), 'first paint = the tab.* copy');
+  const bar = [...app.TABS_YOUNG, app.TABS[4]];   // 4.15 (D79): Progress and Friends, one of them hidden
+  assert.deepEqual(links.map((m) => m[1]), bar.map((x) => x.href), 'index.html holds the six links in order');
+  assert.deepEqual(links.map((m) => m[2]), bar.map((x) => x.icon));
+  assert.deepEqual(links.map((m) => m[3]), bar.map((x) => t(x.label)), 'first paint = the tab.* copy');
   for (const name of ['dumbbell', 'kettlebell', 'band', 'stretch', 'skip-forward', 'skip-back', 'search', ...app.TABS.map((x) => x.icon)]) {
     assert.match(index, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
   }
   // 4.0: each 64 px cell at 320 px holds its label: 11 px text, about 11 characters (css/health.css)
   for (const dict of [EN_DICT, FR_DICT, DE_DICT]) {
-    for (const tab of app.TABS) assert.ok(dict[tab.label].length <= 11, `${tab.label}: ${dict[tab.label]}`);
+    for (const tab of bar) assert.ok(dict[tab.label].length <= 11, `${tab.label}: ${dict[tab.label]}`);
   }
 });
 

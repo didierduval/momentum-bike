@@ -718,12 +718,11 @@ test('the words: one line and a link, in three languages (FR tu, DE du), and UX 
   assert.ok(arch.includes('\n### 12.5 Consent for health data (4.14, `js/cloud/consent.js`, D78)\n'));
 });
 
-test('4.14.0, the newest release: its line, the numbers, consent.js works offline; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.14.0', day: '2026-12-15', lines: 1 });
-  assert.equal(RELEASES[1].v, '4.13.0');   // the tablet layout (D77), joined just before
+test('4.14.0: its line, the numbers, consent.js works offline; the Android app stays 1.7.0', () => {
+  const i = RELEASES.findIndex((r) => r.v === '4.14.0');   // 4.15.0 (D79) came after it
+  assert.deepEqual(RELEASES[i], { v: '4.14.0', day: '2026-12-15', lines: 1 });
+  assert.equal(RELEASES[i + 1].v, '4.13.0');   // the tablet layout (D77), joined just before
   for (const D of [EN, FR, DE]) assert.equal(D['rel.r4140.2'], undefined);
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.14\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.14\.0'/);
   assert.ok(read('sw.js').includes("'./js/cloud/consent.js'"), 'in the precache');
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const f of ['js/cloud/consent.js', 'tests/consent-4-14.test.mjs']) assert.doesNotMatch(read(f), /\r/, `${f}: LF`);

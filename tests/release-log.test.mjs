@@ -32,7 +32,7 @@ test('without the bike: the setting, the same tabs (4.0 five), Today first; the 
   assert.equal(mergeSettings({ activities: { bike: false } }).activities.bike, false);
   assert.equal(mergeSettings({ activities: { bike: 'no' } }).activities.bike, true);
   const off = mergeSettings({ activities: { bike: false } });
-  assert.deepEqual(app.tabsFor(off).map((x) => x.id), ['today', 'train', 'nutrition', 'body', 'progress'], '4.0: the same five tabs');
+  assert.deepEqual(app.tabsFor(off).map((x) => x.id), ['today', 'train', 'nutrition', 'body', 'friends'], '4.0: the same five tabs (4.15: Friends)');
   assert.equal(app.tabsFor(mergeSettings({})), app.TABS);
   assert.equal(app.defaultRoute(off), '#/today');
   assert.equal(app.defaultRoute(null), '#/today', '4.0 (D61): Today is the start page with the bike too');

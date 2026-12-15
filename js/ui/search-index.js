@@ -53,10 +53,11 @@ export const TAB_PAGES = Object.freeze({
   train: Object.freeze({ href: '#/workouts', label: 'today.tab.train' }),
   nutrition: Object.freeze({ href: '#/food', label: 'today.tab.nutrition' }),
   body: Object.freeze({ href: '#/weight', label: 'today.tab.body' }),
-  progress: Object.freeze({ href: '#/progress', label: 'tab.progress' }),
+  progress: Object.freeze({ href: '#/progress', label: 'tab.progress' }),   // 4.15 (D79): under 16 a tab, else a page of Today
+  friends: Object.freeze({ href: '#/friends', label: 'soc.title' }),   // 4.15 (D79)
 });
 const TAB_OF_GROUP = Object.freeze({ move: 'train', eat: 'nutrition', body: 'body', insight: 'progress',
-  friends: 'today' });   // 4.12 (D76)
+  friends: 'friends' });   // 4.12 (D76); 4.15 (D79): its own tab
 
 /** The tab a place of feature-map.js is under, or null (Settings). @param {{ id: string, group: string }} f */
 export const tabOfFeature = (f) => (f.id === 'coach' ? 'today' : TAB_OF_GROUP[f.group] ?? null);

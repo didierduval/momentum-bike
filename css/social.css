@@ -265,3 +265,11 @@
   .sperson__do { grid-auto-flow: row; }
 }
 @media (prefers-reduced-motion: reduce) { .sface.is-live, .sreact__all { animation: none; } .scheer { animation: none; } .stable__bar > span { transition: none; } }
+
+/* 4.15 (D79): the count on the Friends tab — who asks to be a friend, to follow, to join (UX §7.88) */
+.tab__ic { position: relative; }
+.tab__count { position: absolute; top: -3px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--c-danger); color: #fff; font-size: 11px; font-weight: var(--fw-bold); line-height: 18px;
+  text-align: center; box-shadow: 0 0 0 2px var(--c-surface, var(--c-bg)); pointer-events: none; }
+/* 4.15 (D79): Progress's colour on Today's tile and in All features — the green of a goal reached */
+:is(.fam-progress, .fam-history) { --fam: var(--c-ok); --fam-bg: var(--c-ok-soft); }
