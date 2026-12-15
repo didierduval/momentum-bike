@@ -22,7 +22,9 @@ if (!canRun()) {
 }
 const pg = await startPg('momentum-social-server');
 await pg.base();
-for (const [name, id] of Object.entries(PEOPLE)) await pg.query(`insert into auth.users values (${lit(id)}, ${lit(`${name}@example.org`)})`);
+for (const [name, id] of Object.entries(PEOPLE)) {
+  await pg.query(`insert into auth.users values (${lit(id)}, ${lit(`${name}@example.org`)}); insert into auth.identities (user_id, provider, provider_id) values (${lit(id)}, 'google', ${lit(`g-${name}`)})`);
+}
 for (const f of SQL_FILES) await pg.file(f);
 
 const files = new Map();
@@ -35,7 +37,7 @@ async function answer(req, url) {
   const body = await read(req);
   const json = () => (body.length ? JSON.parse(body.toString()) : {});
   let m;
-  if ((m = /^\/rest\/v1\/rpc\/(soc_\w+)$/.exec(url.pathname))) return [200, await pg.rpc(me, m[1], json())];
+  if ((m = /^\/rest\/v1\/rpc\/(soc_\w+|delete_my_account)$/.exec(url.pathname))) return [200, await pg.rpc(me, m[1], json())];
   if ((m = /^\/session\/(\w+)$/.exec(url.pathname)) && PEOPLE[m[1]]) {   // what js/cloud/auth.js keeps of who is signed in
     const id = PEOPLE[m[1]];
     return [200, { access: `at-${id}`, refresh: `rt-${id}`, expiresAt: Math.floor(Date.now() / 1000) + 86400, user: { id, email: `${m[1]}@example.org` } }];
@@ -60,8 +62,8 @@ async function answer(req, url) {
     return [200, gone.map((name) => ({ name }))];
   }
   if (url.pathname === '/storage/v1/object/list/social') {
-    const { prefix = '' } = json();
-    return [200, rows(await pg.as(me, `select name from storage.objects where bucket_id = 'social' and name like ${lit(`${prefix}/%`)}`)).map((name) => ({ name: name.slice(prefix.length + 1) }))];
+    const { prefix = '', limit = 100, offset = 0 } = json();
+    return [200, rows(await pg.as(me, `select name from storage.objects where bucket_id = 'social' and name like ${lit(`${prefix}/%`)} order by name limit ${Math.min(1000, Number(limit) || 100)} offset ${Math.max(0, Number(offset) || 0)}`)).map((name) => ({ name: name.slice(prefix.length + 1) }))];
   }
   return [404, { message: 'not part of the stand-in' }];
 }

@@ -6940,6 +6940,8 @@ export const STRINGS = Object.freeze({
   'soc.err.not-live': 'Das Training ist vorbei.',
   'soc.err.over': 'Die Challenge ist vorbei.',
   'soc.err.out': 'Dieses Konto wurde nach Meldungen gesperrt.',
+  'soc.err.held': 'Jemand schaut es sich zuerst an.',
+  'soc.err.files': 'Deine Fotos und Videos ließen sich nicht löschen, darum bleibt das Konto. Versuch es noch mal.',
   'soc.err.picture': 'Dieses Bild lässt sich nicht lesen.',
   'soc.err.video': 'Dieses Video lässt sich nicht lesen.',
   'soc.err.long-video': 'Bitte höchstens 15 Sekunden.',
@@ -6958,5 +6960,7 @@ export const STRINGS = Object.freeze({
   'rel.r4120.1': 'Neu: Freunde. Teile ein Training, ein Abzeichen oder ein Ziel und wähle, wer es sieht: nur du, ausgewählte Personen, Freunde, Follower oder alle.',
   'rel.r4120.2': 'Feuere Freunde beim Training an, mach bei Gruppen und Challenges mit, füge ein Bild oder ein kurzes Video hinzu.',
   'rel.r4120.3': 'Probier es jetzt mit erfundenen Freunden aus, unter Heute › Alle Funktionen. Nichts wird geteilt, bevor du es wählst.',
+  'rel.r4121.1': 'Freunde: Beim Löschen deines Kontos gehen zuerst deine Fotos und Videos; klappt das nicht, bleibt alles.',
+  'rel.r4121.2': 'Strengere Regeln auf dem Server: Jede Person sieht nur, was sie sehen darf, und kein fremdes Konto.',
   // ---- end 4.12.0 friends ----
 });

@@ -6940,6 +6940,8 @@ export const STRINGS = Object.freeze({
   'soc.err.not-live': 'La séance est finie.',
   'soc.err.over': 'Le défi est fini.',
   'soc.err.out': 'Ce compte a été fermé après des signalements.',
+  'soc.err.held': 'Quelqu’un le regarde d’abord.',
+  'soc.err.files': 'Tes photos et vidéos n’ont pas pu être effacées, donc le compte reste. Réessaie.',
   'soc.err.picture': 'Cette photo est illisible.',
   'soc.err.video': 'Cette vidéo est illisible.',
   'soc.err.long-video': '15 secondes au plus, s’il te plaît.',
@@ -6958,5 +6960,7 @@ export const STRINGS = Object.freeze({
   'rel.r4120.1': 'Nouveau\u00A0: Amis. Partage une séance, un badge ou un objectif, et choisis qui le voit\u00A0: toi, des personnes choisies, tes amis, tes abonnés ou tout le monde.',
   'rel.r4120.2': 'Encourage tes amis pendant leur séance, rejoins des groupes et des défis, ajoute une photo ou une courte vidéo.',
   'rel.r4120.3': 'Essaie maintenant avec des amis inventés, sous Aujourd’hui › Toutes les fonctions. Rien n’est partagé sans ton choix.',
+  'rel.r4121.1': 'Amis\u00A0: supprimer ton compte efface d’abord tes photos et vidéos, et s’arrête si cela échoue.',
+  'rel.r4121.2': 'Des règles plus strictes sur le serveur\u00A0: chacun ne voit que ce qu’il peut voir, et le compte de personne.',
   // ---- end 4.12.0 friends ----
 });

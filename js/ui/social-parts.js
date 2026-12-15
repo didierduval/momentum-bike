@@ -40,13 +40,14 @@ export async function act(ctx, button, fn) {
   }
 }
 
-const nameOf = (who) => (who?.id ? who.name : t('soc.somebody'));
+const nameOf = (who) => (who?.id && who.name ? who.name : t('soc.somebody'));   // 4.12.1: a blocked stranger has an id, no name
 export { nameOf };
 
 /** @param {{ id: string|null, name?: string, face?: string }} who @param {{ size?: 's'|'m'|'l', live?: boolean }} [o] */
 export function face(who, { size = 'm', live = false } = {}) {
-  return h('span', { class: ['sface', `sface--${size}`, live && 'is-live'], dataset: { c: who?.id ? String(faceColor(who.face)) : '0' }, 'aria-hidden': 'true' },
-    who?.id ? faceEmoji(who.face) : '🙂');
+  const known = Boolean(who?.id && who.face);
+  return h('span', { class: ['sface', `sface--${size}`, live && 'is-live'], dataset: { c: known ? String(faceColor(who.face)) : '0' }, 'aria-hidden': 'true' },
+    known ? faceEmoji(who.face) : '🙂');
 }
 
 /** A row of faces, the first few and how many more. */
@@ -97,8 +98,19 @@ function routeSvg(pts) {
     h('path', { d, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 }
 
-/** What a card says: its icon, its title, its numbers. @param {{ kind: string, card: object }} s @param {object} ctx */
-export function cardWords({ kind, card }, ctx) {
+/**
+ * What a card says: its icon, its title, its numbers. A card this app cannot read (a newer kind, a broken one) is drawn plain,
+ * never stopping the page (4.12.1). @param {{ kind: string, card: object }} s @param {object} ctx
+ */
+export function cardWords(s, ctx) {
+  try {
+    const w = wordsOf(s, ctx);
+    if (typeof w?.title === 'string' && Array.isArray(w.nums)) return w;
+  } catch { /* drawn plain below */ }
+  return { ic: 'activity', title: '', over: null, nums: [] };
+}
+
+function wordsOf({ kind, card }, ctx) {
   const units = unitsOf(ctx);
   if (kind === 'session') {
     const m = card.m ? distance(card.m, units) : null;
@@ -123,6 +135,16 @@ export function shareCard(s, ctx) {
       w.nums.length > 0 && h('span', { class: 'scard__nums u-num' }, w.nums.map((n) => h('span', null, n))),
       w.part !== undefined && h('span', { class: 'scard__bar', 'aria-hidden': 'true' }, h('span', { style: { width: `${Math.min(100, w.part * 100)}%` } }))),
     s.card.pts && routeSvg(s.card.pts));
+}
+
+/** One share drawn, or nothing when it cannot be: one odd share never empties a page (4.12.1). */
+export function safely(draw) {
+  try {
+    return draw();
+  } catch (err) {
+    console.warn('[social] a share not drawn', err);
+    return null;
+  }
 }
 
 /** The picture or video of a share: loaded when it comes near the screen. */
@@ -173,7 +195,7 @@ export function shareView(ctx, s, on) {
       counts.map(([k, n]) => h('button', { class: ['schip', s.my === k && 'is-mine'], type: 'button', 'aria-label': `${t(`soc.react.${k}`)} ${n}`, onClick: () => on.onReact(s.my === k ? null : k) },
         h('span', { 'aria-hidden': 'true' }, REACTIONS[k]), h('span', { class: 'u-num' }, String(n)))),
       h('button', { class: 'schip schip--end', type: 'button', 'aria-label': `${t('soc.comments')} ${s.comments}`, 'aria-haspopup': 'dialog', dataset: { fk: `com-${s.id}` }, onClick: on.onComments },
-        icon('comment'), s.comments > 0 && h('span', { class: 'u-num' }, String(s.comments)))),
+        icon('comment'), s.comments > 0 && h('span', { class: 'u-num' }, s.comments > 99 ? '99+' : String(s.comments)))),
     picker);
 }
 

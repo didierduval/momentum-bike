@@ -1,45 +1,66 @@
--- Momentum friends (4.12.0, docs/ARCHITECTURE.md §10 D76, docs/social/README.md): the server side, part 1 of 2.
+-- Momentum friends (4.12.1, docs/ARCHITECTURE.md §10 D76, docs/social/README.md): the server side, part 1 of 2.
 -- Run it in the Supabase dashboard: SQL Editor → New query → paste this file → Run. Then social-2-files.sql.
 -- Running it again is safe. It only adds: the table of the sync (supabase/schema.sql) and its functions stay as they
 -- are. supabase/social-undo.sql takes everything back. tests/social-server.test.mjs runs all three on a real Postgres.
 --
 -- How it is built
---   * Every table has row level security and NO right to write. A table without a policy is read by nobody: the app asks
---     the soc_* functions below, which check who asks, what is allowed and how often, and give only what that person may
---     know. Shares, comments and who trains now are read under their own policy as well (a second lock).
+--   * Every table has row level security, no policy and no right at all: nobody reads or writes a table. The app asks the
+--     soc_* functions below, which check who asks, what is allowed and how often, and give only what that person may know.
+--   * Each person has an id of their own (soc_accounts.id). The account's id never leaves the server: every answer, every
+--     question and every file's folder uses the person's id.
 --   * One rule decides who sees a share: social.sees(). One rule decides whose name is told: social.who().
---   * The helpers live in the schema "social", which the API does not offer.
+--   * The helpers live in the schema "social", which the API does not offer and nobody may call.
 --   * Nothing of the app's logs is here. A share is a small card made for sharing; social.card_ok() lets only known
 --     fields in: never a weight, food, a fast, a vitamin, a blood value, a measurement, a place.
---   * Age: under 16 nobody can join; 16 and 17 see and are seen by friends only, whatever anybody chose.
+--   * Age: under 16 nobody can join; 16 and 17 see and are seen by friends only, whatever anybody chose. The first answer
+--     is kept with the account (the 16th and 18th birthdays, not the date itself), also when it was too young.
 
 begin;
+
+-- the test version of 4.12.0 kept people by their account: it goes first
+do $$
+begin
+  if to_regclass('public.soc_people') is not null and not exists (select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'soc_people' and column_name = 'id') then
+    raise exception 'An older friends'' part is here: run supabase/social-undo.sql first, then this file.';
+  end if;
+end $$;
 
 create schema if not exists social;
 revoke all on schema social from public;
 revoke all on schema social from anon;
-grant usage on schema social to authenticated;
+grant usage on schema social to authenticated;   -- for the three file rules of social-2-files.sql only: nothing else is theirs
 
 -- ---- tables --------------------------------------------------------------------------------------------------------
 
+-- Each account that answered here once: its person id and what outlives leaving (the age answer, the blocks, the counts,
+-- a held share). Goes with the account.
+create table if not exists public.soc_accounts (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  id         uuid not null unique default gen_random_uuid(),   -- the person's id: the only one that leaves the server
+  may_join   date,                                -- the 16th birthday, from the first answer on
+  adult_from date,                                -- the 18th birthday
+  careful    boolean not null default false,      -- a share of theirs was held: new ones start held until somebody looked
+  at         timestamptz not null default now()
+);
+
 -- Who takes part. A row exists only after the person chose a name here themselves.
 create table if not exists public.soc_people (
-  user_id    uuid primary key references auth.users (id) on delete cascade,
+  id         uuid primary key references public.soc_accounts (id) on delete cascade,
   handle     text not null unique check (handle ~ '^[a-z0-9_]{3,20}$'),
   name       text not null check (char_length(name) between 1 and 24),
   face       text not null check (face ~ '^[a-z]{2,12}-[1-8]$'),
   follow     text not null default 'ask' check (follow in ('no', 'ask', 'all')),
   findable   boolean not null default false,
   show_live  boolean not null default false,
-  adult_from date,                                  -- 16 and 17 only: the day this ends. null: an adult
   code       text not null unique check (char_length(code) = 20),   -- the secret in the person's own link and QR code
   joined_at  timestamptz not null default now()
 );
 
 -- Friends: one row per pair (a < b); both said yes once `yes` is true.
 create table if not exists public.soc_friends (
-  a        uuid not null references public.soc_people (user_id) on delete cascade,
-  b        uuid not null references public.soc_people (user_id) on delete cascade,
+  a        uuid not null references public.soc_people (id) on delete cascade,
+  b        uuid not null references public.soc_people (id) on delete cascade,
   asked_by uuid not null,
   yes      boolean not null default false,
   at       timestamptz not null default now(),
@@ -50,8 +71,8 @@ create table if not exists public.soc_friends (
 create index if not exists soc_friends_b on public.soc_friends (b);
 
 create table if not exists public.soc_follows (
-  who  uuid not null references public.soc_people (user_id) on delete cascade,
-  whom uuid not null references public.soc_people (user_id) on delete cascade,
+  who  uuid not null references public.soc_people (id) on delete cascade,
+  whom uuid not null references public.soc_people (id) on delete cascade,
   yes  boolean not null default false,
   at   timestamptz not null default now(),
   primary key (who, whom),
@@ -59,10 +80,14 @@ create table if not exists public.soc_follows (
 );
 create index if not exists soc_follows_whom on public.soc_follows (whom);
 
+-- A block outlives leaving. It keeps what the blocker was allowed to know of the other at that moment, for the list.
 create table if not exists public.soc_blocks (
-  who  uuid not null references public.soc_people (user_id) on delete cascade,
-  whom uuid not null references public.soc_people (user_id) on delete cascade,
-  at   timestamptz not null default now(),
+  who    uuid not null references public.soc_accounts (id) on delete cascade,
+  whom   uuid not null references public.soc_accounts (id) on delete cascade,
+  name   text,
+  handle text,
+  face   text,
+  at     timestamptz not null default now(),
   primary key (who, whom),
   check (who <> whom)
 );
@@ -70,7 +95,7 @@ create index if not exists soc_blocks_whom on public.soc_blocks (whom);
 
 create table if not exists public.soc_groups (
   id    uuid primary key default gen_random_uuid(),
-  owner uuid not null references public.soc_people (user_id) on delete cascade,
+  owner uuid not null references public.soc_people (id) on delete cascade,
   name  text not null check (char_length(name) between 1 and 30),
   icon  text not null default 'team' check (icon ~ '^[a-z-]{2,16}$'),
   code  text not null unique check (char_length(code) = 20),
@@ -79,16 +104,16 @@ create table if not exists public.soc_groups (
 
 create table if not exists public.soc_group_people (
   group_id uuid not null references public.soc_groups (id) on delete cascade,
-  user_id  uuid not null references public.soc_people (user_id) on delete cascade,
+  person   uuid not null references public.soc_people (id) on delete cascade,
   at       timestamptz not null default now(),
-  primary key (group_id, user_id)
+  primary key (group_id, person)
 );
-create index if not exists soc_group_people_user on public.soc_group_people (user_id);
+create index if not exists soc_group_people_person on public.soc_group_people (person);
 
 -- A share: a small card, a line of text, at most one picture or video, and who sees it.
 create table if not exists public.soc_posts (
   id         uuid primary key default gen_random_uuid(),
-  author     uuid not null references public.soc_people (user_id) on delete cascade,
+  author     uuid not null references public.soc_people (id) on delete cascade,
   kind       text not null check (kind in ('session', 'achievement', 'goal', 'challenge')),
   card       jsonb not null check (jsonb_typeof(card) = 'object' and octet_length(card::text) <= 2000),
   text       text check (char_length(text) between 1 and 280),
@@ -108,10 +133,10 @@ create unique index if not exists soc_posts_media on public.soc_posts (media) wh
 
 create table if not exists public.soc_post_people (
   post_id uuid not null references public.soc_posts (id) on delete cascade,
-  user_id uuid not null references public.soc_people (user_id) on delete cascade,
-  primary key (post_id, user_id)
+  person  uuid not null references public.soc_people (id) on delete cascade,
+  primary key (post_id, person)
 );
-create index if not exists soc_post_people_user on public.soc_post_people (user_id);
+create index if not exists soc_post_people_person on public.soc_post_people (person);
 
 create table if not exists public.soc_post_groups (
   post_id  uuid not null references public.soc_posts (id) on delete cascade,
@@ -122,16 +147,16 @@ create index if not exists soc_post_groups_group on public.soc_post_groups (grou
 
 create table if not exists public.soc_reactions (
   post_id uuid not null references public.soc_posts (id) on delete cascade,
-  user_id uuid not null references public.soc_people (user_id) on delete cascade,
+  person  uuid not null references public.soc_people (id) on delete cascade,
   kind    text not null check (kind in ('clap', 'strong', 'fire', 'heart', 'party', 'wow')),
   at      timestamptz not null default now(),
-  primary key (post_id, user_id)
+  primary key (post_id, person)
 );
 
 create table if not exists public.soc_comments (
   id      uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.soc_posts (id) on delete cascade,
-  author  uuid not null references public.soc_people (user_id) on delete cascade,
+  author  uuid not null references public.soc_people (id) on delete cascade,
   text    text not null check (char_length(text) between 1 and 280),
   held    boolean not null default false,
   at      timestamptz not null default now()
@@ -140,17 +165,17 @@ create index if not exists soc_comments_post on public.soc_comments (post_id, at
 
 -- Who is training now (only people who switched it on; never a place), and the cheers they get.
 create table if not exists public.soc_live (
-  user_id uuid primary key references public.soc_people (user_id) on delete cascade,
-  what    text not null check (what in ('bike', 'walk', 'run', 'ride', 'strength', 'stretch', 'yoga', 'pilates',
-            'treadmill', 'rower', 'crosstrainer', 'session')),
-  since   timestamptz not null,
-  seen    timestamptz not null default now()
+  person uuid primary key references public.soc_people (id) on delete cascade,
+  what   text not null check (what in ('bike', 'walk', 'run', 'ride', 'strength', 'stretch', 'yoga', 'pilates',
+           'treadmill', 'rower', 'crosstrainer', 'session')),
+  since  timestamptz not null,
+  seen   timestamptz not null default now()
 );
 
 create table if not exists public.soc_cheers (
   id      bigint generated always as identity primary key,
-  to_id   uuid not null references public.soc_people (user_id) on delete cascade,
-  from_id uuid not null references public.soc_people (user_id) on delete cascade,
+  to_id   uuid not null references public.soc_people (id) on delete cascade,
+  from_id uuid not null references public.soc_people (id) on delete cascade,
   kind    text not null check (kind in ('go', 'strong', 'fire', 'heart', 'almost', 'wow')),
   at      timestamptz not null default now()
 );
@@ -159,7 +184,7 @@ create index if not exists soc_cheers_to on public.soc_cheers (to_id, id);
 -- Challenges: minutes, sessions, kilometres or days in a row. No calories, no weight.
 create table if not exists public.soc_challenges (
   id       uuid primary key default gen_random_uuid(),
-  owner    uuid not null references public.soc_people (user_id) on delete cascade,
+  owner    uuid not null references public.soc_people (id) on delete cascade,
   name     text not null check (char_length(name) between 1 and 40),
   metric   text not null check (metric in ('min', 'sessions', 'km', 'days')),
   goal     integer check (goal between 1 and 100000),
@@ -174,21 +199,22 @@ create table if not exists public.soc_challenges (
   check ((reach = 'group') = (group_id is not null))
 );
 create index if not exists soc_challenges_public on public.soc_challenges (last) where reach = 'public';
+create index if not exists soc_challenges_group on public.soc_challenges (group_id) where group_id is not null;
 
 create table if not exists public.soc_challenge_people (
   challenge_id uuid not null references public.soc_challenges (id) on delete cascade,
-  user_id      uuid not null references public.soc_people (user_id) on delete cascade,
+  person       uuid not null references public.soc_people (id) on delete cascade,
   joined       boolean not null default true,        -- false: asked by a friend, not answered yet
   value        numeric(9, 1) not null default 0 check (value >= 0),
   at           timestamptz not null default now(),
-  primary key (challenge_id, user_id)
+  primary key (challenge_id, person)
 );
-create index if not exists soc_challenge_people_user on public.soc_challenge_people (user_id);
+create index if not exists soc_challenge_people_person on public.soc_challenge_people (person);
 
 -- What somebody reported: hidden for them at once (social.sees, social.who), for everybody after three people.
 create table if not exists public.soc_reports (
   id     bigint generated always as identity primary key,
-  who    uuid not null references public.soc_people (user_id) on delete cascade,
+  who    uuid not null references public.soc_accounts (id) on delete cascade,
   what   text not null check (what in ('post', 'comment', 'person', 'group', 'challenge')),
   target uuid not null,
   reason text not null check (reason in ('spam', 'mean', 'sex', 'danger', 'other')),
@@ -198,32 +224,39 @@ create table if not exists public.soc_reports (
 );
 create index if not exists soc_reports_target on public.soc_reports (what, target);
 
--- Who may not take part any more: put in by hand (docs/social/README.md, "Looking after it").
+-- Who may not take part any more: a mark made of their Google identity (social.mark), so that no row hangs on the account
+-- and a new account of the same person is known. Put in by hand (docs/social/README.md, "Looking after it").
 create table if not exists public.soc_out (
-  user_id uuid primary key references auth.users (id) on delete cascade,
-  at      timestamptz not null default now()
+  mark text primary key check (mark ~ '^[0-9a-f]{64}$'),
+  at   timestamptz not null default now()
 );
 
--- How often somebody did something (social.limited): the guard against floods.
+-- How often somebody did something (social.limited): the guard against floods. Leaving does not start it again.
 create table if not exists public.soc_counts (
-  user_id uuid not null references public.soc_people (user_id) on delete cascade,
-  kind    text not null,
-  slot    timestamptz not null,
-  n       integer not null default 1,
-  primary key (user_id, kind)
+  who  uuid not null references public.soc_accounts (id) on delete cascade,
+  kind text not null,
+  slot timestamptz not null,
+  n    integer not null default 1,
+  primary key (who, kind)
 );
 
 -- ---- the rules ------------------------------------------------------------------------------------------------------
 
+/* The person id of who asks (null: never answered here). */
+create or replace function social.my_id() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select id from public.soc_accounts where user_id = auth.uid();
+$$;
+
 create or replace function social.joined(p uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.soc_people where user_id = p);
+  select exists (select 1 from public.soc_people where id = p);
 $$;
 
 /* 16 or 17 today. */
 create or replace function social.minor(p uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.soc_people where user_id = p and adult_from > current_date);
+  select exists (select 1 from public.soc_accounts where id = p and adult_from > current_date);
 $$;
 
 create or replace function social.friends(x uuid, y uuid) returns boolean
@@ -249,7 +282,7 @@ $$;
 
 create or replace function social.in_group(p uuid, g uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.soc_group_people where group_id = g and user_id = p);
+  select exists (select 1 from public.soc_group_people where group_id = g and person = p);
 $$;
 
 /* 16 and 17: friends only, in both directions. */
@@ -258,7 +291,8 @@ language sql stable security definer set search_path = '' as $$
   select social.friends(x, y) or not (social.minor(x) or social.minor(y));
 $$;
 
-/* THE rule: whether v sees a share. js/core/social.js seesShare() says the same in the app. */
+/* THE rule: whether v sees a share. js/core/social.js seesShare() says the same in the app. A group sees it while its
+   author is still in the group. */
 create or replace function social.sees(v uuid, s public.soc_posts) returns boolean
 language sql stable security definer set search_path = '' as $$
   select v is not null and (s.author = v or (
@@ -272,8 +306,9 @@ language sql stable security definer set search_path = '' as $$
     and case s.audience
       when 'chosen' then
         (social.friends(v, s.author)
-          and exists (select 1 from public.soc_post_people x where x.post_id = s.id and x.user_id = v))
-        or exists (select 1 from public.soc_post_groups x where x.post_id = s.id and social.in_group(v, x.group_id))
+          and exists (select 1 from public.soc_post_people x where x.post_id = s.id and x.person = v))
+        or exists (select 1 from public.soc_post_groups x
+                   where x.post_id = s.id and social.in_group(v, x.group_id) and social.in_group(s.author, x.group_id))
       when 'friends' then social.friends(v, s.author)
       when 'followers' then social.friends(v, s.author) or social.follows(v, s.author)
       when 'all' then true
@@ -309,29 +344,31 @@ language sql stable security definer set search_path = '' as $$
     and (
       exists (select 1 from public.soc_friends where a = least(v, p) and b = greatest(v, p))
       or (not social.minor(v) and not social.minor(p) and (
-        exists (select 1 from public.soc_people where user_id = p and findable)
+        exists (select 1 from public.soc_people where id = p and findable)
         or exists (select 1 from public.soc_follows f where (f.who = v and f.whom = p) or (f.who = p and f.whom = v))
         or exists (select 1 from public.soc_group_people x join public.soc_group_people y using (group_id)
-                   where x.user_id = v and y.user_id = p)
+                   where x.person = v and y.person = p)
         or exists (select 1 from public.soc_posts s where s.author = p and s.audience = 'all' and not s.held)
         or exists (select 1 from public.soc_challenge_people x join public.soc_challenge_people y using (challenge_id)
-                   where x.user_id = v and y.user_id = p and y.joined)
+                   where x.person = v and y.person = p and y.joined)
         or exists (select 1 from public.soc_challenge_people x join public.soc_challenges c on c.id = x.challenge_id
-                   where x.user_id = p and x.joined and c.reach = 'public' and not c.held)))));
+                   where x.person = p and x.joined and c.reach = 'public' and not c.held)))));
 $$;
 
+/* A group's challenge: who is in the group. Public: adults. Private: who was asked or came with its code. */
 create or replace function social.sees_challenge(v uuid, c public.soc_challenges) returns boolean
 language sql stable security definer set search_path = '' as $$
   select c.owner = v
     or (social.joined(v) and not c.held and not social.blocked(v, c.owner) and not social.reported(v, 'challenge', c.id)
-      and (exists (select 1 from public.soc_challenge_people x where x.challenge_id = c.id and x.user_id = v)
-        or case c.reach when 'public' then not social.minor(v)
-                        when 'group' then social.in_group(v, c.group_id)
-                        else false end));
+      and social.ages_ok(v, c.owner)
+      and case c.reach
+        when 'group' then social.in_group(v, c.group_id)
+        when 'public' then not social.minor(v)
+        else exists (select 1 from public.soc_challenge_people x where x.challenge_id = c.id and x.person = v) end);
 $$;
 
-/* A person as another one may read them: null for who blocked or is hidden, {"id": null} for somebody whose name they must
-   not know (16 or 17 and no friend): "Somebody" in a list. */
+/* A person as another one may read them: {"id": null} for who blocked, or somebody whose name they must not know (16 or 17
+   and no friend): "Somebody" in a list. */
 create or replace function social.who(v uuid, p uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case
@@ -339,8 +376,8 @@ language sql stable security definer set search_path = '' as $$
     when v <> p and not social.ages_ok(v, p)
       and not exists (select 1 from public.soc_friends where a = least(v, p) and b = greatest(v, p))
       then jsonb_build_object('id', null)
-    else (select jsonb_build_object('id', user_id, 'handle', handle, 'name', name, 'face', face)
-          from public.soc_people where user_id = p)
+    else coalesce((select jsonb_build_object('id', id, 'handle', handle, 'name', name, 'face', face)
+          from public.soc_people where id = p), jsonb_build_object('id', null))
   end;
 $$;
 
@@ -380,7 +417,8 @@ $$;
 create or replace function social.clean(p text, p_max integer) returns text
 language plpgsql immutable set search_path = '' as $$
 declare
-  s text := btrim(regexp_replace(regexp_replace(coalesce(p, ''), '[\u0001-\u0008\u000b-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]', '', 'g'), '\s+', ' ', 'g'));
+  s text := btrim(regexp_replace(regexp_replace(coalesce(p, ''),
+    E'[\\u0001-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]', '', 'g'), '\s+', ' ', 'g'));
 begin
   if s = '' then return null; end if;
   if s ~* '(https?:|www\.|[a-z0-9-]\.(com|net|org|info|ru|cn|io|xyz|top|shop)(/|\s|$))' then
@@ -390,16 +428,20 @@ begin
   return s;
 end $$;
 
-/* Who asks: signed in and taking part, else refused. */
+/* The mark of a sign-in identity that was closed out: nothing in it leads back to the account. */
+create or replace function social.mark(p_provider text, p_id text) returns text
+language sql immutable set search_path = '' as $$
+  select encode(sha256(convert_to(p_provider || ':' || p_id, 'UTF8')), 'hex');
+$$;
+
+/* Who asks: signed in and taking part, else refused. Their person id. */
 create or replace function social.need() returns uuid
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  me uuid := auth.uid();
+  me uuid := social.my_id();
 begin
-  if me is null then raise exception 'soc:signed-out' using errcode = '28000'; end if;
-  if not exists (select 1 from public.soc_people where user_id = me) then
-    raise exception 'soc:not-joined' using errcode = 'P0001';
-  end if;
+  if auth.uid() is null then raise exception 'soc:signed-out' using errcode = '28000'; end if;
+  if me is null or not social.joined(me) then raise exception 'soc:not-joined' using errcode = 'P0001'; end if;
   return me;
 end $$;
 
@@ -409,8 +451,8 @@ language plpgsql security definer set search_path = '' as $$
 declare
   used integer;
 begin
-  insert into public.soc_counts as c (user_id, kind, slot, n) values (me, p_kind, now(), 1)
-  on conflict (user_id, kind) do update
+  insert into public.soc_counts as c (who, kind, slot, n) values (me, p_kind, now(), 1)
+  on conflict (who, kind) do update
     set n = case when c.slot < now() - p_per then 1 else c.n + 1 end,
         slot = case when c.slot < now() - p_per then now() else c.slot end
   returning n into used;
@@ -422,80 +464,81 @@ language sql volatile set search_path = '' as $$
   select substr(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 5, 20);
 $$;
 
--- ---- rights: RLS on every table, reading only ---------------------------------------------------------------------------
+-- ---- rights: RLS on every table, no right for anybody ---------------------------------------------------------------------
 
 do $$
 declare
   tbl text;
 begin
-  foreach tbl in array array['soc_people', 'soc_friends', 'soc_follows', 'soc_blocks', 'soc_groups', 'soc_group_people',
-    'soc_posts', 'soc_post_people', 'soc_post_groups', 'soc_reactions', 'soc_comments', 'soc_live', 'soc_cheers',
-    'soc_challenges', 'soc_challenge_people', 'soc_reports', 'soc_out', 'soc_counts'] loop
+  foreach tbl in array array['soc_accounts', 'soc_people', 'soc_friends', 'soc_follows', 'soc_blocks', 'soc_groups',
+    'soc_group_people', 'soc_posts', 'soc_post_people', 'soc_post_groups', 'soc_reactions', 'soc_comments', 'soc_live',
+    'soc_cheers', 'soc_challenges', 'soc_challenge_people', 'soc_reports', 'soc_out', 'soc_counts'] loop
     execute format('alter table public.%I enable row level security', tbl);
     execute format('revoke all on public.%I from public, anon, authenticated', tbl);   -- Supabase gives new tables all rights
   end loop;
 end $$;
 
-grant select on public.soc_posts, public.soc_post_groups, public.soc_comments, public.soc_live to authenticated;
-
-drop policy if exists "soc_posts: what is shared with me" on public.soc_posts;
-create policy "soc_posts: what is shared with me" on public.soc_posts for select to authenticated
-  using (social.sees((select auth.uid()), soc_posts));
-drop policy if exists "soc_post_groups: of my groups" on public.soc_post_groups;
-create policy "soc_post_groups: of my groups" on public.soc_post_groups for select to authenticated
-  using (social.in_group((select auth.uid()), group_id));
-drop policy if exists "soc_comments: of what I see" on public.soc_comments;
-create policy "soc_comments: of what I see" on public.soc_comments for select to authenticated
-  using (social.sees_comment((select auth.uid()), soc_comments));
-drop policy if exists "soc_live: me and my friends" on public.soc_live;
-create policy "soc_live: me and my friends" on public.soc_live for select to authenticated
-  using (user_id = (select auth.uid()) or (social.friends((select auth.uid()), user_id)
-    and not social.blocked((select auth.uid()), user_id)));
-
 -- ---- taking part ----------------------------------------------------------------------------------------------------
 
 /* Whether the server part is there, for everybody (the app asks before it offers it). */
 create or replace function public.soc_version() returns integer
-language sql immutable set search_path = '' as $$ select 1 $$;
+language sql immutable set search_path = '' as $$ select 2 $$;
 
 /* Me as the app needs it: with my own secret code; null before I take part. */
 create or replace function public.soc_me() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', p.user_id, 'handle', p.handle, 'name', p.name, 'face', p.face, 'follow', p.follow,
-    'findable', p.findable, 'live', p.show_live, 'code', p.code, 'minor', social.minor(p.user_id),
-    'asks', (select count(*) from public.soc_friends f where p.user_id in (f.a, f.b) and not f.yes and f.asked_by <> p.user_id)
-      + (select count(*) from public.soc_follows f where f.whom = p.user_id and not f.yes)
-      + (select count(*) from public.soc_challenge_people c where c.user_id = p.user_id and not c.joined))
-  from public.soc_people p where p.user_id = auth.uid();
+  select jsonb_build_object('id', p.id, 'handle', p.handle, 'name', p.name, 'face', p.face, 'follow', p.follow,
+    'findable', p.findable, 'live', p.show_live, 'code', p.code, 'minor', social.minor(p.id),
+    'asks', (select count(*) from public.soc_friends f where p.id in (f.a, f.b) and not f.yes and f.asked_by <> p.id)
+      + (select count(*) from public.soc_follows f where f.whom = p.id and not f.yes)
+      + (select count(*) from public.soc_challenge_people c where c.person = p.id and not c.joined))
+  from public.soc_people p where p.id = social.my_id();
 $$;
 
-/* Take part: a name, a handle, a face and the date of birth. Only who is 16 or 17 leaves a date here (the day they turn 18);
-   the date of birth itself is not kept. Without a day, the year's last day counts. */
+/* The folder of my pictures and videos: also after leaving, so that they can always be deleted. Null: none. */
+create or replace function public.soc_folder() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select social.my_id();
+$$;
+
+/* Take part: a name, a handle, a face and the date of birth. The first answer is kept (the 16th and 18th birthdays, never the
+   date): too young stays too young, whatever comes later. Without a day, the year's last day counts. Too young is an answer,
+   {"refused": "age"}, not an error, so that it is kept. */
 create or replace function public.soc_join(p_name text, p_handle text, p_face text, p_born text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  me uuid := auth.uid();
+  uid uuid := auth.uid();
+  acc public.soc_accounts;
   born date;
-  n text := social.clean(p_name, 24);
+  n text;
 begin
-  if me is null then raise exception 'soc:signed-out' using errcode = '28000'; end if;
-  if p_born ~ '^\d{4}$' then born := make_date(p_born::integer, 12, 31);
-  elsif p_born ~ '^\d{4}-\d{2}-\d{2}$' then born := p_born::date;
+  if uid is null then raise exception 'soc:signed-out' using errcode = '28000'; end if;
+  if exists (select 1 from public.soc_out o join auth.identities i on o.mark = social.mark(i.provider, i.provider_id)
+    where i.user_id = uid) then
+    raise exception 'soc:out' using errcode = 'P0001';
   end if;
-  if exists (select 1 from public.soc_out where user_id = me) then raise exception 'soc:out' using errcode = 'P0001'; end if;
-  if born is null or born > current_date or born < current_date - interval '110 years' then
-    raise exception 'soc:born' using errcode = 'P0001';
+  insert into public.soc_accounts (user_id) values (uid) on conflict (user_id) do nothing;
+  select * into acc from public.soc_accounts where user_id = uid;
+  if social.joined(acc.id) then return public.soc_me(); end if;
+  if acc.may_join is null then
+    begin
+      if p_born ~ '^\d{4}$' then born := make_date(p_born::integer, 12, 31);
+      elsif p_born ~ '^\d{4}-\d{2}-\d{2}$' then born := p_born::date;
+      end if;
+    exception when others then born := null;
+    end;
+    if born is null or born > current_date or born < current_date - interval '110 years' then
+      raise exception 'soc:born' using errcode = 'P0001';
+    end if;
+    update public.soc_accounts set may_join = (born + interval '16 years')::date, adult_from = (born + interval '18 years')::date
+      where user_id = uid returning * into acc;
   end if;
-  if born > current_date - interval '16 years' then raise exception 'soc:age' using errcode = 'P0001'; end if;
+  if acc.may_join > current_date then return jsonb_build_object('refused', 'age'); end if;
+  n := social.clean(p_name, 24);
   if n is null then raise exception 'soc:name' using errcode = 'P0001'; end if;
   if p_handle is null or p_handle !~ '^[a-z0-9_]{3,20}$' then raise exception 'soc:handle' using errcode = 'P0001'; end if;
-  if exists (select 1 from public.soc_people where handle = p_handle and user_id <> me) then
-    raise exception 'soc:taken' using errcode = 'P0001';
-  end if;
-  insert into public.soc_people (user_id, name, handle, face, code, adult_from)
-  values (me, n, p_handle, p_face, social.new_code(),
-    case when born > current_date - interval '18 years' then (born + interval '18 years')::date end)
-  on conflict (user_id) do nothing;
+  if exists (select 1 from public.soc_people where handle = p_handle) then raise exception 'soc:taken' using errcode = 'P0001'; end if;
+  insert into public.soc_people (id, name, handle, face, code) values (acc.id, n, p_handle, p_face, social.new_code());
   return public.soc_me();
 end $$;
 
@@ -507,7 +550,7 @@ declare
 begin
   perform social.limited(me, 'set', 60, interval '1 hour');
   if p ? 'handle' and (p ->> 'handle') !~ '^[a-z0-9_]{3,20}$' then raise exception 'soc:handle' using errcode = 'P0001'; end if;
-  if p ? 'handle' and exists (select 1 from public.soc_people where handle = p ->> 'handle' and user_id <> me) then
+  if p ? 'handle' and exists (select 1 from public.soc_people where handle = p ->> 'handle' and id <> me) then
     raise exception 'soc:taken' using errcode = 'P0001';
   end if;
   if social.minor(me) and (p ->> 'follow' is distinct from 'no' and p ? 'follow' or (p ->> 'findable')::boolean) then
@@ -521,16 +564,17 @@ begin
     findable = coalesce((p ->> 'findable')::boolean, findable),
     show_live = coalesce((p ->> 'live')::boolean, show_live),
     code = case when (p ->> 'newCode')::boolean then social.new_code() else code end
-  where user_id = me;
-  if (p ->> 'live') = 'false' then delete from public.soc_live where user_id = me; end if;
+  where id = me;
+  if (p ->> 'live') = 'false' then delete from public.soc_live where person = me; end if;
   if (p ->> 'follow') = 'no' then delete from public.soc_follows where whom = me and not yes; end if;
   return public.soc_me();
 end $$;
 
-/* Leave: everything of mine here goes, in every table (the pictures and videos: the app deletes them first). */
+/* Leave: everything of mine here goes, in every table (the pictures and videos: the app deletes them first). What
+   soc_accounts keeps stays: blocks, counts, the age answer. */
 create or replace function public.soc_leave() returns void
 language sql security definer set search_path = '' as $$
-  delete from public.soc_people where user_id = auth.uid();
+  delete from public.soc_people where id = social.my_id();
 $$;
 
 -- ---- people ---------------------------------------------------------------------------------------------------------
@@ -545,14 +589,14 @@ begin
   perform social.limited(me, 'find', 60, interval '10 minutes');
   if char_length(q) < 3 or social.minor(me) then return '[]'::jsonb; end if;
   q := replace(replace(replace(q, '\', '\\'), '%', '\%'), '_', '\_');
-  return coalesce((select jsonb_agg(social.who(me, x.user_id) order by x.handle) from (
-    select user_id, handle from public.soc_people
-    where findable and user_id <> me and not social.minor(user_id) and not social.blocked(me, user_id)
-      and not social.reported(me, 'person', user_id) and (handle like q || '%' or lower(name) like q || '%')
+  return coalesce((select jsonb_agg(social.who(me, x.id) order by x.handle) from (
+    select id, handle from public.soc_people
+    where findable and id <> me and not social.minor(id) and not social.blocked(me, id)
+      and not social.reported(me, 'person', id) and (handle like q || '%' or lower(name) like q || '%')
     order by handle limit 20) x), '[]'::jsonb);
 end $$;
 
-/* What a code of a link or a QR code stands for, before anything happens. */
+/* What a code of a link or a QR code stands for, before anything happens. null: no such code (a guess counts, as all do). */
 create or replace function public.soc_code(p_code text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -560,24 +604,26 @@ declare
   r record;
 begin
   perform social.limited(me, 'code', 40, interval '10 minutes');
-  select user_id into r from public.soc_people where code = p_code;
-  if found and not social.blocked(me, r.user_id) then
+  if p_code is null or char_length(p_code) <> 20 then return null; end if;
+  select id into r from public.soc_people where code = p_code;
+  if found and not social.blocked(me, r.id) then
     return (select jsonb_build_object('t', 'person', 'who',
-      jsonb_build_object('id', user_id, 'handle', handle, 'name', name, 'face', face)) from public.soc_people where user_id = r.user_id);
+      jsonb_build_object('id', id, 'handle', handle, 'name', name, 'face', face)) from public.soc_people where id = r.id);
   end if;
   select id, name, icon, owner, (select count(*) from public.soc_group_people x where x.group_id = g.id) as n
     into r from public.soc_groups g where code = p_code;
   if found and not social.blocked(me, r.owner) then
     return jsonb_build_object('t', 'group', 'id', r.id, 'name', r.name, 'icon', r.icon, 'n', r.n, 'in', social.in_group(me, r.id));
   end if;
-  select id, name, reach, owner into r from public.soc_challenges where code = p_code and not held;
-  if found and not social.blocked(me, r.owner) then
+  select id, name, reach, owner, group_id into r from public.soc_challenges where code = p_code and not held;
+  if found and not social.blocked(me, r.owner) and (r.reach <> 'group' or social.in_group(me, r.group_id)) then
     return jsonb_build_object('t', 'challenge', 'id', r.id, 'name', r.name, 'reach', r.reach);
   end if;
-  raise exception 'soc:gone' using errcode = 'P0001';
+  return null;
 end $$;
 
-/* 'ask' (with their code, or somebody I may know of), 'yes' (I was asked), 'no' (refuse, take back, end it). */
+/* 'ask' (with their code, or somebody I may know of), 'yes' (I was asked), 'no' (refuse, take back, end it). A wrong code
+   gives 'gone' back and counts. */
 create or replace function public.soc_friend(p_whom uuid, p_do text, p_code text default null) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -585,14 +631,21 @@ declare
   x uuid := least(me, p_whom);
   y uuid := greatest(me, p_whom);
   f public.soc_friends;
-  by_code boolean := p_code is not null and exists (select 1 from public.soc_people where user_id = p_whom and code = p_code);
+  by_code boolean := false;
 begin
+  if p_code is not null then
+    perform social.limited(me, 'code', 40, interval '10 minutes');
+    by_code := exists (select 1 from public.soc_people where id = p_whom and code = p_code);
+    if not by_code then return 'gone'; end if;
+  end if;
   if p_whom is null or p_whom = me or not social.joined(p_whom) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   select * into f from public.soc_friends where a = x and b = y;
   if p_do = 'no' then
     delete from public.soc_friends where a = x and b = y;
     delete from public.soc_post_people pp using public.soc_posts s
-      where s.id = pp.post_id and ((s.author = me and pp.user_id = p_whom) or (s.author = p_whom and pp.user_id = me));
+      where s.id = pp.post_id and ((s.author = me and pp.person = p_whom) or (s.author = p_whom and pp.person = me));
+    delete from public.soc_challenge_people cp using public.soc_challenges c   -- the challenges asked for, not answered
+      where c.id = cp.challenge_id and not cp.joined and ((c.owner = me and cp.person = p_whom) or (c.owner = p_whom and cp.person = me));
     return 'none';
   end if;
   if social.blocked(me, p_whom) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
@@ -632,7 +685,7 @@ begin
   elsif p_do <> 'ask' then
     raise exception 'soc:gone' using errcode = 'P0001';
   end if;
-  select follow into how from public.soc_people where user_id = p_whom;
+  select follow into how from public.soc_people where id = p_whom;
   if how is null or p_whom = me or social.blocked(me, p_whom) or not social.knows(me, p_whom)
     or social.minor(me) or social.minor(p_whom) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   if how = 'no' then raise exception 'soc:no-followers' using errcode = 'P0001'; end if;
@@ -641,7 +694,7 @@ begin
   return (select case when yes then 'following' else 'asked' end from public.soc_follows where who = me and whom = p_whom);
 end $$;
 
-/* Everybody around me, in lists. */
+/* Everybody around me, in lists. Whom I blocked: what I knew of them then, else only the id to take it back. */
 create or replace function public.soc_circle() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -660,8 +713,8 @@ begin
       from public.soc_follows where whom = me and not yes order by at desc) q), '[]'),
     'following', coalesce((select jsonb_agg(w || jsonb_build_object('wait', not yes) order by lower(w ->> 'name')) from (
       select social.who(me, whom) w, yes from public.soc_follows where who = me) q), '[]'),
-    'blocked', coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'handle', p.handle, 'name', p.name, 'face', p.face))
-      from public.soc_blocks b join public.soc_people p on p.user_id = b.whom where b.who = me), '[]'));
+    'blocked', coalesce((select jsonb_agg(jsonb_build_object('id', b.whom, 'handle', b.handle, 'name', b.name, 'face', b.face) order by b.at)
+      from public.soc_blocks b where b.who = me), '[]'));
 end $$;
 
 /* Blocking ends everything between two people at once; neither sees the other again until it is taken back. */
@@ -669,23 +722,33 @@ create or replace function public.soc_block(p_whom uuid, p_on boolean) returns v
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := social.need();
+  w jsonb;
 begin
   if not p_on then
     delete from public.soc_blocks where who = me and whom = p_whom;
     return;
   end if;
-  if p_whom = me or not social.joined(p_whom) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
-  insert into public.soc_blocks (who, whom) values (me, p_whom) on conflict do nothing;
+  if p_whom is null or p_whom = me or not exists (select 1 from public.soc_accounts where id = p_whom) then
+    raise exception 'soc:gone' using errcode = 'P0001';
+  end if;
+  w := case when social.knows(me, p_whom) then social.who(me, p_whom) end;
+  insert into public.soc_blocks (who, whom, name, handle, face) values (me, p_whom, w ->> 'name', w ->> 'handle', w ->> 'face')
+  on conflict do nothing;
   delete from public.soc_friends where a = least(me, p_whom) and b = greatest(me, p_whom);
   delete from public.soc_follows where (who = me and whom = p_whom) or (who = p_whom and whom = me);
   delete from public.soc_cheers where (from_id = me and to_id = p_whom) or (from_id = p_whom and to_id = me);
   delete from public.soc_reactions r using public.soc_posts s
-    where s.id = r.post_id and ((s.author = me and r.user_id = p_whom) or (s.author = p_whom and r.user_id = me));
-  delete from public.soc_group_people g using public.soc_groups o
-    where o.id = g.group_id and ((o.owner = me and g.user_id = p_whom));
+    where s.id = r.post_id and ((s.author = me and r.person = p_whom) or (s.author = p_whom and r.person = me));
+  delete from public.soc_comments c using public.soc_posts s where s.id = c.post_id and s.author = me and c.author = p_whom;
+  delete from public.soc_post_people pp using public.soc_posts s
+    where s.id = pp.post_id and ((s.author = me and pp.person = p_whom) or (s.author = p_whom and pp.person = me));
+  delete from public.soc_group_people g using public.soc_groups o where o.id = g.group_id and o.owner = me and g.person = p_whom;
+  delete from public.soc_challenge_people x using public.soc_challenges c
+    where c.id = x.challenge_id and ((c.owner = me and x.person = p_whom) or (c.owner = p_whom and x.person = me and not x.joined));
 end $$;
 
-/* Report: hidden for me at once; a share, comment or challenge three people reported is hidden for all until looked at. */
+/* Report: hidden for me at once; a share, comment or challenge three people reported is hidden for all until looked at, and
+   after a held share its author's next ones start held too. */
 create or replace function public.soc_report(p_what text, p_target uuid, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -703,11 +766,13 @@ begin
     raise exception 'soc:gone' using errcode = 'P0001';
   end if;
   insert into public.soc_reports (who, what, target, reason) values (me, p_what, p_target, p_reason) on conflict do nothing;
-  if p_what = 'group' then delete from public.soc_group_people where group_id = p_target and user_id = me; end if;
-  if p_what = 'challenge' then delete from public.soc_challenge_people where challenge_id = p_target and user_id = me; end if;
+  if p_what = 'group' then delete from public.soc_group_people where group_id = p_target and person = me; end if;
+  if p_what = 'challenge' then delete from public.soc_challenge_people where challenge_id = p_target and person = me; end if;
   select count(*) into n from public.soc_reports where what = p_what and target = p_target and not done;
   if n >= 3 then
-    if p_what = 'post' then update public.soc_posts set held = true where id = p_target;
+    if p_what = 'post' then
+      update public.soc_posts set held = true where id = p_target;
+      update public.soc_accounts set careful = true where id = (select author from public.soc_posts where id = p_target);
     elsif p_what = 'comment' then update public.soc_comments set held = true where id = p_target;
     elsif p_what = 'challenge' then update public.soc_challenges set held = true where id = p_target;
     end if;
@@ -722,9 +787,10 @@ declare
   me uuid := social.need();
 begin
   return coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'icon', g.icon, 'mine', g.owner = me,
-      'code', g.code, 'people', (select jsonb_agg(social.who(me, x.user_id) order by x.at) from public.soc_group_people x
+      'code', g.code, 'people', (select jsonb_agg(social.who(me, x.person) order by x.at) from public.soc_group_people x
         where x.group_id = g.id)) order by lower(g.name))
-    from public.soc_groups g where social.in_group(me, g.id) and not social.reported(me, 'group', g.id)), '[]'::jsonb);
+    from public.soc_groups g join public.soc_group_people m on m.group_id = g.id and m.person = me
+    where not social.reported(me, 'group', g.id)), '[]'::jsonb);
 end $$;
 
 create or replace function public.soc_group_make(p_name text, p_icon text default 'team') returns uuid
@@ -738,10 +804,11 @@ begin
   perform social.limited(me, 'group', 10, interval '1 day');
   if (select count(*) from public.soc_groups where owner = me) >= 20 then raise exception 'soc:full' using errcode = 'P0001'; end if;
   insert into public.soc_groups (owner, name, icon, code) values (me, n, coalesce(p_icon, 'team'), social.new_code()) returning id into made;
-  insert into public.soc_group_people (group_id, user_id) values (made, me);
+  insert into public.soc_group_people (group_id, person) values (made, me);
   return made;
 end $$;
 
+/* Join with the group's code. null: no such group (a guess counts). */
 create or replace function public.soc_group_join(p_code text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -750,31 +817,32 @@ declare
 begin
   perform social.limited(me, 'code', 40, interval '10 minutes');
   select * into g from public.soc_groups where code = p_code;
-  if g.id is null or social.blocked(me, g.owner) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
+  if g.id is null or social.blocked(me, g.owner) then return null; end if;
   -- somebody of 16 or 17 only joins a friend's group
   if g.owner <> me and not social.ages_ok(me, g.owner) then raise exception 'soc:minor' using errcode = 'P0001'; end if;
   if (select count(*) from public.soc_group_people where group_id = g.id) >= 50
-    or (select count(*) from public.soc_group_people where user_id = me) >= 50 then raise exception 'soc:full' using errcode = 'P0001'; end if;
-  insert into public.soc_group_people (group_id, user_id) values (g.id, me) on conflict do nothing;
+    or (select count(*) from public.soc_group_people where person = me) >= 50 then raise exception 'soc:full' using errcode = 'P0001'; end if;
+  insert into public.soc_group_people (group_id, person) values (g.id, me) on conflict do nothing;
   return g.id;
 end $$;
 
-/* Leave a group; its owner removes somebody with p_whom, and leaving ends the group. */
+/* Leave a group; its owner removes somebody with p_whom, and leaving ends the group. Who goes leaves its challenges too. */
 create or replace function public.soc_group_leave(p_id uuid, p_whom uuid default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := social.need();
   boss boolean := exists (select 1 from public.soc_groups where id = p_id and owner = me);
+  leaver uuid := coalesce(p_whom, me);
 begin
-  if p_whom is not null and p_whom <> me then
-    if not boss then raise exception 'soc:gone' using errcode = 'P0001'; end if;
-    delete from public.soc_group_people where group_id = p_id and user_id = p_whom;
-    update public.soc_groups set code = social.new_code() where id = p_id;   -- the old link does not let them back in
-  elsif boss then
+  if leaver <> me and not boss then raise exception 'soc:gone' using errcode = 'P0001'; end if;
+  if leaver = me and boss then
     delete from public.soc_groups where id = p_id;
-  else
-    delete from public.soc_group_people where group_id = p_id and user_id = me;
+    return;
   end if;
+  delete from public.soc_group_people where group_id = p_id and person = leaver;
+  delete from public.soc_challenge_people x using public.soc_challenges c
+    where c.id = x.challenge_id and c.group_id = p_id and c.owner <> leaver and x.person = leaver;
+  if leaver <> me then update public.soc_groups set code = social.new_code() where id = p_id; end if;   -- the old link no longer lets them in
 end $$;
 
 -- ---- shares ------------------------------------------------------------------------------------------------------------
@@ -791,7 +859,7 @@ begin
   delete from public.soc_post_people where post_id = p_post;
   delete from public.soc_post_groups where post_id = p_post;
   if p_audience = 'chosen' then
-    insert into public.soc_post_people (post_id, user_id)
+    insert into public.soc_post_people (post_id, person)
       select distinct p_post, x::uuid from jsonb_array_elements_text(coalesce(p_people, '[]')) x where social.friends(me, x::uuid);
     insert into public.soc_post_groups (post_id, group_id)
       select distinct p_post, x::uuid from jsonb_array_elements_text(coalesce(p_groups, '[]')) x where social.in_group(me, x::uuid);
@@ -803,41 +871,50 @@ begin
 end $$;
 
 /* Share: {kind, card, text, audience, people[], groups[], happened, ref, media, mediaType}. The same ref again is the same
-   share, as it is now. */
+   share, as it is now. The file is <my person id>/<a random id>.jpg|mp4|webm and nothing else. */
 create or replace function public.soc_share(p jsonb) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := social.need();
   made uuid;
+  was_held boolean;
   day timestamptz := coalesce((p ->> 'happened')::timestamptz, now());
+  file text := p ->> 'media';
 begin
   if social.card_ok(p ->> 'kind', p -> 'card') is not true then raise exception 'soc:card' using errcode = 'P0001'; end if;
   perform social.clean(p -> 'card' ->> 'n', 60);
   if day > now() + interval '1 day' then day := now(); end if;
-  if p ->> 'media' is not null and split_part(p ->> 'media', '/', 1) <> me::text then
+  if file is not null and (file !~ ('^' || me::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|mp4|webm)$')
+    or p ->> 'mediaType' is distinct from (case when file like '%.jpg' then 'image' else 'video' end)) then
     raise exception 'soc:media' using errcode = 'P0001';
   end if;
-  select id into made from public.soc_posts where author = me and ref = p ->> 'ref';
+  select s.id, s.held into made, was_held from public.soc_posts s where s.author = me and s.ref = p ->> 'ref';
   if made is null then
     perform social.limited(me, 'share', 40, interval '1 day');
-    insert into public.soc_posts (author, kind, card, text, audience, media, media_type, ref, happened)
-    values (me, p ->> 'kind', p -> 'card', social.clean(p ->> 'text', 280), 'me', p ->> 'media', p ->> 'mediaType', p ->> 'ref', day)
+    insert into public.soc_posts (author, kind, card, text, audience, media, media_type, ref, happened, held)
+    values (me, p ->> 'kind', p -> 'card', social.clean(p ->> 'text', 280), 'me', file, p ->> 'mediaType', p ->> 'ref', day,
+      (select careful from public.soc_accounts where id = me))
     returning id into made;
+  elsif was_held then
+    raise exception 'soc:held' using errcode = 'P0001';
   else
-    update public.soc_posts set card = p -> 'card', text = social.clean(p ->> 'text', 280), media = p ->> 'media',
+    update public.soc_posts set kind = p ->> 'kind', card = p -> 'card', text = social.clean(p ->> 'text', 280), media = file,
       media_type = p ->> 'mediaType' where id = made;
   end if;
   perform social.set_audience(me, made, p ->> 'audience', p -> 'people', p -> 'groups');
   return made;
 end $$;
 
-/* Change who sees a share, or its text: {audience, people[], groups[], text}. */
+/* Change who sees a share, or its text: {audience, people[], groups[], text}. Not while it is held. */
 create or replace function public.soc_share_set(p_id uuid, p jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := social.need();
+  s public.soc_posts;
 begin
-  if not exists (select 1 from public.soc_posts where id = p_id and author = me) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
+  select * into s from public.soc_posts where id = p_id and author = me;
+  if s.id is null then raise exception 'soc:gone' using errcode = 'P0001'; end if;
+  if s.held then raise exception 'soc:held' using errcode = 'P0001'; end if;
   perform social.limited(me, 'change', 200, interval '1 day');
   if p ? 'text' then update public.soc_posts set text = social.clean(p ->> 'text', 280) where id = p_id; end if;
   if p ? 'audience' then perform social.set_audience(me, p_id, p ->> 'audience', p -> 'people', p -> 'groups'); end if;
@@ -854,45 +931,63 @@ begin
   return file;
 end $$;
 
-/* One share as the app draws it. Who reads it already sees it. */
+/* One share as the app draws it. Who reads it already sees it. Comments are counted up to 100: the app says "99+". */
 create or replace function social.post_json(v uuid, s public.soc_posts) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', s.id, 'who', social.who(v, s.author), 'mine', s.author = v, 'kind', s.kind, 'card', s.card,
     'text', s.text, 'audience', s.audience, 'media', s.media, 'mediaType', s.media_type, 'ref', case when s.author = v then s.ref end,
     'happened', s.happened, 'at', s.at,
-    'people', case when s.author = v then coalesce((select jsonb_agg(x.user_id) from public.soc_post_people x where x.post_id = s.id), '[]') end,
+    'people', case when s.author = v then coalesce((select jsonb_agg(x.person) from public.soc_post_people x where x.post_id = s.id), '[]') end,
     'groups', case when s.author = v then coalesce((select jsonb_agg(x.group_id) from public.soc_post_groups x where x.post_id = s.id), '[]') end,
     'reactions', coalesce((select jsonb_object_agg(kind, n) from (select r.kind, count(*) n from public.soc_reactions r
-      where r.post_id = s.id and not social.blocked(v, r.user_id) group by r.kind) q), '{}'),
-    'my', (select r.kind from public.soc_reactions r where r.post_id = s.id and r.user_id = v),
-    'comments', (select count(*) from public.soc_comments c where c.post_id = s.id and social.sees_comment(v, c)));
+      where r.post_id = s.id and not social.blocked(v, r.person) group by r.kind) q), '{}'),
+    'my', (select r.kind from public.soc_reactions r where r.post_id = s.id and r.person = v),
+    'comments', (select count(*) from (select 1 from public.soc_comments c where c.post_id = s.id and social.sees_comment(v, c) limit 100) q));
 $$;
 
-/* The feed, newest first, 20 at a time: {before, from: 'people' | 'all', who, group}. 'people': mine, my friends', whom I follow
-   and what was chosen for me; 'all': what adults shared with everybody. Row level security decides every row as well. */
+/* The feed, newest first, 20 at a time: {before, from: 'people' | 'all', who, group}. 'people': mine, my friends', whom I
+   follow and my groups'; 'all': what adults shared with everybody. The rule decides every one. */
 create or replace function public.soc_feed(p jsonb default '{}') returns jsonb
-language plpgsql stable security invoker set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   me uuid := social.need();
   early timestamptz := coalesce((p ->> 'before')::timestamptz, now() + interval '1 hour');
+  grp uuid := (p ->> 'group')::uuid;
 begin
+  if p ? 'who' then
+    return coalesce((select jsonb_agg(social.post_json(me, s) order by s.at desc) from (
+      select * from public.soc_posts s where s.author = (p ->> 'who')::uuid and s.at < early and social.sees(me, s)
+      order by s.at desc limit 20) s), '[]'::jsonb);
+  elsif grp is not null then
+    if not social.in_group(me, grp) then return '[]'::jsonb; end if;
+    return coalesce((select jsonb_agg(social.post_json(me, s) order by s.at desc) from (
+      select s.* from public.soc_post_groups x join public.soc_posts s on s.id = x.post_id
+      where x.group_id = grp and s.at < early and social.sees(me, s) order by s.at desc limit 20) s), '[]'::jsonb);
+  elsif p ->> 'from' = 'all' then
+    return coalesce((select jsonb_agg(social.post_json(me, s) order by s.at desc) from (
+      select * from public.soc_posts s where s.audience = 'all' and s.at < early and social.sees(me, s)
+      order by s.at desc limit 20) s), '[]'::jsonb);
+  end if;
   return coalesce((select jsonb_agg(social.post_json(me, s) order by s.at desc) from (
-    select * from public.soc_posts s
-    where s.at < early
-      and case
-        when p ? 'who' then s.author = (p ->> 'who')::uuid
-        when p ? 'group' then exists (select 1 from public.soc_post_groups x where x.post_id = s.id and x.group_id = (p ->> 'group')::uuid)
-        when p ->> 'from' = 'all' then s.audience = 'all'
-        else s.author = me or social.friends(me, s.author) or social.follows(me, s.author)
-          or exists (select 1 from public.soc_post_groups x where x.post_id = s.id)
-      end
-    order by s.at desc limit 20) s), '[]'::jsonb);
+    select * from (
+      (select s.* from public.soc_posts s
+        where s.author in (select me union all select case when a = me then b else a end from public.soc_friends where me in (a, b) and yes
+                           union all select whom from public.soc_follows where who = me and yes)
+          and s.at < early and social.sees(me, s) order by s.at desc limit 20)
+      union
+      (select s.* from public.soc_group_people g join public.soc_post_groups x on x.group_id = g.group_id
+         join public.soc_posts s on s.id = x.post_id
+        where g.person = me and s.at < early and social.sees(me, s) order by s.at desc limit 20)) q
+    order by q.at desc limit 20) s), '[]'::jsonb);
 end $$;
 
 create or replace function public.soc_post(p_id uuid) returns jsonb
-language sql stable security invoker set search_path = '' as $$
-  select social.post_json((select auth.uid()), s) from public.soc_posts s where s.id = p_id;
-$$;
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := social.need();
+begin
+  return (select social.post_json(me, s) from public.soc_posts s where s.id = p_id and social.sees(me, s));
+end $$;
 
 create or replace function public.soc_react(p_id uuid, p_kind text default null) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -901,25 +996,29 @@ declare
 begin
   if not social.sees_post(me, p_id) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   if p_kind is null then
-    delete from public.soc_reactions where post_id = p_id and user_id = me;
+    delete from public.soc_reactions where post_id = p_id and person = me;
     return;
   end if;
   perform social.limited(me, 'react', 200, interval '1 hour');
-  insert into public.soc_reactions (post_id, user_id, kind) values (p_id, me, p_kind)
-  on conflict (post_id, user_id) do update set kind = excluded.kind, at = now();
+  insert into public.soc_reactions (post_id, person, kind) values (p_id, me, p_kind)
+  on conflict (post_id, person) do update set kind = excluded.kind, at = now();
 end $$;
 
+/* The newest 100 comments I may read, of a share I see. */
 create or replace function public.soc_comments(p_id uuid) returns jsonb
-language plpgsql stable security invoker set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   me uuid := social.need();
+  mine boolean;
 begin
+  if not social.sees_post(me, p_id) then return '[]'::jsonb; end if;
+  mine := exists (select 1 from public.soc_posts s where s.id = p_id and s.author = me);
   return coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'who', social.who(me, c.author), 'text', c.text, 'at', c.at,
-      'mine', c.author = me, 'drop', c.author = me or exists (select 1 from public.soc_posts s where s.id = c.post_id and s.author = me))
-      order by c.at)
-    from (select * from public.soc_comments where post_id = p_id order by at desc limit 100) c), '[]'::jsonb);
+      'mine', c.author = me, 'drop', c.author = me or mine) order by c.at)
+    from (select * from public.soc_comments c where c.post_id = p_id and social.sees_comment(me, c) order by c.at desc limit 100) c), '[]'::jsonb);
 end $$;
 
+/* At most 200 comments a share. */
 create or replace function public.soc_comment(p_id uuid, p_text text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -930,6 +1029,7 @@ begin
   if s is null then raise exception 'soc:empty' using errcode = 'P0001'; end if;
   if not social.sees_post(me, p_id) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   perform social.limited(me, 'comment', 40, interval '1 hour');
+  if (select count(*) from public.soc_comments where post_id = p_id) >= 200 then raise exception 'soc:full' using errcode = 'P0001'; end if;
   insert into public.soc_comments (post_id, author, text) values (p_id, me, s) returning id into made;
   return made;
 end $$;
@@ -952,24 +1052,28 @@ language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := social.need();
 begin
-  if p_what is null or not (select show_live from public.soc_people where user_id = me) then
-    delete from public.soc_live where user_id = me;
+  if p_what is null or not (select show_live from public.soc_people where id = me) then
+    delete from public.soc_live where person = me;
     return;
   end if;
-  insert into public.soc_live as l (user_id, what, since) values (me, p_what, now() - make_interval(secs => greatest(0, least(p_sec, 86400))))
-  on conflict (user_id) do update set seen = now(), what = excluded.what,
+  insert into public.soc_live as l (person, what, since) values (me, p_what, now() - make_interval(secs => greatest(0, least(p_sec, 86400))))
+  on conflict (person) do update set seen = now(), what = excluded.what,
     since = case when l.seen < now() - interval '5 minutes' or l.what <> excluded.what then excluded.since else l.since end;
 end $$;
 
-/* My friends who train now: for how many minutes, never where. */
+/* My friends who train now and want it seen: for how many minutes, never where. */
 create or replace function public.soc_live_now() returns jsonb
-language plpgsql stable security invoker set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   me uuid := social.need();
 begin
-  return coalesce((select jsonb_agg(jsonb_build_object('who', social.who(me, l.user_id), 'what', l.what,
+  return coalesce((select jsonb_agg(jsonb_build_object('who', social.who(me, l.person), 'what', l.what,
       'min', floor(extract(epoch from now() - l.since) / 60)) order by l.since desc)
-    from public.soc_live l where l.user_id <> me and l.seen > now() - interval '4 minutes'), '[]'::jsonb);
+    from public.soc_friends f
+      join public.soc_live l on l.person = case when f.a = me then f.b else f.a end
+      join public.soc_people p on p.id = l.person
+    where me in (f.a, f.b) and f.yes and p.show_live and l.seen > now() - interval '4 minutes'
+      and not social.blocked(me, l.person)), '[]'::jsonb);
 end $$;
 
 create or replace function public.soc_cheer(p_whom uuid, p_kind text) returns void
@@ -978,8 +1082,8 @@ declare
   me uuid := social.need();
 begin
   if not social.friends(me, p_whom) or social.blocked(me, p_whom) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
-  if not exists (select 1 from public.soc_live l join public.soc_people p using (user_id)
-    where l.user_id = p_whom and p.show_live and l.seen > now() - interval '5 minutes') then
+  if not exists (select 1 from public.soc_live l join public.soc_people p on p.id = l.person
+    where l.person = p_whom and p.show_live and l.seen > now() - interval '5 minutes') then
     raise exception 'soc:not-live' using errcode = 'P0001';
   end if;
   perform social.limited(me, 'cheer', 12, interval '5 minutes');
@@ -1005,13 +1109,13 @@ create or replace function social.challenge_json(v uuid, c public.soc_challenges
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', c.id, 'name', c.name, 'metric', c.metric, 'goal', c.goal, 'first', c.first, 'last', c.last,
     'reach', c.reach, 'group', c.group_id, 'mine', c.owner = v, 'owner', social.who(v, c.owner),
-    'code', case when c.owner = v or exists (select 1 from public.soc_challenge_people x where x.challenge_id = c.id and x.user_id = v and x.joined) then c.code end,
-    'state', coalesce((select case when x.joined then 'in' else 'asked' end from public.soc_challenge_people x where x.challenge_id = c.id and x.user_id = v), 'out'),
+    'code', case when c.owner = v or exists (select 1 from public.soc_challenge_people x where x.challenge_id = c.id and x.person = v and x.joined) then c.code end,
+    'state', coalesce((select case when x.joined then 'in' else 'asked' end from public.soc_challenge_people x where x.challenge_id = c.id and x.person = v), 'out'),
     'n', (select count(*) from public.soc_challenge_people x where x.challenge_id = c.id and x.joined),
     'sum', (select coalesce(sum(x.value), 0) from public.soc_challenge_people x where x.challenge_id = c.id and x.joined),
-    'rows', coalesce((select jsonb_agg(jsonb_build_object('who', social.who(v, q.user_id), 'v', q.value, 'me', q.user_id = v) order by q.value desc, q.at)
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('who', social.who(v, q.person), 'v', q.value, 'me', q.person = v) order by q.value desc, q.at)
       from (select * from (select x.*, row_number() over (order by x.value desc, x.at) r from public.soc_challenge_people x
-        where x.challenge_id = c.id and x.joined) y where y.r <= 50 or y.user_id = v) q), '[]'));
+        where x.challenge_id = c.id and x.joined) y where y.r <= 50 or y.person = v) q), '[]'));
 $$;
 
 create or replace function public.soc_challenges() returns jsonb
@@ -1020,14 +1124,23 @@ declare
   me uuid := social.need();
 begin
   return coalesce((select jsonb_agg(social.challenge_json(me, q.c) order by q.mine desc, (q.c).last, (q.c).name) from (
-    select c, exists (select 1 from public.soc_challenge_people x where x.challenge_id = c.id and x.user_id = me) mine
-    from public.soc_challenges c where c.last >= current_date - 14 and social.sees_challenge(me, c) order by 2 desc, c.last limit 60) q), '[]'::jsonb);
+    select c, exists (select 1 from public.soc_challenge_people x where x.challenge_id = c.id and x.person = me) mine
+    from public.soc_challenges c
+    where c.last >= current_date - 14
+      and (c.owner = me or c.reach = 'public'
+        or c.id in (select challenge_id from public.soc_challenge_people where person = me)
+        or c.group_id in (select group_id from public.soc_group_people where person = me))
+      and social.sees_challenge(me, c)
+    order by 2 desc, c.last limit 60) q), '[]'::jsonb);
 end $$;
 
 create or replace function public.soc_challenge(p_id uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select social.challenge_json(auth.uid(), c) from public.soc_challenges c where c.id = p_id and social.sees_challenge(auth.uid(), c);
-$$;
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := social.need();
+begin
+  return (select social.challenge_json(me, c) from public.soc_challenges c where c.id = p_id and social.sees_challenge(me, c));
+end $$;
 
 /* {name, metric, goal, first, days, reach, group, people[]}: people: friends who are asked to join. */
 create or replace function public.soc_challenge_make(p jsonb) returns uuid
@@ -1053,33 +1166,36 @@ begin
   values (me, n, p ->> 'metric', (p ->> 'goal')::integer, d, d + days - 1, p ->> 'reach',
     case when p ->> 'reach' = 'group' then (p ->> 'group')::uuid end, social.new_code())
   returning id into made;
-  insert into public.soc_challenge_people (challenge_id, user_id) values (made, me);
-  insert into public.soc_challenge_people (challenge_id, user_id, joined)
+  insert into public.soc_challenge_people (challenge_id, person) values (made, me);
+  insert into public.soc_challenge_people (challenge_id, person, joined)
     select distinct made, x::uuid, false from jsonb_array_elements_text(coalesce(p -> 'people', '[]')) x where social.friends(me, x::uuid)
     on conflict do nothing;
   return made;
 end $$;
 
-/* Join one I see, or any with its code. */
-create or replace function public.soc_challenge_join(p_id uuid, p_code text default null) returns void
+/* Join one I see, or a private or public one with its code; a group's only who is in the group. 'in', or 'gone' (counts). */
+create or replace function public.soc_challenge_join(p_id uuid, p_code text default null) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := social.need();
   c public.soc_challenges;
 begin
+  if p_code is not null then perform social.limited(me, 'code', 40, interval '10 minutes'); end if;
   select * into c from public.soc_challenges where id = p_id;
-  if c.id is null or c.held or social.blocked(me, c.owner) or not (social.sees_challenge(me, c) or coalesce(c.code = p_code, false)) then
-    raise exception 'soc:gone' using errcode = 'P0001';
+  if c.id is null or c.held or social.blocked(me, c.owner)
+    or not (social.sees_challenge(me, c) or (c.reach <> 'group' and coalesce(c.code = p_code, false))) then
+    return 'gone';
   end if;
   if social.minor(me) and (c.reach = 'public' or not social.ages_ok(me, c.owner)) then raise exception 'soc:minor' using errcode = 'P0001'; end if;
-  if not social.minor(me) and social.minor(c.owner) and not social.friends(me, c.owner) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
+  if not social.minor(me) and social.minor(c.owner) and not social.friends(me, c.owner) then return 'gone'; end if;
   if c.last < current_date then raise exception 'soc:over' using errcode = 'P0001'; end if;
   if (select count(*) from public.soc_challenge_people where challenge_id = p_id and joined) >= (case when c.reach = 'public' then 1000 else 60 end) then
     raise exception 'soc:full' using errcode = 'P0001';
   end if;
   perform social.limited(me, 'join', 40, interval '1 day');
-  insert into public.soc_challenge_people (challenge_id, user_id) values (p_id, me)
-  on conflict (challenge_id, user_id) do update set joined = true, at = now();
+  insert into public.soc_challenge_people (challenge_id, person) values (p_id, me)
+  on conflict (challenge_id, person) do update set joined = true, at = now();
+  return 'in';
 end $$;
 
 /* Leave, or say no; its maker ends it for all. */
@@ -1089,7 +1205,7 @@ declare
   me uuid := social.need();
 begin
   delete from public.soc_challenges where id = p_id and owner = me;
-  delete from public.soc_challenge_people where challenge_id = p_id and user_id = me;
+  delete from public.soc_challenge_people where challenge_id = p_id and person = me;
 end $$;
 
 /* My number so far, worked out by my own phone. Nobody can have more than the days hold. */
@@ -1107,10 +1223,11 @@ begin
   gone := greatest(0, least(current_date + 1, c.last) - c.first + 1);   -- a day more: the phone's day may be ahead
   most := gone * case c.metric when 'min' then 1440 when 'sessions' then 20 when 'km' then 500 else 1 end;
   if p_value is null or p_value < 0 or p_value > most then raise exception 'soc:value' using errcode = 'P0001'; end if;
-  update public.soc_challenge_people set value = p_value where challenge_id = p_id and user_id = me and joined;
+  update public.soc_challenge_people set value = p_value where challenge_id = p_id and person = me and joined;
 end $$;
 
--- ---- rights of the functions: signed in only, but for "is it there?" ---------------------------------------------------------
+-- ---- rights of the functions: signed in only, but for "is it there?"; no helper for anybody -------------------------------
+-- (social.file_*: social-2-files.sql gives those three to the storage rules; running this file again leaves them so)
 
 do $$
 declare
@@ -1118,7 +1235,7 @@ declare
 begin
   for f in select p.oid::regprocedure as sig, n.nspname as s, p.proname as name
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where (n.nspname = 'public' and p.proname like 'soc\_%') or n.nspname = 'social' loop
+    where (n.nspname = 'public' and p.proname like 'soc\_%') or (n.nspname = 'social' and p.proname not like 'file\_%') loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.s = 'public' then
       execute format('grant execute on function %s to authenticated', f.sig);
@@ -1126,10 +1243,6 @@ begin
     end if;
   end loop;
 end $$;
--- the helpers the policies and the reading functions ask as the person themselves
-grant execute on function social.sees(uuid, public.soc_posts), social.sees_comment(uuid, public.soc_comments),
-  social.in_group(uuid, uuid), social.blocked(uuid, uuid), social.friends(uuid, uuid), social.follows(uuid, uuid),
-  social.who(uuid, uuid), social.need(), social.post_json(uuid, public.soc_posts) to authenticated;
 
 commit;
 

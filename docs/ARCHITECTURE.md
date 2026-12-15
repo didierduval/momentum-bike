@@ -2254,17 +2254,20 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   exists for weight, food, fasting, vitamins, blood, measurements, pain, pulse or a place. A goal goes as a percentage. A route is a
   drawing without its place and its ends, and only when chosen. Pictures are drawn anew (1,280 px, no place in them); videos up to
   15 s, anew and without sound where the browser can (MediaRecorder), else with their boxes of place and date blanked (`cleanMp4`).
-  **The rules live in the database**, not in the app: 18 tables with row-level security and no right to write, functions `soc_*`
-  that check who asks, what and how often; one function says who sees a share (`social.sees`), one whose name is told. *Else*: rules in the
+  **The rules live in the database**, not in the app: 19 tables with row-level security and no right at all (4.12.1: no policy
+  either, nobody reads a table), functions `soc_*` that check who asks, what and how often; one function says who sees a share
+  (`social.sees`), one whose name is told. *Else*: rules in the
   app, which anybody with the public key goes around; or tables written through policies alone, where the limits against
   floods have no place. tests/social-server.test.mjs runs each rule as stranger, follower, friend, blocked and signed-out on a real
   Postgres (`MOMENTUM_PG=docker`). It found one hole before anybody used it: with no code at all a stranger could join a private
   challenge (`code = null` is neither true nor false); it is closed and has its test.
   **Age.** Under 16 the app shows no friends' page and the server lets nobody in; at 16 and 17 friends only, not found, nothing
-  public, whatever was chosen. The server keeps no date of birth, only the day a 16- or 17-year-old turns 18.
+  public, whatever was chosen. The server keeps no date of birth; per account the 16th and 18th birthdays of the first answer,
+  also when it was too young (4.12.1), so another year typed later changes nothing (a wrong one is put right by hand).
   **No photos of people**: 16 animals on 8 colours. *Why*: friendlier, no face of a child on a server, less to look after.
   **Block, report, leave.** Blocking works both ways and is told to nobody. A report hides the thing at once for who reports; three
-  different people's hide it for all until somebody looks. Leave (and Delete account) deletes the files first, then every row.
+  different people's hide it for all until somebody looks. Leave (and Delete account) deletes the files first, then every row;
+  Delete account stops with a message when the files cannot go (4.12.1: Supabase deletes no account that still owns files).
   **Cheers** (js/ui/social-cheer.js): while a ride or a workout runs, friends who may see it are told its kind and minutes once a
   minute, and cheers are asked for every 20 s; the bubble takes no taps. *Why no push*: it needs a Firebase and an Apple account,
   keys and a library in the app (docs/social/README.md §7). Demo-bike rides are not told to real friends.
@@ -2274,6 +2277,15 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Place.** No sixth tab and no icon in the header: a group in All features, the tile for who takes part, the search. Feature ids `friends`,
   `feed`, `cheers`, `groups`, `public-challenges`, `social-media`; `data-feat` marks what a plan may ask for (D75).
   *Not done*: push, checking pictures and words by machine, a page for who looks after reports (SQL for now).
+  **4.12.1, after an outside review of the rules** (its holes each have a test "hole: …" in tests/social-server.test.mjs).
+  *A person id of its own* (`soc_accounts.id`): no answer and no file's name holds an account id, so a share, a list or a picture
+  tells nothing that leads to the account. *Only functions read*: the four tables 4.12.0 let be read under a policy gave the
+  rule twice, and a second way around it. *What outlives Leave* stays with the account in `soc_accounts`: blocks (with only what
+  the blocker knew of the other then), the limits' counts, the age answer, a hidden share's mark (the next shares start hidden
+  until somebody looked). *Closed out* by a hash of the Google identity, no row on the account. *A code that names nothing* is an
+  answer ("gone"), not an error, so that the guess counts against the limit (an error took the count back with it). *A group's
+  challenge and a group's shares* are for who is in the group, the author too. *An odd share* (a newer kind, a broken card) is
+  drawn plain and never empties a page. Accepted risks: docs/social/README.md §9.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

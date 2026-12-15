@@ -6943,6 +6943,8 @@ export const STRINGS = Object.freeze({
   'soc.err.not-live': 'The training is over.',
   'soc.err.over': 'The challenge is over.',
   'soc.err.out': 'This account was closed after reports.',
+  'soc.err.held': 'Somebody looks at it first.',
+  'soc.err.files': 'Your pictures and videos could not be deleted, so the account stays. Try again.',
   'soc.err.picture': 'This picture cannot be read.',
   'soc.err.video': 'This video cannot be read.',
   'soc.err.long-video': 'At most 15 seconds, please.',
@@ -6961,5 +6963,7 @@ export const STRINGS = Object.freeze({
   'rel.r4120.1': 'New: Friends. Share a session, a badge or a goal, and choose who sees it: only you, chosen people, friends, followers or everybody.',
   'rel.r4120.2': 'Cheer friends on while they train, join groups and challenges, add a picture or a short video.',
   'rel.r4120.3': 'Try it now with made-up friends under Today › All features. Nothing is shared before you choose it.',
+  'rel.r4121.1': 'Friends: deleting your account first deletes your pictures and videos, and stops if that fails.',
+  'rel.r4121.2': "Stricter rules on the server: each person sees only what they may see, and nobody's account.",
   // ---- end 4.12.0 friends ----
 });

@@ -121,9 +121,18 @@ export function createSocial({ kv, auth, config, events, t, now = Date.now, getS
       changed();
       return undefined;
     },
-    /** Before the account goes (js/ui/account.js): the files need the account to be deleted. Never stands in the way. */
+    /**
+     * Before the account goes (Settings › Account): every picture and video first, whatever this device shows, since
+     * Supabase deletes no account that still has files. A failure throws: the account stays whole, the page says why.
+     */
     async beforeAccountGoes() {
-      if (mode === 'real') await api.leave().catch((err) => console.warn('[social] leaving failed', err));
+      await real.filesGo();
+      if (mode !== 'real') return;
+      note = null;
+      await kv.delete(SOCIAL_KV).catch(() => {});
+      mode = 'off';
+      me = null;
+      changed();
     },
     /** Another account, or none: forget what this device knew of the last one. */
     async signedIn(user) {

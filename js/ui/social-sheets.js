@@ -15,7 +15,7 @@ import {
 } from '../core/social.js';
 import { dayKeyOf } from '../core/activity.js';
 import { fmtDate } from '../core/format.js';
-import { act, ago, audiencePicker, face, failed, groupIcon, kindWord, nameOf, shareCard, shareMedia, tableView, togetherView } from './social-parts.js';
+import { act, ago, audiencePicker, face, failed, groupIcon, kindWord, nameOf, safely, shareCard, shareMedia, tableView, togetherView } from './social-parts.js';
 
 const S = (ctx) => ctx.social;
 const btn = (cls, ic, label, onClick, fk = null, feat = null) => h('button', { class: `btn ${cls}`, type: 'button', dataset: { ...(fk ? { fk } : {}), ...(feat ? { feat } : {}) }, onClick }, ic && icon(ic), h('span', null, label));
@@ -290,7 +290,7 @@ export async function openPersonSheet(ctx, who, { code = null } = {}) {
         b.follower && row('eye', t('soc.follower.drop'), (e) => say(e.currentTarget, () => soc.follow(who.id, 'drop')), true),
         row('flag', t('soc.report'), () => openReportSheet(ctx, 'person', who.id, who)),
         row('lock', t('soc.block', { name: who.name }), () => { close('done'); block(ctx, who); }, true)));
-    soc.feed({ who: who.id }).then((list) => shares.replaceChildren(...list.slice(0, 3).map((s) => h('div', { class: 'sperson__share' }, shareCard(s, ctx), shareMedia(ctx, s))))).catch(() => {});
+    soc.feed({ who: who.id }).then((list) => shares.replaceChildren(...list.slice(0, 3).map((s) => safely(() => h('div', { class: 'sperson__share' }, shareCard(s, ctx), shareMedia(ctx, s)))).filter(Boolean))).catch(() => {});
   };
   close = ctx.ui.sheet(body, { label: who.name, cls: 'sheet--social' });
   await draw();

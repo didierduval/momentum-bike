@@ -20,6 +20,7 @@ import { decodeShare } from '../js/core/share-code.js';
 import { goalShare, sendValues } from '../js/ui/social-share.js';
 import { startCheers } from '../js/ui/social-cheer.js';
 import { inviteLink } from '../js/ui/social-sheets.js';
+import { cardWords, safely } from '../js/ui/social-parts.js';
 import { RELEASES } from '../js/ui/release-log.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -422,15 +423,89 @@ test('the server’s words become the page’s; files go into one’s own folder
   for (const [, code] of read('supabase/social-1.sql').matchAll(/'soc:([a-z-]+)'/g)) {
     for (const D of [EN, FR, DE]) assert.equal(Boolean(D[`soc.err.${code}`]), !ours.includes(code), `soc.err.${code}`);
   }
-  const calls = [];
-  const server = createServer({ auth: { user: () => ({ id: 'u1' }), token: async () => 'tk', request: async () => null }, config: { url: 'https://example.org/', key: 'k' },
-    fetch: async (url, o) => { calls.push([o.method, url, o.headers.Authorization]); return { ok: true, status: 200, json: async () => [{ name: 'a.jpg' }], blob: async () => new Blob(['x']) }; } });
+  const { server, calls, asked } = bucket(['a.jpg']);
   const path = await server.putFile(new Blob(['x']), 'jpg');
-  assert.match(path, /^u1\/[0-9a-f-]{36}\.jpg$/);
+  assert.match(path, /^p-1\/[0-9a-f-]{36}\.jpg$/, 'the folder is the person id, never the account id (4.12.1)');
   assert.deepEqual(calls[0], ['POST', `https://example.org/storage/v1/object/social/${path}`, 'Bearer tk']);
   calls.length = 0;
   await server.leave();
-  assert.deepEqual(calls.map((c) => c[0]), ['POST', 'DELETE'], 'the files first');
+  assert.deepEqual(calls.map((c) => c[0]), ['POST', 'DELETE', 'POST'], 'the files first');
+  assert.equal(asked.at(-1), '/rest/v1/rpc/soc_leave');
+});
+
+/** A made-up bucket behind the server's side: list by pages, delete, put; `fail` makes one kind of call fail. */
+function bucket(names, { folder = 'p-1', fail = null, missing = false } = {}) {
+  const files = new Set(names.map((n) => `${folder}/${n}`));
+  const calls = [];
+  const asked = [];
+  const auth = { user: () => ({ id: 'u1' }), token: async () => 'tk',
+    request: async (path) => {
+      asked.push(path);
+      if (path.endsWith('soc_folder')) { if (fail === 'folder') throw Object.assign(new Error('not there'), { status: 404 }); return folder; }
+      return null;
+    } };
+  const ok = (json) => ({ ok: true, status: 200, json: async () => json, blob: async () => new Blob(['x']) });
+  const server = createServer({ auth, config: { url: 'https://example.org/', key: 'k' }, fetch: async (url, o) => {
+    calls.push([o.method, url, o.headers.Authorization]);
+    if (fail === 'offline') throw new TypeError('Failed to fetch');
+    const body = typeof o.body === 'string' ? JSON.parse(o.body) : null;
+    if (url.endsWith('/object/list/social')) {
+      if (missing) return { ok: false, status: 400, json: async () => ({ statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' }) };
+      if (fail === 'list') return { ok: false, status: 500, json: async () => ({}) };
+      return ok([...files].filter((f) => f.startsWith(`${body.prefix}/`)).sort().slice(body.offset, body.offset + body.limit).map((f) => ({ name: f.slice(body.prefix.length + 1) })));
+    }
+    if (o.method === 'DELETE') {
+      if (fail === 'delete') return { ok: false, status: 500, json: async () => ({}) };
+      for (const f of body.prefixes) files.delete(f);
+      return ok([]);
+    }
+    files.add(url.split('/object/social/')[1]);
+    return ok({});
+  } });
+  return { server, calls, asked, files };
+}
+
+test('4.12.1: deleting the account takes every picture and video first, page after page, and stops when it cannot', async () => {
+  const many = Array.from({ length: 230 }, (_, i) => `${String(i).padStart(3, '0')}.jpg`);
+  const all = bucket(many);
+  await all.server.filesGo();
+  assert.equal(all.files.size, 0);
+  assert.deepEqual(all.calls.map((c) => c[0]).join(' '), 'POST DELETE POST DELETE POST DELETE POST', 'three pages, then an empty list');
+  const none = bucket(['a.jpg'], { fail: 'folder' });
+  await none.server.filesGo();
+  assert.equal(none.calls.length, 0, 'no friends\' part on the server: no file can be there');
+  await bucket(['a.jpg'], { missing: true }).server.filesGo();   // no bucket: social-2-files.sql never ran
+  for (const fail of ['list', 'delete']) await assert.rejects(bucket(['a.jpg'], { fail }).server.filesGo(), { code: 'files' });
+  await assert.rejects(bucket(['a.jpg'], { fail: 'offline' }).server.filesGo(), { code: 'offline' });
+  for (const D of [EN, FR, DE]) assert.ok(D['soc.err.files'] && D['soc.err.held']);
+  // the page's part: it says so and nothing more goes (js/ui/views/settings.js deleteAccount)
+  assert.match(read('js/ui/views/settings.js'), /await ctx\.social\?\.beforeAccountGoes\(\);[^\n]*\n\s+await cloud\(\)\?\.auth\?\.deleteAccount\(\);/);
+  assert.match(read('js/ui/views/settings.js'), /err\?\.code === 'files' \? t\('soc\.err\.files'\)/);
+});
+
+test('4.12.1: a code that names nothing is "gone" (the server counts it), too young is an answer', async () => {
+  const answers = { soc_code: null, soc_friend: 'gone', soc_group_join: null, soc_challenge_join: 'gone', soc_join: { refused: 'age' } };
+  const server = createServer({ auth: { user: () => ({ id: 'u1' }), token: async () => 'tk', request: async (path) => answers[path.split('/').at(-1)] },
+    config: { url: 'https://example.org/', key: 'k' }, fetch: async () => { throw new Error('no file here'); } });
+  for (const call of [() => server.code('x'.repeat(20)), () => server.friend('p-2', 'ask', 'x'.repeat(20)), () => server.groupJoin('x'.repeat(20)),
+    () => server.challengeJoin('c-1', 'x'.repeat(20))]) await assert.rejects(call(), { code: 'gone' });
+  await assert.rejects(server.join('Robin', 'robin10', 'fox-1', '2015'), { code: 'age' });
+  answers.soc_challenge_join = 'in';
+  assert.equal(await server.challengeJoin('c-1'), 'in');
+});
+
+test('4.12.1: a card this app cannot read is drawn plain, and one odd share never empties a page', () => {
+  const ctx = { settings: DEFAULT_SETTINGS };
+  for (const s of [{ kind: 'achievement', card: {} }, { kind: 'newer', card: { x: 1 } }, { kind: 'session', card: null }, {}]) {
+    const w = cardWords(s, ctx);
+    assert.equal(typeof w.title, 'string', JSON.stringify(s));
+    assert.ok(Array.isArray(w.nums));
+  }
+  assert.equal(cardWords({ kind: 'challenge', card: { n: 'Ten days' } }, ctx).title, 'Ten days');
+  assert.equal(safely(() => { throw new Error('odd'); }), null);
+  assert.equal(safely(() => 7), 7);
+  assert.match(read('js/ui/views/friends.js'), /list\.map\(\(s\) => safely\(\(\) => shareView\(/);
+  assert.match(read('js/ui/social-parts.js'), /s\.comments > 99 \? '99\+'/);
 });
 
 test('an invitation by link or QR code holds a code and a name only', async () => {
@@ -478,13 +553,15 @@ test('UX §9.77 has every text word for word', () => {
   }
 });
 
-test('4.12.0, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.12.0', day: '2026-12-15', lines: 3 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.12\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.12\.0'/);
+test('4.12.1, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
+  assert.deepEqual(RELEASES[0], { v: '4.12.1', day: '2026-12-15', lines: 2 });
+  assert.deepEqual(RELEASES[1], { v: '4.12.0', day: '2026-12-15', lines: 3 });
+  assert.match(read('js/app.js'), /APP_VERSION = '4\.12\.1'/);
+  assert.match(read('sw.js'), /const VERSION = '4\.12\.1'/);
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const D of [EN, FR, DE]) {
     for (const i of [1, 2, 3]) assert.ok(D[`rel.r4120.${i}`], `rel.r4120.${i}`);
-    assert.equal(D['rel.r4120.4'], undefined);
+    for (const i of [1, 2]) assert.ok(D[`rel.r4121.${i}`], `rel.r4121.${i}`);
+    assert.equal(D['rel.r4121.3'], undefined);
   }
 });

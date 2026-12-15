@@ -1,12 +1,14 @@
 // Friends, the real side (4.12.0, ARCHITECTURE §10 D76): the functions of supabase/social-1.sql over plain fetch, with the
 // account's own session (js/cloud/auth.js), and the pictures and videos of the private bucket "social"
-// (supabase/social-2-files.sql). The server decides everything; this file only carries the questions.
+// (supabase/social-2-files.sql). The server decides everything; this file only carries the questions. 4.12.1: people and
+// files go by the person's own id (soc_folder), never by the account's.
 
 import { SocialError } from './error.js';
 
 /** Each call: the server's function and the names of its arguments, in order. */
 const CALLS = Object.freeze({
   me: ['soc_me'],
+  folder: ['soc_folder'],
   join: ['soc_join', 'p_name', 'p_handle', 'p_face', 'p_born'],
   set: ['soc_set', 'p'],
   leaveAll: ['soc_leave'],
@@ -44,6 +46,17 @@ const CALLS = Object.freeze({
 export const SERVER_CALLS = CALLS;
 
 const MIME = { jpg: 'image/jpeg', mp4: 'video/mp4', webm: 'video/webm' };
+const PAGE = 100;   // files listed and deleted at a time
+
+/** A code that names nothing comes back as an answer (so that the guess counts on the server): here it is "gone". */
+const gone = (v) => { if (v === null || v === undefined || v === 'gone') throw new SocialError('gone'); return v; };
+const ANSWERS = {
+  join: (v) => { if (v?.refused) throw new SocialError(v.refused); return v; },
+  code: gone,
+  friend: gone,
+  groupJoin: gone,
+  challengeJoin: gone,
+};
 
 /** The page's word for what the server or the account said. */
 export function errorOf(err) {
@@ -61,6 +74,7 @@ export function errorOf(err) {
 export function createServer({ auth, config, fetch: doFetch = (...a) => globalThis.fetch(...a) }) {
   const base = String(config?.url ?? '').replace(/\/+$/, '');
   const urls = new Map();
+  let folder = null;   // [account, the person's own id]: the folder of my files
 
   async function rpc(fn, names, args) {
     const body = {};
@@ -73,7 +87,7 @@ export function createServer({ auth, config, fetch: doFetch = (...a) => globalTh
   }
 
   /** A call to the files' side with the session's token; the body is a file or JSON. */
-  async function storage(path, { method = 'POST', body, type = 'application/json' } = {}) {
+  async function storage(path, { method = 'POST', body, type = 'application/json', raw = false } = {}) {
     let res;
     try {
       const token = await auth.token();
@@ -81,6 +95,7 @@ export function createServer({ auth, config, fetch: doFetch = (...a) => globalTh
     } catch (err) {
       throw errorOf(err?.code ? err : new SocialError('offline', err));
     }
+    if (raw) return res;
     if (!res.ok) throw new SocialError(res.status === 413 ? 'big' : res.status === 400 || res.status === 403 ? 'room' : 'failed');
     return res;
   }
@@ -104,17 +119,50 @@ export function createServer({ auth, config, fetch: doFetch = (...a) => globalTh
       const file = await api.dropIt(id);
       if (file) await api.dropFile(file).catch(() => {});
     },
-    /** Everything of mine on the server: the files first (they need the profile), then the profile with all that hangs on it. */
+    /** Everything of mine on the server: the files first (only they can stop it), then the profile with all that hangs on it. */
     async leave() {
-      const me = auth.user()?.id;
-      const res = await storage('object/list/social', { body: JSON.stringify({ prefix: me, limit: 200 }) }).catch(() => null);
-      const files = res ? ((await res.json()) ?? []).map((f) => `${me}/${f.name}`) : [];
-      if (files.length) await storage('object/social', { method: 'DELETE', body: JSON.stringify({ prefixes: files }) }).catch(() => {});
+      await api.filesGo();
       await api.leaveAll();
+    },
+    /** The folder of my files: my own id, also after leaving; null when there never was one. */
+    async myFolder() {
+      const who = auth.user()?.id;
+      if (folder?.[0] !== who) folder = [who, await api.folder()];
+      return folder[1];
+    },
+    /**
+     * Delete all my pictures and videos, a page at a time, before leaving or deleting the account (Supabase deletes no
+     * account that still has files). Without the server part there is nothing to delete; any other failure stops it all.
+     */
+    async filesGo() {
+      if (!base) return;
+      let mine;
+      try {
+        mine = await auth.request('/rest/v1/rpc/soc_folder', { body: {} });
+      } catch (err) {
+        if (err?.status === 404) return;   // the friends' part is not set up: no file can be there
+        throw errorOf(err);
+      }
+      if (!mine) return;
+      for (let round = 0; round < 50; round++) {
+        const res = await storage('object/list/social', { body: JSON.stringify({ prefix: mine, limit: PAGE, offset: 0 }), raw: true });
+        const said = await res.json().catch(() => null);
+        if (!res.ok) {
+          if (/not.?found/i.test(`${said?.error ?? ''} ${said?.message ?? ''}`)) return;   // no bucket: social-2-files.sql never ran
+          throw new SocialError('files');
+        }
+        const names = (Array.isArray(said) ? said : []).map((f) => f?.name).filter(Boolean);
+        if (!names.length) return;
+        await storage('object/social', { method: 'DELETE', body: JSON.stringify({ prefixes: names.map((n) => `${mine}/${n}`) }) })
+          .catch((err) => { throw err?.code === 'offline' ? err : new SocialError('files', err); });
+      }
+      throw new SocialError('files');
     },
 
     async putFile(blob, ext) {
-      const path = `${auth.user()?.id}/${crypto.randomUUID()}.${ext}`;
+      const mine = await api.myFolder();
+      if (!mine) throw new SocialError('not-joined');
+      const path = `${mine}/${crypto.randomUUID()}.${ext}`;
       await storage(`object/social/${path}`, { body: blob, type: MIME[ext] });
       return path;
     },
@@ -131,6 +179,9 @@ export function createServer({ auth, config, fetch: doFetch = (...a) => globalTh
       return urls.get(path);
     },
   };
-  for (const [name, [fn, ...names]] of Object.entries(CALLS)) api[name] = (...args) => rpc(fn, names, args);
+  for (const [name, [fn, ...names]] of Object.entries(CALLS)) {
+    const answer = ANSWERS[name];
+    api[name] = answer ? async (...args) => answer(await rpc(fn, names, args)) : (...args) => rpc(fn, names, args);
+  }
   return api;
 }
