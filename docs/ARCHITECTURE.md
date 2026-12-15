@@ -64,6 +64,7 @@ manifest.webmanifest    PWA manifest (relative start_url/scope)
 sw.js                   service worker: versioned cache-first app shell + update flow
 assets/icons/           icon-192.png, icon-512.png, icon-maskable-512.png, icon.svg
 css/app.css             design tokens + components + view styles (sectioned)
+css/tablet.css          4.13: tablets, from 768 × 521 px: the rail, pages in the width, sheets as dialogs; linked last (§10 D77)
 js/app.js               bootstrap & wiring (context, router, timers, wake lock, SW, recovery)
 js/native/              3.8.0: inside the Android app only, Web Bluetooth and the platform APIs over the app's bridge (§11)
 android/                3.8.0: the Android app (Kotlin): a WebView on the site plus the native half of the bridge (§11)
@@ -2299,6 +2300,28 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   share waits for a report of it at the same moment (`for update`) and never takes a hold back. Once the age answer is kept,
   every later refusal of `soc_join` (name, handle, taken) is an answer, so a failed first try keeps the age. Lists of more than
   300 people or 50 groups are refused first.
+- **D77 Tablets (4.13).** The tablet check of 15 Dec 2026: every page worked at 820 × 1180 and 1180 × 820, but as one phone-wide
+  column (600 px, §14's "wide") with empty space on both sides. UX §7.85.
+  **One stylesheet, one query.** `css/tablet.css` holds every rule inside `@media (min-width: 768px) and (min-height: 521px)` and
+  is linked last, so it wins over css/app.css §14's centred column at the same weight. *Why*: a phone (at most 430 px wide) and a
+  phone on its side (at most 520 px tall, §14) can never match it, so they are drawn as before; tests/tablet-4-13.test.mjs holds
+  the file to that one block, and 28 pages at 390 × 844, 320 × 640 and 844 × 390 had the same boxes as 4.12.1 (but for the
+  running fast's clock). *Else*: tablet rules spread through every stylesheet, each with its own query, and a phone one edit away
+  from a change.
+  **The stylesheet alone.** No script asks the query. The rail is the tab bar turned, as on a phone on its side; the sheets are
+  the same overlays (js/ui/dom.js unchanged: `isSideSheet()` stays the phone on its side's). So Chrome, the Android app (the live
+  site, no new APK) and Safari on an iPad get one layout. The Android app's page zoom follows Android's font size (§11.1): a very
+  large font lays a tablet out narrower, under 768 px as a phone, as Chrome zoomed in.
+  **Two columns where a page is a stack of cards**, one wider column (720 px) where it is a list or a form. A grid where the halves
+  are known: Today's groups (from 800 px wide, where a column is at least a 360 px phone's page: at 768 px Up next's German
+  name broke inside the word); a tracker's day on the left (sticky from 640 px tall), the rest on the right; Progress's summary
+  left and weeks right, the infinite list's sentinel at the bottom of its column. Columns (`columns: 2`) where the cards only
+  flow: Train, Create, the Bike page, the stats, the year. Three hooks in the pages, none drawn on a phone: Vitamins' day cards
+  in one `.supp-today` (`display: contents` there), Train's own page `.wt-body--hub` (its body also draws the kinds' pages and
+  the exercises), Progress's `.prog`, `.prog-weeks`, `.prog-more`. *Else*: two columns everywhere (a list of settings cut in two),
+  or views of their own per size (twice the pages to keep).
+  **Sheets as dialogs in the middle** (at most 600 px wide): a bottom sheet across a tablet is a long way for the eye and the
+  thumb. The live ride keeps its 520 × 920 px cockpit; the player lays itself out by its own frame (js/ui/views/train.js).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

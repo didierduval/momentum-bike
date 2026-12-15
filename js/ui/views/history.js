@@ -622,7 +622,7 @@ class HistoryView {
       class: 'icon-btn', type: 'button', 'aria-haspopup': 'dialog',
       'aria-label': t('hist.menu'), onClick: () => this.openMenu(),
     }, this.icon('more'));
-    this.body = h('div', { class: 'page__body' });
+    this.body = h('div', { class: 'page__body prog' });   // 4.13 (D77): .prog, .prog-weeks: two columns on a tablet
     // 3.0 (D46): the Progress tab — its title is Progress, its menu still backs up and restores
     this.page = h('div', { class: 'page' },
       h('header', { class: 'page__head' }, h('h1', { class: 'page__title', tabindex: '-1' }, t('prog.title')),
@@ -680,8 +680,8 @@ class HistoryView {
     if (this.list.every(isDemoRide)) {
       this.body.append(this.h('p', { class: 'dq' }, this.icon('info'), t('hist.demoOnly')));
     }
-    this.listEl = this.h('div', { class: 'stack' });
-    this.sentinel = this.h('div', { 'aria-hidden': 'true' });
+    this.listEl = this.h('div', { class: 'stack prog-weeks' });
+    this.sentinel = this.h('div', { class: 'prog-more', 'aria-hidden': 'true' });
     this.body.append(this.listEl, this.sentinel);
     this.chunks = chunkByMonth(groupByWeek(this.list));
     this.shown = 0;

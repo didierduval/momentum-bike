@@ -6963,4 +6963,7 @@ export const STRINGS = Object.freeze({
   'rel.r4121.1': 'Freunde: Beim Löschen deines Kontos gehen zuerst deine Fotos und Videos; klappt das nicht, bleibt alles.',
   'rel.r4121.2': 'Strengere Regeln auf dem Server: Jede Person sieht nur, was sie sehen darf, und kein fremdes Konto.',
   // ---- end 4.12.0 friends ----
+  // ---- 4.13.0 tablets (D77) ----
+  'rel.r4130.1': 'Auf dem Tablet stehen die Tabs an der Seite, und die Seiten nutzen die ganze Breite.',
+  // ---- end 4.13.0 tablets ----
 });

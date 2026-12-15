@@ -321,6 +321,7 @@ class WorkoutsView {
 
   render() {
     const section = this.route.section;
+    let hub = false;
     if (this.typed) this.renderExercises();   // 4.6: what the words find, in the place of the page
     else if (section === 'mine') this.renderMine();
     else if (section === 'library') this.renderLibrary();
@@ -328,7 +329,12 @@ class WorkoutsView {
     else if (section === 'bike') this.renderBikeWorkouts();
     else if (section === 'outdoor') this.renderOutdoorWorkouts();   // 3.5 (D51)
     else if (BODY_KINDS.includes(section)) this.renderKind(section);
-    else this.renderRoot();
+    else {
+      this.renderRoot();
+      hub = true;
+    }
+    // 4.13 (D77): Train's and Create's own page has its cards in two columns on a tablet (css/tablet.css)
+    this.body.className = hub ? 'page__body wt-body wt-body--hub' : 'page__body wt-body';
   }
 
   /** 4.6: whether the field has something in it. */

@@ -1,6 +1,11 @@
 /* Momentum — supplements (4.0, docs/health/supplements.md): the rules of this tracker's page and sheets. Linked from
    index.html after css/health.css (shared: the head, sub-tabs, tiles, the big card, quick buttons); tokens only. */
 
+/* 4.13 (D77): the day's cards (the hero, the parts of the day, packs running low) in one wrapper, a column of its own on a
+   tablet (css/tablet.css); here it draws nothing, its cards spaced as the page's own (.tracker > *). */
+.supp-today { display: contents; }
+.supp-today > * { margin-block: 0; }
+
 /* The day at a glance: a small ring beside its line; a complete day wears the tracker's colour. */
 .supp-hero { flex-direction: row; gap: 16px; padding: 12px 16px; text-align: start; }
 .supp-hero .trk-hero__ring { flex: none; width: 76px; }
