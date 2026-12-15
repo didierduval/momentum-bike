@@ -2569,7 +2569,8 @@ The Settings tab stays current.
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
 | Account | Sign in | the sign-in sheet (§7.67): Google, then a code by email once Supabase sends codes; signed in, the row's title is the email | — | signed out | "Your activities, workouts, health logs and settings on all your devices." Signed in: "Your activities, workouts, health logs and settings sync on every device where you sign in." |
-| | Sync | static row, text action "Sync now"; only signed in | — | — | "Syncing…" · "Last synced at {when}" · "Offline: it syncs when you're back online." · "Couldn't sync. It tries again soon." |
+| | Health data on the server | switch (4.14, §7.86): on → the consent sheet's tick, off → danger confirm "Stop syncing?"; only signed in | on · off | on (the tick at sign-in) | "With your consent since {day}." · "Turn on to keep syncing." · "Turn on to sync again." |
+| | Sync | static row, text action "Sync now"; only signed in, and only while the account's consent lets sync run (4.14) | — | — | "Syncing…" · "Last synced at {when}" · "Offline: it syncs when you're back online." · "Couldn't sync. It tries again soon." |
 | | Sign out | confirm "Sign out on this device?"; only signed in | — | — | "This device keeps its activities." |
 | | Delete account | danger confirm "Delete your account?"; only signed in | — | — | "Deletes your account and everything kept in the cloud." |
 | Profile | Name | text sheet | 0–30 chars | empty | "Used in the greeting. Optional." |
@@ -5427,14 +5428,15 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **84 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
+- **85 rows, at most 11 a page:** Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Walkthrough 5 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
   Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
   in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
   numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76), 4.9 Goals › Set up my goals, first on its page
-  (§7.81), 4.10 a twelfth page, Walkthrough, before Help & about (`i-help`, whose own icon is now `i-info`, §7.82). General's last three rows, Home-screen
+  (§7.81), 4.10 a twelfth page, Walkthrough, before Help & about (`i-help`, whose own icon is now `i-info`, §7.82), 4.14 Account › Health
+  data on the server (§7.86). General's last three rows, Home-screen
   widget, Health Connect and Also share, show in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
@@ -6373,7 +6375,8 @@ code" (again after 30 s) and "Use another email". One error line under them says
 many tries, a wrong code, no Google account on the phone, the cloud not answering); closing Google's sheet says
 nothing. At the bottom, with a shield: "Kept in the EU (Supabase, Frankfurt). Delete your account any time in Settings ›
 Account." Signing in closes the sheet with a toast, "Signed in as {email}", and the first sync starts at once: the
-account's copy wins for what both have, what only this device has is added (ARCHITECTURE §12.3).
+account's copy wins for what both have, what only this device has is added (ARCHITECTURE §12.3). 4.14: no way in
+without the tick of consent above Google (§7.86).
 
 ### 7.68 Weight control (D54, ARCHITECTURE §10 D54)
 
@@ -7050,6 +7053,31 @@ with the chosen one's word. Tap areas are 48 px.
 the app cannot read shows its card plain, the rest of the page as ever. A link whose code names nothing: "It is no longer there."
 Settings › Account › Delete account deletes the pictures and videos first; when that fails: "Your pictures and videos could not be
 deleted, so the account stays. Try again." Changing a hidden share: "Somebody looks at it first."
+
+### 7.86 Consent for health data on the server (4.14, ARCHITECTURE §10 D78)
+
+Health data goes to the server only with the account's explicit consent (GDPR art. 9). One line and a link, no long text.
+Words: §9.79.
+
+**The tick.** The sign-in sheet (§7.67) has it between its lead and Google: a box, "I agree that my health data is kept on the
+server." and **Privacy**, the website's privacy page in the app's language at its part on sync (in Chrome a new tab, in the
+Android app the browser). Until it is ticked Google's button, Email me a code and Sign in are dimmed and take no tap; a tap
+on them, or Enter, says "Tick the box first." right under the tick and moves to the box. Signing in gives consent that day.
+
+**Signed in before 4.14**: once after the update, as soon as nothing else is open (no ride, workout, outdoor activity, tour,
+sheet or shared link), the sheet **Health data on the server**: "Momentum now asks before it keeps your health data on the
+server.", the tick, **Keep syncing** (dimmed until ticked) and **No, only on this device**. No → the danger confirm "Stop
+syncing?" "Sync stops on all your devices and your data on the server is deleted. Each device keeps its own copy." **Stop
+syncing**, then the toast "Sync is off. Your data stays on this device." Closing the sheet decides nothing: sync waits, and
+the next start asks again. Nothing is lost either way: what is on a device stays there.
+
+**Settings › Account**, under the email: the switch **Health data on the server** (`i-shield`), on with "With your consent since
+{day}.", off with "Turn on to sync again." (taken back) or, with a warning, "Turn on to keep syncing." (not answered yet).
+Off → the same confirm; on → the sheet with the tick and **Turn on sync**. Meanwhile the email row says "Sync waits for your
+consent." or "Sync is off: your data stays on this device.", the Sync row and Sync now are hidden, and the hub line of
+Account warns while an answer is missing. The search finds the switch by consent, privacy, GDPR and health data.
+
+The decision belongs to the account, not to the device: every device follows it at its next sync (ARCHITECTURE §12.5).
 
 ## 8. Feedback events
 
@@ -11409,6 +11437,33 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `rel.r4120.3` | Try it now with made-up friends under Today › All features. Nothing is shared before you choose it. | Essaie maintenant avec des amis inventés, sous Aujourd’hui › Toutes les fonctions. Rien n’est partagé sans ton choix. | Probier es jetzt mit erfundenen Freunden aus, unter Heute › Alle Funktionen. Nichts wird geteilt, bevor du es wählst. |
 | `rel.r4121.1` | Friends: deleting your account first deletes your pictures and videos, and stops if that fails. | Amis : supprimer ton compte efface d’abord tes photos et vidéos, et s’arrête si cela échoue. | Freunde: Beim Löschen deines Kontos gehen zuerst deine Fotos und Videos; klappt das nicht, bleibt alles. |
 | `rel.r4121.2` | Stricter rules on the server: each person sees only what they may see, and nobody's account. | Des règles plus strictes sur le serveur : chacun ne voit que ce qu’il peut voir, et le compte de personne. | Strengere Regeln auf dem Server: Jede Person sieht nur, was sie sehen darf, und kein fremdes Konto. |
+
+### 9.79 4.14: consent for health data on the server
+
+The words of §7.86 and the line of What's new. FR *tu*, DE *du*. `tests/consent-4-14.test.mjs` checks the table against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `acc.consent.tick` | I agree that my health data is kept on the server. | J’accepte que mes données de santé soient conservées sur le serveur. | Ich bin einverstanden, dass meine Gesundheitsdaten auf dem Server gespeichert werden. |
+| `acc.consent.link` | Privacy | Confidentialité | Datenschutz |
+| `acc.consent.first` | Tick the box first. | Coche d’abord la case. | Setz zuerst das Häkchen. |
+| `acc.consent.title` | Health data on the server | Données de santé sur le serveur | Gesundheitsdaten auf dem Server |
+| `acc.consent.lead` | Momentum now asks before it keeps your health data on the server. | Momentum demande maintenant ton accord avant de garder tes données de santé sur le serveur. | Momentum fragt jetzt, bevor es deine Gesundheitsdaten auf dem Server speichert. |
+| `acc.consent.keep` | Keep syncing | Continuer la synchro | Weiter synchronisieren |
+| `acc.consent.on` | Turn on sync | Activer la synchro | Synchronisieren einschalten |
+| `acc.consent.no` | No, only on this device | Non, seulement sur cet appareil | Nein, nur auf diesem Gerät |
+| `acc.consent.off.title` | Stop syncing? | Arrêter la synchro ? | Synchronisieren beenden? |
+| `acc.consent.off.body` | Sync stops on all your devices and your data on the server is deleted. Each device keeps its own copy. | La synchro s’arrête sur tous tes appareils et tes données sur le serveur sont effacées. Chaque appareil garde sa propre copie. | Auf allen deinen Geräten wird nicht mehr synchronisiert, und deine Daten auf dem Server werden gelöscht. Jedes Gerät behält seine eigene Kopie. |
+| `acc.consent.off.ok` | Stop syncing | Arrêter la synchro | Beenden |
+| `acc.consent.offDone` | Sync is off. Your data stays on this device. | Synchro arrêtée. Tes données restent sur cet appareil. | Synchronisieren ist aus. Deine Daten bleiben auf diesem Gerät. |
+| `acc.consent.row` | Health data on the server | Données de santé sur le serveur | Gesundheitsdaten auf dem Server |
+| `acc.consent.row.help` | Your consent to keep your health data on the server, so that it syncs. | Ton accord pour garder tes données de santé sur le serveur, pour qu’elles se synchronisent. | Deine Einwilligung, deine Gesundheitsdaten auf dem Server zu speichern, damit sie synchronisiert werden. |
+| `acc.consent.row.on` | With your consent since {day}. | Avec ton accord depuis le {day}. | Mit deiner Einwilligung seit {day}. |
+| `acc.consent.row.ask` | Turn on to keep syncing. | À activer pour continuer la synchro. | Einschalten, um weiter zu synchronisieren. |
+| `acc.consent.row.off` | Turn on to sync again. | À activer pour synchroniser de nouveau. | Einschalten, um wieder zu synchronisieren. |
+| `acc.row.ask` | Sync waits for your consent. | La synchro attend ton accord. | Synchronisieren wartet auf deine Einwilligung. |
+| `acc.row.off` | Sync is off: your data stays on this device. | Synchro désactivée : tes données restent sur cet appareil. | Synchronisieren ist aus: Deine Daten bleiben auf diesem Gerät. |
+| `rel.r4140.1` | Momentum now asks before it keeps your health data on the server: one tick when you sign in. Take it back any time in Settings › Account. | Momentum demande maintenant ton accord avant de garder tes données de santé sur le serveur : une case à cocher à la connexion. Tu peux le retirer à tout moment dans Réglages › Compte. | Momentum fragt jetzt, bevor es deine Gesundheitsdaten auf dem Server speichert: ein Häkchen bei der Anmeldung. Zurücknehmen kannst du es jederzeit unter Einstellungen › Konto. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

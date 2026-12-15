@@ -224,6 +224,9 @@ export const SETTINGS_PAGE_WORDS = Object.freeze({
 /** The rows of Settings (js/ui/settings-map.js PAGE_LISTS). @type {WordTable} */
 export const SETTING_WORDS = Object.freeze({
   account: ['log in, login, e-mail, Google', 'connexion, e-mail, Google', 'Login, einloggen, E-Mail, Google'],
+  consent: ['consent, agree, GDPR, privacy, data protection, health data, stop syncing',   // 4.14 (D78)
+    'consentement, accord, RGPD, confidentialité, protection des données, données de santé, arrêter la synchro',
+    'Einwilligung, Zustimmung, DSGVO, Datenschutz, Gesundheitsdaten, Synchronisieren beenden'],
   syncNow: ['synchronise, sync now, upload', 'synchroniser, envoyer', 'Synchronisierung, jetzt synchronisieren, hochladen'],
   signOut: ['log out, logout', 'déconnexion', 'Logout, ausloggen'],
   deleteAccount: ['close my account, remove account', 'fermer mon compte, effacer le compte', 'Konto schließen, Konto entfernen'],

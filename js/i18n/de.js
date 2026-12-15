@@ -4747,6 +4747,26 @@ export const STRINGS = Object.freeze({
   'acc.err.failed': 'Die Anmeldung hat nicht geklappt. Versuch es noch einmal.',
   'acc.err.unavailable': 'Die Cloud antwortet gerade nicht. Versuch es später noch einmal.',
   'acc.err.config': 'Konten sind in dieser Momentum-Kopie nicht eingerichtet.',
+  // 4.14 consent for health data on the server (UX §7.86, ARCHITECTURE §10 D78)
+  'acc.consent.tick': 'Ich bin einverstanden, dass meine Gesundheitsdaten auf dem Server gespeichert werden.',
+  'acc.consent.link': 'Datenschutz',
+  'acc.consent.first': 'Setz zuerst das Häkchen.',
+  'acc.consent.title': 'Gesundheitsdaten auf dem Server',
+  'acc.consent.lead': 'Momentum fragt jetzt, bevor es deine Gesundheitsdaten auf dem Server speichert.',
+  'acc.consent.keep': 'Weiter synchronisieren',
+  'acc.consent.on': 'Synchronisieren einschalten',
+  'acc.consent.no': 'Nein, nur auf diesem Gerät',
+  'acc.consent.off.title': 'Synchronisieren beenden?',
+  'acc.consent.off.body': 'Auf allen deinen Geräten wird nicht mehr synchronisiert, und deine Daten auf dem Server werden gelöscht. Jedes Gerät behält seine eigene Kopie.',
+  'acc.consent.off.ok': 'Beenden',
+  'acc.consent.offDone': 'Synchronisieren ist aus. Deine Daten bleiben auf diesem Gerät.',
+  'acc.consent.row': 'Gesundheitsdaten auf dem Server',
+  'acc.consent.row.help': 'Deine Einwilligung, deine Gesundheitsdaten auf dem Server zu speichern, damit sie synchronisiert werden.',
+  'acc.consent.row.on': 'Mit deiner Einwilligung seit {day}.',
+  'acc.consent.row.ask': 'Einschalten, um weiter zu synchronisieren.',
+  'acc.consent.row.off': 'Einschalten, um wieder zu synchronisieren.',
+  'acc.row.ask': 'Synchronisieren wartet auf deine Einwilligung.',
+  'acc.row.off': 'Synchronisieren ist aus: Deine Daten bleiben auf diesem Gerät.',
   // D54 weight control (UX §7.68, §9.62)
   'wgt.link': 'Dein Gewicht',
   'wgt.short': 'Gewicht',
@@ -6963,4 +6983,5 @@ export const STRINGS = Object.freeze({
   'rel.r4121.1': 'Freunde: Beim Löschen deines Kontos gehen zuerst deine Fotos und Videos; klappt das nicht, bleibt alles.',
   'rel.r4121.2': 'Strengere Regeln auf dem Server: Jede Person sieht nur, was sie sehen darf, und kein fremdes Konto.',
   // ---- end 4.12.0 friends ----
+  'rel.r4140.1': 'Momentum fragt jetzt, bevor es deine Gesundheitsdaten auf dem Server speichert: ein Häkchen bei der Anmeldung. Zurücknehmen kannst du es jederzeit unter Einstellungen › Konto.',   // 4.14 consent for health data on the server (D78)
 });

@@ -1428,12 +1428,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 84 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 85 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
   first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General › Notification
-  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74), every row of 1.5 on
+  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74; 4.14 Account › Health data on the server, D78), every row of 1.5 on
   exactly one page except My workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two
   releases), plus Height, Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays
   reachable), Pedalling beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout
@@ -2299,6 +2299,26 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   share waits for a report of it at the same moment (`for update`) and never takes a hold back. Once the age answer is kept,
   every later refusal of `soc_join` (name, handle, taken) is an answer, so a failed first try keeps the age. Lists of more than
   300 people or 50 groups are refused first.
+- **D78 Consent for health data on the server (4.14).** The website's privacy page (15 Dec 2026) says health data is kept on the
+  server only with consent (GDPR art. 9); until 4.14 a Google sign-in synced everything without asking. UX §7.86; how: §12.5.
+  **One tick and a link, no long text.** Every way into the sign-in sheet stays off until "I agree that my health data is kept on
+  the server." is ticked; its link opens the privacy page at its part on sync. Who was signed in before is asked once, in one
+  sheet; Settings › Account has the switch to take it back. *Else*: a page of terms nobody reads, or consent per kind of data,
+  which one sync of everything cannot honour.
+  **The decision belongs to the account**: Supabase Auth's user metadata keeps `health_consent` `{ v, given, withdrawn }` (ISO
+  times, the later decides; `v` is the version of the line and page agreed to, so a new text can ask again). *Why*: every
+  device follows one decision, with its day, and nothing new is needed on the server (`PUT /auth/v1/user` merges `data` into
+  the metadata; a Google sign-in merges only Google's own keys). *Else*: a table (SQL to run by hand), or the device alone
+  (another device would go on syncing).
+  **Taken back, or No when asked, the account's copy is deleted** (`DELETE /rest/v1/items?user_id=eq.<id>`, under the "own
+  rows" policy of 3.10) by each device that learns of it, once for each withdrawal, so that a round still running elsewhere leaves
+  nothing behind. Each device keeps its own data and forgets the account's cursor: consent given again joins afresh (§12.3).
+  *Why*: without consent there is no ground to keep health data (art. 7(3), 9 and 17(1)(b)). *Else*: only stop syncing and
+  keep the copy, which the page would then have to say.
+  **Limits.** A tab or app still on 4.12.1 knows nothing of it and syncs until it updates (at its next start). Something
+  deleted on one device while sync was off comes back from a device that still has it when sync is on again. The server does
+  not check consent itself: once every device runs 4.14, `items`' policies can also ask for it in the token's
+  `user_metadata` (SQL, the rider's yes).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2517,6 +2537,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
 | Home-screen shortcut (Start ride) | yes | yes | the manifest's shortcut as the app icon's shortcut (res/xml/shortcuts.xml), the same `#/ride?go=1` (app 1.2.0); with Momentum already open, Chrome takes it from the launch queue (launchRide) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor) |
 | Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
+| Consent for health data on the server (4.14) | the sheets and the switch | same | the page's own on both sides (D78). The privacy link: a new tab in Chrome, the browser in the app (app.open), because a page of this site would open inside the app |
 | Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: the file is ready (android/well-known/), the repository waits for the rider's OK |
 | Floating numbers | yes | bridge | Chrome: video picture-in-picture; the app: Android's picture-in-picture of the activity, which shows the same picture (pip.*, js/native/pip.js, §11.7) |
 | Which floating numbers, how many (3.15) | yes | yes | the page draws the window, so `display.float` reaches both; Chrome's Document picture-in-picture (any page in the window) is desktop-only (Chrome 116+), not on a phone: not worth it (D58) |
@@ -2710,7 +2731,8 @@ works offline as before and syncs when it can.
   refreshes once and tries again.
 - **Settings › Account**, the hub's first page (UX §7.67): Sign in, or the email once signed in; Sync (its state, Sync
   now); Sign out (this device keeps its data; the cloud keeps it too); Delete account (a danger confirm: every row and
-  the user go; each device keeps its own copy and signs out).
+  the user go; each device keeps its own copy and signs out). 4.14: the switch for consent (§12.5); the sign-in sheet's
+  ways in stay off until its tick is set.
 
 ### 12.3 Sync (`js/cloud/sync.js`, `js/data/db.js`)
 
@@ -2740,7 +2762,8 @@ works offline as before and syncs when it can.
   on past it. Settings › Account counts them ("2 items from your account couldn't be added here: a list is full, or
   Momentum needs an update.").
 - **A round** (4 s after a change, 2.5 s after the start, back on screen after a minute away, back online, every 10
-  minutes on screen, Sync now; never during a live ride, workout, session or outdoor activity): push every note — the
+  minutes on screen, Sync now; never during a live ride, workout, session or outdoor activity; 4.14: only with the
+  account's consent, §12.5): push every note — the
   current value, or a tombstone (`deleted`) — at most 100 rows and about 1.5 MB a request, `Prefer:
   resolution=merge-duplicates, return=representation`; a row the server kept out (it held a newer change) is fetched
   back at once. Each answered request settles its own notes, so a first sync cut off halfway goes on from the next
@@ -2789,6 +2812,28 @@ works offline as before and syncs when it can.
   (the newer time wins). Derived changes are kept from this; two people editing one ride offline are not.
 - Two narrow races are left: a local edit made while a round takes the same key can be overwritten, and a token
   refresh in flight during Sign out can sign the device back in.
+
+### 12.5 Consent for health data (4.14, `js/cloud/consent.js`, D78)
+
+- **Where it is kept.** The account: `user_metadata.health_consent` `{ v, given, withdrawn }` (ISO times; given after the last
+  withdrawal → 'given', else 'withdrawn'; nothing, or `v` below `CONSENT_VERSION` → 'ask'). This device: kv `consent`
+  `{ user, rec, sent, cleared }` — whose, the decision known here, whether the account has it, the withdrawal this device has
+  acted on. Never in a backup; Settings › Delete all data removes it. 'unknown' until the first round has asked the account.
+- **Deciding.** The sign-in sheet's tick gives consent for the account that signs in; the consent sheet and Settings ›
+  Account give it or take it back for the one signed in. Each step is later than the last (also on a clock that went back),
+  is kept here at once (`sent: false`) and goes up with the next round.
+- **Every round starts with `consent.check(user)`**: `GET /auth/v1/user`; a decision of this device later than the
+  account's goes up (`PUT /auth/v1/user` `{ data: { health_consent } }`); then the account's decision is kept here. 'given':
+  the round goes on. Otherwise the state is `paused`: nothing is pushed or pulled and changes keep their notes. Taken back and
+  not yet acted on here: `DELETE /rest/v1/items?user_id=eq.<id>`, `forgetAccount()` (no cursor, no base: the next consent
+  joins afresh), then `cleared`. A failed call is an ordinary failed round, tried again.
+- **Asking who was signed in before** (js/app.js): when the status says 'ask', once a start, as soon as nothing else is open
+  (no ride, workout, outdoor activity, tour, shared link or sheet), the consent sheet. Closed without an answer: it asks at
+  the next start; sync waits meanwhile.
+- **Settings › Account**: the switch (row `consent`, settings map and search), the email row's line, the Sync row only while
+  consent lets sync run (`consentSyncs`). The status of `sync.status()` carries `consent`.
+- **Tests:** tests/consent-4-14.test.mjs: the decisions, the copy, the round's gate against a fake server with
+  `/auth/v1/user` and DELETE, two devices, the sheets in a fake page, the Settings rows, the words.
 
 ## 13. Selling the plans: what comes next (4.11)
 

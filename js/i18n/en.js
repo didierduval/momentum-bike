@@ -4749,6 +4749,26 @@ export const STRINGS = Object.freeze({
   'acc.err.failed': "Sign-in didn't work. Try again.",
   'acc.err.unavailable': "The cloud isn't answering right now. Try again later.",
   'acc.err.config': "Accounts aren't set up in this copy of Momentum.",
+  // 4.14 consent for health data on the server (UX §7.86, ARCHITECTURE §10 D78)
+  'acc.consent.tick': 'I agree that my health data is kept on the server.',
+  'acc.consent.link': 'Privacy',
+  'acc.consent.first': 'Tick the box first.',
+  'acc.consent.title': 'Health data on the server',
+  'acc.consent.lead': 'Momentum now asks before it keeps your health data on the server.',
+  'acc.consent.keep': 'Keep syncing',
+  'acc.consent.on': 'Turn on sync',
+  'acc.consent.no': 'No, only on this device',
+  'acc.consent.off.title': 'Stop syncing?',
+  'acc.consent.off.body': 'Sync stops on all your devices and your data on the server is deleted. Each device keeps its own copy.',
+  'acc.consent.off.ok': 'Stop syncing',
+  'acc.consent.offDone': 'Sync is off. Your data stays on this device.',
+  'acc.consent.row': 'Health data on the server',
+  'acc.consent.row.help': 'Your consent to keep your health data on the server, so that it syncs.',
+  'acc.consent.row.on': 'With your consent since {day}.',
+  'acc.consent.row.ask': 'Turn on to keep syncing.',
+  'acc.consent.row.off': 'Turn on to sync again.',
+  'acc.row.ask': 'Sync waits for your consent.',
+  'acc.row.off': 'Sync is off: your data stays on this device.',
   // D54 weight control: the weight page, its sheets and graph, the weigh-in reminder, Profile's date of birth
   // (UX §7.68, §9.62; ARCHITECTURE §10 D54)
   'wgt.link': 'Your weight',
@@ -6966,4 +6986,5 @@ export const STRINGS = Object.freeze({
   'rel.r4121.1': 'Friends: deleting your account first deletes your pictures and videos, and stops if that fails.',
   'rel.r4121.2': "Stricter rules on the server: each person sees only what they may see, and nobody's account.",
   // ---- end 4.12.0 friends ----
+  'rel.r4140.1': 'Momentum now asks before it keeps your health data on the server: one tick when you sign in. Take it back any time in Settings › Account.',   // 4.14 consent for health data on the server (D78)
 });

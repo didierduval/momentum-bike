@@ -1,7 +1,7 @@
 // 4.12.0 (ARCHITECTURE §10 D76, UX §7.84): friends — who sees what, what a share may hold, the demo on this device, the
 // server's client, and that nothing is asked, sent or shown for somebody who did nothing. The server's own rules are in
-// tests/social-server.test.mjs. Also the newest release's pins (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number).
-// Everybody here is made up. Run: node --test tests/social-4-12.test.mjs
+// tests/social-server.test.mjs. The newest release's pins (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number) moved
+// on to tests/consent-4-14.test.mjs. Everybody here is made up. Run: node --test tests/social-4-12.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -572,12 +572,9 @@ test('UX §9.77 has every text word for word', () => {
   }
 });
 
-test('4.12.1, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.12.1', day: '2026-12-15', lines: 2 });
-  assert.deepEqual(RELEASES[1], { v: '4.12.0', day: '2026-12-15', lines: 3 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.12\.1'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.12\.1'/);
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+test('4.12.0 and 4.12.1: their lines (the newest release\'s pins moved on to tests/consent-4-14.test.mjs)', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.12.1'), { v: '4.12.1', day: '2026-12-15', lines: 2 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.12.0'), { v: '4.12.0', day: '2026-12-15', lines: 3 });
   for (const D of [EN, FR, DE]) {
     for (const i of [1, 2, 3]) assert.ok(D[`rel.r4120.${i}`], `rel.r4120.${i}`);
     for (const i of [1, 2]) assert.ok(D[`rel.r4121.${i}`], `rel.r4121.${i}`);

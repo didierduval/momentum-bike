@@ -7,6 +7,7 @@ import { STRINGS, t } from './strings.js';
 import { healthMore, healthRow } from '../native/health.js';   // the Android app's Health Connect rows (§11.7)
 import { isDemoRide } from '../ride/metrics.js';
 import { strengthGoalShown } from '../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
+import { consentSyncs } from '../cloud/consent.js';   // 4.14 (D78): the Sync row only with the account's consent
 
 /**
  * The ten pages, in the hub's order (personal → activities → app-wide → devices and data → about): each one's
@@ -39,7 +40,7 @@ export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
  * (`strength.restMoveSec`, kept in the settings) would change nothing (2.1 fix C-settings).
  */
 export const PAGE_LISTS = Object.freeze({
-  account: [[null, ['account', 'syncNow', 'signOut', 'deleteAccount']]],   // 3.10 accounts and sync (UX §7.67)
+  account: [[null, ['account', 'consent', 'syncNow', 'signOut', 'deleteAccount']]],   // 3.10 accounts and sync (UX §7.67), 4.14 consent
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
   goals: [[null, ['setup', 'weekly', 'strengthDays', 'reminders']]],   // 4.9 (D72): Set up my goals
   // 3.15 (D58): Floating numbers, under Ride screen
@@ -106,7 +107,7 @@ export const pageOfRow = (row) => PAGE_KEYS.find((page) => pageRows(page).includ
  * account's address, the bike, the strap —; the name here is the one they have before. `<key>.help` explains it.
  */
 export const ROW_TITLES = Object.freeze({
-  account: 'acc.row.signIn', syncNow: 'acc.sync', signOut: 'acc.signOut', deleteAccount: 'acc.delete',
+  account: 'acc.row.signIn', consent: 'acc.consent.row', syncNow: 'acc.sync', signOut: 'acc.signOut', deleteAccount: 'acc.delete',
   name: 'set.you.name', weight: 'set.you.weight', height: 'set.you.height', age: 'set.you.born', sex: 'set.you.sex',
   maxHr: 'set.you.maxHr', restHr: 'set.you.restHr', hrZones: 'set.you.hrZones',
   setup: 'setup.again', weekly: 'set.goals.weekly', strengthDays: 'set.goals.strengthDays', reminders: 'set.goals.reminders',
@@ -136,10 +137,12 @@ export const ROW_TITLES = Object.freeze({
 const moreParts = (ctx) => healthMore(ctx.phone?.health?.status ?? null).map((part) => t(`health.part.${part}`)).join(', ');
 
 const signedIn = (ctx) => !!ctx.cloud?.auth?.user?.();
+/** 4.14 (D78): the Sync row only while the account's consent lets sync run. */
+const syncing = (ctx) => signedIn(ctx) && consentSyncs(ctx.cloud?.consent?.state?.() ?? 'given');
 
 /** When a row shows; the others always do. `records`: every record, null while they are not read yet. */
 const SHOWN = Object.freeze({
-  syncNow: signedIn, signOut: signedIn, deleteAccount: signedIn,
+  consent: signedIn, syncNow: syncing, signOut: signedIn, deleteAccount: signedIn,
   strengthDays: (ctx, records) => strengthDaysRowShown(records),
   widget: (ctx) => !!ctx.phone?.canWidget?.(),
   health: (ctx) => !healthRow(ctx.phone?.health?.status ?? null).hidden,

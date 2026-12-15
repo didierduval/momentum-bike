@@ -40,7 +40,7 @@ const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', '
   'weightStep', 'figures', 'equipment']);
 const PAGE_TITLES = Object.freeze(['Account', 'Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Appearance',
   'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Walkthrough', 'Help & about']);   // 3.7 Appearance; 3.10 Account; 4.10 Walkthrough
-/** 3.10: a signed-in account for the view (ctx.cloud), so Settings › Account shows all four rows. */
+/** 3.10: a signed-in account for the view (ctx.cloud), so Settings › Account shows all its rows (4.14: five, no consent asked here). */
 const signedInCloud = (calls = []) => ({
   auth: { user: () => ({ id: 'u1', email: 'sam@example.com' }), signOut: async () => { calls.push('signOut'); },
     deleteAccount: async () => { calls.push('deleteAccount'); } },
@@ -66,14 +66,15 @@ test('twelve pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 84 in all, no row twice (4 · 8 · 4 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 4, 10, 9, 8, 3, 11, 11, 6, 5, 5]);
+test('at most 11 rows a page, 85 in all, no row twice (5 · 8 · 4 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [5, 8, 4, 10, 9, 8, 3, 11, 11, 6, 5, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 84);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 85);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
   // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
   // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget; 4.3 (D66) the app's
-  // General › Also share; 4.9 (D72) Goals › Set up my goals; 4.10 (D74) the Walkthrough page
+  // General › Also share; 4.9 (D72) Goals › Set up my goals; 4.10 (D74) the Walkthrough page; 4.14 (D78) Account › Health
+  // data on the server
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -96,14 +97,14 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   }
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
-    'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
+    'switchSec', 'adjustSec', 'accent', 'account', 'consent', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
     'widget', 'healthMore', 'setup', 'tourWhole', 'tourFirst', 'tourFull', 'tourButton', 'tourHint'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
     + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect); '
     + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share); '
-    + '4.9 one (Goals › Set up my goals); 4.10 five (the Walkthrough page)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 24);
+    + '4.9 one (Goals › Set up my goals); 4.10 five (the Walkthrough page); 4.14 one (Account › Health data on the server)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 25);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -725,7 +726,7 @@ test('view: General in the Android app — what Health Connect gets, and what it
   }
 });
 
-test('view: Settings › Account — signed out, Sign in opens the sheet; signed in, four rows: sync, sign out, delete', async () => {
+test('view: Settings › Account — signed out, Sign in opens the sheet; signed in, five rows: consent, sync, sign out, delete', async () => {
   const keep = globalThis.document;
   try {
     const signedOut = { auth: { user: () => null }, config: {}, ready: true,
@@ -742,8 +743,8 @@ test('view: Settings › Account — signed out, Sign in opens the sheet; signed
 
     const calls = [];
     const m = await mount({ section: 'account' }, { cloud: signedInCloud(calls) });
-    assert.deepEqual(m.rows().map((r) => r.dataset.row), ['account', 'syncNow', 'signOut', 'deleteAccount']);
-    assert.deepEqual(m.rows().map(titleOf), ['sam@example.com', 'Sync', 'Sign out', 'Delete account']);
+    assert.deepEqual(m.rows().map((r) => r.dataset.row), ['account', 'consent', 'syncNow', 'signOut', 'deleteAccount']);
+    assert.deepEqual(m.rows().map(titleOf), ['sam@example.com', 'Health data on the server', 'Sync', 'Sign out', 'Delete account']);
     assert.match(rowById(m, 'syncNow').querySelector('.list-row__sub').textContent, /^Last synced /);
     m.ctx.ui.confirm = async (o) => { calls.push(`confirm: ${o.title}${o.danger ? ' (danger)' : ''}`); return true; };
     rowById(m, 'syncNow').querySelector('.btn').click();
