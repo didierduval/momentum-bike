@@ -13,7 +13,7 @@
     <string name="channel_alerts">Fahrt-Hinweise</string>
     <string name="share">Teilen</string>
     <string name="channel_live">Fahrten und Workouts</string>
-    <string name="channel_live_text">Die Zeit und deine Werte, während eine Fahrt oder ein Workout aufzeichnet, mit Pause und Beenden.</string>
+    <string name="channel_live_text">Die Zeit und deine Werte, während eine Fahrt oder ein Workout aufgezeichnet wird, mit Pause und Beenden.</string>
     <string name="shortcut_ride">Fahrt starten</string>
     <string name="shortcut_ride_long">Eine Fahrt starten</string>
     <!-- Phone extras (ARCHITECTURE §11.7) -->
@@ -23,7 +23,7 @@
 
 Health Connect behält die Daten auf diesem Handy. Was Momentum dort liest, kommt in deine Einträge, die auch auf diesem Handy bleiben, außer du synchronisierst sie oder nutzt die KI. Du kannst Health Connect jederzeit in Momentums Optionen › Allgemein ausschalten; in den Einstellungen von Health Connect nimmst du den Zugriff zurück.</string>
     <string name="widget_name">Momentum: diese Woche</string>
-    <string name="widget_description">Die Minuten dieser Woche gegenüber deinem Ziel, und Fahrt starten.</string>
+    <string name="widget_description">Deine Minuten dieser Woche im Vergleich zum Ziel, mit „Fahrt starten“.</string>
     <string name="widget_week">Diese Woche</string>
     <string name="widget_goal">von %1$d min</string>
     <string name="widget_goal_sample">von 150 min</string>

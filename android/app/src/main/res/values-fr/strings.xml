@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chooser_title">Choisis ton appareil</string>
-    <string name="chooser_searching">Recherche des appareils… Absent de la liste ? Réveille-le (quelques coups de pédale).</string>
+    <string name="chooser_searching">Recherche des appareils… Absent de la liste ? Réveille-le (quelques coups de pédale).</string>
     <string name="chooser_unnamed">Appareil sans nom</string>
     <string name="cancel">Annuler</string>
     <string name="offline_title">Pas de connexion</string>
-    <string name="offline_text">Momentum a besoin d’internet la première fois qu’il s’ouvre. Ensuite, il marche hors ligne.</string>
+    <string name="offline_text">Momentum a besoin d’une connexion internet à la première ouverture. Ensuite, il fonctionne hors ligne.</string>
     <string name="retry">Réessayer</string>
-    <string name="saved_to">Enregistré dans Téléchargements : %1$s</string>
+    <string name="saved_to">Enregistré dans Téléchargements : %1$s</string>
     <string name="save_failed">Impossible d’enregistrer le fichier.</string>
     <string name="no_app">Aucune appli de ce téléphone ne peut ouvrir ceci.</string>
     <string name="channel_alerts">Alertes de sortie</string>
@@ -21,9 +21,9 @@
     <string name="health_title">Santé Connect</string>
     <string name="health_rationale">Momentum enregistre tes sorties et séances terminées dans Santé Connect comme des sessions d’exercice, avec la fréquence cardiaque, la puissance, les calories et la distance, pour que tes autres applis santé les voient aussi. Il y enregistre aussi ce que tu bois et ce que tu manges, d’après tes suivis de l’eau et des repas : le nom de l’aliment, le repas, les calories et les nutriments. Il lit et écrit ton poids et ta propre taille, pour garder tes suivis et ton profil à jour avec elles. La taille des autres personnes n’est jamais envoyée.
 
-Santé Connect garde les données sur ce téléphone. Ce que Momentum y lit entre dans tes suivis, qui restent aussi sur ce téléphone, sauf si tu les synchronises ou utilises l’IA. Tu peux arrêter Santé Connect à tout moment dans Réglages › Général de Momentum ; les réglages de Santé Connect retirent l’accès.</string>
-    <string name="widget_name">Momentum : cette semaine</string>
-    <string name="widget_description">Les minutes de la semaine face à ton objectif, et Démarrer une sortie.</string>
+Santé Connect garde les données sur ce téléphone. Ce que Momentum y lit entre dans tes suivis, qui restent aussi sur ce téléphone, sauf si tu les synchronises ou utilises l’IA. Tu peux arrêter Santé Connect à tout moment dans Réglages › Général de Momentum ; les réglages de Santé Connect retirent l’accès.</string>
+    <string name="widget_name">Momentum : cette semaine</string>
+    <string name="widget_description">Tes minutes de la semaine par rapport à ton objectif, avec le bouton Démarrer.</string>
     <string name="widget_week">Cette semaine</string>
     <string name="widget_goal">sur %1$d min</string>
     <string name="widget_goal_sample">sur 150 min</string>

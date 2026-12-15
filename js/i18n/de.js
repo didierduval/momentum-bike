@@ -6991,4 +6991,6 @@ export const STRINGS = Object.freeze({
   'tour.first.friends': 'Deine Freunde',
   'tour.first.friends.s': 'Teilen, anfeuern, herausfordern.',
   'rel.r4150.1': 'Freunde haben einen eigenen Tab. Fortschritt ist eine Kachel auf Heute, mit der Monats-Challenge.',
+  // ---- 4.16.0 Clearer German and French (the texts check) ----
+  'rel.r4160.1': 'Klareres Deutsch und Französisch unter Einstellungen › Tarif und bei den Namen der Lebensmittel.',
 });

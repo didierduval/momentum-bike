@@ -6991,4 +6991,6 @@ export const STRINGS = Object.freeze({
   'tour.first.friends': 'Tes amis',
   'tour.first.friends.s': 'Partager, encourager, se défier.',
   'rel.r4150.1': 'Les amis ont leur onglet. Progrès est une tuile d\u2019Accueil, avec le défi du mois.',
+  // ---- 4.16.0 Clearer German and French (the texts check) ----
+  'rel.r4160.1': 'Un allemand et un français plus clairs dans Réglages › Formule et dans les noms d\u2019aliments.',
 });

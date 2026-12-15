@@ -87,7 +87,7 @@ c9683;180;Couscous, cooked;Couscous cuit;Couscous, gekocht;semoule cuscuz;164;6.
 c9691;180;Bulgur, cooked;Boulgour cuit;Bulgur, gekocht;;131;4.6;24.1;1;3.7;0;0.03
 c9340;60;Quinoa, dry;Quinoa cru;Quinoa, roh;;358;14.1;58.1;6.1;7;;0.01
 c25510;200;Gnocchi, cooked;Gnocchis cuits;Gnocchi, gekocht;;178;5;34.1;2;1.8;1.1;1.01
-b45125;100p;Bread dumpling;Quenelle de pain (Knödel);Semmelknödel;;156;7;22;4;1.5;2.4;0.89
+b45125;100p;Bread dumpling;Boulette de pain (Knödel);Semmelknödel;;156;7;22;4;1.5;2.4;0.89
 c20360;200;Lentils, cooked;Lentilles cuites;Linsen, gekocht;lentilhas;125;10.1;16.2;0.6;8.4;0.2;0.01
 c20507;150;Chickpeas, cooked;Pois chiches cuits;Kichererbsen, gekocht;grão de bico;148;8.3;17.7;3;8.2;0.3;0.03
 c20503;150;Kidney beans, cooked;Haricots rouges cuits;Kidneybohnen, gekocht;feijão encarnado;116;9.6;12.3;0.6;11.6;0.5;0.02
@@ -97,10 +97,10 @@ c25571;20p;Falafel;Falafel;Falafel;;252;8.3;18.7;14.4;7.7;1.4;1.6
 c20904;100;Tofu;Tofu;Tofu;;147;14.7;2.9;8.5;0;0.6;0.03
 c20917;100;Tempeh;Tempeh;Tempeh;;157;17.6;7.9;4.7;6.2;0.2;0.1
 c7001;60;Baguette;Baguette;Baguette;french bread pain cacete;287;9.1;58.3;1.4;2.7;2.3;1.25
-c7000;40p;Bread (average), slice;Pain (moyenne), tranche;Brot (Durchschnitt), Scheibe;pão toast;276;9;55;1.4;3.9;2.4;1.25
+c7000;40p;Bread (average), slice;Pain (valeur moyenne), tranche;Brot (Durchschnitt), Scheibe;pão toast;276;9;55;1.4;3.9;2.4;1.25
 c7110;40p;Wholemeal bread, slice;Pain complet, tranche;Weizenvollkornbrot, Scheibe;pão integral;234;9.5;41.2;1.7;7.3;2.4;1.17
 b38110;50p;Wholegrain rye bread, slice;Pain de seigle complet, tranche;Roggenvollkornbrot, Scheibe;;193;6;32.5;1.8;9.6;4.6;1.1
-b38112;45p;Rye and wheat bread, slice;Pain bis au seigle, tranche;Roggenmischbrot, Scheibe;graubrot;218;7.4;42;1;6.1;1.3;1.47
+b38112;45p;Rye and wheat bread, slice;Pain de seigle et froment, tranche;Roggenmischbrot, Scheibe;graubrot;218;7.4;42;1;6.1;1.3;1.47
 b40367;40p;Pumpernickel, slice;Pumpernickel, tranche;Pumpernickel, Scheibe;schwarzbrot;176;4.8;31.1;1.5;9.4;1.5;1.07
 b38113;50p;White bread roll;Petit pain blanc;Brötchen;semmel weggli pãozinho;280;10.1;54;1.8;3.6;3.1;1.83
 c7200;25p;Sandwich bread, slice;Pain de mie, tranche;Toastbrot, Scheibe;pão de forma;279;7.7;50.4;4.4;2.8;6.1;1.07
@@ -127,13 +127,13 @@ b38136;250m;Oat drink;Boisson à l’avoine;Haferdrink;oat milk lait d’avoine 
 c18900;250m;Soy drink;Boisson au soja;Sojadrink;soya milk lait de soja;42;3.5;1.9;2.1;0.7;0.5;0.05
 c18107;250m;Almond drink;Boisson à l’amande;Mandeldrink;almond milk;36;1.1;0.7;3.2;0;0;0.05
 c19593;125;Yogurt, plain;Yaourt nature;Naturjoghurt;iogurte;50;3.8;4.3;1.7;0;4;0.1
-c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;;39;4.1;4.9;0;0;4.6;0.11
+c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;;39;4.1;4.9;0;0;4.6;0.11
 c19860;150;Greek-style yogurt;Yaourt à la grecque;Joghurt griechischer Art;iogurte grego;103;3;3.7;8.2;0.1;3.1;0.08
 c19542;125;Fruit yogurt;Yaourt aux fruits;Fruchtjoghurt;;88;3.7;10.8;2.8;0.7;10.5;0.1
 b38683;150;Skyr;Skyr;Skyr;;64;10.3;3.2;0.8;0.2;3.1;0.08
-b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;;66;11.8;3.7;0.2;0;3.7;0.08
-b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;;159;10.9;2.6;11.4;0;2.6;0.09
-c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;;76;7.1;3.9;3.2;0;3.9;0.09
+b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;;66;11.8;3.7;0.2;0;3.7;0.08
+b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;;159;10.9;2.6;11.4;0;2.6;0.09
+c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Quark (Fromage blanc), 3 % Fett;;76;7.1;3.9;3.2;0;3.9;0.09
 b38685;200;Cottage cheese;Cottage cheese;Körniger Frischkäse;hüttenkäse;109;13.3;3.6;4.3;0;3.6;0.57
 c12115;30;Emmental;Emmental;Emmentaler;queijo;373;27.3;0;28.8;0;0;0.61
 c12110;30;Comté;Comté;Comté;;413;27.2;0;33.8;0;0;0.84
@@ -150,7 +150,7 @@ c12500;30;Roquefort;Roquefort;Roquefort;blue cheese bleu;384;19.1;0;33.9;0;0;3.2
 c12749;50;Raclette cheese;Fromage à raclette;Raclettekäse;;342;22.9;0;27.5;0;0;1.69
 c12068;30;Cream cheese;Fromage à tartiner;Frischkäse;philadelphia;225;6.1;3.3;20.7;0;3.3;0.9
 c16400;10;Butter;Beurre;Butter;manteiga;753;0.6;0.7;83;0;0.7;0.04
-c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm;285;2.3;1.4;29.9;0;1.4;0.07
+c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm;285;2.3;1.4;29.9;0;1.4;0.07
 c22010;55p;Boiled egg;Œuf dur;Ei, gekocht;ovo cozido;134;13.5;0.5;8.6;0;0.5;0.31
 c22505;55p;Fried egg;Œuf au plat;Spiegelei;ovo estrelado;157;14.6;1.4;10.4;0;0.3;0.42
 c22502;120;Scrambled eggs;Œufs brouillés;Rührei;ovos mexidos;167;11.9;0.4;13;0;0.4;0.48
@@ -162,7 +162,7 @@ c36306;130;Turkey escalope, cooked;Escalope de dinde cuite;Putenschnitzel, gebra
 c36205;150;Duck breast, cooked;Magret de canard cuit;Entenbrust, gebraten;;188;26.7;0;9.1;0;0;1.09
 c36027;20p;Chicken nugget;Nugget de poulet;Chicken Nugget;;250;15.6;19.4;11.6;2.4;1.3;1.37
 c6200;150;Beef steak, cooked;Steak de bœuf cuit;Rindersteak, gebraten;bife;128;27.6;0;1.9;0;0;0.16
-c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer;210;26.1;0;11.8;0;0;0.17
+c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer;210;26.1;0;11.8;0;0;0.17
 c6210;120;Roast beef;Rosbif;Roastbeef;;126;24.1;0.3;3.2;0;0;0
 c6564;130;Veal, cooked;Veau cuit;Kalbfleisch, gegart;vitela;164;29.1;0;5.3;0;0;0.19
 c21503;130;Leg of lamb, roast;Gigot d’agneau rôti;Lammkeule, gebraten;borrego;169;26.8;0;6.8;0;0;0.19
@@ -196,13 +196,13 @@ c26040;80;Sardines in olive oil;Sardines à l’huile d’olive;Sardinen in Oliv
 c26019;130;Mackerel, cooked;Maquereau cuit;Makrele, gegart;cavala;228;21.5;0;15.8;0;0;0.21
 c27006;130;Trout, cooked;Truite cuite;Forelle, gegart;truta;183;26.6;0;8.5;0;0;0.17
 c27031;130;Sea bream, cooked;Dorade cuite;Goldbrasse, gegart;dourada;148;23.6;0;5.9;0;0;0.18
-c26030;100;Breaded fish;Poisson pané;Backfisch, paniert;fish fingers fischstäbchen;194;11.9;13.5;10;0.8;0.4;0.84
+c26030;100;Breaded fish;Poisson pané;Backfisch;fish fingers fischstäbchen;194;11.9;13.5;10;0.8;0.4;0.84
 c10007;100;Prawns, cooked;Crevettes cuites;Garnelen, gekocht;shrimp camarão;91;20.5;0.2;0.8;0;0;1.61
 c10013;150;Mussels, cooked;Moules cuites;Miesmuscheln, gekocht;mexilhão;108;17.2;5.1;2.1;0;0;0.8
 c10037;130;Squid, cooked;Calamar cuit;Tintenfisch, gegart;lulas;149;32.5;1.6;1.4;0;0;1.86
 c10079;130;Octopus, cooked;Poulpe cuit;Krake, gegart;polvo;156;29.8;4.4;2.1;0;0;1.15
 c26046;15p;Surimi stick;Bâtonnet de surimi;Surimi-Stick;;117;7.5;11.8;4.3;0.7;2.7;1.77
-c25516;350;Pizza (average);Pizza (moyenne);Pizza (Durchschnitt);;234;10;27.4;8.9;2.1;3.6;1.21
+c25516;350;Pizza (average);Pizza (valeur moyenne);Pizza (Durchschnitt);;234;10;27.4;8.9;2.1;3.6;1.21
 c25404;350;Pizza Margherita;Pizza margherita;Pizza Margherita;;224;8.7;29.6;7.4;2.3;3.4;1.14
 c25085;350;Pasta bolognese;Pâtes à la bolognaise;Nudeln mit Bolognese;spaghetti;116;5.3;13.6;4.1;1.9;2.6;0.83
 c25135;350;Pasta carbonara;Pâtes à la carbonara;Nudeln Carbonara;spaghetti;161;5.9;14.2;8.7;1.2;1.8;0.86
@@ -221,7 +221,7 @@ c25405;150p;Quiche Lorraine;Quiche lorraine;Quiche Lorraine;;269;8.4;21.5;16.4;1
 c25009;300;Cottage pie;Hachis parmentier;Hackfleisch-Kartoffel-Auflauf;shepherd empadão;138;6;9.4;8.2;1.4;1.5;0.83
 c25137;300;Tartiflette;Tartiflette;Tartiflette;;161;6;13.5;8.9;0.8;1.3;0.75
 c25003;400;Sauerkraut with meats;Choucroute garnie;Sauerkraut mit Fleisch und Wurst;;109;5.1;2.8;8.1;2.7;0.7;1.39
-c25033;300;Beef bourguignon;Bœuf bourguignon;Rinderschmorgericht Burgunder Art;;84;10.3;4.2;2.6;1.5;2;0.88
+c25033;300;Beef bourguignon;Bœuf bourguignon;Bœuf bourguignon (Rindfleisch in Rotwein);;84;10.3;4.2;2.6;1.5;2;0.88
 c25001;300;Veal stew in white sauce;Blanquette de veau;Kalbsragout;;113;15.4;3.1;4;0.8;0.3;0.74
 c25099;350;Cassoulet;Cassoulet;Cassoulet;;161;10.5;10.1;7.9;3.9;1.1;1.05
 c25089;130p;Veal cordon bleu;Cordon bleu de veau;Kalbs-Cordon-bleu;;226;14;14.6;12.2;0.8;2.2;1.73
@@ -236,7 +236,7 @@ b46303;200;Potato salad with mayonnaise;Salade de pommes de terre mayonnaise;Kar
 b45256;150p;Wiener schnitzel;Escalope viennoise;Wiener Schnitzel;;192;18.7;9.5;8.5;0.8;0.9;0.64
 b45665;150p;Breaded pork schnitzel;Escalope de porc panée;Schweineschnitzel, paniert;;220;22.6;7.6;10.6;0.7;0.7;0.53
 b45773;200;Currywurst;Currywurst;Currywurst;;202;8.8;8.2;14.7;0.7;8;2.05
-b40720;300;Beef goulash;Goulasch de bœuf;Rindergulasch;;133;13.2;3;7.5;0.3;0.7;0.69
+b40720;300;Beef goulash;Goulash de bœuf;Rindergulasch;;133;13.2;3;7.5;0.3;0.7;0.69
 b45664;250;Sauerbraten with sauce;Sauerbraten (bœuf mariné);Sauerbraten mit Sauce;;238;22.7;1;15.9;0;0.4;0.82
 b45427;300;Cheese spaetzle;Spätzle au fromage;Käsespätzle;;155;8;16.6;5.8;1.6;1.8;0.42
 b45560;200;Maultaschen;Maultaschen (gros raviolis);Maultaschen;;132;10.4;8;6;2.2;0.6;1.24
@@ -251,7 +251,7 @@ r1;300;Caldo verde (kale soup);Caldo verde (soupe au chou);Caldo verde (Grünkoh
 r2;300;Bacalhau à Brás (cod and eggs);Bacalhau à Brás (morue, œufs);Bacalhau à Brás (Klippfisch, Ei);;182;12.5;10.4;9.8;1.3;0.6;1.91
 r3;70p;Pastel de nata;Pastel de nata;Pastel de nata;custard tart nata;320;5.5;27;21;0.5;8.4;0.59
 r4;160p;Bifana (pork sandwich);Bifana (sandwich au porc);Bifana (Schweinefleischbrötchen);;252;19.8;24.6;8;1.6;1.4;0.86
-c25969;250;Soup (average);Soupe (moyenne);Suppe (Durchschnitt);sopa;40;1.4;4.8;1.4;0.9;1.6;0.71
+c25969;250;Soup (average);Soupe (valeur moyenne);Suppe (Durchschnitt);sopa;40;1.4;4.8;1.4;0.9;1.6;0.71
 c25914;250;Tomato soup;Soupe à la tomate;Tomatensuppe;;36;0.8;5.9;0.9;0.9;3;0.63
 c25945;250;Pumpkin soup;Soupe au potiron;Kürbissuppe;;36;0.7;4.5;1.5;1;2.1;0.62
 b45429;300;Lentil soup with vegetables;Soupe de lentilles aux légumes;Linsensuppe mit Gemüse;;82;4.5;10;1.9;3.4;1.4;0.72
@@ -271,7 +271,7 @@ c31008;20;Honey;Miel;Honig;mel;331;0.7;82.1;0;0;81.1;0.01
 c31024;20;Strawberry jam;Confiture de fraises;Erdbeermarmelade;konfitüre doce;248;0.3;60.5;0.5;0.7;60.1;0.02
 c31032;20;Hazelnut chocolate spread;Pâte à tartiner chocolat-noisettes;Nuss-Nougat-Creme;nutella;549;5;57.9;32.4;3.2;56.2;0.12
 c31004;25;Milk chocolate;Chocolat au lait;Milchschokolade;;550;7.5;58.9;30.8;2.9;56.3;0.2
-c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;;591;10.4;26.9;46.3;12.8;17.9;0.02
+c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;;591;10.4;26.9;46.3;12.8;17.9;0.02
 c31000;50p;Chocolate biscuit bar;Barre chocolatée biscuitée;Schokoriegel mit Keks;twix;492;5.6;61.4;24.1;3.7;43.3;0.33
 c31060;25;Jelly sweets;Bonbons gélifiés;Fruchtgummi;gummibärchen haribo gomas;339;4.9;76.9;0.5;1.5;58.4;0.02
 c24001;10p;Plain biscuit;Biscuit sec;Keks;bolacha cookie;438;7.1;74.9;11.5;3.3;25.4;0.74
