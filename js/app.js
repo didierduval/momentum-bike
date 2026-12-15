@@ -73,6 +73,9 @@ import { isFindKey } from './ui/find-key.js';   // 4.6 the search of the whole a
 import { wireLevels } from './ui/level-test.js';   // 4.11 the plans: Free, Plus, Pro, Family (D75)
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
+import { createSocial, socialCloud } from './social/index.js';   // 4.12 (D76)
+import { styleOfWorkout } from './core/exercises.js';
+import { startCheers } from './ui/social-cheer.js';
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
 import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
@@ -80,7 +83,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.11.0';
+export const APP_VERSION = '4.12.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -121,7 +124,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'weight',   // D54 weight control, #/weight (UX §7.68); 4.0: the Body tab's first page
   // 4.0 the health app (D61): the start page; Nutrition's pages; Body's (4.7: the measurements, D70); the AI coach
   'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach',
-  'plan']);   // 4.11 (D75): the plan somebody has, #/plan (UX §7.83)
+  'plan',   // 4.11 (D75): the plan somebody has, #/plan (UX §7.83)
+  'friends']);   // 4.12 (D76): the feed, the people, the challenges, the groups
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -155,6 +159,7 @@ const VIEW_MODULES = Object.freeze({
   height: './ui/views/height.js',
   coach: './ui/views/coach.js',
   plan: './ui/views/plan.js',   // 4.11 the plans (D75)
+  friends: './ui/views/friends.js',   // 4.12 (D76)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -171,7 +176,8 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'create',   // 3.5 (D51) the Create tab
   'weight',   // D54 weight control (#/weight)
   'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach',   // 4.0 (D61)
-  'plan']);   // 4.11 (D75)
+  'plan',   // 4.11 (D75)
+  'friends']);   // 4.12 (D76)
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
   ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress',
@@ -193,6 +199,7 @@ const TAB_OF = Object.freeze({
   today: '#/today', coach: '#/today',   // 4.0 (D61)
   food: '#/food', water: '#/food', fasting: '#/food', supplements: '#/food',   // Nutrition
   weight: '#/weight', measures: '#/weight', height: '#/weight',   // Body
+  friends: '#/today',   // 4.12 (D76)
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D61): Today · Train · Nutrition · Body · Progress. Today is the start
@@ -433,7 +440,8 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
 }
 
 /** 4.0 (D61): Nutrition's and Body's pages and the coach. */
-const HEALTH_PAGES = new Set(['food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach']);
+const HEALTH_PAGES = new Set(['food', 'water', 'fasting', 'supplements', 'weight', 'measures', 'height', 'coach',
+  'friends']);   // 4.12 (D76): Back goes from the people to the feed, from there to Today
 
 /**
  * Which live route pins the router (2.0, PLAN §3.11, ARCHITECTURE §10 D36): a ride riding or paused → '#/ride'; a
@@ -1641,6 +1649,8 @@ async function start() {
     repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
     await ctx.cloud.auth.load();   // 3.10 (§12): this device's session, then sync (its first round a moment later)
     ctx.cloud.sync.start();
+    await ctx.social.load();   // 4.12 (D76): what this device knows of the friends' page; it asks nothing
+    startCheers(ctx, { what: trainsNow });
     startTimers();
     startRouter();
     await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
@@ -1801,15 +1811,21 @@ function build(db, settings) {
   });
   ctx.combo = createComboRunner(ctx);   // 2.4.2 Sessions: the cursor in kv 'activeCombo' (D45)
   // 3.10 (ARCHITECTURE §12): the account of this device and the sync of its data; Settings › Account shows both
-  const auth = createAuth({ config: CLOUD, kv: db.kv, onChange: (user) => {
+  // 4.12 (D76): a stand-in on this computer takes the place of both while its page is tried out
+  const friendsCloud = socialCloud(CLOUD, { dev: flags.dev, search: location.search });
+  const auth = createAuth({ config: friendsCloud.url ? friendsCloud : CLOUD, kv: db.kv, onChange: (user) => {
     if (!ctx?.cloud) return;
     ctx.cloud.sync.signedIn(user);
+    ctx.social?.signedIn(user);   // 4.12 (D76)
     ctx.events.emit('cloud', ctx.cloud.sync.status());
   } });
   const sync = createSync({ db, auth, library, events: ctx.events, busy: () => liveKind() != null || outdoorLive(),
     settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) },
     sources: [weightSource(weights), ...health.sources()] });   // 3.11 the weight log (D54), 4.0 the health logs (D59)
   ctx.cloud = { auth, sync, config: CLOUD, ready: cloudReady(CLOUD) };
+  // 4.12 (D76): friends, shares, cheers and challenges — made-up friends on this device, or the server's
+  ctx.social = createSocial({ kv: db.kv, auth, config: friendsCloud, events: ctx.events, t, getSettings: () => ctx.settings,
+    saveSettings: (patch) => saveSettings(patch) });
   ctx.native = nativeApp;   // the Android app's bridge (null in a browser): its native Google sign-in
 }
 
@@ -2204,6 +2220,17 @@ function startLive() {
   ctx.phone = startPhoneExtras(ctx, nativeApp);   // null in a browser
   onOutdoor(() => live?.sync());   // an outdoor activity's start, pause and end (its ticks too: cheap)
   onMachine(() => live?.sync());   // 3.13: a machine session's too
+}
+
+/** 4.12 (D76): what friends who may see it are told while an activity runs: its kind and its time, never a place. */
+function trainsNow() {
+  if (!ctx || dead) return null;
+  if (machineLive()) return { what: machineType(), sec: machineStats()?.movingSec ?? 0 };
+  if (outdoorLive()) return { what: outdoorStats()?.sport ?? 'walk', sec: outdoorStats()?.movingSec ?? 0 };
+  const kind = liveKind();
+  if (kind === 'ride') return sim && ctx.social.mode === 'real' ? null : { what: 'bike', sec: recorder.stats().movingSec ?? 0 };   // a ride on the demo bike is told to no real friend
+  if (kind === 'strength') return { what: styleOfWorkout(strength.workout), sec: strength.stats().clockSec ?? 0 };
+  return kind === 'combo' ? { what: 'session', sec: 0 } : null;
 }
 
 /**

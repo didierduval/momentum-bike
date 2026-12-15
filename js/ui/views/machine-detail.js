@@ -11,6 +11,7 @@ import { paceText, paceUnit } from '../outdoor-format.js';
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
 import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { friendsRow } from '../social-share.js';   // 4.12 (D76)
 
 const NAME_MAX = 60;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -102,6 +103,7 @@ class MachinePage {
       this.isSummary ? medal : null,
       stats,
       this.isSummary ? null : medal,
+      friendsRow(this.ctx, r),
       this.splitsCard(type, units),
       this.machineCard(units),
       this.isSummary ? null : h('button', { class: 'btn btn--danger btn--block od-delete', type: 'button',

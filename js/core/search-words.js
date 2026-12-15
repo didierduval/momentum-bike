@@ -12,6 +12,18 @@ const LANGS = Object.freeze(['en', 'fr', 'de']);
 
 /** The places of js/core/feature-map.js. @type {WordTable} */
 export const FEATURE_WORDS = Object.freeze({
+  // 4.12 (D76)
+  feed: ['social, community, news, posts, share, timeline, likes, reactions, comments', 'Fil, social, communauté, actualités, publications, partager, j’aime, réactions, commentaires',
+    'Feed, soziales, Gemeinschaft, Community, Neuigkeiten, Beiträge, teilen, gefällt mir, Reaktionen, Kommentare'],
+  friends: ['followers, following, follow, people, buddies, training partner, invite a friend, family', 'Amis, abonnés, abonnements, suivre, personnes, copains, partenaire d’entraînement, inviter un ami, famille',
+    'Freunde, Follower, folgen, Leute, Trainingspartner, Freunde einladen, Familie'],
+  'public-challenges': ['challenge, competition, contest, race, leaderboard, ranking, compete, public challenges', 'Défis, défi, compétition, concours, classement, se mesurer, défis publics',
+    'Challenges, Challenge, Wettbewerb, Wettkampf, Rangliste, gegeneinander, öffentliche Challenges'],
+  groups: ['group, team, club, crew, colleagues', 'Groupes, groupe, équipe, club, collègues', 'Gruppen, Gruppe, Team, Verein, Kollegen'],
+  cheers: ['cheer, cheers, cheer on, motivate, motivation, encourage, applause', 'Encouragements, encourager, motiver, motivation, bravo, applaudir',
+    'Anfeuern, motivieren, Motivation, Applaus, Zuspruch'],
+  'social-media': ['post a photo, picture, pictures, video, videos, clip, share a photo', 'Photos, publier une photo, image, vidéo, vidéos, clip',
+    'Fotos, Foto posten, Bild, Bilder, Video, Videos, Clip'],
   machines: ['exercise machine, gym machine, cardio machine, indoor training',
     'Machines, appareil, appareil de cardio, salle de sport, entraînement en salle',
     'Geräte, Maschine, Fitnessgerät, Cardiogerät, Fitnessstudio, Training drinnen'],

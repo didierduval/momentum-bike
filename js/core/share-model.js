@@ -49,7 +49,8 @@ const PLAN_IDS = Object.freeze([...RIDE_PLAN_IDS, ...READY_PLAN_IDS]);
 /** Kinds this app can add (2.3: strength workouts; 2.3.2: a challenge 'c' and a friend's result 'r'; 2.3.4: a bike
  * workout 'b' and a training plan 'p'; 2.4.1: a plan of your own 'm'; 2.4.4: a session 's'; 3.1.1: an outdoor
  * workout 'o'). */
-export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p', 'm', 's', 'o']);
+export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p', 'm', 's', 'o',
+  'f']);   // 4.12 (D76): an invitation of the friends' page
 
 /** The keys an envelope may hold, by level (the privacy guard). */
 export const ENVELOPE_KEYS = Object.freeze({
@@ -59,6 +60,7 @@ export const ENVELOPE_KEYS = Object.freeze({
   item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl', 'ld']),   // 2.6.0 ld: a ladder's reps
   ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no', 'te', 'mv']),   // 4.4 te mv: filmed
   c: Object.freeze(['id', 'n', 'f', 'u', 'md', 'x', 'mv', 'v', 'by']),   // 2.3.2: a challenge's d (PLAN §7.5)
+  f: Object.freeze(['t', 'k', 'n']),   // 4.12: what it invites to (p a person, g a group, c a challenge), its code, its name
   r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
   b: Object.freeze(['lib', 'n', 'o', 'i', 'st', 'lp']),   // 2.14.2 lp: its own laps [km, min]                         // 2.3.4: a bike workout's d
   p: Object.freeze(['lib', 'n', 'w', 'x']),   // 2.3.4: a built-in plan's id; 3.3.1 a plan of yours: its name, its
@@ -157,6 +159,25 @@ export function challengeEnvelope(def, { appVersion = '', lang = 'en', by = '' }
   const env = { ...head('c', appVersion, lang), d };
   assertPrivate(env);
   return env;
+}
+
+/**
+ * The envelope of an invitation of the friends' page (4.12, D76): to be friends with a person, into a group or into a
+ * challenge. It holds a secret code and a name; what the code stands for only the server tells, to who is signed in.
+ * @param {{ what: 'p'|'g'|'c', code: string, name: string }} inv @param {{ appVersion?: string, lang?: string }} [opts]
+ */
+export function socialEnvelope({ what, code, name }, { appVersion = '', lang = 'en' } = {}) {
+  const d = { t: what, k: code, n: cleanText(name, 40) };
+  if (!invitation(d)) throw new ShareError('invalid');
+  const env = { ...head('f', appVersion, lang), d };
+  assertPrivate(env);
+  return env;
+}
+
+/** An invitation as it was sent, or null. */
+function invitation(d) {
+  const ok = ['p', 'g', 'c'].includes(d?.t) && typeof d.k === 'string' && /^[a-z0-9]{20}$/.test(d.k) && typeof d.n === 'string';
+  return ok ? { what: d.t, code: d.k, name: cleanText(d.n, 40) } : null;
 }
 
 /**
@@ -328,7 +349,7 @@ export function assertPrivate(env) {
     noPrivate(d);
     return;
   }
-  if ((env?.k === 'c' || env?.k === 'r' || env?.k === 'p') && keysOk(env, ENVELOPE_KEYS.top)) {
+  if ((env?.k === 'c' || env?.k === 'r' || env?.k === 'p' || env?.k === 'f') && keysOk(env, ENVELOPE_KEYS.top)) {
     if (!keysOk(env.d, ENVELOPE_KEYS[env.k]) || Object.values(env.d).some((v) => isObj(v) || Array.isArray(v))) {
       throw new ShareError('invalid');
     }
@@ -389,6 +410,11 @@ function readBody(raw) {
     const result = validateResult(raw.d);
     if (!result) throw new ShareError('invalid');
     return { kind: 'r', lib: null, lang, d: raw.d, result };
+  }
+  if (raw.k === 'f') {   // 4.12: an invitation of the friends' page
+    const invite = invitation(raw.d);
+    if (!invite) throw new ShareError('invalid');
+    return { kind: 'f', lib: null, lang, d: raw.d, invite };
   }
   // a built-in this app does not have needs a newer app
   const builtIns = (list) => {

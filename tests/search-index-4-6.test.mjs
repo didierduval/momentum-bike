@@ -124,6 +124,7 @@ test('every result has one way to open it, and it exists: the route, its section
     stats: (q) => Object.hasOwn(STAT_SECTIONS, q.only),
     machine: (q) => machineList(DEFAULT_SETTINGS).some((m) => m.id === q.show),
     outdoor: (q) => outdoor.has(q.w),
+    friends: (q) => ['people', 'challenges', 'groups'].includes(q.tab),   // 4.12 (D76)
   };
   const file = (route) => (route === 'ride' ? 'ride-home' : route);
   for (const x of ALL) {

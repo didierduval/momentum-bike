@@ -9,6 +9,7 @@
 
 import { isMinor } from './health-age.js';
 import { activityOn } from './settings.js';
+import { ageGate, bornOf } from './social.js';
 
 /**
  * @typedef {object} TourStep
@@ -138,6 +139,13 @@ export const TOUR_PAGES = Object.freeze([
     step('reviews', 'calendar', '[data-fk="ai-reviews"]'),
     step('sent', 'shield', '[data-fk="ai-sent"]'),
   ], { shown: (settings, now) => !isMinor(settings, now) }),
+  page('friends', 'users', 'soc.title', [   // 4.12 (D76): before anybody took part only the first one is there
+    step('try', 'play', '[data-fk="demo-start"]'),
+    step('me', 'user', '[data-fk="me"]'),
+    step('live', 'megaphone', '[data-fk^="live-"]'),
+    step('share', 'plus', '[data-fk="feed-share"]'),
+    step('tabs', 'trophy', '.page > .subtabs'),
+  ], { shown: (settings, now) => ageGate(bornOf(settings?.profile), now) !== 'no' }),
   page('settings', 'settings', 'set.title', [
     step('find', 'search', '.hub-find'),
     step('account', 'cloud', '[data-page="account"]'),

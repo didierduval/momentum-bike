@@ -24,6 +24,7 @@ import {
   timeSpanLabel,
 } from './detail.js';
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { friendsRow } from '../social-share.js';   // 4.12 (D76)
 
 const NOTES_MAX = 2000;
 const SEG_MAX = 300;                       // the workout card's bar: one segment per planned set, at most this many
@@ -787,6 +788,7 @@ class StrengthPage {
       this.isSummary ? this.celebrate() : this.head(),
       this.isSummary ? this.comboSlot() : null,
       this.big3(),
+      friendsRow(this.ctx, r),
       this.strength ? this.amrapCard() : null,   // 2.6.1: an AMRAP's score
       this.strength ? this.rpeCard() : null,
       this.strength ? this.workoutCard() : null,

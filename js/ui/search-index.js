@@ -55,7 +55,8 @@ export const TAB_PAGES = Object.freeze({
   body: Object.freeze({ href: '#/weight', label: 'today.tab.body' }),
   progress: Object.freeze({ href: '#/progress', label: 'tab.progress' }),
 });
-const TAB_OF_GROUP = Object.freeze({ move: 'train', eat: 'nutrition', body: 'body', insight: 'progress' });
+const TAB_OF_GROUP = Object.freeze({ move: 'train', eat: 'nutrition', body: 'body', insight: 'progress',
+  friends: 'today' });   // 4.12 (D76)
 
 /** The tab a place of feature-map.js is under, or null (Settings). @param {{ id: string, group: string }} f */
 export const tabOfFeature = (f) => (f.id === 'coach' ? 'today' : TAB_OF_GROUP[f.group] ?? null);
@@ -163,6 +164,7 @@ function places(ctx, records, minor) {
   for (const f of FEATURES) {
     if (f.id === 'coach' && minor) continue;
     const on = typeof f.shown !== 'function' || f.shown(settings);
+    if (f.group === 'friends' && !on) continue;   // 4.12 (D76): not under 16, and no switch brings it
     const place = f.id === 'machines' && on ? machinesPlace(settings) : { icon: f.icon, href: f.href, name: t(f.label) };
     const tab = TAB_PAGES[tabOfFeature(f)] ?? null;
     const root = tab && tab.href === f.href;   // the tab's own page: its name finds it too ("Nutrition": Food)

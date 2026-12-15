@@ -4,11 +4,13 @@
 
 import { isDemo, isOutdoor, isRide, isStrength } from './activity.js';
 import { activityOn } from './settings.js';
+import { ageGate, bornOf } from './social.js';
 
 /** The groups, in the order "All features" shows them; each name is the copy key `today.group.<id>`. */
-export const FEATURE_GROUPS = Object.freeze(['move', 'eat', 'body', 'insight', 'app']);
+export const FEATURE_GROUPS = Object.freeze(['move', 'eat', 'body', 'insight', 'friends', 'app']);   // 4.12 friends (D76)
 
 const on = (kind) => (settings) => activityOn(settings, kind);
+const social = (settings) => ageGate(bornOf(settings?.profile), Date.now()) !== 'no';
 
 /**
  * @typedef {object} Feature
@@ -19,6 +21,7 @@ const on = (kind) => (settings) => activityOn(settings, kind);
  * @property {string} href its address
  * @property {boolean} [sub] a page of its tab's sub-tabs (Nutrition, Body)
  * @property {(settings: object) => boolean} [shown] whether the rider uses it (default: always)
+ * @property {boolean} [search] found by the search only (4.12): a part of a page that is in the list itself
  */
 
 /** @type {readonly Feature[]} */
@@ -44,13 +47,20 @@ export const FEATURES = Object.freeze([
   { id: 'badges', group: 'insight', icon: 'medal', label: 'badge.title', href: '#/badges' },
   { id: 'challenges', group: 'insight', icon: 'trophy', label: 'today.feat.challenges', href: '#/stats?only=challenges' },
   { id: 'coach', group: 'insight', icon: 'sparkle', label: 'today.feat.coach', href: '#/coach' },
+  // 4.12 (D76): the friends' page, four pages side by side; not under 16
+  { id: 'feed', group: 'friends', icon: 'feed', label: 'soc.tab.feed', href: '#/friends', sub: true, shown: social },
+  { id: 'friends', group: 'friends', icon: 'users', label: 'soc.tab.people', href: '#/friends?tab=people', sub: true, shown: social },
+  { id: 'public-challenges', group: 'friends', icon: 'trophy', label: 'soc.tab.challenges', href: '#/friends?tab=challenges', sub: true, shown: social },
+  { id: 'groups', group: 'friends', icon: 'group', label: 'soc.tab.groups', href: '#/friends?tab=groups', sub: true, shown: social },
+  { id: 'cheers', group: 'friends', icon: 'megaphone', label: 'soc.me.cheers', href: '#/friends?open=me', search: true, shown: social },
+  { id: 'social-media', group: 'friends', icon: 'video', label: 'soc.find.media', href: '#/friends?open=share', search: true, shown: social },
   { id: 'settings', group: 'app', icon: 'settings', label: 'today.feat.settings', href: '#/settings' },
   { id: 'account', group: 'app', icon: 'cloud', label: 'today.feat.account', href: '#/settings?section=account' },
   { id: 'tour', group: 'app', icon: 'help', label: 'today.feat.tour', href: '#/settings?section=tour' },   // 4.10 (D74)
 ].map(Object.freeze));
 
 /** A group's places the rider uses. @param {string} group @param {object|null} [settings] @returns {Feature[]} */
-export const featuresOf = (group, settings = null) => FEATURES.filter((f) => f.group === group
+export const featuresOf = (group, settings = null) => FEATURES.filter((f) => f.group === group && !f.search
   && (typeof f.shown !== 'function' || f.shown(settings)));
 
 /** One place. @param {string} id @returns {Feature|null} */

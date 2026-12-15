@@ -44,7 +44,8 @@ export function todayGroups(ctx, env) {
 /** "Edit": which tiles Today shows, and their order. @param {object} ctx */
 export function openTilesSheet(ctx) {
   const S = () => ctx.settings;
-  const list = listEditor({ known: TODAY_TILES.filter((id) => id !== 'coach' || !isMinor(S(), Date.now())),
+  const list = listEditor({ known: TODAY_TILES.filter((id) => (id !== 'coach' || !isMinor(S(), Date.now()))
+    && (id !== 'friends' || TILES.friends.shown(ctx))),   // 4.12 (D76)
     get: () => todayTiles(S()).filter((x) => x.on).map((x) => x.id),
     set: (on) => {
       const all = todayTiles(S()).map((x) => x.id);

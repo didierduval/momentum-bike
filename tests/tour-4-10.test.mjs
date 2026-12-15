@@ -28,9 +28,9 @@ const VIEWS = readdirSync(new URL('../js/ui/', import.meta.url), { recursive: tr
 
 // ---- the table ------------------------------------------------------------------------------------------------------
 
-test('sixteen pages, each with steps, an icon of the sprite and a name; no step twice on a page', () => {
+test('seventeen pages, each with steps, an icon of the sprite and a name; no step twice on a page', () => {
   assert.deepEqual(TOUR_PAGES.map((p) => p.id), ['today', 'train', 'create', 'machines', 'outdoor', 'food', 'water', 'fasting',
-    'supplements', 'weight', 'measures', 'height', 'progress', 'coach', 'settings', 'plan']);
+    'supplements', 'weight', 'measures', 'height', 'progress', 'coach', 'friends', 'settings', 'plan']);
   const sprite = read('index.html');
   for (const p of TOUR_PAGES) {
     assert.ok(p.steps.length >= 4 || ['measures'].includes(p.id), p.id);
@@ -51,7 +51,7 @@ test('every step has its name and one line in three languages, twelve words at m
     }
   }
   const known = new Set(ALL.flatMap(({ page, s }) => stepKeys(page, s)));
-  const left = Object.keys(EN).filter((k) => /^tour\.(first|today|train|create|machines|outdoor|food|water|fasting|supplements|weight|measures|height|progress|coach|settings|plan)\./.test(k));
+  const left = Object.keys(EN).filter((k) => /^tour\.(first|today|train|create|machines|outdoor|food|water|fasting|supplements|weight|measures|height|progress|coach|friends|settings|plan)\./.test(k));
   assert.deepEqual(left.filter((k) => !known.has(k)), [], 'no words without a step');
 });
 

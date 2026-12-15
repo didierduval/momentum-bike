@@ -56,6 +56,8 @@ const ROW = Object.freeze({
   health: 'Health Connect',
   widget: 'Home-screen widget',
   buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
+  friends: 'Friends: shares, cheers, challenges (4.12)',
+  clip: 'A short video for friends (4.12)',
 });
 
 /** Members of `navigator` the web code reads (directly or through `const x = globalThis.navigator;`) → row. */
@@ -91,6 +93,8 @@ const GLOBALS = Object.freeze({
   'input capture': [/\bcapture: camera\b/, ROW.photo],   // 4.0: an input that opens the camera (js/ui/tracker-parts.js)
   'input capture of a film': [/accept: 'video\/\*', capture:/, ROW.film],   // 4.4: "Film it" (js/ui/film-sheet.js)
   'input type=file': [/type: ?'file'|type="file"/, ROW.rest],
+  MediaRecorder: [/\bMediaRecorder\b/, ROW.clip],   // 4.12: a short video made anew (js/social/media.js)
+  'the friends\' server': [/rpc\/\$\{/, ROW.friends],   // 4.12 (js/social/server.js)
   'Sign in with Google': [/accounts\.google\.com\/gsi\/client/, ROW.accounts],   // 3.10: Chrome's way; the app's is auth.google
 });
 

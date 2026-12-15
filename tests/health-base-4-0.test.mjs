@@ -342,7 +342,8 @@ test('Today: a tile per tracker, in groups by their first tile; the rider\'s ord
   for (const [id, tile] of Object.entries(TILES)) {
     assert.equal(tile.id, id);
     assert.ok(Object.hasOwn(EN, tile.title), `${id}: ${tile.title}`);
-    assert.ok(tile.events.length > 0 && tile.href === featureById(id).href && tile.icon === featureById(id).icon, id);
+    assert.ok(tile.events.length > 0 && tile.icon === featureById(id).icon
+      && tile.href === (id === 'friends' ? '#/friends' : featureById(id).href), id);   // 4.12: the tile opens the feed
   }
   const env = { now: NOW, records: [] };
   const groups = (s) => todayGroups(fakeCtx(s), env).map((g) => `${g.group}: ${g.tiles.join(' ')}`);
@@ -414,7 +415,7 @@ test('a sheet that asks in a sheet of another page comes back, saved or put away
 
 test('what the rider switched off in Activities leaves All features; the trackers stay', () => {
   const all = FEATURE_GROUPS.flatMap((g) => featuresOf(g, mergeSettings({}))).map((f) => f.id);
-  assert.equal(all.length, FEATURES.length);
+  assert.equal(all.length, FEATURES.filter((f) => !f.search).length);   // 4.12: some are found by the search only
   const lean = mergeSettings({ activities: { bike: false, machines: false, yoga: false } });
   const move = featuresOf('move', lean).map((f) => f.id);
   for (const id of ['machines', 'yoga']) assert.equal(move.includes(id), false, id);

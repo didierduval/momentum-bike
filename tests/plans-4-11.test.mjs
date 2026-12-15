@@ -340,9 +340,6 @@ test('every text of the plans is used, and every used one exists', () => {
   assert.deepEqual(left, []);
 });
 
-test('4.11.0, the newest release: its line, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.11.0', day: '2026-12-15', lines: 1 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.11\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.11\.0'/);
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+test('4.11.0: its line (the newest release\'s pins moved on to tests/social-4-12.test.mjs)', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.11.0'), { v: '4.11.0', day: '2026-12-15', lines: 1 });
 });

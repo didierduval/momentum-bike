@@ -31,6 +31,7 @@ import { mergeSavedLap, resplitSavedLaps, setSavedLapTrigger } from '../../ride/
 import { settingLapRule } from '../../core/lap-rule.js';   // 2.15.0 re-split a saved ride's laps
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { friendsRow } from '../social-share.js';   // 4.12 (D76)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -851,9 +852,9 @@ class DetailView {
     if (this.isSummary && this.cel.level === 'plain') this.cel = badgeCelebration(this.badgeWins) ?? this.cel;
     const plain = this.cel.level === 'plain';   // a Plain header already shows the insight title (UX §5.4.2 item 5)
     const sections = this.isSummary ? [
-      this.celebrate(), this.comboSlot(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
+      this.celebrate(), this.comboSlot(), this.autoFinishedBanner(), this.big3(), friendsRow(this.ctx, ride), this.raceCard(), this.achStrip(), this.insightCard(plain),
       this.rpeCard(), this.stretchCard(), this.ftpCard(), this.nudgeCard(),
-    ] : [this.detailHead(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
+    ] : [this.detailHead(), this.big3(), friendsRow(this.ctx, ride), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
     sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
       this.bestsCard(), this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
     // 1.3 guided workouts: "Pyramid · stopped at step 9 of 15" right under the headline trio

@@ -205,6 +205,13 @@ js/ui/weight-chart.js   the weight page's graph (weight or BMI, trend, goal, hea
                         one place or body fat over time, for the Measurements page (D70)
 js/ui/weight-sheets.js  the weigh-in, goal and date-of-birth sheets and the weight page's unit words (§10 D54)
 js/ui/views/weight.js   the weight page, #/weight, a Progress sub-page; css/weight.css (§10 D54)
+js/core/social.js, social-settings.js  4.12: friends: who sees what, what a card may hold, age, routes as drawings, a challenge's
+                        numbers and table (pure, §10 D76)
+js/social/*.js          4.12: ctx.social: index (off, demo or real), demo (made-up people on this device), server (the
+                        `soc_*` functions and the files), media (pictures and videos made small and without a place), error
+js/ui/social-*.js, js/ui/views/friends.js, css/social.css  4.12: the friends' page, its sheets, the share row, the cheers (UX §7.84)
+supabase/social-*.sql   4.12: the server part of friends, and what takes it back (docs/social/README.md)
+tools/social-*.mjs      4.12: that server on one's own computer, for the tests and for trying (Docker)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, setup (4.9, §10 D72); 1.4: year (#/year, §10 D27);
                         2.0: workouts, workout, train, strength-detail (§10 D36, D38, D39); 2.1: edit (§10 D34)
 js/ui/controls.js       2.1: the form controls — stepper, segments, switch, choices, number field (views/settings.js
@@ -2187,7 +2194,6 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the numbers it had. *Why both*: either is enough, but the page's covers the apps that are out there, and the app's any page
   that does not know. The keyboard was not counted twice: measured in 4.9.0, the page ends where the keyboard begins.
   tests/app-strips-4-9-1.test.mjs holds both sides.
-
 - **D74 The walkthrough: one table, one overlay, on the real page (4.10).** The rider: after the first start a tour of the most
   important features, "callable at any time" from a button left of Settings on each page, there "a bit more intensive", a hint
   to tap it, and settings for it. *One table*, js/core/tours.js (pure): fifteen pages in the order of the whole tour, each with
@@ -2233,6 +2239,41 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   sw.js leaves them to the browser, and fetches `config/` from the network first (3 s, then the shell's copy).
   **Links** `#/plan?code=…&ref=…` (`planLink()`, js/core/qr.js draws them) bring a code and a partner's id, kept on the device; nothing
   counts them yet, because that takes a server. UX §7.83, §9.76. tests/plans-4-11, plans-gate-4-11, plans-admin-4-11.
+- **D76 Friends (4.12).** The rider: "friends; followed by/follow; share … with (private, my friends, my followers, etc, public),
+  all configurable; motivate someone during a workout …; create challenges (privates, close groups, publics); comments/ reactions/
+  pictures/ videos". UX §7.84; the server, its set-up and the stores' rules: docs/social/README.md.
+  **Nothing by itself.** Every default of sharing by itself is "only me" (`settings.health.social`); a share made by hand opens on
+  Friends, because its button says "Share with friends", and leaves only with the tap on Share. Until somebody takes part `ctx.social.mode` is
+  `'off'`: no request, no tile, no row on a finished activity. *Else*: friends as a default, as others do; a surprise with one's health.
+  **One interface, two sides.** `ctx.social` (js/social/index.js) answers from a demo with made-up people on this device
+  (js/social/demo.js: they react, comment and cheer within seconds) or from the server (js/social/server.js). The real side is offered
+  once `soc_version` answers; till then the page says "soon". *Why*: the app part can be tried, shown to a store's reviewer and
+  published before the server is set up. *Else*: wait for the server, or a page that fails. The demo keeps its own
+  choices and leaves nothing behind. A copy on localhost asks no server unless its address names one (`socialCloud`).
+  **What is shared is a small card**, made for it (`sessionCard`, `cardOk`; the server's `social.card_ok`), never a log: no field
+  exists for weight, food, fasting, vitamins, blood, measurements, pain, pulse or a place. A goal goes as a percentage. A route is a
+  drawing without its place and its ends, and only when chosen. Pictures are drawn anew (1,280 px, no place in them); videos up to
+  15 s, anew and without sound where the browser can (MediaRecorder), else with their boxes of place and date blanked (`cleanMp4`).
+  **The rules live in the database**, not in the app: 18 tables with row-level security and no right to write, functions `soc_*`
+  that check who asks, what and how often; one function says who sees a share (`social.sees`), one whose name is told. *Else*: rules in the
+  app, which anybody with the public key goes around; or tables written through policies alone, where the limits against
+  floods have no place. tests/social-server.test.mjs runs each rule as stranger, follower, friend, blocked and signed-out on a real
+  Postgres (`MOMENTUM_PG=docker`). It found one hole before anybody used it: with no code at all a stranger could join a private
+  challenge (`code = null` is neither true nor false); it is closed and has its test.
+  **Age.** Under 16 the app shows no friends' page and the server lets nobody in; at 16 and 17 friends only, not found, nothing
+  public, whatever was chosen. The server keeps no date of birth, only the day a 16- or 17-year-old turns 18.
+  **No photos of people**: 16 animals on 8 colours. *Why*: friendlier, no face of a child on a server, less to look after.
+  **Block, report, leave.** Blocking works both ways and is told to nobody. A report hides the thing at once for who reports; three
+  different people's hide it for all until somebody looks. Leave (and Delete account) deletes the files first, then every row.
+  **Cheers** (js/ui/social-cheer.js): while a ride or a workout runs, friends who may see it are told its kind and minutes once a
+  minute, and cheers are asked for every 20 s; the bubble takes no taps. *Why no push*: it needs a Firebase and an Apple account,
+  keys and a library in the app (docs/social/README.md §7). Demo-bike rides are not told to real friends.
+  **Challenges** are numbers from the history (`challengeValue`), sent by each phone; a cheater cheats alone. The table shows medals
+  for three and to everybody else the distance to the next one. No calories, no weight. 2.3.2's challenges by link stay as
+  they were, under the same tab: they need no account.
+  **Place.** No sixth tab and no icon in the header: a group in All features, the tile for who takes part, the search. Feature ids `friends`,
+  `feed`, `cheers`, `groups`, `public-challenges`, `social-media`; `data-feat` marks what a plan may ask for (D75).
+  *Not done*: push, checking pictures and words by machine, a page for who looks after reports (SQL for now).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2466,6 +2507,8 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | The walkthrough (4.10) | yes | same | the page's own on both sides (D74): Back closes it or goes one step back on both, and no browser feature is needed that Safari lacks |
 | The setup, blood results (4.9) | yes | same | the page's own on both sides (D72). Its reminders go the way of each side: the app posts them and asks once for the permission, Chrome gets one calendar file at the end. Back goes one question back on both: the questions are entries in the history, the only thing the app's Back knows |
 | The plans and admin/ (4.11) | yes | same | the page's own on both sides (D75): the test is in localStorage, which admin/ shares with the app. A file is saved by a download in a browser and copied as text in the app, whose bridge belongs to the app's page. Real buying will differ: each store wants its own (§13) |
+| Friends: shares, cheers, challenges (4.12) | yes | same | the page's own on both sides: plain `fetch` to the server, a file field for pictures and videos, the QR code drawn by the page, a link through the share sheet (D76). A cheer's buzz goes through the app there (row "Vibration for cues and alerts"). With the screen off the app keeps the ride's page awake, so cheers still sound; Chrome shows them when the screen is on again. Neither rings while Momentum is closed: that needs push (docs/social/README.md §7) |
+| A short video for friends (4.12) | recorded anew by MediaRecorder from a canvas, without sound | same | the WebView has both. A browser without them (an older iPhone) sends the film itself with its place and date blanked (`cleanMp4`, js/social/media.js); an iPhone's Safari and WKWebView write MP4, Chrome and the WebView MP4 or WebM, and both play each other's MP4; a WebM from an older Chrome plays on newer iPhones only |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
