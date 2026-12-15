@@ -222,6 +222,8 @@ object Glance {
         v.setImageViewResource(R.id.tile_icon, contentIcon(c.show))
         look.image(v, R.id.tile_icon, look.text2)
         v.setTextViewText(R.id.tile_title, s.title)
+        if (size.w > 0) v.setTextViewTextSize(R.id.tile_title, TypedValue.COMPLEX_UNIT_SP,   // beside its 16 + 6 dp icon
+            GlanceModel.fitSp(13f, 10f, dp(dm, size.w - 24f - 22f)) { sp -> widthPx(dm, sp, s.title, false) })
         look.text(v, R.id.tile_title, look.text2)
         val clock = s.fastAt > 0
         v.setViewVisibility(R.id.tile_value, if (clock) View.GONE else View.VISIBLE)
@@ -240,9 +242,12 @@ object Glance {
         if (share != null) v.setProgressBar(R.id.tile_bar, 1000, (share * 1000).toInt(), false)
         look.bar(v, R.id.tile_bar)
         val action = GlanceModel.buttonAction(c.button, s.act)
+        val inner = if (size.w > 0) dp(dm, size.w - 24f) else Float.MAX_VALUE
         val label = when {
             action == null -> ""
-            c.button == "auto" && s.action.isNotBlank() -> s.action
+            // the tile's own words ("+ 250 ml") when they fit at 10 sp, else the action's short name ("Add water")
+            c.button == "auto" && s.action.isNotBlank() &&
+                widthPx(dm, 10f, s.action, true) <= inner - dp(dm, BUTTON_SIDE_DP) -> s.action
             else -> words(ctx, action)
         }
         v.setTextViewText(R.id.tile_button, label)
@@ -261,7 +266,7 @@ object Glance {
         v.setViewVisibility(R.id.tile_sub, if ("sub" in shownParts) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.tile_bar, if ("bar" in shownParts) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.tile_button, if ("button" in shownParts) View.VISIBLE else View.GONE)
-        val width = if (size.w > 0) dp(dm, size.w - 24f) else Float.MAX_VALUE
+        val width = inner
         val unitW = if (s.unit.isNotBlank() && !clock) widthPx(dm, 13f, s.unit, false) + dp(dm, 4f) else 0f
         val left = room - shownParts.filter { it != "value" }.sumOf { parts.getValue(it).toDouble() }.toFloat()
         val valueSp = GlanceModel.fitSp(26f, 14f, width - unitW) { sp -> widthPx(dm, sp, s.value.ifBlank { "00:00:00" }, true) }
@@ -363,7 +368,13 @@ object Glance {
         // as many as the width fits (a round button needs about 48 dp), their names when the height fits them
         val fit = if (size.w > 0) ((size.w - 12) / 48).coerceAtLeast(1) else GlanceModel.QUICK_MAX
         val n = minOf(c.rows.size, fit)
-        val names = size.h <= 0 || dp(dm, size.h - 16f) >= dp(dm, 44f) + textPx(dm, 12f)
+        // their names: one size for all, the biggest that fits each button's width on one line, else on two lines cut at
+        // a space (never inside a word, 4.16 phone check: "Sortie…" "Un ve…" at font size 1.5), else none (the icons
+        // keep their names for TalkBack); none either when the height has no room under the round buttons
+        val room = if (size.w > 0) dp(dm, (size.w - 12f) / n - 6f) else Float.MAX_VALUE
+        val plan = GlanceModel.labels(c.rows.take(n).map { words(ctx, it) }, 12f, 10f, room) { sp, text ->
+            widthPx(dm, sp, text, false) }
+        val names = plan != null && (size.h <= 0 || dp(dm, size.h - 16f) >= dp(dm, 44f) + plan.lines * textPx(dm, plan.sp))
         for ((i, ids) in SLOT_IDS.withIndex()) {
             val action = c.rows.getOrNull(i)
             if (action == null || i >= n) {
@@ -375,7 +386,9 @@ object Glance {
             v.setImageViewResource(ids[1], Links.icon(action))
             look.round(v, ids[1])
             v.setContentDescription(ids[0], Links.words(ctx, action)?.second ?: label)
-            v.setTextViewText(ids[2], label)
+            v.setTextViewText(ids[2], plan?.texts?.getOrNull(i) ?: label)
+            v.setInt(ids[2], "setMaxLines", if (plan?.texts?.getOrNull(i)?.contains('\n') == true) 2 else 1)
+            if (plan != null) v.setTextViewTextSize(ids[2], TypedValue.COMPLEX_UNIT_SP, plan.sp)
             v.setViewVisibility(ids[2], if (names) View.VISIBLE else View.GONE)
             look.text(v, ids[2], look.text)
             v.setOnClickPendingIntent(ids[0], doIt(ctx, action))
@@ -398,8 +411,9 @@ object Glance {
         }
     }
 
-    /** A button's sides around its words (its padding and insets) in dp. */
-    const val BUTTON_SIDE_DP = 32f
+    /** A button's sides around its words in dp: the layouts' 10 dp padding a side and 8 dp to spare (4.16 phone check:
+     *  the phone's own button style has about 24 dp a side, and "Démarrer" ended in "…"). */
+    const val BUTTON_SIDE_DP = 28f
 
     fun dp(dm: DisplayMetrics, v: Float) = v * dm.density
 

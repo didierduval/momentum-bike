@@ -82,6 +82,18 @@ class GlanceModelTest {
         assertTrue(GlanceModel.shortcutIds(listOf("ride"), -1).isEmpty())
     }
 
+    @Test fun quickStartNamesFitOnOneLineOrTwoNeverInsideAWord() {
+        val w = { sp: Float, text: String -> sp * text.length }   // 1 per letter at 1 sp
+        val one = GlanceModel.labels(listOf("Run", "Walk"), 12f, 10f, 48f, w)!!
+        assertEquals(12f, one.sp); assertEquals(listOf("Run", "Walk"), one.texts); assertEquals(1, one.lines)
+        val shrunk = GlanceModel.labels(listOf("Water", "Walk"), 12f, 10f, 50f, w)!!
+        assertEquals(10f, shrunk.sp); assertEquals(1, shrunk.lines)
+        val two = GlanceModel.labels(listOf("Sortie vélo", "Un verre", "Jeûne"), 12f, 10f, 72f, w)!!
+        assertEquals(12f, two.sp); assertEquals(listOf("Sortie\nvélo", "Un\nverre", "Jeûne"), two.texts); assertEquals(2, two.lines)
+        assertNull(GlanceModel.labels(listOf("Trainingseinheit"), 12f, 10f, 100f, w))
+        assertNull(GlanceModel.twoLines("Démarrer") { true })
+    }
+
     @Test fun aShortcutsIdIsNeverTheOldOne() {
         // Android keeps "ride" for the old manifest shortcut a rider may have pinned: a new one with it would fail
         assertEquals("do_ride", GlanceModel.shortcutId("ride"))

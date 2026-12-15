@@ -129,6 +129,36 @@ object GlanceModel {
      * The biggest text size from maxSp down to minSp (by half a point) at which `width(sp)` fits `room`; minSp when none
      * does (the line then ends in "…", never breaks inside a word).
      */
+    /** Names that fit: one size `sp` for all, each text on one line or on two ("…\n…"). */
+    class Labels(val sp: Float, val texts: List<String>) {
+        val lines get() = if (texts.any { '\n' in it }) 2 else 1
+    }
+
+    /**
+     * The quick starts' names (4.16): the biggest size from maxSp down to minSp at which every name fits `room` on one
+     * line; else the biggest at which each fits on one line or on two cut at a space, never inside a word; else null.
+     */
+    fun labels(words: List<String>, maxSp: Float, minSp: Float, room: Float, width: (Float, String) -> Float): Labels? {
+        var sp = maxSp
+        while (sp >= minSp) {
+            if (words.all { width(sp, it) <= room }) return Labels(sp, words)
+            sp -= 0.5f
+        }
+        sp = maxSp
+        while (sp >= minSp) {
+            val two = words.map { w -> if (width(sp, w) <= room) w else twoLines(w) { width(sp, it) <= room } }
+            if (two.all { it != null }) return Labels(sp, two.map { it!! })
+            sp -= 0.5f
+        }
+        return null
+    }
+
+    /** `w` on two lines, cut at the space nearest its middle at which both halves fit; null when none does. */
+    fun twoLines(w: String, fits: (String) -> Boolean): String? = w.indices.filter { w[it] == ' ' }
+        .sortedBy { kotlin.math.abs(2 * it - w.length) }
+        .firstOrNull { fits(w.substring(0, it)) && fits(w.substring(it + 1)) }
+        ?.let { w.substring(0, it) + "\n" + w.substring(it + 1) }
+
     fun fitSp(maxSp: Float, minSp: Float, room: Float, width: (Float) -> Float): Float {
         var sp = maxSp
         while (sp > minSp) {
