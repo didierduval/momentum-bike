@@ -2614,10 +2614,10 @@ page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure pa
 `js/ui/phone-extras.js`, which wires them to the app's events and is `ctx.phone` (null in a browser), with
 `js/ui/phone-reminders.js` (4.1) for the trackers' reminders. hello's
 `features` lists `health`, `widget`, `remind` (1.4.0 also `widgetParts`, 1.5.0 also `reminders` and `camera`, 1.7.0 also
-`film`) and, when the
+`film`; with docs/reminders.md `remindActions` and `fastTimer`) and, when the
 phone has picture-in-picture, `pip`, with Google Play services (1.5.0) `scan`; an app from before has
 none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs, tests/app-release-4-1-0.test.mjs,
-tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
+tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/reminders-more.test.mjs.
 
 - **Health Connect.** Settings › General › Health Connect, a switch shown in the app only (`APP_ONLY_ROWS`), is the
   only place that asks for its permissions (Health Connect's own screen: on Android 14 and later through Android's
@@ -2729,6 +2729,20 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
   not posted late.
   The workouts' reminder has no name; its storage, its alarm (request code 30, no data) and its notification are 1.4.0's.
   Delete all data stops every one.
+- **More reminders, buttons, Later, quiet hours, the fast's timer (docs/reminders.md).** Five more names need no new app:
+  `fast-soon` (30 minutes before the eating window closes), `fast-forgot` (36 hours after a fast started), `streak`,
+  `week`, and `fast-end` also rings when the window opens without a running fast. The app that says `remindActions` in
+  hello also shows the page's buttons (`actions`, two at most): one with `hash` opens that page as a tap does (End the
+  fast: its end sheet); one with `id` (`water.add`, `supp.done`) is kept by the app with its moment and the time its
+  reminder stood for (`due`), the notification goes, and the page does it through the logs' stores (`remind.actions` →
+  `{ items }`, `remind.done { seqs }` → `{ left }`, the event `remind.action` when the page is there;
+  `js/ui/reminder-actions.js`), so sync and Today follow. Later and quiet hours are the app's: `remind.prefs { quiet,
+  later, laterLabel }`, also in the list's answer as `prefs`; Later is a broadcast that sets an alarm (request code 34,
+  `later:<name>`, `_` for the workouts') and posts the reminder again as it is then; quiet hours move a ring to their end
+  (`RemindTimes.afterQuiet`, which also finds one due up to a day before that ends after now). `fastTimer`: a reminder
+  with `timer: { since }` is an ongoing, quiet notification (its channel IMPORTANCE_LOW) with Android's chronometer and End;
+  `timer: null` takes it away; it has no alarm, and it is shown again at each start, restart and update. Settings ›
+  General › Reminders (`js/ui/all-reminders.js`) is the one place for them all.
 - **Barcodes (1.5.0, 4.1, D64).** `scan.code` → `{ code, loading }`: Google's code scanner (`play-services-code-scanner`) for
   EAN-13, EAN-8 and UPC-A. The barcode sheet opens it at once, and again with its button; `code` null: the rider went
   back (Android's Back reaches the app as the library's error `INTERNAL`, 13; a camera that does not work has its own

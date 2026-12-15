@@ -63,4 +63,74 @@ class RemindTimesTest {
         assertEquals("an hour that comes twice", "2026-10-25T02:30", next(daily, "02:30", paris("2026-10-24T12:00:00")))
         assertEquals("08:00 stays 08:00", "2026-10-25T08:00", next(daily, "08:00", paris("2026-10-24T09:00:00")))
     }
+
+    // ---- quiet hours and Later (docs/reminders.md) ----------------------------------------------------------------------
+
+    private val night = RemindTimes.quietHours("22:00", "07:00")!!
+
+    /** The next ring with quiet hours, as (due, rings). */
+    private fun quietly(days: List<String>, time: String, now: ZonedDateTime, q: RemindTimes.QuietHours? = night) =
+        RemindTimes.afterQuiet(now, q) { x -> RemindTimes.next(days, time, x) }
+            ?.let { (due, rings) -> due.toLocalDateTime().toString() to rings.toLocalDateTime().toString() }
+
+    @Test fun quietHoursAreReadOrNone() {
+        assertEquals(RemindTimes.QuietHours(22 * 60, 7 * 60), night)
+        assertNull(RemindTimes.quietHours("22:00", "22:00"))
+        assertNull(RemindTimes.quietHours("7:00", "22:00"))
+        assertNull(RemindTimes.quietHours(null, "22:00"))
+    }
+
+    @Test fun inQuietOverMidnightAndWithinADay() {
+        assertEquals(true, RemindTimes.inQuiet(paris("2026-12-14T23:30:00"), night))
+        assertEquals(true, RemindTimes.inQuiet(paris("2026-12-14T06:59:00"), night))
+        assertEquals("its last minute is not", false, RemindTimes.inQuiet(paris("2026-12-14T07:00:00"), night))
+        assertEquals("its first one is", true, RemindTimes.inQuiet(paris("2026-12-14T22:00:00"), night))
+        val nap = RemindTimes.quietHours("13:00", "14:30")!!
+        assertEquals(true, RemindTimes.inQuiet(paris("2026-12-14T13:45:00"), nap))
+        assertEquals(false, RemindTimes.inQuiet(paris("2026-12-14T23:00:00"), nap))
+    }
+
+    @Test fun aReminderInQuietHoursComesWhenTheyEnd() {
+        val evening = paris("2026-12-14T21:00:00")
+        assertEquals("the evening's waits for the morning", "2026-12-14T23:00" to "2026-12-15T07:00", quietly(daily, "23:00", evening))
+        assertEquals("one after midnight: the same morning", "2026-12-15T05:00" to "2026-12-15T07:00", quietly(daily, "05:00", evening))
+        assertEquals("out of them: as it is", "2026-12-15T08:00" to "2026-12-15T08:00", quietly(daily, "08:00", evening))
+        assertEquals("none: as it is", "2026-12-14T23:00" to "2026-12-14T23:00", quietly(daily, "23:00", evening, null))
+        val dawn = paris("2026-12-15T06:00:00")
+        assertEquals("due at 23:00 last night, it still comes at 07:00", "2026-12-14T23:00" to "2026-12-15T07:00",
+            quietly(daily, "23:00", dawn))
+        assertEquals("a weekly one", "2026-12-21T23:00" to "2026-12-22T07:00", quietly(listOf("MO"), "23:00", evening.plusDays(1)))
+    }
+
+    @Test fun manyInQuietHoursComeOnceAtTheirEnd() {
+        val times = listOf("22:30", "23:30", "05:30")
+        val next = { x: ZonedDateTime -> times.mapNotNull { RemindTimes.next(daily, it, x) }.minOrNull() }
+        val first = RemindTimes.afterQuiet(paris("2026-12-14T21:00:00"), night, next)!!
+        assertEquals("2026-12-15T07:00", first.second.toLocalDateTime().toString())
+        val after = RemindTimes.afterQuiet(first.second, night, next)!!
+        assertEquals("then the next night's", "2026-12-16T07:00", after.second.toLocalDateTime().toString())
+    }
+
+    @Test fun quietHoursOnTheDaysTheClocksChange() {
+        val spring = RemindTimes.quietHours("01:00", "02:30")!!   // 02:00 to 03:00 does not exist on 28 March 2027
+        assertEquals("the end skipped by the clock moves on", "2027-03-28T03:30",
+            RemindTimes.outOfQuiet(paris("2027-03-28T01:30:00"), spring).toLocalDateTime().toString())
+        assertEquals("an hour that comes twice", "2026-10-25T07:00",
+            RemindTimes.outOfQuiet(paris("2026-10-25T02:30:00"), night).toLocalDateTime().toString())
+    }
+
+    @Test fun anotherTimeZoneKeepsTheClockTimes() {
+        val tokyo = LocalDateTime.parse("2026-12-14T21:00:00").atZone(ZoneId.of("Asia/Tokyo"))
+        val (due, rings) = RemindTimes.afterQuiet(tokyo, night) { x -> RemindTimes.next(daily, "23:00", x) }!!
+        assertEquals("23:00 and 07:00 of the phone's new zone", "2026-12-14T23:00" to "2026-12-15T07:00",
+            due.toLocalDateTime().toString() to rings.toLocalDateTime().toString())
+        assertEquals(ZoneId.of("Asia/Tokyo"), rings.zone)
+    }
+
+    @Test fun laterComesAfterItsMinutesOutOfQuietHours() {
+        assertEquals("2026-12-14T10:00", RemindTimes.later(monday, 30, night).toLocalDateTime().toString())   // from 09:30
+        assertEquals("2026-12-15T07:00", RemindTimes.later(paris("2026-12-14T21:45:00"), 30, night).toLocalDateTime().toString())
+        assertEquals("over midnight without quiet hours", "2026-12-15T00:15",
+            RemindTimes.later(paris("2026-12-14T23:45:00"), 30, null).toLocalDateTime().toString())
+    }
 }

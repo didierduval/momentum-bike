@@ -226,7 +226,8 @@ test('Kotlin: the workouts’ reminder keeps its place and its alarm, and each n
     'one that is due but held back by Android stays when the alarms are set again (RemindTimesTest.kt)');
   assert.match(kt, /postNamed\(ctx, name\)\n\s+prefs\(ctx\)\.edit\(\)\.putLong\(dueKey\(name\), 0\)\.apply\(\)/, 'and once it has rung, it is over');
   assert.match(kt, /init \{\s+setAll\(activity\)/, 'Android may have dropped them all: set again when the app starts');
-  assert.match(kt, /if \(intent\.action != ACTION_FIRE\) return setAll\(ctx\)/, 'and after the update itself');
+  // its own alarms and buttons (docs/reminders.md: Later, a tap the page does) each have an action; any other is Android's
+  assert.match(kt, /when \(intent\.action\) \{\s+ACTION_FIRE -> [^\n]+\n[\s\S]*?else -> setAll\(ctx\)\n/, 'and after the update itself');
   const name = new RegExp(`^(?:${/NAME_RE = Regex\("([^"]+)"\)/.exec(kt)[1]})$`);
   const route = new RegExp(`^(?:${/ROUTE_RE = Regex\("([^"]+)"\)/.exec(kt)[1]})$`);
   const ctx = { settings: mergeSettings({ health: { ...WATER, height: { remind: { day: '2027-03-12', time: '09:00' } } },
@@ -236,7 +237,8 @@ test('Kotlin: the workouts’ reminder keeps its place and its alarm, and each n
     assert.match(phoneReminder(id, ctx, { now: NOW }).hash, route, `${id}: a tap opens its page`);
   }
   assert.doesNotMatch('#/water"); alert(1', route);
-  assert.match(read(`${KOTLIN}Phone.kt`), /Reminders\.ACTION_OPEN -> Reminders\.route\(activity, intent\.data\?\.schemeSpecificPart\) \?: return null/);
+  assert.match(read(`${KOTLIN}Phone.kt`), /Reminders\.ACTION_OPEN -> Reminders\.route\(activity, intent\.data\) \?: return null/,
+    'the name, and a button’s index after it (docs/reminders.md)');
 });
 
 test('Kotlin: a photo needs no camera permission as long as the manifest does not name it', () => {
