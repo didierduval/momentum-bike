@@ -1,7 +1,7 @@
 // The friends' server part (4.12.1, ARCHITECTURE §10 D76). The reading tests always run. The rule tests need a real
 // Postgres: Docker with the image postgres:17-alpine, and MOMENTUM_PG=docker (about a minute); without it they are skipped:
 //   MOMENTUM_PG=docker node --test tests/social-server.test.mjs
-// Everybody here is made up. Each hole the two outside reviews proved (15 Dec 2026) has a test of its own below ("hole: …").
+// Everybody here is made up. Each hole the three outside reviews proved (15 Dec 2026) has a test of its own below ("hole: …").
 
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -66,9 +66,9 @@ test('the app and the server know the same pictures, cheers and kinds', () => {
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // ana shares; ben is her friend, cleo follows her, dan is a stranger, eva was blocked by ana, finn is 17 and ana's friend,
 // gil is 17 and nobody's friend, hugo is in her group only, ivo never joined; jo, kai, lu, mo and nia are for one test each,
-// oli … vic for the second review's holes
+// oli … vic for the second review's holes, xia, yan, zoe for the third's
 const NAMES = ['ana', 'ben', 'cleo', 'dan', 'eva', 'finn', 'gil', 'hugo', 'ivo', 'jo', 'kai', 'lu', 'mo', 'nia', 'oli', 'pia', 'rui', 'sol',
-  'tom', 'uma', 'vic'];
+  'tom', 'uma', 'vic', 'xia', 'yan', 'zoe'];
 const P = Object.fromEntries(NAMES.map((n, i) => [n, id(i + 1)]));   // the accounts: never seen outside the server
 const Q = {};                                                          // the people: their own ids, as the app knows them
 const EVERYBODY = [...NAMES.slice(0, 9), 'visitor'];
@@ -753,6 +753,85 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     assert.equal(await kept('ben'), '0', 'adults: only with the account');
     assert.equal(await kept('gil'), '1', '17: until the 18th birthday');
     await refused(pg.as(P.ben, `select social.age_again('${Q.ben}')`), /permission denied/);
+  });
+
+  // ---- the third review (round 3) ---------------------------------------------------------------------------------------
+
+  test('hole: a share made at 17 for a group stays for friends after the 18th birthday, its comments too', async () => {
+    const g = await rpc('uma', 'soc_group_make', { p_name: 'Valley' });
+    const code = (await rpc('uma', 'soc_groups')).find((x) => x.id === g).code;
+    for (const n of ['finn', 'rui']) await rpc(n, 'soc_group_join', { p_code: code });
+    const s = await rpc('finn', 'soc_share', { p: { ...RUN, audience: 'chosen', groups: [g], happened: now() } });
+    await rpc('finn', 'soc_comment', { p_id: s, p_text: 'At 17' });
+    const seen = async (who) => (await rpc(who, 'soc_post', { p_id: s })) !== null;
+    assert.deepEqual([await seen('uma'), await seen('rui')], [true, false]);
+    const was = await pg.query(`select adult_from from public.soc_accounts where id = '${Q.finn}'`);
+    await pg.query(`update public.soc_accounts set adult_from = current_date where id = '${Q.finn}'`);   // 18 today
+    assert.deepEqual([await seen('uma'), await seen('rui')], [true, false], 'a stranger in the group still does not see it');
+    assert.deepEqual((await rpc('uma', 'soc_comments', { p_id: s })).map((c) => c.text), ['At 17']);
+    const t = await rpc('finn', 'soc_share', { p: { ...RUN, audience: 'chosen', groups: [g], happened: now() } });
+    assert.notEqual(await rpc('rui', 'soc_post', { p_id: t }), null, 'what is shared at 18 is for the group');
+    await pg.query(`update public.soc_accounts set adult_from = '${was}' where id = '${Q.finn}'`);
+  });
+
+  test('hole: a wrong year is put right only for who does not take part', async () => {
+    await join('zoe');
+    await assert.rejects(pg.query(`select social.age_again('${Q.zoe}')`), /takes part: they leave first/);
+    assert.equal(await pg.query(`select adult_from is not null from public.soc_accounts where id = '${Q.zoe}'`), 't');
+    await rpc('zoe', 'soc_leave');
+    await pg.query(`select social.age_again('${Q.zoe}')`);
+    assert.equal((await join('zoe', yearsAgo(17))).minor, true, 'the next answer counts');
+  });
+
+  test('hole: a change at the same moment as the third report neither takes the hold back nor changes what is held', async () => {
+    const happened = now();
+    await join('yan');
+    const s = await rpc('yan', 'soc_share', { p: { ...RUN, audience: 'all', ref: 'yan-1', text: 'Reported', happened } });
+    for (const n of ['ben', 'cleo']) await rpc(n, 'soc_report', { p_what: 'post', p_target: s, p_reason: 'spam' });
+    const sides = [pg.side(P.kai), pg.side(P.yan), pg.side(P.yan)];
+    try {
+      for (const x of sides) await x.begin();
+      assert.ok(!(await sides[0].call('soc_report', { p_what: 'post', p_target: s, p_reason: 'spam' })).startsWith('!!'));   // held, not committed
+      const changes = [sides[1].call('soc_share', { p: { ...RUN, audience: 'all', ref: 'yan-1', text: 'Changed', happened } }),
+        sides[2].call('soc_share_set', { p_id: s, p: { text: 'Changed too' } })];
+      for (let i = 0; await pg.query(`select count(*) from pg_stat_activity where wait_event_type = 'Lock'`) !== '2'; i++) {
+        assert.ok(i < 100, 'both changes wait for the report');
+        await new Promise((ok) => setTimeout(ok, 50));
+      }
+      await sides[0].commit();
+      for (const c of changes) assert.match(await c, /^!! soc:held$/);
+      for (const x of sides.slice(1)) await x.commit();
+    } finally {
+      for (const x of sides) x.end();
+    }
+    assert.equal(await rpc('dan', 'soc_post', { p_id: s }), null, 'still held');
+    assert.equal(await pg.query(`select text from public.soc_posts where id = '${s}'`), 'Reported', 'who looks sees what was reported');
+  });
+
+  test('hole: once the age is kept, a refused name or handle is an answer, so the age stays', async () => {
+    const ask = (born, more = {}) => rpc('xia', 'soc_join', { p_name: 'xia', p_handle: 'xia_1', p_face: 'fox-1', p_born: born, ...more });
+    assert.deepEqual(await ask(yearsAgo(17), { p_handle: 'ben_1' }), { refused: 'taken' });
+    assert.deepEqual(await ask('1990', { p_name: '   ' }), { refused: 'name' });
+    assert.deepEqual(await ask('1990', { p_handle: 'X' }), { refused: 'handle' });
+    assert.deepEqual(await ask('1990', { p_face: 'BAD' }), { refused: 'failed' });
+    assert.deepEqual(await ask('1990', { p_name: 'x'.repeat(200) }), { refused: 'long' });
+    const me = await ask('1990');
+    Q.xia = me.id;
+    assert.equal(me.minor, true, 'the first answer, 17, stays');
+  });
+
+  test('hole: an id list longer than the app ever sends is refused before anything else', async () => {
+    const many = (n) => Array.from({ length: n }, (_, i) => id(1000 + i));
+    const broken = { kind: 'session', card: { nonsense: true }, audience: 'chosen', happened: now() };
+    await refused(rpc('vic', 'soc_share', { p: { ...broken, people: many(301) } }), 'audience');
+    await refused(rpc('vic', 'soc_share', { p: { ...broken, people: many(300) } }), 'card');
+    await refused(rpc('vic', 'soc_share', { p: { ...broken, groups: many(51) } }), 'audience');
+    const s = await share('vic', 'me');
+    await refused(rpc('vic', 'soc_share_set', { p_id: s, p: { audience: 'chosen', people: many(301) } }), 'audience');
+    await refused(make('vic', { reach: 'private', people: many(301) }), 'audience');
+    const start = Date.now();
+    await refused(rpc('vic', 'soc_share', { p: { ...RUN, audience: 'chosen', people: many(300000), happened: now() } }), 'audience');
+    console.log(`300,000 ids: refused in ${Date.now() - start} ms, sending them included`);
   });
 
   test('hole: no answer ever held an account id', () => {
