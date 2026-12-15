@@ -130,13 +130,13 @@ b38136;250m;Oat drink;Boisson à l’avoine;Haferdrink;oat milk lait d’avoine 
 c18900;250m;Soy drink;Boisson au soja;Sojadrink;soya milk lait de soja
 c18107;250m;Almond drink;Boisson à l’amande;Mandeldrink;almond milk
 c19593;125;Yogurt, plain;Yaourt nature;Naturjoghurt;iogurte
-c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;
+c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;
 c19860;150;Greek-style yogurt;Yaourt à la grecque;Joghurt griechischer Art;iogurte grego
 c19542;125;Fruit yogurt;Yaourt aux fruits;Fruchtjoghurt;
 b38683;150;Skyr;Skyr;Skyr;
-b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;
-b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;
-c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;
+b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;
+b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;
+c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;
 b38685;200;Cottage cheese;Cottage cheese;Körniger Frischkäse;hüttenkäse
 c12115;30;Emmental;Emmental;Emmentaler;queijo
 c12110;30;Comté;Comté;Comté;
@@ -153,7 +153,7 @@ c12500;30;Roquefort;Roquefort;Roquefort;blue cheese bleu
 c12749;50;Raclette cheese;Fromage à raclette;Raclettekäse;
 c12068;30;Cream cheese;Fromage à tartiner;Frischkäse;philadelphia
 c16400;10;Butter;Beurre;Butter;manteiga
-c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm
+c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm
 c22010;55p;Boiled egg;Œuf dur;Ei, gekocht;ovo cozido
 c22505;55p;Fried egg;Œuf au plat;Spiegelei;ovo estrelado
 c22502;120;Scrambled eggs;Œufs brouillés;Rührei;ovos mexidos
@@ -166,7 +166,7 @@ c36306;130;Turkey escalope, cooked;Escalope de dinde cuite;Putenschnitzel, gebra
 c36205;150;Duck breast, cooked;Magret de canard cuit;Entenbrust, gebraten;
 c36027;20p;Chicken nugget;Nugget de poulet;Chicken Nugget;
 c6200;150;Beef steak, cooked;Steak de bœuf cuit;Rindersteak, gebraten;bife
-c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer
+c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer
 c6210;120;Roast beef;Rosbif;Roastbeef;
 c6564;130;Veal, cooked;Veau cuit;Kalbfleisch, gegart;vitela
 c21503;130;Leg of lamb, roast;Gigot d’agneau rôti;Lammkeule, gebraten;borrego
@@ -280,7 +280,7 @@ c31008;20;Honey;Miel;Honig;mel
 c31024;20;Strawberry jam;Confiture de fraises;Erdbeermarmelade;konfitüre doce
 c31032;20;Hazelnut chocolate spread;Pâte à tartiner chocolat-noisettes;Nuss-Nougat-Creme;nutella
 c31004;25;Milk chocolate;Chocolat au lait;Milchschokolade;
-c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;
+c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;
 c31000;50p;Chocolate biscuit bar;Barre chocolatée biscuitée;Schokoriegel mit Keks;twix
 c31060;25;Jelly sweets;Bonbons gélifiés;Fruchtgummi;gummibärchen haribo gomas
 c24001;10p;Plain biscuit;Biscuit sec;Keks;bolacha cookie

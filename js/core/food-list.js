@@ -127,13 +127,13 @@ b38136;250m;Oat drink;Boisson à l’avoine;Haferdrink;oat milk lait d’avoine 
 c18900;250m;Soy drink;Boisson au soja;Sojadrink;soya milk lait de soja;42;3.5;1.9;2.1;0.7;0.5;0.05
 c18107;250m;Almond drink;Boisson à l’amande;Mandeldrink;almond milk;36;1.1;0.7;3.2;0;0;0.05
 c19593;125;Yogurt, plain;Yaourt nature;Naturjoghurt;iogurte;50;3.8;4.3;1.7;0;4;0.1
-c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;;39;4.1;4.9;0;0;4.6;0.11
+c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;;39;4.1;4.9;0;0;4.6;0.11
 c19860;150;Greek-style yogurt;Yaourt à la grecque;Joghurt griechischer Art;iogurte grego;103;3;3.7;8.2;0.1;3.1;0.08
 c19542;125;Fruit yogurt;Yaourt aux fruits;Fruchtjoghurt;;88;3.7;10.8;2.8;0.7;10.5;0.1
 b38683;150;Skyr;Skyr;Skyr;;64;10.3;3.2;0.8;0.2;3.1;0.08
-b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;;66;11.8;3.7;0.2;0;3.7;0.08
-b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;;159;10.9;2.6;11.4;0;2.6;0.09
-c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;;76;7.1;3.9;3.2;0;3.9;0.09
+b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;;66;11.8;3.7;0.2;0;3.7;0.08
+b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;;159;10.9;2.6;11.4;0;2.6;0.09
+c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;;76;7.1;3.9;3.2;0;3.9;0.09
 b38685;200;Cottage cheese;Cottage cheese;Körniger Frischkäse;hüttenkäse;109;13.3;3.6;4.3;0;3.6;0.57
 c12115;30;Emmental;Emmental;Emmentaler;queijo;373;27.3;0;28.8;0;0;0.61
 c12110;30;Comté;Comté;Comté;;413;27.2;0;33.8;0;0;0.84
@@ -150,7 +150,7 @@ c12500;30;Roquefort;Roquefort;Roquefort;blue cheese bleu;384;19.1;0;33.9;0;0;3.2
 c12749;50;Raclette cheese;Fromage à raclette;Raclettekäse;;342;22.9;0;27.5;0;0;1.69
 c12068;30;Cream cheese;Fromage à tartiner;Frischkäse;philadelphia;225;6.1;3.3;20.7;0;3.3;0.9
 c16400;10;Butter;Beurre;Butter;manteiga;753;0.6;0.7;83;0;0.7;0.04
-c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm;285;2.3;1.4;29.9;0;1.4;0.07
+c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm;285;2.3;1.4;29.9;0;1.4;0.07
 c22010;55p;Boiled egg;Œuf dur;Ei, gekocht;ovo cozido;134;13.5;0.5;8.6;0;0.5;0.31
 c22505;55p;Fried egg;Œuf au plat;Spiegelei;ovo estrelado;157;14.6;1.4;10.4;0;0.3;0.42
 c22502;120;Scrambled eggs;Œufs brouillés;Rührei;ovos mexidos;167;11.9;0.4;13;0;0.4;0.48
@@ -162,7 +162,7 @@ c36306;130;Turkey escalope, cooked;Escalope de dinde cuite;Putenschnitzel, gebra
 c36205;150;Duck breast, cooked;Magret de canard cuit;Entenbrust, gebraten;;188;26.7;0;9.1;0;0;1.09
 c36027;20p;Chicken nugget;Nugget de poulet;Chicken Nugget;;250;15.6;19.4;11.6;2.4;1.3;1.37
 c6200;150;Beef steak, cooked;Steak de bœuf cuit;Rindersteak, gebraten;bife;128;27.6;0;1.9;0;0;0.16
-c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer;210;26.1;0;11.8;0;0;0.17
+c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer;210;26.1;0;11.8;0;0;0.17
 c6210;120;Roast beef;Rosbif;Roastbeef;;126;24.1;0.3;3.2;0;0;0
 c6564;130;Veal, cooked;Veau cuit;Kalbfleisch, gegart;vitela;164;29.1;0;5.3;0;0;0.19
 c21503;130;Leg of lamb, roast;Gigot d’agneau rôti;Lammkeule, gebraten;borrego;169;26.8;0;6.8;0;0;0.19
@@ -271,7 +271,7 @@ c31008;20;Honey;Miel;Honig;mel;331;0.7;82.1;0;0;81.1;0.01
 c31024;20;Strawberry jam;Confiture de fraises;Erdbeermarmelade;konfitüre doce;248;0.3;60.5;0.5;0.7;60.1;0.02
 c31032;20;Hazelnut chocolate spread;Pâte à tartiner chocolat-noisettes;Nuss-Nougat-Creme;nutella;549;5;57.9;32.4;3.2;56.2;0.12
 c31004;25;Milk chocolate;Chocolat au lait;Milchschokolade;;550;7.5;58.9;30.8;2.9;56.3;0.2
-c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;;591;10.4;26.9;46.3;12.8;17.9;0.02
+c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;;591;10.4;26.9;46.3;12.8;17.9;0.02
 c31000;50p;Chocolate biscuit bar;Barre chocolatée biscuitée;Schokoriegel mit Keks;twix;492;5.6;61.4;24.1;3.7;43.3;0.33
 c31060;25;Jelly sweets;Bonbons gélifiés;Fruchtgummi;gummibärchen haribo gomas;339;4.9;76.9;0.5;1.5;58.4;0.02
 c24001;10p;Plain biscuit;Biscuit sec;Keks;bolacha cookie;438;7.1;74.9;11.5;3.3;25.4;0.74

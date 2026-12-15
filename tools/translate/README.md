@@ -46,6 +46,6 @@ page of the same site has it too. Alt+click works without "Pick". "Stop" or `?tr
 
 ## Not covered
 
-Food names (`js/core/food-list.js`), plan texts (`config/plans.json`), the Android texts
-(`android/app/src/main/res/values*/strings.xml`), search words (`js/core/search-words.js`, never shown) and the
-website (`tools/site/texts.mjs`).
+The page covers `js/i18n/*.js` only. The Android texts, the plan texts (`config/plans.json`) and the food names were
+checked by hand: see `other-texts.md` (spacing fixed, 31 suggestions). Search words (`js/core/search-words.js`) are
+never shown; the website (`tools/site/texts.mjs`) is separate.
