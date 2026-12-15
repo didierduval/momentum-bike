@@ -113,6 +113,33 @@ export async function startPg(name = 'momentum-social-test') {
       const text = await as(uid, `select to_json(public.${fn}(${list}))`);
       return text === '' || text === '""' ? null : JSON.parse(text);   // a function without a result: PostgREST says nothing
     },
+    /** A connection of its own, for calls at the same moment: `begin()`, then `call()` in that transaction, then `commit()`.
+        An error comes back as "!! <message>". */
+    side(uid) {
+      const c = spawn('docker', ['exec', '-i', name, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-qAtX', '-v', 'VERBOSITY=verbose'],
+        { windowsHide: true });
+      let so = '';
+      let se = '';
+      let ping = () => {};
+      let k = 0;
+      c.stdout.setEncoding('utf8').on('data', (d) => { so += d; ping(); });
+      c.stderr.setEncoding('utf8').on('data', (d) => { se += d; ping(); });
+      const run = async (sql) => {
+        so = ''; se = '';
+        const mark = `--side-${++k}--`;
+        c.stdin.write(`${sql}\n;\n\\echo ${mark}\n\\warn ${mark}\n`);
+        while (!so.includes(mark) || !se.includes(mark)) await new Promise((ok) => { ping = ok; });
+        const bad = /(?:ERROR|FATAL):\s+\w{5}: (.*)/.exec(se);
+        return bad ? `!! ${bad[1]}` : so.slice(0, so.indexOf(mark)).trim();
+      };
+      const role = uid ? 'authenticated' : 'anon';
+      return {
+        begin: () => run(`begin;\n${claims(uid, role)}set local role ${role}`),
+        call: (fn, args = {}) => run(`select to_json(public.${fn}(${Object.entries(args).map(([a, v]) => `${a} => ${lit(v)}`).join(', ')}))`),
+        commit: () => run('commit'),
+        end: () => c.stdin.end(),
+      };
+    },
     /** Run a file as the dashboard's SQL Editor does. */
     file: (file) => query(`set role editor;\n${sqlFile(file)}\n;\nreset role;`),
     /** Supabase's own part, and the sync's table (supabase/schema.sql). */

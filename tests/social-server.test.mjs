@@ -1,7 +1,7 @@
 // The friends' server part (4.12.1, ARCHITECTURE §10 D76). The reading tests always run. The rule tests need a real
 // Postgres: Docker with the image postgres:17-alpine, and MOMENTUM_PG=docker (about a minute); without it they are skipped:
 //   MOMENTUM_PG=docker node --test tests/social-server.test.mjs
-// Everybody here is made up. Each hole an outside review proved (15 Dec 2026) has a test of its own below ("hole: …").
+// Everybody here is made up. Each hole the two outside reviews proved (15 Dec 2026) has a test of its own below ("hole: …").
 
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ const plain = (s) => s.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('every table has row level security, and nobody may read or write one', () => {
   const tables = [...plain(ONE).matchAll(/create table if not exists public\.(soc_\w+)/g)].map((m) => m[1]);
-  assert.equal(tables.length, 19);
+  assert.equal(tables.length, 20);
   const listed = /foreach tbl in array array\[([\s\S]*?)\]/.exec(ONE)[1].match(/soc_\w+/g);
   assert.deepEqual([...listed].sort(), [...tables].sort(), 'each one is in the list that switches RLS on');
   assert.doesNotMatch(plain(ONE), /grant (all|select|insert|update|delete)/i);
@@ -29,7 +29,7 @@ test('every table has row level security, and nobody may read or write one', () 
 test('only additions: nothing that exists is changed or dropped', () => {
   for (const text of [plain(ONE), plain(TWO)]) {
     assert.doesNotMatch(text, /drop (table|schema|function|type|column)/i);
-    assert.doesNotMatch(text, /alter table public\.(?!%I)/i);
+    assert.doesNotMatch(text, /alter table public\.(?!%I|soc_)/i);
     for (const [, name] of text.matchAll(/drop policy if exists "([^"]+)"/g)) assert.match(name, /^(soc_|social: )/);
   }
   for (const [, name] of plain(UNDO).matchAll(/public\.(\w+)/g)) assert.match(name, /^soc_/);
@@ -65,8 +65,10 @@ test('the app and the server know the same pictures, cheers and kinds', () => {
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // ana shares; ben is her friend, cleo follows her, dan is a stranger, eva was blocked by ana, finn is 17 and ana's friend,
-// gil is 17 and nobody's friend, hugo is in her group only, ivo never joined; jo, kai, lu, mo and nia are for one test each
-const NAMES = ['ana', 'ben', 'cleo', 'dan', 'eva', 'finn', 'gil', 'hugo', 'ivo', 'jo', 'kai', 'lu', 'mo', 'nia'];
+// gil is 17 and nobody's friend, hugo is in her group only, ivo never joined; jo, kai, lu, mo and nia are for one test each,
+// oli … vic for the second review's holes
+const NAMES = ['ana', 'ben', 'cleo', 'dan', 'eva', 'finn', 'gil', 'hugo', 'ivo', 'jo', 'kai', 'lu', 'mo', 'nia', 'oli', 'pia', 'rui', 'sol',
+  'tom', 'uma', 'vic'];
 const P = Object.fromEntries(NAMES.map((n, i) => [n, id(i + 1)]));   // the accounts: never seen outside the server
 const Q = {};                                                          // the people: their own ids, as the app knows them
 const EVERYBODY = [...NAMES.slice(0, 9), 'visitor'];
@@ -143,7 +145,7 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
   });
 
   test('a visitor and somebody who did not join get nothing at all', async () => {
-    assert.equal(await rpc('visitor', 'soc_version'), 2);
+    assert.equal(await rpc('visitor', 'soc_version'), 3);
     for (const fn of ['soc_me', 'soc_folder', 'soc_circle', 'soc_groups', 'soc_challenges', 'soc_live_now', 'soc_feed', 'soc_cheers']) {
       await refused(rpc('visitor', fn), /permission denied/);
     }
@@ -155,7 +157,7 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     await share('ana', 'all');
     await rpc('ana', 'soc_live_set', { p_what: 'run' });
     const tables = (await pg.query(`select relname from pg_class where relname like 'soc\\_%' and relkind = 'r'`)).split('\n');
-    assert.equal(tables.length, 19);
+    assert.equal(tables.length, 20);
     for (const name of tables) {
       for (const who of [P.ben, P.dan, null]) {
         await refused(pg.as(who, `select count(*) from public.${name}`), /permission denied/);
@@ -247,7 +249,7 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     await refused(share('ana', 'me', { card: { ...RUN.card, kg: 70 } }), 'card');
     await refused(share('ana', 'me', { text: 'look at www.example.org' }), 'link');
     await refused(share('ana', 'me', { text: 'x'.repeat(281) }), 'long');
-    assert.equal(await pg.query(`select social.clean(${lit('a‮b⁦c‏d؜e\u0007f')}, 40)`), 'abcdef', 'no direction or control characters');
+    assert.equal(await pg.query(`select social.clean(${lit('a\u202eb\u2066c\u200fd\u061ce\u0007f')}, 40)`), 'abcdef', 'no direction or control characters');
   });
 
   test('hole: a picture\'s name is exactly <own id>/<uuid>.jpg|mp4|webm, of its own kind', async () => {
@@ -298,7 +300,7 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     assert.deepEqual(await join('ivo', '1980-05-05'), { refused: 'age' });
     assert.equal(await pg.query(`select count(*) from public.soc_accounts where user_id = '${P.ivo}' and may_join > current_date`), '1');
     // the README's statement, for a year typed wrong: the next answer counts
-    await pg.query(`update public.soc_accounts a set may_join = null, adult_from = null from auth.users u where u.id = a.user_id and u.email = 'ivo@example.org'`);
+    await pg.query(`select social.age_again(a.id) from public.soc_accounts a join auth.users u on u.id = a.user_id where u.email = 'ivo@example.org'`);
     assert.equal((await join('ivo', '1980')).name, 'ivo');
     await rpc('ivo', 'soc_leave');
     // 17 stays 17 after leaving and joining again with another year
@@ -399,11 +401,14 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     await refused(rpc('ana', 'soc_report', { p_what: 'post', p_target: s, p_reason: 'spam' }), 'gone');
   });
 
-  test('hole: after a held share the author\'s next ones start held, and a held one cannot be changed back into sight', async () => {
+  test('hole: three reports hold one share; the author\'s next ones wait only once somebody confirmed a report', async () => {
     const s = await rpc('mo', 'soc_share', { p: { ...RUN, audience: 'all', ref: 'r1', happened: new Date().toISOString() } });
     for (const n of ['ben', 'cleo', 'hugo']) await rpc(n, 'soc_report', { p_what: 'post', p_target: s, p_reason: 'spam' });
     await refused(rpc('mo', 'soc_share_set', { p_id: s, p: { audience: 'all' } }), 'held');
     await refused(rpc('mo', 'soc_share', { p: { ...RUN, audience: 'all', ref: 'r1', text: 'again' } }), 'held');
+    assert.notEqual(await rpc('dan', 'soc_post', { p_id: await share('mo', 'all') }), null, 'three accounts do not hold the rest');
+    // the README's "confirm the report"
+    await pg.query(`update public.soc_accounts set careful = true where id = (select author from public.soc_posts where id = '${s}')`);
     const next = await share('mo', 'all');
     assert.equal(await rpc('dan', 'soc_post', { p_id: next }), null);
     assert.notEqual(await rpc('mo', 'soc_post', { p_id: next }), null, 'the author still sees their own');
@@ -571,11 +576,11 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
   });
 
   test('limits against abuse', async () => {
-    const s = await share('ben', 'all');
-    for (let i = 0; i < 40; i++) await rpc('hugo', 'soc_comment', { p_id: s, p_text: `Number ${i}` });
-    await refused(rpc('hugo', 'soc_comment', { p_id: s, p_text: 'One more' }), 'limit');
+    const shares = [await share('ben', 'all'), await share('ben', 'all'), await share('ben', 'all')];   // 20 a person under each
+    for (let i = 0; i < 40; i++) await rpc('hugo', 'soc_comment', { p_id: shares[i % 2], p_text: `Number ${i}` });
+    await refused(rpc('hugo', 'soc_comment', { p_id: shares[2], p_text: 'One more' }), 'limit');
     await pg.query(`update public.soc_counts set slot = slot - interval '2 hours'`);
-    await rpc('hugo', 'soc_comment', { p_id: s, p_text: 'An hour later' });
+    await rpc('hugo', 'soc_comment', { p_id: shares[2], p_text: 'An hour later' });
     for (let i = 0; i < 10; i++) await rpc('hugo', 'soc_group_make', { p_name: `G ${i}` });
     await refused(rpc('hugo', 'soc_group_make', { p_name: 'G' }), 'limit');
   });
@@ -594,13 +599,160 @@ describe('on a real Postgres', { skip: on ? false : 'MOMENTUM_PG=docker switches
     }
   });
 
-  test('hole: who was closed out stays out, by a mark that names no account', async () => {
-    await pg.query(`insert into public.soc_out (mark) select social.mark(provider, provider_id) from auth.identities where user_id = '${P.hugo}'`);
+  test('hole: who was closed out stays out, with another sign-in or another account, by marks that name no account', async () => {
+    await refused(pg.as(P.ben, `select social.close_out('${Q.ben}')`), /permission denied/);
+    await pg.query(`select social.close_out('${Q.hugo}')`);   // the README's statement
+    assert.equal(await pg.query(`select count(*) from public.soc_out`), '2', 'the account and its one sign-in');
     assert.equal(await pg.query(`select count(*) from public.soc_out where mark like '%${P.hugo.slice(0, 8)}%'`), '0');
     await refused(join('hugo'), 'out');
+    await pg.query(`delete from auth.identities where user_id = '${P.hugo}'; insert into auth.identities (user_id, provider, provider_id) values ('${P.hugo}', 'apple', 'a-hugo')`);
+    await refused(join('hugo'), 'out', 'another sign-in on the same account');
     await pg.query(`delete from auth.users where id = '${P.hugo}'`);
-    await pg.query(`insert into auth.users values ('${P.hugo}', 'hugo2@example.org'); insert into auth.identities (user_id, provider, provider_id) values ('${P.hugo}', 'google', 'g-hugo')`);
-    await refused(join('hugo'), 'out', 'a new account of the same Google identity');
+    await pg.query(`insert into auth.users values ('${id(103)}', 'hugo2@example.org'); insert into auth.identities (user_id, provider, provider_id) values ('${id(103)}', 'google', 'g-hugo')`);
+    await refused(pg.rpc(id(103), 'soc_join', { p_name: 'hugo', p_handle: 'hugo_2', p_face: 'fox-1', p_born: '1990' }), 'out', 'a new account of the same Google identity');
+  });
+
+  // ---- the second review (4.12.1) ----------------------------------------------------------------------------------------
+
+  /** Calls at the same moment, each in a transaction of its own; each is committed as soon as it is through. */
+  const together = async (calls) => {
+    const sides = calls.map(([who]) => pg.side(uid(who)));
+    try {
+      for (const x of sides) await x.begin();
+      const pending = new Map(calls.map(([, fn, args], i) => [i, sides[i].call(fn, args).then((r) => [i, r])]));
+      const out = [];
+      while (pending.size) {
+        const [i, r] = await Promise.race(pending.values());
+        pending.delete(i);
+        out[i] = r;
+        await sides[i].commit();
+      }
+      return out;
+    } finally {
+      for (const x of sides) x.end();
+    }
+  };
+  const now = () => new Date().toISOString();
+
+  test('hole: who blocks the author of a share takes their comments under it along, for everybody', async () => {
+    for (const n of ['oli', 'pia', 'rui', 'sol', 'tom', 'uma', 'vic']) await join(n);
+    const s = await share('oli', 'all');
+    await rpc('pia', 'soc_comment', { p_id: s, p_text: 'From pia' });
+    await rpc('pia', 'soc_block', { p_whom: Q.oli, p_on: true });
+    assert.deepEqual(await rpc('dan', 'soc_comments', { p_id: s }), [], 'gone for everybody else too');
+    assert.equal((await rpc('oli', 'soc_post', { p_id: s })).comments, 0);
+    await rpc('pia', 'soc_block', { p_whom: Q.oli, p_on: false });
+  });
+
+  test('hole: who blocks the owner of a group or a challenge leaves it', async () => {
+    const g = await rpc('oli', 'soc_group_make', { p_name: 'Hills' });
+    await rpc('pia', 'soc_group_join', { p_code: (await rpc('oli', 'soc_groups')).find((x) => x.id === g).code });
+    const c = await make('oli', { reach: 'public' });
+    assert.equal(await rpc('pia', 'soc_challenge_join', { p_id: c }), 'in');
+    await rpc('pia', 'soc_block', { p_whom: Q.oli, p_on: true });
+    assert.ok(!(await rpc('pia', 'soc_groups')).some((x) => x.id === g), 'out of the group');
+    assert.equal((await rpc('oli', 'soc_challenge', { p_id: c })).n, 1, 'out of the challenge');
+    await rpc('pia', 'soc_block', { p_whom: Q.oli, p_on: false });
+  });
+
+  test('hole: who leaves a group, or is taken out of it, takes their challenges in it along', async () => {
+    const g = await rpc('oli', 'soc_group_make', { p_name: 'Lakes' });
+    const code = async () => (await rpc('oli', 'soc_groups')).find((x) => x.id === g).code;
+    await rpc('pia', 'soc_group_join', { p_code: await code() });
+    await rpc('rui', 'soc_group_join', { p_code: await code() });
+    const a = await make('pia', { reach: 'group', group: g });
+    const b = await make('rui', { reach: 'group', group: g });
+    await rpc('oli', 'soc_group_leave', { p_id: g, p_whom: Q.pia });
+    await rpc('rui', 'soc_group_leave', { p_id: g });
+    assert.equal(await pg.query(`select count(*) from public.soc_challenges where id in ('${a}', '${b}')`), '0');
+  });
+
+  test('hole: while somebody\'s shares wait for a look, changing an older one makes it wait too', async () => {
+    await befriend('sol', 'tom');
+    const s = await rpc('sol', 'soc_share', { p: { ...RUN, audience: 'friends', ref: 'sol-1', happened: now() } });
+    const t = await rpc('sol', 'soc_share', { p: { ...RUN, audience: 'friends', ref: 'sol-2', happened: now() } });
+    assert.notEqual(await rpc('tom', 'soc_post', { p_id: s }), null);
+    await pg.query(`update public.soc_accounts set careful = true where id = '${Q.sol}'`);   // a report was confirmed
+    await rpc('sol', 'soc_share_set', { p_id: s, p: { audience: 'all', text: 'Look' } });
+    await rpc('sol', 'soc_share', { p: { kind: 'session', card: { t: 'walk', sec: 60 }, audience: 'all', ref: 'sol-2', happened: now() } });
+    assert.equal(await rpc('tom', 'soc_post', { p_id: s }), null);
+    assert.equal(await rpc('tom', 'soc_post', { p_id: t }), null);
+    await pg.query(`update public.soc_accounts set careful = false where id = '${Q.sol}'`);
+  });
+
+  test('hole: at most 20 comments of one person under a share, and both caps hold at the same moment', async () => {
+    const s = await share('vic', 'all');
+    await pg.query(`insert into public.soc_comments (post_id, author, text) select '${s}', '${Q.dan}', 'c' || i from generate_series(1, 19) i`);
+    await rpc('dan', 'soc_comment', { p_id: s, p_text: 'Twenty' });
+    await refused(rpc('dan', 'soc_comment', { p_id: s, p_text: 'One more' }), 'full');
+    assert.notEqual(await rpc('ben', 'soc_comment', { p_id: s, p_text: 'Others still can' }), null);
+    const t = await share('vic', 'all');
+    await pg.query(`insert into public.soc_comments (post_id, author, text) select '${t}', '${Q.vic}', 'c' || i from generate_series(1, 196) i`);
+    const out = await together(['ben', 'cleo', 'kai', 'lu', 'rui', 'sol'].map((n) => [n, 'soc_comment', { p_id: t, p_text: 'Side by side' }]));
+    assert.deepEqual(out.map((x) => x.startsWith('!!') ? x : 'ok').sort(), ['!! soc:full', '!! soc:full', 'ok', 'ok', 'ok', 'ok']);
+    assert.equal(await pg.query(`select count(*) from public.soc_comments where post_id = '${t}'`), '200');
+  });
+
+  test('hole: a text far too long is refused before it is looked at, and changes of one share count', async () => {
+    const s = await share('vic', 'all');
+    await refused(rpc('vic', 'soc_comment', { p_id: s, p_text: 'x'.repeat(5000) }), 'long');
+    await refused(rpc('vic', 'soc_set', { p: { name: 'y'.repeat(100) } }), 'long');
+    await refused(rpc('vic', 'soc_share', { p: { ...RUN, audience: 'me', text: 'z'.repeat(1200), happened: now() } }), 'long');
+    const again = () => rpc('vic', 'soc_share', { p: { ...RUN, audience: 'me', ref: 'vic-many', happened: now() } });
+    await again();
+    await again();
+    await pg.query(`update public.soc_counts set n = 200 where who = '${Q.vic}' and kind = 'change'`);
+    await refused(again(), 'limit');
+  });
+
+  test('hole: a card\'s name keeps no direction characters', async () => {
+    const s = await rpc('vic', 'soc_share', { p: { kind: 'challenge', card: { n: 'Ten\u202e days\u200f' }, audience: 'me', happened: now() } });
+    assert.equal((await rpc('vic', 'soc_post', { p_id: s })).card.n, 'Ten days');
+  });
+
+  test('hole: three reports at the same moment hold a share too', async () => {
+    const s = await share('vic', 'all');
+    const out = await together(['ben', 'cleo', 'kai'].map((n) => [n, 'soc_report', { p_what: 'post', p_target: s, p_reason: 'spam' }]));
+    assert.ok(out.every((x) => !x.startsWith('!!')), out.join(' '));
+    assert.equal(await rpc('dan', 'soc_post', { p_id: s }), null, 'held');
+  });
+
+  test('hole: a comment written at 17 stays for friends and the share\'s author, also after the 18th birthday', async () => {
+    await befriend('finn', 'uma');
+    const s = await share('uma', 'all');
+    await rpc('finn', 'soc_comment', { p_id: s, p_text: 'Young words' });
+    const texts = async (who) => (await rpc(who, 'soc_comments', { p_id: s })).map((c) => c.text);
+    assert.deepEqual(await texts('dan'), []);
+    assert.deepEqual(await texts('uma'), ['Young words']);
+    const was = await pg.query(`select adult_from from public.soc_accounts where id = '${Q.finn}'`);
+    await pg.query(`update public.soc_accounts set adult_from = current_date where id = '${Q.finn}'`);   // 18 today
+    assert.deepEqual(await texts('dan'), [], 'still not for strangers');
+    assert.deepEqual(await texts('uma'), ['Young words']);
+    await pg.query(`update public.soc_accounts set adult_from = '${was}' where id = '${Q.finn}'`);
+  });
+
+  test('hole: who leaves takes their name out of the lists of who blocked them', async () => {
+    await befriend('uma', 'tom');
+    await rpc('uma', 'soc_block', { p_whom: Q.tom, p_on: true });
+    assert.deepEqual((await rpc('uma', 'soc_circle')).blocked.map((w) => [w.id, w.name]), [[Q.tom, 'tom']]);
+    await rpc('tom', 'soc_leave');
+    assert.deepEqual((await rpc('uma', 'soc_circle')).blocked.map((w) => [w.id, w.name, w.handle, w.face]), [[Q.tom, null, null, null]]);
+  });
+
+  test('hole: an answer under 18 stays with the Google sign-in, also for a new account; an adult\'s is not kept there', async () => {
+    const ask = (u, born) => pg.rpc(u, 'soc_join', { p_name: 'wen', p_handle: 'wen_1', p_face: 'fox-1', p_born: born });
+    await pg.query(`insert into auth.users values ('${id(101)}', 'wen@example.org'); insert into auth.identities (user_id, provider, provider_id) values ('${id(101)}', 'google', 'g-wen')`);
+    assert.deepEqual(await ask(id(101), yearsAgo(13)), { refused: 'age' });
+    await pg.query(`delete from auth.users where id = '${id(101)}'`);
+    await pg.query(`insert into auth.users values ('${id(102)}', 'wen2@example.org'); insert into auth.identities (user_id, provider, provider_id) values ('${id(102)}', 'google', 'g-wen')`);
+    assert.deepEqual(await ask(id(102), '1990'), { refused: 'age' }, 'a new account of the same Google');
+    await pg.query(`select social.age_again(a.id) from public.soc_accounts a join auth.users u on u.id = a.user_id where u.email = 'wen2@example.org'`);
+    assert.equal((await ask(id(102), '1990')).name, 'wen', 'the README: a year typed wrong');
+    const kept = (who) => pg.query(`select count(*) from public.soc_ages where mark = social.mark('google', 'g-${who}')`);
+    assert.equal(await kept('wen'), '0');
+    assert.equal(await kept('ben'), '0', 'adults: only with the account');
+    assert.equal(await kept('gil'), '1', '17: until the 18th birthday');
+    await refused(pg.as(P.ben, `select social.age_again('${Q.ben}')`), /permission denied/);
   });
 
   test('hole: no answer ever held an account id', () => {

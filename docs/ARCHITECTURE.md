@@ -2286,6 +2286,14 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   answer ("gone"), not an error, so that the guess counts against the limit (an error took the count back with it). *A group's
   challenge and a group's shares* are for who is in the group, the author too. *An odd share* (a newer kind, a broken card) is
   drawn plain and never empties a page. Accepted risks: docs/social/README.md §9.
+  **Server rules of round 3 (`soc_version` 3, no new app), after a second review.** Blocking ends both ways what one has in
+  the other's things too (comments, group, challenge); a group's challenges go with their owner. *A report is confirmed by a
+  person*: three reports hold that one share, and only a confirmed report makes the author's next shares (and changed old ones)
+  wait. *Same-moment caps*: comments wait for each other on the share (200 a share, 20 a person), reports of one thing are
+  counted one after the other. *Age under 18 and closing out follow the person*, by hashes of each sign-in (`soc_ages` until
+  the 18th birthday, `soc_out` with the account's own mark), so a new account or another sign-in changes nothing. A comment
+  written at 16 or 17 never opens to strangers; who leaves leaves no name in block lists; a card's name is cleaned as every
+  text; a text over four times its length is refused before it is read.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

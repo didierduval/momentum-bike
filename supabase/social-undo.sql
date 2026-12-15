@@ -26,8 +26,8 @@ begin
   end loop;
 end $$;
 
-drop table if exists public.soc_counts, public.soc_out, public.soc_reports, public.soc_challenge_people, public.soc_challenges,
-  public.soc_cheers, public.soc_live, public.soc_comments, public.soc_reactions, public.soc_post_groups,
+drop table if exists public.soc_counts, public.soc_ages, public.soc_out, public.soc_reports, public.soc_challenge_people,
+  public.soc_challenges, public.soc_cheers, public.soc_live, public.soc_comments, public.soc_reactions, public.soc_post_groups,
   public.soc_post_people, public.soc_posts, public.soc_group_people, public.soc_groups, public.soc_blocks,
   public.soc_follows, public.soc_friends, public.soc_people, public.soc_accounts cascade;
 

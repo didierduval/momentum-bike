@@ -1,4 +1,4 @@
--- Momentum friends (4.12.1, docs/ARCHITECTURE.md §10 D76, docs/social/README.md): the server side, part 1 of 2.
+-- Momentum friends (4.12, soc_version 3, docs/ARCHITECTURE.md §10 D76, docs/social/README.md): the server side, part 1 of 2.
 -- Run it in the Supabase dashboard: SQL Editor → New query → paste this file → Run. Then social-2-files.sql.
 -- Running it again is safe. It only adds: the table of the sync (supabase/schema.sql) and its functions stay as they
 -- are. supabase/social-undo.sql takes everything back. tests/social-server.test.mjs runs all three on a real Postgres.
@@ -13,7 +13,9 @@
 --   * Nothing of the app's logs is here. A share is a small card made for sharing; social.card_ok() lets only known
 --     fields in: never a weight, food, a fast, a vitamin, a blood value, a measurement, a place.
 --   * Age: under 16 nobody can join; 16 and 17 see and are seen by friends only, whatever anybody chose. The first answer
---     is kept with the account (the 16th and 18th birthdays, not the date itself), also when it was too young.
+--     is kept with the account (the 16th and 18th birthdays, not the date itself), also when it was too young; under 18 also
+--     with the sign-in (soc_ages), until the 18th birthday.
+--   * For the admin only, in the SQL Editor: social.close_out() and social.age_again() (README §3).
 
 begin;
 
@@ -40,7 +42,7 @@ create table if not exists public.soc_accounts (
   id         uuid not null unique default gen_random_uuid(),   -- the person's id: the only one that leaves the server
   may_join   date,                                -- the 16th birthday, from the first answer on
   adult_from date,                                -- the 18th birthday
-  careful    boolean not null default false,      -- a share of theirs was held: new ones start held until somebody looked
+  careful    boolean not null default false,      -- a report on a share of theirs was confirmed: new ones start held (README)
   at         timestamptz not null default now()
 );
 
@@ -159,8 +161,10 @@ create table if not exists public.soc_comments (
   author  uuid not null references public.soc_people (id) on delete cascade,
   text    text not null check (char_length(text) between 1 and 280),
   held    boolean not null default false,
+  young   boolean not null default false,          -- written at 16 or 17: for friends and the share's author only, also later
   at      timestamptz not null default now()
 );
+alter table public.soc_comments add column if not exists young boolean not null default false;   -- over a copy of 4.12.1
 create index if not exists soc_comments_post on public.soc_comments (post_id, at);
 
 -- Who is training now (only people who switched it on; never a place), and the cheers they get.
@@ -229,6 +233,14 @@ create index if not exists soc_reports_target on public.soc_reports (what, targe
 create table if not exists public.soc_out (
   mark text primary key check (mark ~ '^[0-9a-f]{64}$'),
   at   timestamptz not null default now()
+);
+
+-- The age answer of who was under 18 when answering, under the same marks (one per sign-in identity), so that a new account
+-- of the same person keeps it. No row hangs on an account; each goes on the 18th birthday. Adults' answers stay with the account.
+create table if not exists public.soc_ages (
+  mark       text primary key check (mark ~ '^[0-9a-f]{64}$'),
+  may_join   date not null,
+  adult_from date not null
 );
 
 -- How often somebody did something (social.limited): the guard against floods. Leaving does not start it again.
@@ -321,7 +333,7 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.soc_posts s where s.id = p_id and social.sees(v, s));
 $$;
 
-/* A comment is seen with its share; of somebody of 16 or 17 only by their friends and the share's author. */
+/* A comment is seen with its share; one written at 16 or 17 only by the writer's friends and the share's author, also later. */
 create or replace function social.sees_comment(v uuid, c public.soc_comments) returns boolean
 language sql stable security definer set search_path = '' as $$
   select c.author = v or (
@@ -330,7 +342,8 @@ language sql stable security definer set search_path = '' as $$
     and not social.reported(v, 'comment', c.id)
     and not social.reported(v, 'person', c.author)
     and social.sees_post(v, c.post_id)
-    and (social.ages_ok(v, c.author)
+    and (social.friends(v, c.author)
+      or (not c.young and social.ages_ok(v, c.author))
       or exists (select 1 from public.soc_posts s where s.id = c.post_id and s.author in (v, c.author))));
 $$;
 
@@ -417,9 +430,10 @@ $$;
 create or replace function social.clean(p text, p_max integer) returns text
 language plpgsql immutable set search_path = '' as $$
 declare
-  s text := btrim(regexp_replace(regexp_replace(coalesce(p, ''),
+  s text := btrim(regexp_replace(regexp_replace(case when char_length(p) > 4 * p_max then null else coalesce(p, '') end,
     E'[\\u0001-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]', '', 'g'), '\s+', ' ', 'g'));
 begin
+  if char_length(p) > 4 * p_max then raise exception 'soc:long' using errcode = 'P0001'; end if;
   if s = '' then return null; end if;
   if s ~* '(https?:|www\.|[a-z0-9-]\.(com|net|org|info|ru|cn|io|xyz|top|shop)(/|\s|$))' then
     raise exception 'soc:link' using errcode = 'P0001';
@@ -432,6 +446,28 @@ end $$;
 create or replace function social.mark(p_provider text, p_id text) returns text
 language sql immutable set search_path = '' as $$
   select encode(sha256(convert_to(p_provider || ':' || p_id, 'UTF8')), 'hex');
+$$;
+
+/* For the admin only, in the SQL Editor (README §3): this person may not take part any more, with this account or with
+   another one of the same sign-in. Their part here goes; their training and their account stay. */
+create or replace function social.close_out(p_person uuid) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.soc_out (mark)
+    select social.mark('account', a.user_id::text) from public.soc_accounts a where a.id = p_person
+    union
+    select social.mark(i.provider, i.provider_id) from public.soc_accounts a join auth.identities i on i.user_id = a.user_id
+      where a.id = p_person
+  on conflict do nothing;
+  update public.soc_blocks set name = null, handle = null, face = null where whom = p_person;
+  delete from public.soc_people where id = p_person;
+$$;
+
+/* For the admin only (README §3): a year of birth typed wrong. The person's next answer counts. */
+create or replace function social.age_again(p_person uuid) returns void
+language sql security definer set search_path = '' as $$
+  delete from public.soc_ages g using public.soc_accounts a, auth.identities i
+    where a.id = p_person and i.user_id = a.user_id and g.mark = social.mark(i.provider, i.provider_id);
+  update public.soc_accounts set may_join = null, adult_from = null where id = p_person;
 $$;
 
 /* Who asks: signed in and taking part, else refused. Their person id. */
@@ -472,7 +508,7 @@ declare
 begin
   foreach tbl in array array['soc_accounts', 'soc_people', 'soc_friends', 'soc_follows', 'soc_blocks', 'soc_groups',
     'soc_group_people', 'soc_posts', 'soc_post_people', 'soc_post_groups', 'soc_reactions', 'soc_comments', 'soc_live',
-    'soc_cheers', 'soc_challenges', 'soc_challenge_people', 'soc_reports', 'soc_out', 'soc_counts'] loop
+    'soc_cheers', 'soc_challenges', 'soc_challenge_people', 'soc_reports', 'soc_out', 'soc_ages', 'soc_counts'] loop
     execute format('alter table public.%I enable row level security', tbl);
     execute format('revoke all on public.%I from public, anon, authenticated', tbl);   -- Supabase gives new tables all rights
   end loop;
@@ -482,7 +518,7 @@ end $$;
 
 /* Whether the server part is there, for everybody (the app asks before it offers it). */
 create or replace function public.soc_version() returns integer
-language sql immutable set search_path = '' as $$ select 2 $$;
+language sql immutable set search_path = '' as $$ select 3 $$;
 
 /* Me as the app needs it: with my own secret code; null before I take part. */
 create or replace function public.soc_me() returns jsonb
@@ -502,8 +538,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 /* Take part: a name, a handle, a face and the date of birth. The first answer is kept (the 16th and 18th birthdays, never the
-   date): too young stays too young, whatever comes later. Without a day, the year's last day counts. Too young is an answer,
-   {"refused": "age"}, not an error, so that it is kept. */
+   date): too young stays too young, whatever comes later, also with a new account of the same sign-in (soc_ages, under 18
+   only). Without a day, the year's last day counts. Too young is an answer, {"refused": "age"}, not an error, so that it is kept.
+   Closed out (soc_out): this account, or any of its sign-in identities. */
 create or replace function public.soc_join(p_name text, p_handle text, p_face text, p_born text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -513,13 +550,22 @@ declare
   n text;
 begin
   if uid is null then raise exception 'soc:signed-out' using errcode = '28000'; end if;
-  if exists (select 1 from public.soc_out o join auth.identities i on o.mark = social.mark(i.provider, i.provider_id)
-    where i.user_id = uid) then
+  if exists (select 1 from public.soc_out o where o.mark = social.mark('account', uid::text)
+      or o.mark in (select social.mark(i.provider, i.provider_id) from auth.identities i where i.user_id = uid)) then
     raise exception 'soc:out' using errcode = 'P0001';
   end if;
   insert into public.soc_accounts (user_id) values (uid) on conflict (user_id) do nothing;
   select * into acc from public.soc_accounts where user_id = uid;
   if social.joined(acc.id) then return public.soc_me(); end if;
+  delete from public.soc_ages where adult_from <= current_date;   -- 18 now: nothing to keep
+  if acc.may_join is null then   -- a former account of the same sign-in answered under 18: that answer counts
+    update public.soc_accounts a set may_join = g.may_join, adult_from = g.adult_from
+      from (select may_join, adult_from from public.soc_ages
+            where mark in (select social.mark(i.provider, i.provider_id) from auth.identities i where i.user_id = uid)
+            order by adult_from desc limit 1) g
+      where a.user_id = uid returning a.* into acc;
+    if acc is null then select * into acc from public.soc_accounts where user_id = uid; end if;
+  end if;
   if acc.may_join is null then
     begin
       if p_born ~ '^\d{4}$' then born := make_date(p_born::integer, 12, 31);
@@ -532,6 +578,11 @@ begin
     end if;
     update public.soc_accounts set may_join = (born + interval '16 years')::date, adult_from = (born + interval '18 years')::date
       where user_id = uid returning * into acc;
+  end if;
+  if acc.adult_from > current_date then
+    insert into public.soc_ages (mark, may_join, adult_from)
+      select social.mark(i.provider, i.provider_id), acc.may_join, acc.adult_from from auth.identities i where i.user_id = uid
+    on conflict (mark) do nothing;
   end if;
   if acc.may_join > current_date then return jsonb_build_object('refused', 'age'); end if;
   n := social.clean(p_name, 24);
@@ -570,10 +621,11 @@ begin
   return public.soc_me();
 end $$;
 
-/* Leave: everything of mine here goes, in every table (the pictures and videos: the app deletes them first). What
-   soc_accounts keeps stays: blocks, counts, the age answer. */
+/* Leave: everything of mine here goes, in every table, my name in others' block lists too (the pictures and videos: the app
+   deletes them first). What soc_accounts keeps stays: my blocks, counts, the age answer. */
 create or replace function public.soc_leave() returns void
 language sql security definer set search_path = '' as $$
+  update public.soc_blocks set name = null, handle = null, face = null where whom = social.my_id();
   delete from public.soc_people where id = social.my_id();
 $$;
 
@@ -739,16 +791,17 @@ begin
   delete from public.soc_cheers where (from_id = me and to_id = p_whom) or (from_id = p_whom and to_id = me);
   delete from public.soc_reactions r using public.soc_posts s
     where s.id = r.post_id and ((s.author = me and r.person = p_whom) or (s.author = p_whom and r.person = me));
-  delete from public.soc_comments c using public.soc_posts s where s.id = c.post_id and s.author = me and c.author = p_whom;
+  delete from public.soc_comments c using public.soc_posts s where s.id = c.post_id and ((s.author = me and c.author = p_whom) or (s.author = p_whom and c.author = me));
   delete from public.soc_post_people pp using public.soc_posts s
     where s.id = pp.post_id and ((s.author = me and pp.person = p_whom) or (s.author = p_whom and pp.person = me));
-  delete from public.soc_group_people g using public.soc_groups o where o.id = g.group_id and o.owner = me and g.person = p_whom;
+  delete from public.soc_group_people g using public.soc_groups o where o.id = g.group_id and ((o.owner = me and g.person = p_whom) or (o.owner = p_whom and g.person = me));
   delete from public.soc_challenge_people x using public.soc_challenges c
-    where c.id = x.challenge_id and ((c.owner = me and x.person = p_whom) or (c.owner = p_whom and x.person = me and not x.joined));
+    where c.id = x.challenge_id and ((c.owner = me and x.person = p_whom) or (c.owner = p_whom and x.person = me));
 end $$;
 
-/* Report: hidden for me at once; a share, comment or challenge three people reported is hidden for all until looked at, and
-   after a held share its author's next ones start held too. */
+/* Report: hidden for me at once; a share, comment or challenge three people reported is hidden for all until looked at.
+   Reports of one thing are counted one after the other, so that three at the same moment count. Whether its author's next
+   shares start held, somebody who looked decides (README: confirm a report). */
 create or replace function public.soc_report(p_what text, p_target uuid, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -765,14 +818,13 @@ begin
       else false end) then
     raise exception 'soc:gone' using errcode = 'P0001';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended('soc_report:' || p_what || ':' || p_target::text, 0));
   insert into public.soc_reports (who, what, target, reason) values (me, p_what, p_target, p_reason) on conflict do nothing;
   if p_what = 'group' then delete from public.soc_group_people where group_id = p_target and person = me; end if;
   if p_what = 'challenge' then delete from public.soc_challenge_people where challenge_id = p_target and person = me; end if;
   select count(*) into n from public.soc_reports where what = p_what and target = p_target and not done;
   if n >= 3 then
-    if p_what = 'post' then
-      update public.soc_posts set held = true where id = p_target;
-      update public.soc_accounts set careful = true where id = (select author from public.soc_posts where id = p_target);
+    if p_what = 'post' then update public.soc_posts set held = true where id = p_target;
     elsif p_what = 'comment' then update public.soc_comments set held = true where id = p_target;
     elsif p_what = 'challenge' then update public.soc_challenges set held = true where id = p_target;
     end if;
@@ -840,6 +892,7 @@ begin
     return;
   end if;
   delete from public.soc_group_people where group_id = p_id and person = leaver;
+  delete from public.soc_challenges where group_id = p_id and owner = leaver;
   delete from public.soc_challenge_people x using public.soc_challenges c
     where c.id = x.challenge_id and c.group_id = p_id and c.owner <> leaver and x.person = leaver;
   if leaver <> me then update public.soc_groups set code = social.new_code() where id = p_id; end if;   -- the old link no longer lets them in
@@ -880,9 +933,12 @@ declare
   was_held boolean;
   day timestamptz := coalesce((p ->> 'happened')::timestamptz, now());
   file text := p ->> 'media';
+  tidy jsonb := p -> 'card';
 begin
-  if social.card_ok(p ->> 'kind', p -> 'card') is not true then raise exception 'soc:card' using errcode = 'P0001'; end if;
-  perform social.clean(p -> 'card' ->> 'n', 60);
+  if jsonb_typeof(tidy -> 'n') = 'string' then   -- its name as every text is kept: no control or direction characters
+    tidy := jsonb_set(tidy, '{n}', coalesce(to_jsonb(social.clean(tidy ->> 'n', 60)), 'null'::jsonb));
+  end if;
+  if social.card_ok(p ->> 'kind', tidy) is not true then raise exception 'soc:card' using errcode = 'P0001'; end if;
   if day > now() + interval '1 day' then day := now(); end if;
   if file is not null and (file !~ ('^' || me::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|mp4|webm)$')
     or p ->> 'mediaType' is distinct from (case when file like '%.jpg' then 'image' else 'video' end)) then
@@ -892,14 +948,15 @@ begin
   if made is null then
     perform social.limited(me, 'share', 40, interval '1 day');
     insert into public.soc_posts (author, kind, card, text, audience, media, media_type, ref, happened, held)
-    values (me, p ->> 'kind', p -> 'card', social.clean(p ->> 'text', 280), 'me', file, p ->> 'mediaType', p ->> 'ref', day,
+    values (me, p ->> 'kind', tidy, social.clean(p ->> 'text', 280), 'me', file, p ->> 'mediaType', p ->> 'ref', day,
       (select careful from public.soc_accounts where id = me))
     returning id into made;
   elsif was_held then
     raise exception 'soc:held' using errcode = 'P0001';
   else
-    update public.soc_posts set kind = p ->> 'kind', card = p -> 'card', text = social.clean(p ->> 'text', 280), media = file,
-      media_type = p ->> 'mediaType' where id = made;
+    perform social.limited(me, 'change', 200, interval '1 day');
+    update public.soc_posts set kind = p ->> 'kind', card = tidy, text = social.clean(p ->> 'text', 280), media = file,
+      media_type = p ->> 'mediaType', held = (select careful from public.soc_accounts where id = me) where id = made;
   end if;
   perform social.set_audience(me, made, p ->> 'audience', p -> 'people', p -> 'groups');
   return made;
@@ -916,6 +973,7 @@ begin
   if s.id is null then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   if s.held then raise exception 'soc:held' using errcode = 'P0001'; end if;
   perform social.limited(me, 'change', 200, interval '1 day');
+  update public.soc_posts set held = true where id = p_id and (select careful from public.soc_accounts where id = me);
   if p ? 'text' then update public.soc_posts set text = social.clean(p ->> 'text', 280) where id = p_id; end if;
   if p ? 'audience' then perform social.set_audience(me, p_id, p ->> 'audience', p -> 'people', p -> 'groups'); end if;
 end $$;
@@ -1018,7 +1076,7 @@ begin
     from (select * from public.soc_comments c where c.post_id = p_id and social.sees_comment(me, c) order by c.at desc limit 100) c), '[]'::jsonb);
 end $$;
 
-/* At most 200 comments a share. */
+/* At most 200 comments a share and 20 of one person; comments at the same moment wait for each other, so both hold. */
 create or replace function public.soc_comment(p_id uuid, p_text text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1029,8 +1087,12 @@ begin
   if s is null then raise exception 'soc:empty' using errcode = 'P0001'; end if;
   if not social.sees_post(me, p_id) then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   perform social.limited(me, 'comment', 40, interval '1 hour');
-  if (select count(*) from public.soc_comments where post_id = p_id) >= 200 then raise exception 'soc:full' using errcode = 'P0001'; end if;
-  insert into public.soc_comments (post_id, author, text) values (p_id, me, s) returning id into made;
+  perform 1 from public.soc_posts where id = p_id for update;
+  if (select count(*) from public.soc_comments where post_id = p_id) >= 200
+    or (select count(*) from public.soc_comments where post_id = p_id and author = me) >= 20 then
+    raise exception 'soc:full' using errcode = 'P0001';
+  end if;
+  insert into public.soc_comments (post_id, author, text, young) values (p_id, me, s, social.minor(me)) returning id into made;
   return made;
 end $$;
 
