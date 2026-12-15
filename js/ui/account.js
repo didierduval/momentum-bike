@@ -2,12 +2,15 @@
 // texts of the page's rows. Google comes two ways: in Chrome, Google's own button (js/cloud/google.js); in the Android
 // app, Android's sign-in sheet through the bridge op auth.google (Google refuses its page inside an app's web view;
 // an app from before 3.10 has no 'auth' feature and offers the email code only). Either way the ID token goes to
-// js/cloud/auth.js. ctx.cloud: { auth, sync, config } (js/app.js).
+// js/cloud/auth.js. ctx.cloud: { auth, sync, consent, config } (js/app.js).
+// 4.14 (D78, UX §7.86): no way in without the tick of consent — "I agree that my health data is kept on the server." and
+// a link to the privacy page —; the consent sheet asks who was signed in before (once) or turns sync on again, and the
+// confirm takes consent back (js/cloud/consent.js).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { uid } from './controls.js';
-import { DATE_LOCALE, fmtDayLabel } from '../core/format.js';
+import { DATE_LOCALE, LANG, fmtDate, fmtDayLabel } from '../core/format.js';
 import { makeNonce, normalCode, normalEmail } from '../cloud/auth.js';
 
 /** The message of a failed sign-in step (null: say nothing, the person closed it). @param {unknown} err */
@@ -30,6 +33,8 @@ export function signInErrorText(err) {
  */
 export function syncStatusText(st, now = Date.now()) {
   if (!st || st.state === 'off') return '';
+  if (st.consent === 'ask') return t('acc.row.ask');   // 4.14 (D78): nothing syncs without the account's consent
+  if (st.consent === 'withdrawn') return t('acc.row.off');
   if (st.state === 'syncing') return t('acc.sync.busy');
   if (st.state === 'offline') return t('acc.sync.offline');
   if (st.state === 'error' && st.error === 'other-account') return t('acc.sync.otherAccount');
@@ -40,6 +45,128 @@ export function syncStatusText(st, now = Date.now()) {
   const when = day ? new Intl.DateTimeFormat(DATE_LOCALE, { hour: '2-digit', minute: '2-digit' }).format(st.lastAt)
     : fmtDayLabel(st.lastAt, now);
   return t(day ? 'acc.sync.atTime' : 'acc.sync.atDay', { when }) + held;
+}
+
+// ---- 4.14 (D78, UX §7.86): consent for health data on the server --------------------------------------------------
+
+/**
+ * The website's privacy page in the app's language, next to the app at its part on sync (…/site/privacy.html#sync, …/site/fr/privacy.html#sync).
+ * @param {string} [lang] @param {string} [base] the page's address
+ */
+export function privacyUrl(lang = LANG, base = globalThis.document?.baseURI || globalThis.location?.href
+  || 'https://didierduval.github.io/momentum-bike/') {
+  const path = lang === 'fr' || lang === 'de' ? `site/${lang}/privacy.html#sync` : 'site/privacy.html#sync';
+  try {
+    return new URL(path, base).href;
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The tick of consent: a box, its one line and the privacy page. In the Android app the page opens in the browser
+ * (app.open): a page of this site would load in the app's own place. ask(): "Tick the box first." right under the line,
+ * and the focus on the box.
+ * @param {{ native?: object|null, onChange?: (on: boolean) => void }} [opts]
+ * @returns {{ el: HTMLElement, on: () => boolean, focus: () => void, ask: () => false }}
+ */
+export function consentTick({ native = null, onChange = () => {} } = {}) {
+  const id = uid('acc');
+  const url = privacyUrl();
+  const box = h('input', { class: 'acc-consent__box', type: 'checkbox', id, dataset: { fk: 'consent-tick' } });
+  const link = h('a', { class: 'acc-consent__link', href: url, target: '_blank', rel: 'noopener' }, t('acc.consent.link'));
+  link.addEventListener('click', (e) => {
+    if (!native) return;   // Chrome: a new tab
+    e.preventDefault();
+    native.call('app.open', { url }).catch(() => {});
+  });
+  const hint = h('p', { class: 'field__error acc-consent__hint', role: 'alert', hidden: true });
+  box.addEventListener('change', () => {
+    if (box.checked) {
+      hint.hidden = true;
+      hint.textContent = '';
+    }
+    onChange(box.checked === true);
+  });
+  return {
+    el: h('div', { class: 'acc-consent' }, box, h('div', { class: 'acc-consent__body' },
+      h('p', { class: 'acc-consent__text' }, h('label', { for: id }, t('acc.consent.tick')), ' ', link), hint)),
+    on: () => box.checked === true,
+    focus: () => box.focus(),
+    ask() {
+      hint.textContent = t('acc.consent.first');
+      hint.hidden = false;
+      box.focus();
+      return false;
+    },
+  };
+}
+
+/**
+ * The Settings › Account row's line for the account's consent: given (since its day), taken back, to answer, or
+ * nothing while this device has not heard from the account yet. @param {string} state @param {object|null} rec
+ */
+export function consentRowText(state, rec) {
+  if (state === 'given') {
+    const at = Date.parse(rec?.given ?? '');
+    return Number.isFinite(at) ? t('acc.consent.row.on', { day: fmtDate(at, 'medium') }) : '';
+  }
+  if (state === 'withdrawn') return t('acc.consent.row.off');
+  return state === 'ask' ? t('acc.consent.row.ask') : '';
+}
+
+/** The confirm before consent is taken back (Settings › Account, the consent sheet's No). @returns {Promise<boolean>} */
+export function confirmStop(ctx) {
+  return ctx.ui.confirm({ title: t('acc.consent.off.title'), body: t('acc.consent.off.body'),
+    okText: t('acc.consent.off.ok'), danger: true });
+}
+
+/** Take consent back: sync stops here at once, the account's copy goes with the next round (js/cloud/sync.js). */
+export async function stopSync(ctx) {
+  await ctx.cloud?.consent?.withdraw();
+  ctx.cloud?.sync?.now?.().catch(() => {});
+  ctx.ui.toast(t('acc.consent.offDone'));
+}
+
+/**
+ * The consent sheet. `ask`: once, for who was signed in before 4.14 — why it asks, the tick, Keep syncing and No (the
+ * confirm, then sync stops); else (Settings › Account) the tick and Turn on sync. Resolves true (given), false (taken
+ * back) or null (closed without an answer).
+ * @param {object} ctx @param {{ native?: object|null, ask?: boolean, openSheet?: Function }} [opts]
+ * @returns {Promise<boolean|null>}
+ */
+export async function openConsentSheet(ctx, { native = null, ask = false, openSheet = (c, o) => ctx.ui.sheet(c, o) } = {}) {
+  const { consent, sync, auth } = ctx.cloud ?? {};
+  if (!consent || !auth?.user?.()) return null;
+  let close = () => {};
+  let answer = null;
+  const okBtn = h('button', { class: 'btn btn--primary btn--block', type: 'button', 'aria-disabled': 'true',
+    dataset: { fk: 'consent-yes' } }, t(ask ? 'acc.consent.keep' : 'acc.consent.on'));
+  const tick = consentTick({ native, onChange: (on) => okBtn.setAttribute('aria-disabled', String(!on)) });
+  const ticked = () => tick.on() || tick.ask();
+  const go = h('div', { class: 'acc-go' }, okBtn);   // dimmed, the button takes no pointer: its tap lands here
+  go.addEventListener('click', (e) => { if (e.target === go) ticked(); });
+  okBtn.addEventListener('click', () => {
+    if (!ticked()) return;
+    answer = true;
+    consent.give();
+    sync?.now?.().catch(() => {});
+    close();
+  });
+  const noBtn = ask ? h('button', { class: 'btn btn--text btn--block', type: 'button', dataset: { fk: 'consent-no' } },
+    t('acc.consent.no')) : null;
+  noBtn?.addEventListener('click', async () => {
+    if (!(await confirmStop(ctx))) return;
+    answer = false;
+    await stopSync(ctx);
+    close();
+  });
+  const content = h('div', { class: 'acc-sheet' }, ask ? h('p', { class: 'acc-lead' }, t('acc.consent.lead')) : null,
+    tick.el, go, noBtn);
+  await new Promise((resolve) => {
+    close = openSheet(content, { title: t('acc.consent.title'), onClose: () => resolve() }) ?? (() => {});
+  });
+  return answer;
 }
 
 /** Whether this page runs inside the Android app with native Google sign-in (an app from 3.10 on). */
@@ -80,6 +207,7 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
   };
   const finish = (user) => {
     done = true;
+    ctx.cloud?.consent?.give(user?.id);   // 4.14 (D78): the tick, kept with the account by the first sync round
     close();
     ctx.ui.toast(t('acc.welcome', { email: user?.email || t('acc.you') }), { icon: 'check' });
   };
@@ -89,13 +217,38 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
     say(signInErrorText(err));
   };
 
+  // ---- 4.14 (D78): the tick of consent; every way in below stays off until it is set ----
+  const gated = [];   // the ways in: dimmed and inert (Google's own button) or aria-disabled (ours)
+  const tick = consentTick({ native, onChange: (on) => {
+    say(null);
+    for (const el of gated) {
+      el.classList.toggle('is-off', !on);
+      if (el.tagName === 'BUTTON') el.setAttribute('aria-disabled', String(!on));
+      else el.inert = !on;
+    }
+  } });
+  /** False, and why (right under the tick), while the box is not ticked. */
+  const ticked = () => {
+    if (tick.on()) return true;
+    say(null);
+    return tick.ask();
+  };
+  const gate = (el) => {
+    gated.push(el);
+    el.classList.add('is-off');
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-disabled', 'true');
+    else el.inert = true;
+    return el;
+  };
+
   // ---- Google ----
   const googleBox = h('div', { class: 'acc-google' });
   const dark = (document.documentElement?.dataset?.theme ?? 'dark') !== 'light';
   if (await nativeGoogle(native)) {
-    const btn = h('button', { class: 'btn btn--block acc-google__btn', type: 'button' }, icon('user'), t('acc.google'));
+    const btn = gate(h('button', { class: 'btn btn--block acc-google__btn', type: 'button', dataset: { fk: 'acc-google' } },
+      icon('user'), t('acc.google')));
     btn.addEventListener('click', async () => {
-      if (btn.classList.contains('is-busy')) return;
+      if (btn.classList.contains('is-busy') || !ticked()) return;
       say(null);
       btn.classList.add('is-busy');
       try {
@@ -114,12 +267,13 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
     // an app from before 1.2.0: Google refuses its web button inside an app, and this app has no sheet of its own yet
     googleBox.append(h('p', { class: 'acc-note' }, t('acc.google.update')));
   } else if (config?.googleClientId) {
-    const holder = h('div', { class: 'acc-google__holder' }, h('p', { class: 'acc-note' }, t('acc.google.loading')));
+    const holder = gate(h('div', { class: 'acc-google__holder' }, h('p', { class: 'acc-note' }, t('acc.google.loading'))));
     googleBox.append(holder);
     makeNonce().then((nonce) => import('../cloud/google.js').then((g) => g.renderGoogleButton(holder, {
       clientId: config.googleClientId, nonce: nonce.hashed, dark, locale: DATE_LOCALE,
       width: Math.min(360, Math.max(220, holder.clientWidth || 300)),
       onToken: (idToken) => {
+        if (!ticked()) return;   // never without the tick
         say(null);
         auth.signInWithIdToken(idToken, nonce.raw).then(finish, fail);
       },
@@ -130,6 +284,9 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
     });
   }
 
+  // a tap on a way in that is still off (dimmed, it takes no pointer: the tap lands here) says why
+  googleBox.addEventListener('click', (e) => { if (e.target === googleBox && !tick.on()) ticked(); });
+
   // ---- a code by email (only once Supabase sends codes: CLOUD.emailCodes) ----
   const withEmail = config?.emailCodes === true;
   const emailId = uid('acc');
@@ -138,8 +295,8 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
     autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'send' });
   const code = h('input', { class: 'input acc-code', id: codeId, type: 'text', autocomplete: 'one-time-code',
     inputmode: 'numeric', maxlength: '12', enterkeyhint: 'go' });
-  const sendBtn = h('button', { class: 'btn btn--block', type: 'button' }, icon('upload'), t('acc.email.send'));
-  const goBtn = h('button', { class: 'btn btn--primary btn--block', type: 'button' }, t('acc.code.go'));
+  const sendBtn = gate(h('button', { class: 'btn btn--block', type: 'button' }, icon('upload'), t('acc.email.send')));
+  const goBtn = gate(h('button', { class: 'btn btn--primary btn--block', type: 'button' }, t('acc.code.go')));
   const sentEl = h('p', { class: 'acc-note' });
   const againBtn = h('button', { class: 'btn btn--text', type: 'button' }, t('acc.code.again'));
   const otherBtn = h('button', { class: 'btn btn--text', type: 'button' }, t('acc.code.other'));
@@ -151,7 +308,7 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
   let sentTo = null;
 
   const send = async () => {
-    if (sendBtn.classList.contains('is-busy') || againBtn.disabled) return;
+    if (sendBtn.classList.contains('is-busy') || againBtn.disabled || !ticked()) return;
     say(null);
     const to = normalEmail(email.value);
     if (!to) {
@@ -176,7 +333,7 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
     }
   };
   const verify = async () => {
-    if (goBtn.classList.contains('is-busy') || !sentTo) return;
+    if (goBtn.classList.contains('is-busy') || !sentTo || !ticked()) return;
     say(null);
     if (!normalCode(code.value)) {
       say(t('acc.err.code'));
@@ -210,6 +367,7 @@ export async function openSignInSheet(ctx, { native = null, openSheet = (c, o) =
   if (!withGoogle && !withEmail) say(t('acc.err.config'));
   const content = h('div', { class: 'acc-sheet' },
     h('p', { class: 'acc-lead' }, t('acc.sheet.lead')),
+    withGoogle || withEmail ? tick.el : null,
     withGoogle ? googleBox : null,
     withGoogle && withEmail ? h('p', { class: 'acc-or' }, h('span', null, t('acc.or'))) : null,
     withEmail ? step1 : null, withEmail ? step2 : null, errEl,

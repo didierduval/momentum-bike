@@ -11,6 +11,9 @@
 // server only inserts where it has nothing.
 // What stays on each device: the language, the paired bike's and strap's Bluetooth ids, the demo-bike switch, the
 // last backup date, live activities and the per-device memories (other kv records).
+// 4.14 (D78): nothing goes either way without the account's consent to keep health data on the server
+// (js/cloud/consent.js): every round asks it first. Taken back, the account's copy is deleted and this device starts
+// afresh, so that consent given again joins the account like a new device.
 // Pure helpers are exported for the tests; createSync() touches nothing until start().
 
 import { DEFAULT_SETTINGS, mergeSettings } from '../core/settings.js';
@@ -440,13 +443,15 @@ export function before(stamp, ms) {
  *   sources?: SyncSource[],                     // other stores that sync (registered after those two)
  *   events: { on: Function, emit: Function },
  *   busy?: () => boolean,                        // a live ride or workout: wait
+ *   consent?: { state(): string, check(user): Promise<object>, cleared(id, at): Promise<void> }|null,   // 4.14 (D78)
  *   now?: () => number,
  *   setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout,
  *   makeId?: () => string,                       // a new device id (tests)
  * }} deps
  */
-export function createSync({ db, auth, library = null, settings = null, sources = [], events, busy = () => false, now = Date.now,
-  setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id), makeId = newDeviceId }) {
+export function createSync({ db, auth, library = null, settings = null, sources = [], events, busy = () => false,
+  consent = null, now = Date.now, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id),
+  makeId = newDeviceId }) {
   let timer = null;
   let dueAt = Infinity;
   let running = null;
@@ -483,9 +488,11 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     return defaults.get(key) === hashOf(value);
   };
 
+  /** 4.14 (D78): what this device knows of the account's consent ('given' without a consent to ask: the tests). */
+  const consentNow = () => (consent ? consent.state() : 'given');
   const emit = () => {
     try {
-      events.emit('cloud', { ...status });
+      events.emit('cloud', { ...status, consent: consentNow() });
     } catch (err) {
       console.error('[sync] cloud event failed', err);
     }
@@ -559,8 +566,9 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       schedule(SYNC_TIMING.busyRetry);
       return;
     }
-    setState('syncing');
     try {
+      if (consent && !(await allowed(user))) return;
+      setState('syncing');
       await noting;
       let rec = await record();
       if (rec.user && rec.user !== user.id) {
@@ -601,6 +609,31 @@ export function createSync({ db, auth, library = null, settings = null, sources 
         schedule(wait);
       }
     }
+  }
+
+  /**
+   * 4.14 (D78): whether the account's consent lets this round sync (js/cloud/consent.js check()). Taken back: the
+   * account's copy on the server is deleted and this device starts afresh, once for each withdrawal (every device that
+   * learns of it does it, so a round that was still running elsewhere leaves nothing behind); then sync pauses.
+   */
+  async function allowed(user) {
+    const answer = await consent.check(user);
+    if (answer?.state === 'given') return true;
+    if (answer?.clear) {
+      await auth.request(`/rest/v1/items?user_id=eq.${encodeURIComponent(user.id)}`, { method: 'DELETE' });
+      const rec = await record();
+      if (!rec.user || rec.user === user.id) await forget();   // another account's data here stays apart (other-account)
+      await consent.cleared(user.id, answer.withdrawn);
+    }
+    failures = 0;
+    setState('paused');
+    return false;
+  }
+
+  /** This device starts afresh: the next round with consent joins the account (join()). */
+  async function forget() {
+    await db.sync.update((cur) => ({ ...(cur ?? { v: 1 }), user: null, cursor: null, base: {}, at: null }));
+    status.lastAt = null;
   }
 
   /**
@@ -941,8 +974,11 @@ export function createSync({ db, auth, library = null, settings = null, sources 
   let every = null;
 
   return {
-    /** The state for Settings › Account: { state: 'off'|'idle'|'syncing'|'offline'|'error', lastAt, error, user }. */
-    status: () => ({ ...status, user: auth.user() }),
+    /**
+     * The state for Settings › Account: { state: 'off'|'idle'|'syncing'|'paused'|'offline'|'error', lastAt, error, user,
+     * held, consent } — 'paused': the account's consent is not given (4.14: `consent` says why, D78).
+     */
+    status: () => ({ ...status, user: auth.user(), consent: consentNow() }),
 
     /** Listen for changes and sync now and then (call once, after the library and settings are loaded). */
     async start() {
@@ -1002,10 +1038,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     },
 
     /** After the account is deleted: this device keeps its data and its notes, and starts afresh next sign-in. */
-    async forgetAccount() {
-      await db.sync.update((cur) => ({ ...(cur ?? { v: 1 }), user: null, cursor: null, base: {}, at: null }));
-      status.lastAt = null;
-    },
+    forgetAccount: forget,
 
     /** Stop listening (tests; a window that lost the one-window lock). */
     stop() {

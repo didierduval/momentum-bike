@@ -81,6 +81,8 @@ export class FakeEl {
 
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
 
+  get childElementCount() { return this.children.length; }
+
   get textContent() { return this.childNodes.map((c) => c.textContent).join(''); }
 
   set textContent(v) { this.replaceChildren(...(v === '' ? [] : [new FakeText(v)])); }

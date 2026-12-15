@@ -7,6 +7,7 @@ import { fmtDate } from '../core/format.js';
 
 /** Every release, newest first: its version, its day (UTC) and how many lines it has. */
 export const RELEASES = Object.freeze([
+  Object.freeze({ v: '4.14.0', day: '2026-12-15', lines: 1 }),   // consent for health data on the server (D78)
   Object.freeze({ v: '4.13.0', day: '2026-12-15', lines: 1 }),
   Object.freeze({ v: '4.12.1', day: '2026-12-15', lines: 2 }),
   Object.freeze({ v: '4.12.0', day: '2026-12-15', lines: 3 }),

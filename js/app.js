@@ -46,6 +46,7 @@ import { StrengthCues } from './train/strength-cues.js';
 import { CLOUD, cloudReady } from './cloud/config.js';   // 3.10 accounts and cloud sync (ARCHITECTURE §12)
 import { createAuth } from './cloud/auth.js';
 import { createSync } from './cloud/sync.js';
+import { createConsent } from './cloud/consent.js';   // 4.14 consent for health data on the server (D78)
 import { strengthAchievements } from './train/strength-records.js';
 import { summarizeStrength } from './train/strength-summary.js';
 import * as dbModule from './data/db.js';
@@ -83,7 +84,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.13.0';
+export const APP_VERSION = '4.14.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1648,6 +1649,8 @@ async function start() {
     cleanSavedGripHr();   // 1.2 (D19): in the background, once per saved grip ride
     repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
     await ctx.cloud.auth.load();   // 3.10 (§12): this device's session, then sync (its first round a moment later)
+    await ctx.cloud.consent.load();   // 4.14 (D78): what this device knows of the account's consent
+    ctx.events.on('cloud', (st) => { if (st?.consent === 'ask') askConsent(); });   // asked once, at a free moment
     ctx.cloud.sync.start();
     await ctx.social.load();   // 4.12 (D76): what this device knows of the friends' page; it asks nothing
     startCheers(ctx, { what: trainsNow });
@@ -1819,10 +1822,14 @@ function build(db, settings) {
     ctx.social?.signedIn(user);   // 4.12 (D76)
     ctx.events.emit('cloud', ctx.cloud.sync.status());
   } });
+  // 4.14 (D78): the account's consent to keep health data on the server; every sync round asks it first
+  const consent = createConsent({ auth, kv: db.kv, onChange: () => {
+    if (ctx?.cloud) ctx.events.emit('cloud', ctx.cloud.sync.status());
+  } });
   const sync = createSync({ db, auth, library, events: ctx.events, busy: () => liveKind() != null || outdoorLive(),
-    settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) },
+    settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) }, consent,
     sources: [weightSource(weights), ...health.sources()] });   // 3.11 the weight log (D54), 4.0 the health logs (D59)
-  ctx.cloud = { auth, sync, config: CLOUD, ready: cloudReady(CLOUD) };
+  ctx.cloud = { auth, sync, consent, config: CLOUD, ready: cloudReady(CLOUD) };
   // 4.12 (D76): friends, shares, cheers and challenges — made-up friends on this device, or the server's
   ctx.social = createSocial({ kv: db.kv, auth, config: friendsCloud, events: ctx.events, t, getSettings: () => ctx.settings,
     saveSettings: (patch) => saveSettings(patch) });
@@ -3843,6 +3850,40 @@ async function beginTour(setup) {
       return;
     }
     await new Promise((resolve) => { setTimeout(resolve, 500); });
+  }
+}
+
+// ---- 4.14 consent for health data on the server (ARCHITECTURE §10 D78, UX §7.86) -------------------------------------
+
+const CONSENT_WAIT_MS = 2000;   // how often a free moment is looked for
+let consentAsking = false;
+let consentAsked = false;
+
+/** Nothing runs and nothing stands in front of the page: the walkthrough's and the search's rule, and no sheet open. */
+const consentFree = () => canFind() && !tourOn && !shareWaiting && !activityActive() && !outdoorLive()
+  && ctx.train?.active !== true && !document.querySelector('#overlay-root > *');
+
+/**
+ * Who was signed in before 4.14 is asked once: a sync round found the account without a decision (js/cloud/consent.js),
+ * and nothing syncs until it is answered. The consent sheet opens at the first free moment, at most once a launch;
+ * closed without an answer, the next start asks again (Settings › Account can answer it too).
+ */
+async function askConsent() {
+  if (consentAsking || consentAsked || dead || !ctx?.cloud?.consent) return;
+  consentAsking = true;
+  try {
+    for (;;) {
+      if (dead || ctx.cloud.consent.state() !== 'ask' || !ctx.cloud.auth.user()) return;
+      if (consentFree()) break;
+      await new Promise((resolve) => { setTimeout(resolve, CONSENT_WAIT_MS); });
+    }
+    consentAsked = true;
+    const { openConsentSheet } = await import('./ui/account.js');
+    await openConsentSheet(ctx, { native: ctx.native ?? null, ask: true });
+  } catch (err) {
+    console.warn('[app] consent not asked', err);
+  } finally {
+    consentAsking = false;
   }
 }
 

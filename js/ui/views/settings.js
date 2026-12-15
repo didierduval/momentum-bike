@@ -23,7 +23,8 @@ import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: t
 import { HUB_PAGES, PAGE_KEYS, PAGE_LISTS, pageHash, pageRows, strengthDaysRowShown } from '../settings-map.js';   // 4.6: pages and rows (D69)
 import { openReleaseLog } from '../release-log.js';   // 2.3.1: Help & info › What's new
 import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for updates
-import { syncStatusText } from '../account.js';   // 3.10 Settings › Account (the sign-in sheet loads when opened)
+import { consentRowText, syncStatusText } from '../account.js';   // 3.10 Settings › Account (the sign-in sheet loads when opened)
+import { consentSyncs } from '../../cloud/consent.js';   // 4.14 (D78)
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
@@ -292,7 +293,7 @@ export function hubSummaries(s, deps = HUB_DEPS) {
   const who = s?.account?.user ?? null;
   return {
     // 3.10: who is signed in, or the invitation (a sync that keeps failing shows as a warning)
-    account: who ? { text: who.email || t('acc.you'), warn: s?.account?.state === 'error' }
+    account: who ? { text: who.email || t('acc.you'), warn: s?.account?.state === 'error' || s?.account?.consent === 'ask' }
       : ok(t('acc.sum.off')),
     profile: ok(t('set.sum.profile', { name: p.name || null, weight: weightText(p.weightKg, units),
       age: age === null ? null : { key: 'set.sum.age', params: { n: age } } })),
@@ -2265,6 +2266,13 @@ function createSettings(root, ctx, params, deps) {
       toastError(err);
     }
   };
+  // 4.14 (D78, UX §7.86): the account's consent to keep health data on the server; nothing syncs without it
+  const consentNow = () => cloud()?.consent?.state?.() ?? 'given';
+  const turnOn = () => import('../account.js').then((m) => m.openConsentSheet(ctx, { native: ctx.native ?? null,
+    openSheet: (c, o) => track(openSheet(c, o)) })).catch(toastError).finally(refresh);
+  const turnOff = () => import('../account.js').then(async (m) => {
+    if (await m.confirmStop(ctx) && !state.disposed) await m.stopSync(ctx);
+  }).catch(toastError).finally(refresh);
   const deleteAccount = async () => {
     const ok = await ctx.ui.confirm({ title: t('acc.delete.title'), body: t('acc.delete.body'),
       okText: t('acc.delete'), danger: true });
@@ -2285,11 +2293,19 @@ function createSettings(root, ctx, params, deps) {
       render: () => {
         const user = cloudUser();
         if (!user) return { title: t('acc.row.signIn'), sub: t('acc.row.signIn.help') };
-        return { title: user.email || t('acc.you'), sub: t('acc.row.signedIn') };
+        const c = consentNow();   // 4.14: without consent nothing syncs
+        return { title: user.email || t('acc.you'), sub: t(c === 'ask' ? 'acc.row.ask' : c === 'withdrawn' ? 'acc.row.off'
+          : 'acc.row.signedIn') };
       } }),
+    // 4.14 (D78): on, with its day; off takes consent back (a confirm), on opens the consent sheet (the tick)
+    consent: () => switchRow({ ic: 'shield', render: () => {
+      if (!cloudUser()) return { hidden: true, title: '' };
+      return { title: t('acc.consent.row'), sub: consentRowText(consentNow(), cloud()?.consent?.record?.()),
+        checked: consentNow() === 'given', warn: consentNow() === 'ask' };
+    }, onToggle: (on) => (on ? turnOn() : turnOff()) }),
     syncNow: () => staticRow({ ic: 'refresh', render: Object.assign(() => {
       const st = cloud()?.sync?.status?.() ?? null;
-      if (!cloudUser()) return { hidden: true, title: '' };
+      if (!cloudUser() || !consentSyncs(consentNow())) return { hidden: true, title: '' };
       return { title: t('acc.sync'), sub: syncStatusText(st), warn: st?.state === 'error',
         action: { label: t('acc.sync.now'), disabled: st?.state === 'syncing', onClick: syncNow } };
     }, { fk: 'acc-sync' }) }),

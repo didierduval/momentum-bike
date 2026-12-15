@@ -150,10 +150,11 @@ const BODY = {
   ${line('pin', 'pv.place')}
   ${line('camera', 'pv.film')}
   ${line('key', 'pv.local')}
-  <h2>${t('pv.sync.h')}</h2>
+  <h2 id="sync">${t('pv.sync.h')}</h2>
   ${line('user', 'pv.google')}
   ${line('cloud', 'pv.copy')}
   ${line('globe', 'pv.server')}
+  ${line('check', 'pv.consent')}
   ${line('clock', 'pv.keep')}
   ${line('shield', 'pv.age')}
   <h2>${t('pv.only')}</h2>

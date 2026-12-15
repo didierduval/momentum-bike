@@ -4747,6 +4747,26 @@ export const STRINGS = Object.freeze({
   'acc.err.failed': 'La connexion n’a pas marché. Réessaie.',
   'acc.err.unavailable': 'Le cloud ne répond pas pour l’instant. Réessaie plus tard.',
   'acc.err.config': 'Les comptes ne sont pas configurés dans cette copie de Momentum.',
+  // 4.14 consent for health data on the server (UX §7.86, ARCHITECTURE §10 D78)
+  'acc.consent.tick': 'J’accepte que mes données de santé soient conservées sur le serveur.',
+  'acc.consent.link': 'Confidentialité',
+  'acc.consent.first': 'Coche d’abord la case.',
+  'acc.consent.title': 'Données de santé sur le serveur',
+  'acc.consent.lead': 'Momentum demande maintenant ton accord avant de garder tes données de santé sur le serveur.',
+  'acc.consent.keep': 'Continuer la synchro',
+  'acc.consent.on': 'Activer la synchro',
+  'acc.consent.no': 'Non, seulement sur cet appareil',
+  'acc.consent.off.title': 'Arrêter la synchro\u202F?',
+  'acc.consent.off.body': 'La synchro s’arrête sur tous tes appareils et tes données sur le serveur sont effacées. Chaque appareil garde sa propre copie.',
+  'acc.consent.off.ok': 'Arrêter la synchro',
+  'acc.consent.offDone': 'Synchro arrêtée. Tes données restent sur cet appareil.',
+  'acc.consent.row': 'Données de santé sur le serveur',
+  'acc.consent.row.help': 'Ton accord pour garder tes données de santé sur le serveur, pour qu’elles se synchronisent.',
+  'acc.consent.row.on': 'Avec ton accord depuis le {day}.',
+  'acc.consent.row.ask': 'À activer pour continuer la synchro.',
+  'acc.consent.row.off': 'À activer pour synchroniser de nouveau.',
+  'acc.row.ask': 'La synchro attend ton accord.',
+  'acc.row.off': 'Synchro désactivée\u00A0: tes données restent sur cet appareil.',
   // D54 weight control (UX §7.68, §9.62)
   'wgt.link': 'Ton poids',
   'wgt.short': 'Poids',
@@ -6966,4 +6986,5 @@ export const STRINGS = Object.freeze({
   // ---- 4.13.0 tablets (D77) ----
   'rel.r4130.1': 'Sur une tablette, les onglets passent sur le côté et les pages prennent toute la largeur.',
   // ---- end 4.13.0 tablets ----
+  'rel.r4140.1': 'Momentum demande maintenant ton accord avant de garder tes données de santé sur le serveur\u00A0: une case à cocher à la connexion. Tu peux le retirer à tout moment dans Réglages › Compte.',   // 4.14 consent for health data on the server (D78)
 });

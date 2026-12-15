@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.13.0';
+const VERSION = '4.14.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -67,6 +67,7 @@ const PRECACHE = [
   './js/cloud/auth.js',
   './js/cloud/sync.js',
   './js/cloud/google.js',
+  './js/cloud/consent.js',         // 4.14 consent for health data on the server (D78)
   './js/ui/account.js',
   './js/native/health.js',         // the Android app's phone extras (ARCHITECTURE §11.7): Health Connect,
   './js/native/phone.js',          // the widget and the phone's reminders,

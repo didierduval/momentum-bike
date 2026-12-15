@@ -1,7 +1,7 @@
 // 4.13.0 (ARCHITECTURE §10 D77, UX §7.85): Momentum on a tablet — the tab bar a rail on the left, pages that use the width,
 // sheets as dialogs in the middle. All of it is css/tablet.css inside one query, so a phone and a phone on its side are drawn
-// as before; these tests hold that line, the few hooks the stylesheet needs in the pages, and the newest release's pins
-// (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number). Run: node --test tests/tablet-4-13.test.mjs
+// as before; these tests hold that line, the few hooks the stylesheet needs in the pages, and 4.13.0's line in What's new
+// (the newest release's pins moved on to tests/consent-4-14.test.mjs). Run: node --test tests/tablet-4-13.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,11 +74,10 @@ test('no script asks the tablet query: the layout is the stylesheet\'s alone, th
   for (const code of scripts('js')) assert.doesNotMatch(code, /min-width:\s*768px|min-height:\s*521px/);
 });
 
-test('4.13.0, the newest release: its line, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.13.0', day: '2026-12-15', lines: 1 });
-  assert.equal(RELEASES[1].v, '4.12.1');
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.13\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.13\.0'/);
+test('4.13.0: its line, just before 4.14.0 (the newest release\'s pins: tests/consent-4-14.test.mjs); the Android app stays 1.7.0', () => {
+  const i = RELEASES.findIndex((r) => r.v === '4.13.0');
+  assert.deepEqual(RELEASES[i], { v: '4.13.0', day: '2026-12-15', lines: 1 });
+  assert.equal(RELEASES[i + 1].v, '4.12.1');
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const D of [EN, FR, DE]) {
     assert.ok(D['rel.r4130.1'], 'rel.r4130.1');

@@ -2979,6 +2979,17 @@ html[data-ride="riding"][data-route="ride"]:has(.ride .pager__dot:first-child[ar
 .acc-note { color: var(--c-text-2); font-size: 13px; line-height: 1.45; }
 .acc-where { display: flex; align-items: flex-start; gap: 8px; margin-top: 2px; color: var(--c-text-3); }
 .acc-where .ic { flex: none; margin-top: 1px; }
+/* 4.14 (UX §7.86, ARCHITECTURE §10 D78): the tick of consent — the box, its one line and the privacy page — and the
+   ways in, dimmed until it is set (Google's own button also inert: a tap lands on its box, which says why). */
+.acc-consent { display: flex; align-items: flex-start; gap: 12px; }
+.acc-consent__box { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--c-brand); cursor: pointer; }
+.acc-consent__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.acc-consent__text { padding-top: 1px; line-height: 1.4; }
+.acc-consent__text label { cursor: pointer; }
+.acc-consent__link { color: var(--c-brand-text); font-weight: var(--fw-medium); white-space: nowrap; text-decoration: underline;
+  text-underline-offset: 3px; }
+.acc-google__holder.is-off { opacity: .4; pointer-events: none; }
+.acc-go { display: flex; flex-direction: column; }
 
 
 /* ==========================================================================================================
