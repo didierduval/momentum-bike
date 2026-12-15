@@ -88,7 +88,8 @@ change, start hidden too (`soc_accounts.careful`) until that is taken back.
 
 **A year of birth typed wrong.** The first answer is kept with the account (the 16th and 18th birthdays), and under 18 also
 with the Google sign-in, so that a 14-year-old cannot try another year or another account. When somebody writes from their
-account's address that they typed it wrong, and it is believable:
+account's address that they typed it wrong, and it is believable: they first tap **Leave** on their profile (refused while
+they take part, else they would count as an adult at once), then
 
 ```sql
 select social.age_again(a.id) from public.soc_accounts a join auth.users u on u.id = a.user_id
@@ -114,7 +115,7 @@ comments 40 an hour, 20 a person and 200 a share, reactions 200 an hour, asking 
 all, challenges 10 a day, searches 60 in 10 minutes, codes 40 in 10 minutes (every try counts, a wrong one too); a group has at
 most 50 people; a file at most 8 MB, 60 files and 80 MB a person. **The free plan** has 1 GB of files and 500 MB of database: about
 a dozen people who use all their room. A text over four times its length (a name over 96 characters, a share's words over
-1,120) is refused before it is looked at. While somebody trains with friends on, the app asks every 20 seconds for cheers and says
+1,120), and a list of more than 300 people or 50 groups (more than the app can send) are refused before they are looked at. While somebody trains with friends on, the app asks every 20 seconds for cheers and says
 once a minute that they train.
 
 ## 4. What the server knows, and for how long

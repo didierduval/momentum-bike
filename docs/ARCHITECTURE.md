@@ -2294,6 +2294,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the 18th birthday, `soc_out` with the account's own mark), so a new account or another sign-in changes nothing. A comment
   written at 16 or 17 never opens to strangers; who leaves leaves no name in block lists; a card's name is cleaned as every
   text; a text over four times its length is refused before it is read.
+  **Round 4 (still `soc_version` 3, no new app), after a third review.** A share made at 16 or 17 is marked `young` like such
+  a comment and stays for friends after the 18th birthday. `age_again` is refused while the person takes part. A change of a
+  share waits for a report of it at the same moment (`for update`) and never takes a hold back. Once the age answer is kept,
+  every later refusal of `soc_join` (name, handle, taken) is an answer, so a failed first try keeps the age. Lists of more than
+  300 people or 50 groups are refused first.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

@@ -491,6 +491,17 @@ test('the server part of round 3 (soc_version 3) is offered by this app as it is
   assert.match(read('supabase/social-1.sql'), /returns integer\nlanguage sql immutable set search_path = '' as \$\$ select 3 \$\$;/);
 });
 
+test('round 4: every refusal of a join after the age answer is an answer, with the same words as the old errors', async () => {
+  const refusals = read('supabase/social-1.sql').match(/begin   -- from here on a refusal is an answer[\s\S]*?\n  end;/)[0];
+  const codes = [...new Set([...refusals.matchAll(/'soc:([a-z-]+)'/g)].map((m) => m[1])), 'taken', 'failed', 'long', 'link'];
+  for (const code of codes) {
+    assert.ok(EN[`soc.err.${code}`], `soc.err.${code}`);
+    const server = createServer({ auth: { user: () => ({ id: 'u1' }), token: async () => 'tk', request: async () => ({ refused: code }) },
+      config: { url: 'https://example.org/', key: 'k' }, fetch: async () => { throw new Error('no file here'); } });
+    await assert.rejects(server.join('Robin', 'robin10', 'fox-1', '1990'), { code });
+  }
+});
+
 test('4.12.1: a code that names nothing is "gone" (the server counts it), too young is an answer', async () => {
   const answers = { soc_code: null, soc_friend: 'gone', soc_group_join: null, soc_challenge_join: 'gone', soc_join: { refused: 'age' } };
   const server = createServer({ auth: { user: () => ({ id: 'u1' }), token: async () => 'tk', request: async (path) => answers[path.split('/').at(-1)] },

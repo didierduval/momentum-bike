@@ -124,6 +124,7 @@ create table if not exists public.soc_posts (
   media_type text check (media_type in ('image', 'video')),
   ref        text check (char_length(ref) <= 60),   -- the app's own mark, so the same thing is not shared twice
   held       boolean not null default false,        -- three people reported it: hidden until somebody looked
+  young      boolean not null default false,        -- made at 16 or 17: for friends only, also after the 18th birthday
   happened   timestamptz not null,
   at         timestamptz not null default now(),
   unique (author, ref),
@@ -165,6 +166,12 @@ create table if not exists public.soc_comments (
   at      timestamptz not null default now()
 );
 alter table public.soc_comments add column if not exists young boolean not null default false;   -- over a copy of 4.12.1
+alter table public.soc_posts add column if not exists young boolean not null default false;      -- over an older copy
+-- over an older copy: what was written at 16 or 17 stays so
+update public.soc_posts s set young = true from public.soc_accounts a
+  where a.id = s.author and not s.young and a.adult_from > s.at::date;
+update public.soc_comments c set young = true from public.soc_accounts a
+  where a.id = c.author and not c.young and a.adult_from > c.at::date;
 create index if not exists soc_comments_post on public.soc_comments (post_id, at);
 
 -- Who is training now (only people who switched it on; never a place), and the cheers they get.
@@ -303,8 +310,8 @@ language sql stable security definer set search_path = '' as $$
   select social.friends(x, y) or not (social.minor(x) or social.minor(y));
 $$;
 
-/* THE rule: whether v sees a share. js/core/social.js seesShare() says the same in the app. A group sees it while its
-   author is still in the group. */
+/* THE rule: whether v sees a share. js/core/social.js seesShare() says the same in the app (but for `young`: the demo has no
+   birthdays). A group sees it while its author is still in the group. A share made at 16 or 17 stays for friends. */
 create or replace function social.sees(v uuid, s public.soc_posts) returns boolean
 language sql stable security definer set search_path = '' as $$
   select v is not null and (s.author = v or (
@@ -314,7 +321,7 @@ language sql stable security definer set search_path = '' as $$
     and not social.blocked(v, s.author)
     and not social.reported(v, 'post', s.id)
     and not social.reported(v, 'person', s.author)
-    and social.ages_ok(v, s.author)
+    and (social.friends(v, s.author) or (not s.young and social.ages_ok(v, s.author)))
     and case s.audience
       when 'chosen' then
         (social.friends(v, s.author)
@@ -462,13 +469,18 @@ language sql security definer set search_path = '' as $$
   delete from public.soc_people where id = p_person;
 $$;
 
-/* For the admin only (README §3): a year of birth typed wrong. The person's next answer counts. */
+/* For the admin only (README §3): a year of birth typed wrong. The person's next answer counts. Not while they take part:
+   without an age they would count as an adult at once; they leave first. */
 create or replace function social.age_again(p_person uuid) returns void
-language sql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+begin
+  if social.joined(p_person) then
+    raise exception 'This person takes part: they leave first (Friends › their profile › Leave), then this, then they answer again.';
+  end if;
   delete from public.soc_ages g using public.soc_accounts a, auth.identities i
     where a.id = p_person and i.user_id = a.user_id and g.mark = social.mark(i.provider, i.provider_id);
   update public.soc_accounts set may_join = null, adult_from = null where id = p_person;
-$$;
+end $$;
 
 /* Who asks: signed in and taking part, else refused. Their person id. */
 create or replace function social.need() returns uuid
@@ -539,7 +551,8 @@ $$;
 
 /* Take part: a name, a handle, a face and the date of birth. The first answer is kept (the 16th and 18th birthdays, never the
    date): too young stays too young, whatever comes later, also with a new account of the same sign-in (soc_ages, under 18
-   only). Without a day, the year's last day counts. Too young is an answer, {"refused": "age"}, not an error, so that it is kept.
+   only). Without a day, the year's last day counts. Too young is an answer, {"refused": "age"}, not an error, so that it is kept;
+   so is every refusal after it (a name, a handle).
    Closed out (soc_out): this account, or any of its sign-in identities. */
 create or replace function public.soc_join(p_name text, p_handle text, p_face text, p_born text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -585,11 +598,17 @@ begin
     on conflict (mark) do nothing;
   end if;
   if acc.may_join > current_date then return jsonb_build_object('refused', 'age'); end if;
-  n := social.clean(p_name, 24);
-  if n is null then raise exception 'soc:name' using errcode = 'P0001'; end if;
-  if p_handle is null or p_handle !~ '^[a-z0-9_]{3,20}$' then raise exception 'soc:handle' using errcode = 'P0001'; end if;
-  if exists (select 1 from public.soc_people where handle = p_handle) then raise exception 'soc:taken' using errcode = 'P0001'; end if;
-  insert into public.soc_people (id, name, handle, face, code) values (acc.id, n, p_handle, p_face, social.new_code());
+  begin   -- from here on a refusal is an answer, {"refused": "taken"} and the like: an error would take the age answer back
+    n := social.clean(p_name, 24);
+    if n is null then raise exception 'soc:name' using errcode = 'P0001'; end if;
+    if p_handle is null or p_handle !~ '^[a-z0-9_]{3,20}$' then raise exception 'soc:handle' using errcode = 'P0001'; end if;
+    if exists (select 1 from public.soc_people where handle = p_handle) then raise exception 'soc:taken' using errcode = 'P0001'; end if;
+    insert into public.soc_people (id, name, handle, face, code) values (acc.id, n, p_handle, p_face, social.new_code());
+  exception
+    when unique_violation then return jsonb_build_object('refused', 'taken');
+    when others then
+      return jsonb_build_object('refused', case when sqlerrm ~ '^soc:[a-z-]+$' then substr(sqlerrm, 5) else 'failed' end);
+  end;
   return public.soc_me();
 end $$;
 
@@ -935,6 +954,9 @@ declare
   file text := p ->> 'media';
   tidy jsonb := p -> 'card';
 begin
+  if jsonb_array_length(coalesce(p -> 'people', '[]')) > 300 or jsonb_array_length(coalesce(p -> 'groups', '[]')) > 50 then
+    raise exception 'soc:audience' using errcode = 'P0001';   -- longer than any list the app sends: refused before anything else
+  end if;
   if jsonb_typeof(tidy -> 'n') = 'string' then   -- its name as every text is kept: no control or direction characters
     tidy := jsonb_set(tidy, '{n}', coalesce(to_jsonb(social.clean(tidy ->> 'n', 60)), 'null'::jsonb));
   end if;
@@ -944,19 +966,20 @@ begin
     or p ->> 'mediaType' is distinct from (case when file like '%.jpg' then 'image' else 'video' end)) then
     raise exception 'soc:media' using errcode = 'P0001';
   end if;
-  select s.id, s.held into made, was_held from public.soc_posts s where s.author = me and s.ref = p ->> 'ref';
+  select s.id, s.held into made, was_held from public.soc_posts s where s.author = me and s.ref = p ->> 'ref'
+    for update;   -- a report at the same moment goes first: what it held stays held, unchanged
   if made is null then
     perform social.limited(me, 'share', 40, interval '1 day');
-    insert into public.soc_posts (author, kind, card, text, audience, media, media_type, ref, happened, held)
+    insert into public.soc_posts (author, kind, card, text, audience, media, media_type, ref, happened, held, young)
     values (me, p ->> 'kind', tidy, social.clean(p ->> 'text', 280), 'me', file, p ->> 'mediaType', p ->> 'ref', day,
-      (select careful from public.soc_accounts where id = me))
+      (select careful from public.soc_accounts where id = me), social.minor(me))
     returning id into made;
   elsif was_held then
     raise exception 'soc:held' using errcode = 'P0001';
   else
     perform social.limited(me, 'change', 200, interval '1 day');
     update public.soc_posts set kind = p ->> 'kind', card = tidy, text = social.clean(p ->> 'text', 280), media = file,
-      media_type = p ->> 'mediaType', held = (select careful from public.soc_accounts where id = me) where id = made;
+      media_type = p ->> 'mediaType', held = held or (select careful from public.soc_accounts where id = me) where id = made;
   end if;
   perform social.set_audience(me, made, p ->> 'audience', p -> 'people', p -> 'groups');
   return made;
@@ -969,7 +992,10 @@ declare
   me uuid := social.need();
   s public.soc_posts;
 begin
-  select * into s from public.soc_posts where id = p_id and author = me;
+  if jsonb_array_length(coalesce(p -> 'people', '[]')) > 300 or jsonb_array_length(coalesce(p -> 'groups', '[]')) > 50 then
+    raise exception 'soc:audience' using errcode = 'P0001';   -- longer than any list the app sends: refused before anything else
+  end if;
+  select * into s from public.soc_posts where id = p_id and author = me for update;   -- as in soc_share
   if s.id is null then raise exception 'soc:gone' using errcode = 'P0001'; end if;
   if s.held then raise exception 'soc:held' using errcode = 'P0001'; end if;
   perform social.limited(me, 'change', 200, interval '1 day');
@@ -1214,6 +1240,9 @@ declare
   days integer := (p ->> 'days')::integer;
   made uuid;
 begin
+  if jsonb_array_length(coalesce(p -> 'people', '[]')) > 300 or jsonb_array_length(coalesce(p -> 'groups', '[]')) > 50 then
+    raise exception 'soc:audience' using errcode = 'P0001';   -- longer than any list the app sends: refused before anything else
+  end if;
   if n is null then raise exception 'soc:name' using errcode = 'P0001'; end if;
   if days is null or days not between 1 and 92 or d not between current_date - 1 and current_date + 60 then
     raise exception 'soc:days' using errcode = 'P0001';
