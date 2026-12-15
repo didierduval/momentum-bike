@@ -11,3 +11,5 @@ android/.kotlin/
 *.iml
 *.jks
 *.keystore
+# The translation page's one-file copy for a reviewer (tools/translate/bundle.mjs): made locally, sent, never committed
+tools/translate/out/

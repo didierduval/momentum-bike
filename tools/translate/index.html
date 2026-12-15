@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Momentum texts</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<!-- The translation page (tools/translate/): a tool for the rider and a reviewer, not part of the app. -->
+<header class="bar">
+  <h1>Momentum texts</h1>
+  <input id="q" type="search" placeholder="Search texts or keys  ( / )" autocomplete="off" spellcheck="false">
+  <select id="area" title="Area: the first part of the key"></select>
+  <select id="show" title="Which texts">
+    <option value="all">All texts</option>
+    <option value="open">With suggestions</option>
+    <option value="changed">Changed</option>
+    <option value="done">Decided suggestions</option>
+    <option value="unused">Not found in the code</option>
+  </select>
+  <select id="level" title="Suggestion level">
+    <option value="">Any level</option>
+    <option value="must">Must</option>
+    <option value="should">Should</option>
+    <option value="could">Could</option>
+  </select>
+  <select id="view" title="Languages">
+    <option value="en,de,fr">EN · DE · FR</option>
+    <option value="en,de">EN · DE</option>
+    <option value="en,fr">EN · FR</option>
+  </select>
+  <span id="count" class="count"></span>
+  <a id="app-link" class="link" target="_blank" rel="noopener">App in translate mode ↗</a>
+  <button id="help-btn" type="button" title="Help and keys (?)">?</button>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="list" class="list" aria-label="Texts"><p class="loading">Loading the texts…</p></section>
+  <aside id="side" class="side" aria-label="Where the text is used"></aside>
+</main>
+<footer class="savebar">
+  <span id="changes" class="changes">No changes</span>
+  <label class="by">Your name <input id="by" autocomplete="name" placeholder="optional"></label>
+  <button id="save" type="button" class="primary" hidden>Save to the files</button>
+  <button id="download" type="button">Download changes</button>
+  <label class="btn">Load changes<input id="load" type="file" accept=".json,application/json" hidden></label>
+  <button id="discard" type="button">Discard changes</button>
+</footer>
+<dialog id="help">
+  <form method="dialog">
+    <h2>How to use this page</h2>
+    <p><b>Each row is one text</b> of the app, in English, German and French. The grey line under a key says where
+      the app uses it; the panel on the right shows the file, the page and the texts next to it on the same screen.</p>
+    <p><b>Suggestions</b> from the language check sit under a text: <b>Accept</b> takes it, <b>Edit</b> lets you
+      change it first, <b>Reject</b> hides it. Or click any text and type your own.</p>
+    <p><b>Your changes stay in this browser</b> until you save them. On the rider's computer, <b>Save to the
+      files</b> writes them into the app. Anywhere else, <b>Download changes</b> makes a small file: send it to the
+      rider.</p>
+    <p><b>See a text in the app:</b> “App in translate mode” opens the app; there, tap “Pick” and then any text to see
+      and change it. The change shows at once, and this page has it too.</p>
+    <h3>Keys</h3>
+    <table class="keys">
+      <tr><td><kbd>↓</kbd> <kbd>↑</kbd> or <kbd>j</kbd> <kbd>k</kbd></td><td>next / previous text</td></tr>
+      <tr><td><kbd>Enter</kbd> or <kbd>e</kbd></td><td>edit (German or French, as last used); <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>: English, German, French</td></tr>
+      <tr><td>while editing: <kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd></td><td>keep it and edit the next / previous text</td></tr>
+      <tr><td>while editing: <kbd>Tab</kbd> / <kbd>Esc</kbd></td><td>keep it and go to the next language / undo this edit</td></tr>
+      <tr><td><kbd>a</kbd> / <kbd>x</kbd></td><td>accept / reject the suggestion of this text</td></tr>
+      <tr><td><kbd>n</kbd> / <kbd>p</kbd></td><td>next / previous text with a suggestion</td></tr>
+      <tr><td><kbd>/</kbd></td><td>search</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>save (or download)</td></tr>
+    </table>
+    <h2 lang="de">Kurz auf Deutsch</h2>
+    <p lang="de">Jede Zeile ist ein Text der App. Klick auf einen deutschen Text und schreib ihn so, wie du ihn sagen
+      würdest; <kbd>Enter</kbd> geht zum nächsten. Vorschläge kannst du mit <b>Accept</b> übernehmen, mit <b>Edit</b>
+      anpassen oder mit <b>Reject</b> verwerfen. Rechts steht, wo der Text in der App vorkommt und welche Texte daneben
+      stehen. Am Ende <b>Download changes</b> klicken und die Datei zurückschicken. Deine Änderungen bleiben in diesem
+      Browser gespeichert, auch wenn du die Seite schließt.</p>
+    <div id="help-questions"></div>
+    <button value="close" class="primary">Close</button>
+  </form>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="page.js"></script>
+</body>
+</html>

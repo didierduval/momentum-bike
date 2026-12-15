@@ -209,6 +209,7 @@ export function pseudoLocaleWanted(loc = globalThis.location) {
 }
 
 let pseudo = null;
+let overlay = null;   // translate mode (below)
 
 /**
  * Installs (a function) or removes (null) the pseudo-locale transform t() and tParts() pass every template through.
@@ -219,9 +220,10 @@ export function setPseudoLocale(fn) {
 }
 
 function shown(key, tpl) {
-  if (!pseudo) return tpl;
-  const out = pseudo(tpl, key);
-  return typeof out === 'string' ? out : tpl;
+  const own = overlay && typeof overlay[key] === 'string' ? overlay[key] : tpl;
+  if (!pseudo) return own;
+  const out = pseudo(own, key);
+  return typeof out === 'string' ? out : own;
 }
 
 if (pseudoLocaleWanted()) {
@@ -229,6 +231,47 @@ if (pseudoLocaleWanted()) {
     setPseudoLocale((await import('../../dev/pseudo-locale.js')).pseudo);
   } catch (err) {
     console.warn('[strings] the pseudo-locale did not load', err);
+  }
+}
+
+// ---- translate mode (4.16, tools/translate/) ------------------------------------------------------------------------
+// For the rider and a reviewer, never in a menu: `?translate=1` (any host, so the live site works too) loads
+// dev/translate-mode.js before any string is drawn, and the tab remembers it until `?translate=0` or the mode's Stop.
+// Texts changed in the translation page (tools/translate/) are laid over the dictionary, and a tapped text shows its
+// key and its three languages to change. Without the flag nothing loads and nothing changes.
+
+const TRANSLATE_FLAG = 'momentum.translate';
+
+/**
+ * Whether this tab asked for translate mode: `?translate=1` now, or earlier in the tab (`?translate=0` ends it).
+ * @param {{ search?: string }|null|undefined} [loc] defaults to the page's location (none in Node)
+ * @param {Storage|null|undefined} [memory] defaults to sessionStorage
+ * @returns {boolean}
+ */
+export function translateModeWanted(loc = globalThis.location, memory = globalThis.sessionStorage) {
+  try {
+    const flag = new URLSearchParams(String(loc?.search ?? '')).get('translate');
+    if (flag === '1') memory?.setItem(TRANSLATE_FLAG, '1');
+    if (flag === '0') memory?.removeItem(TRANSLATE_FLAG);
+    return flag === '1' || (flag !== '0' && memory?.getItem(TRANSLATE_FLAG) === '1');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Lays texts over the dictionary (translate mode): key → template, read live; null removes it.
+ * @param {Record<string, string>|null} map
+ */
+export function setOverlay(map) {
+  overlay = map && typeof map === 'object' ? map : null;
+}
+
+if (translateModeWanted()) {
+  try {
+    await (await import('../../dev/translate-mode.js')).start({ lang: LANG, setOverlay });
+  } catch (err) {
+    console.warn('[strings] translate mode did not load', err);
   }
 }
 
