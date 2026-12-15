@@ -7,7 +7,7 @@ import { fmtDate } from '../core/format.js';
 
 /** Every release, newest first: its version, its day (UTC) and how many lines it has. */
 export const RELEASES = Object.freeze([
-  Object.freeze({ v: '4.16.0', day: '2026-12-15', lines: 1 }),   // clearer German and French: plans, food names (texts check)
+  Object.freeze({ v: '4.16.0', day: '2026-12-15', lines: 3 }),   // clearer German and French (texts check); reminders (docs/reminders.md); widgets and shortcuts, app 1.8.0
   Object.freeze({ v: '4.15.0', day: '2026-12-15', lines: 1 }),   // Friends in the bar, Progress on Today (D79)
   Object.freeze({ v: '4.14.0', day: '2026-12-15', lines: 1 }),   // consent for health data on the server (D78)
   Object.freeze({ v: '4.13.0', day: '2026-12-15', lines: 1 }),

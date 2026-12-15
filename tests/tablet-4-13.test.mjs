@@ -78,7 +78,7 @@ test('4.13.0: its line, just before 4.14.0 (the newest release\'s pins: tests/co
   const i = RELEASES.findIndex((r) => r.v === '4.13.0');
   assert.deepEqual(RELEASES[i], { v: '4.13.0', day: '2026-12-15', lines: 1 });
   assert.equal(RELEASES[i + 1].v, '4.12.1');
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+  assert.ok(Number(read('android/app/build.gradle.kts').match(/versionCode = (\d+)/)[1]) >= 9, 'no new app needed: 1.7.0 or later');
   for (const D of [EN, FR, DE]) {
     assert.ok(D['rel.r4130.1'], 'rel.r4130.1');
     assert.equal(D['rel.r4130.2'], undefined);

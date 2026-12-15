@@ -6996,6 +6996,8 @@ export const STRINGS = Object.freeze({
   'rel.r4150.1': 'Friends have their own tab. Progress is a tile on Today, with the month\u2019s challenge.',
   // ---- 4.16.0 Clearer German and French (the texts check) ----
   'rel.r4160.1': 'Clearer German and French in Settings › Plan and in the food names.',
+  'rel.r4160.2': 'More reminders: 30 minutes before your fast, when you can eat again, a fast left running, your streak and your week. All in Settings › General › Reminders.',
+  'rel.r4160.3': 'Android app 1.8.0: three new widgets, shortcuts you choose, in your language, and reminders with buttons, Later and quiet hours.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

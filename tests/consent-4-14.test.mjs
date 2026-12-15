@@ -724,6 +724,6 @@ test('4.14.0: its line, the numbers, consent.js works offline; the Android app s
   assert.equal(RELEASES[i + 1].v, '4.13.0');   // the tablet layout (D77), joined just before
   for (const D of [EN, FR, DE]) assert.equal(D['rel.r4140.2'], undefined);
   assert.ok(read('sw.js').includes("'./js/cloud/consent.js'"), 'in the precache');
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+  assert.ok(Number(read('android/app/build.gradle.kts').match(/versionCode = (\d+)/)[1]) >= 9, 'no new app needed: 1.7.0 or later');
   for (const f of ['js/cloud/consent.js', 'tests/consent-4-14.test.mjs']) assert.doesNotMatch(read(f), /\r/, `${f}: LF`);
 });

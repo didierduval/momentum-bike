@@ -6993,6 +6993,8 @@ export const STRINGS = Object.freeze({
   'rel.r4150.1': 'Freunde haben einen eigenen Tab. Fortschritt ist eine Kachel auf Heute, mit der Monats-Challenge.',
   // ---- 4.16.0 Clearer German and French (the texts check) ----
   'rel.r4160.1': 'Klareres Deutsch und Französisch unter Einstellungen › Tarif und bei den Namen der Lebensmittel.',
+  'rel.r4160.2': 'Mehr Erinnerungen: 30 Minuten vor deinem Fasten, wenn du wieder essen kannst, bei einem vergessenen Fasten, für deine Serie und deine Woche. Alle unter Optionen › Allgemein › Erinnerungen.',
+  'rel.r4160.3': 'Android-App 1.8.0: drei neue Widgets, Verknüpfungen nach deiner Wahl in deiner Sprache, dazu Erinnerungen mit Knöpfen, „Später“ und Ruhezeit.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

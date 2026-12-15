@@ -11548,7 +11548,7 @@ What's new; `tests/friends-tab-4-15.test.mjs` checks it against the code.
 |---|---|---|---|
 | `rel.r4150.1` | Friends have their own tab. Progress is a tile on Today, with the month’s challenge. | Les amis ont leur onglet. Progrès est une tuile d’Accueil, avec le défi du mois. | Freunde haben einen eigenen Tab. Fortschritt ist eine Kachel auf Heute, mit der Monats-Challenge. |
 
-### 9.81 4.16: Clearer German and French
+### 9.81 4.16: Clearer German and French, more reminders, widgets and shortcuts
 
 The texts check of 15 Dec 2026 (`tools/translate/`: the texts page, translate mode, `other-texts.md`) changed plan
 texts in `config/plans.json` and food names; the dictionaries' own suggestions wait for a native reviewer. The line of
@@ -11557,6 +11557,8 @@ What's new; `tests/translate-tool.test.mjs` checks it against the code.
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r4160.1` | Clearer German and French in Settings › Plan and in the food names. | Un allemand et un français plus clairs dans Réglages › Formule et dans les noms d’aliments. | Klareres Deutsch und Französisch unter Einstellungen › Tarif und bei den Namen der Lebensmittel. |
+| `rel.r4160.2` | More reminders: 30 minutes before your fast, when you can eat again, a fast left running, your streak and your week. All in Settings › General › Reminders. | Plus de rappels : 30 minutes avant ton jeûne, quand tu peux remanger, un jeûne oublié, ta série et ta semaine. Tous dans Réglages › Général › Rappels. | Mehr Erinnerungen: 30 Minuten vor deinem Fasten, wenn du wieder essen kannst, bei einem vergessenen Fasten, für deine Serie und deine Woche. Alle unter Optionen › Allgemein › Erinnerungen. |
+| `rel.r4160.3` | Android app 1.8.0: three new widgets, shortcuts you choose, in your language, and reminders with buttons, Later and quiet hours. | Appli Android 1.8.0 : trois nouveaux widgets, des raccourcis à ton choix dans ta langue, ainsi que des rappels avec boutons, « Plus tard » et heures calmes. | Android-App 1.8.0: drei neue Widgets, Verknüpfungen nach deiner Wahl in deiner Sprache, dazu Erinnerungen mit Knöpfen, „Später“ und Ruhezeit. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

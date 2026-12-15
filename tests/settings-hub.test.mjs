@@ -66,8 +66,8 @@ test('twelve pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 86 in all, no row twice (5 · 8 · 4 · 10 · 9 · 9 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [5, 8, 4, 10, 9, 9, 3, 11, 11, 6, 5, 5]);
+test('at most 11 rows a page, 87 in all, no row twice (5 · 8 · 4 · 10 · 9 · 10 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [5, 8, 4, 10, 9, 10, 3, 11, 11, 6, 5, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
   assert.equal(all.length, 87);   // General › Reminders (docs/reminders.md); 4.16: the app's General › Shortcuts; the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;

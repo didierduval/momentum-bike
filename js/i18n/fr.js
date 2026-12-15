@@ -6993,6 +6993,8 @@ export const STRINGS = Object.freeze({
   'rel.r4150.1': 'Les amis ont leur onglet. Progrès est une tuile d\u2019Accueil, avec le défi du mois.',
   // ---- 4.16.0 Clearer German and French (the texts check) ----
   'rel.r4160.1': 'Un allemand et un français plus clairs dans Réglages › Formule et dans les noms d\u2019aliments.',
+  'rel.r4160.2': 'Plus de rappels : 30 minutes avant ton jeûne, quand tu peux remanger, un jeûne oublié, ta série et ta semaine. Tous dans Réglages › Général › Rappels.',
+  'rel.r4160.3': 'Appli Android 1.8.0 : trois nouveaux widgets, des raccourcis à ton choix dans ta langue, ainsi que des rappels avec boutons, « Plus tard » et heures calmes.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',
