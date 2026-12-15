@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The home-screen widget (ARCHITECTURE §11.7): this week's minutes against the goal, and Start ride; from 1.4.0
      (3.15, D58) the parts the rider chose, top to bottom: the week, strength days, the streak, up next, the last
-     activity and Start. Widget.kt shows the lines its size fits. -->
+     activity and Start. Widget.kt shows the lines its size fits; 4.16: every word on one line (never "Démarre/r"),
+     sized to the widget's width, and the widget's look. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -21,6 +22,8 @@
             android:id="@+id/widget_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/widget_week"
             android:textColor="#C9CED6"
             android:textSize="13sp" />
@@ -35,6 +38,7 @@
                 android:id="@+id/widget_minutes"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="0"
                 android:textColor="#FFFFFF"
                 android:textSize="30sp"
@@ -44,6 +48,8 @@
                 android:id="@+id/widget_goal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:paddingStart="6dp"
                 android:text="@string/widget_goal_sample"
                 android:textColor="#C9CED6"
@@ -112,6 +118,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:backgroundTint="#FF3D8F"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:minHeight="40dp"
         android:text="@string/widget_start"
         android:textAllCaps="false"

@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg">#0A0C10</color>
+    <!-- 4.16: the widgets' two looks (Glance.kt Palette); dark is Momentum's own -->
+    <color name="w_bg_dark">#0A0C10</color>
+    <color name="w_text_dark">#FFFFFF</color>
+    <color name="w_text2_dark">#C9CED6</color>
+    <color name="w_track_dark">#2A2F38</color>
+    <color name="w_bg_light">#F6F7F9</color>
+    <color name="w_text_light">#11141A</color>
+    <color name="w_text2_light">#4F5866</color>
+    <color name="w_track_light">#DCE0E6</color>
+    <color name="w_accent">#FF3D8F</color>
+    <color name="w_on_accent">#1A0711</color>
 </resources>

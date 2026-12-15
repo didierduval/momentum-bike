@@ -81,6 +81,7 @@ import { startCheers } from './ui/social-cheer.js';
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
 import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
+import { landingOf, linkHash, linkInUrl, parseLink, sameLaunch } from './core/app-links.js';   // 4.16 shortcuts, widgets
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -1410,6 +1411,7 @@ async function boot() {
   startTheme();
   captureHello('#/today');   // 2.10.2: a "Share Momentum" link (#/hi?l=fr), before the router (4.0: to Today)
   shareWaiting = captureShare('#/today') || storedShare() !== null;   // 2.3: before the lock and the router
+  captureLink();   // 4.16: a shortcut's or a widget's link (#/do/…): its page first, the action once the app is ready
   watchLaunches();   // 2.3.3: links handed to this window by the manifest's launch_handler
   captureInstall();
   let steal = false;
@@ -1430,6 +1432,71 @@ async function boot() {
   if (lock === 'granted') hearShares();
   if (steal) await delay(TIMING.stealSettleMs);
   await start();
+}
+
+// ---- 4.16 action links: the app's shortcuts and widgets, Chrome's shortcuts (js/core/app-links.js) ----------------
+
+let pendingLink = null;   // { action, at } taken from the address, until the app is ready to do it
+let lastLink = null;      // { hash, at }: the last one taken, so Chrome's launch queue does not do the first launch's again
+const LINK_SETTLE_MS = 350;   // the link's page shows first, then its action (a sheet over it, a toast on it)
+
+/**
+ * An action link in the address (`#/do/water?at=…`): its page put in its place (also in the Back stack), the action
+ * kept until the app is ready. A link whose tap time was already taken here (sent twice, a reload) only shows its page.
+ * @returns {boolean} whether there is one to do
+ */
+function captureLink() {
+  const link = parseLink(location.hash);
+  if (!link) return false;
+  const landing = landingOf(link.action, { bike: usesBike(ctx?.settings) }) ?? (current ? routeHash(current) : '#/today');
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${landing}`);
+  return keepLink(link);
+}
+
+function keepLink(link) {
+  if (link.at !== null && linkSeen(link.at)) return false;
+  pendingLink = link;
+  lastLink = { hash: linkHash(link.action), at: Date.now() };
+  return true;
+}
+
+/** Chrome's launch queue: the link's page, then its action. @param {{ action: string, at: number|null }} link */
+function takeLink(link) {
+  if (!keepLink(link)) return;
+  const landing = landingOf(link.action, { bike: usesBike(ctx?.settings) });
+  if (landing) go(landing);
+  runPendingLink();
+}
+
+/** A tap time this window has taken already (sessionStorage), marked now. @param {number} at */
+function linkSeen(at) {
+  const key = 'momentum.linksSeen';
+  let seen = [];
+  try { seen = JSON.parse(sessionStorage.getItem(key) ?? '[]'); } catch { /* none yet */ }
+  if (!Array.isArray(seen)) seen = [];
+  if (seen.includes(at)) return true;
+  try { sessionStorage.setItem(key, JSON.stringify([...seen, at].slice(-30))); } catch { /* private mode */ }
+  return false;
+}
+
+/**
+ * Do the waiting link's action on its page: never before the app is ready nor during the first start; during a live
+ * ride or workout only a glass of water (the rest waits for nothing: the live screen stays).
+ */
+async function runPendingLink() {
+  const link = pendingLink;
+  if (!link || !shareReady || dead || !ctx || !routerOn) return;
+  pendingLink = null;
+  if (!ctx.settings?.onboarded) return;
+  if (link.action !== 'water' && (activityActive() || ctx.train?.active === true)) return;
+  await delay(LINK_SETTLE_MS);
+  if (dead) return;
+  try {
+    const mod = await import('./ui/app-links-run.js');
+    await mod.runLink(ctx, link, { openFind: () => openFind() });
+  } catch (err) {
+    console.warn('[app] link not done', err);
+  }
 }
 
 // ---- 2.3 share links (ARCHITECTURE §10 D42, PLAN §7.3) ------------------------------------------------------------
@@ -1516,6 +1583,11 @@ function watchLaunches() {
   queue.setConsumer((params) => {
     if (launchRide(params?.targetURL)) {   // 3.10: Start ride while Momentum is open: the ride screen, as in the app
       go('#/ride?go=1');
+      return;
+    }
+    const link = linkInUrl(params?.targetURL);   // 4.16: a shortcut while Momentum is open (its first launch: done)
+    if (link) {
+      if (!sameLaunch(lastLink, linkHash(link.action), Date.now())) takeLink(link);
       return;
     }
     const share = launchShare(params?.targetURL);
@@ -1676,6 +1748,7 @@ async function start() {
     shareReady = true;
     useHello();   // 2.10.2: one with another language is asked
     openPendingShare();   // 2.3: a link that opened the app (also on a phone that has just been through welcome)
+    runPendingLink();   // 4.16: a shortcut's or a widget's action
     connectOnLaunch();
     beginTour(setup);   // 4.10 (D74): the first tour, right after the setup
     // Installed (standalone) launch: ask again for storage protection. Chromium grants or declines it silently (other
@@ -2823,6 +2896,7 @@ function startRouter() {
 
 function onHashChange() {
   if (!routerOn) return;
+  if (captureLink()) runPendingLink();   // 4.16: a shortcut or a widget while Momentum is open (the app sets the hash)
   if (captureHello(current ? routeHash(current) : '#/today')) useHello();   // 2.10.2, while Momentum is open
   if (captureShare(current ? routeHash(current) : '#/today')) {   // 2.3: a link tapped while Momentum is open
     shareWaiting = true;

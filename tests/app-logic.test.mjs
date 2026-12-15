@@ -906,11 +906,22 @@ test('manifest.webmanifest is exactly CONTRACT_CHANGES §10 and its icons exist'
       { src: 'assets/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       { src: 'assets/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
-    shortcuts: [{ name: 'Start ride', url: './#/ride?go=1',
-      icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] }],
+    shortcuts: [
+      { name: 'Start ride', url: './#/ride?go=1', icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Add a glass of water', short_name: 'Add water', url: './#/do/water',
+        icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Start or end the fast', short_name: 'Fasting', url: './#/do/fasting',
+        icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Log your weight', short_name: 'Weigh-in', url: './#/do/weight',
+        icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Scan a food\'s barcode', short_name: 'Scan food', url: './#/do/scan',
+        icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Search Momentum', short_name: 'Search', url: './#/do/search',
+        icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] },
+    ],   // 4.16: the actions of the app's shortcuts, by the same links (#/do/<action>, js/core/app-links.js)
   });
   assert.equal('orientation' in manifest, false);
-  for (const icon of [...manifest.icons, ...manifest.shortcuts[0].icons]) {
+  for (const icon of [...manifest.icons, ...manifest.shortcuts.flatMap((s) => s.icons)]) {
     assert.ok(existsSync(join(ROOT, icon.src)), icon.src);
     assert.ok(PRECACHE.includes(`./${icon.src}`), icon.src);
   }

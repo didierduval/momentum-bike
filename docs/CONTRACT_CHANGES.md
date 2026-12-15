@@ -22,7 +22,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix; 1.0.1 (D13): lets go of the bike and the strap in the background or on an unused computer (`disconnect({ reason })`, `ctx.released`, §2.4, §9 step 13). |
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. 1.4 (D24): the ride record's `race` result, `kv 'raceSplits'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
-| Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+| Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride" (4.16: and five action links), no `orientation`. |
 | Badges (1.4, D26) | NEW pure `js/ride/badges.js` (§5.7): badges worked out from the ride history, nothing stored (no setting, kv record or ride field); `js/ui/badges.js` (copy, Progress card, summary header and cards); route `#/badges` (`data-route="badges"`, §8.1) with `views/badges.js` (§8.6). |
 | Year in review (1.4, D27) | new pure `js/ride/year-review.js` (§5.8), route `#/year` / `data-route="year"` (§8.1), charts.js shares its shell and primitives (§8.4), `js/ui/views/year.js` + `js/ui/year-chart.js` (§8.6). No setting, no stored data. |
 | Ride picture (1.4, D28) | `js/ui/ride-picture-layout.js` (pure model, fitting and layout) + `js/ui/ride-picture.js` (canvas, PNG, Web Share or download); nothing stored (§8.7). |
@@ -116,6 +116,9 @@ export const DEFAULT_SETTINGS = {
     float: null,                                // NEW 3.15 (D58) the floating numbers: null = automatic, or 1–6 keys
     notify: ['power', 'heartRate', 'cadence', 'distance'],   // NEW 3.15 (D58) the notifications' numbers, 0–4
     widget: ['week', 'start'],                  // NEW 3.15 (D58) the Android widget's parts, top to bottom (1–6)
+    shortcuts: null,                            // NEW 4.16 the Android app icon's shortcuts: null = the default
+                                                //      (Start ride or Workout, Add water, Fasting, Search), or 0–8
+                                                //      actions of js/core/app-links.js in order (ARCHITECTURE §11.7)
   },
   bike: {
     lastId: null, lastName: null,
@@ -2043,10 +2046,19 @@ Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) a
     { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
-  "shortcuts": [ { "name": "Start ride", "url": "./#/ride?go=1",
-                   "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ] } ]
+  "shortcuts": [
+    { "name": "Start ride", "url": "./#/ride?go=1", "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ] },
+    { "name": "Add a glass of water", "short_name": "Add water", "url": "./#/do/water", "icons": [ … ] },
+    { "name": "Start or end the fast", "short_name": "Fasting", "url": "./#/do/fasting", "icons": [ … ] },
+    { "name": "Log your weight", "short_name": "Weigh-in", "url": "./#/do/weight", "icons": [ … ] },
+    { "name": "Scan a food's barcode", "short_name": "Scan food", "url": "./#/do/scan", "icons": [ … ] },
+    { "name": "Search Momentum", "short_name": "Search", "url": "./#/do/search", "icons": [ … ] }
+  ]
 }
 ```
+(4.16: every shortcut's `icons` is the 192 px icon above. The action links `#/do/<action>` are the Android app's too,
+ARCHITECTURE §11.7: the page does the action with its own stores. A manifest is one language, English; Chrome shows
+as many as its platform has room for, in this order.)
 No `orientation` member (respect the phone's rotation lock). `launch_handler` (2.3.3, PLAN §7.3): a share link
 tapped while Momentum is installed and open goes to the open window through `window.launchQueue` (no reload, the bike
 stays connected); a window without the Web Lock posts it on `BroadcastChannel('momentum-share')` to the holder

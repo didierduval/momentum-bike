@@ -298,11 +298,13 @@ export function openQuickSheet(ctx, { entry = null, day = dayKey(Date.now()), me
 
 /**
  * Add food. @param {object} ctx
- * @param {{ day?: string, meal?: string|null, query?: string, online?: object|null, lastAt?: number|null }} [o]
+ * @param {{ day?: string, meal?: string|null, query?: string, online?: object|null, lastAt?: number|null,
+ *   scanNow?: boolean }} [o] scanNow (4.16): the barcode scanner at once (the Scan food shortcut)
  *   day: the page's day (default today); meal: the meal whose "+" was tapped (default: by the time of day); the rest:
  *   where the rider was when another sheet took its place
  */
-export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query: typed = '', online: before = null, lastAt: last = null } = {}) {
+export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query: typed = '', online: before = null, lastAt: last = null,
+  scanNow = false } = {}) {
   let m = MEALS.includes(meal) ? meal : mealAt(Date.now());
   let list = [];
   let query = typed;
@@ -462,6 +464,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   search.value = query;
   draw();
   facts.load().then(draw);
+  if (scanNow) scan.click();   // 4.16: the Scan food shortcut: the scanner at once, the sheet behind it
   loadFoodList().then((foods) => {
     list = foods;
     draw();

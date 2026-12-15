@@ -134,7 +134,7 @@ export default trackerView({
   opened(view) {
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) view.offs.push(view.ctx.events.on(type, () => loadRecords(view)));
     loadRecords(view);
-    if (view.query.add) openAddSheet(view.ctx, { meal: MEALS.includes(view.query.meal) ? view.query.meal : null });
+    if (view.query.add) openAddSheet(view.ctx, { meal: MEALS.includes(view.query.meal) ? view.query.meal : null, scanNow: view.query.scan === '1' });
     else if (view.query.open === 'settings') openGoal(view);
   },
 });

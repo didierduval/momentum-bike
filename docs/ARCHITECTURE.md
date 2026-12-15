@@ -1429,12 +1429,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 85 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 86 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
   first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General › Notification
-  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74; 4.14 Account › Health data on the server, D78), every row of 1.5 on
+  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74; 4.14 Account › Health data on the server, D78; 4.16 in the app General › Shortcuts, §11.7), every row of 1.5 on
   exactly one page except My workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two
   releases), plus Height, Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays
   reachable), Pedalling beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout
@@ -2577,7 +2577,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Vibration for cues and alerts | the page's own | the app's own (app.vibrate, 1.4.0) | Android takes a page's vibration for touch feedback, dropped when the phone has that off: the rider's Pixel drops every one, alerts and workout cues included. The app's counts as a notification's, so cues, alerts and events buzz as the phone's notifications do; a tap's buzz stays the page's on both sides (feedback.js `tapBuzz`; a tapped connect's, a manual pause's or resume's cue included: `TAP_CUES`). Chrome cannot choose (3.15) |
 | Recording with the screen off, live notification | no | yes | Chrome cannot keep a page running with the screen off; it keeps the screen on instead (§11.5) |
 | Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
-| Home-screen shortcut (Start ride) | yes | yes | the manifest's shortcut as the app icon's shortcut (res/xml/shortcuts.xml), the same `#/ride?go=1` (app 1.2.0); with Momentum already open, Chrome takes it from the launch queue (launchRide) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor) |
+| Shortcuts on the app icon | yes, fixed | yes | 4.16: Chrome's are the manifest's six (Start ride `#/ride?go=1`, then water, the fast, weight, scan, search by their action links `#/do/<action>`, §11.7): in English, as a manifest has one language, in its order, as many as the phone shows; a web app can neither change them nor put one on the home screen by itself. The app's are the rider's choice (Settings › General › Shortcuts, the row only in the app), in the app's language (shortcuts.set), and any of them goes on the home screen from there (shortcuts.pin); the same links. With Momentum already open, Chrome takes them from the launch queue (launchRide, linkInUrl) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor). App 1.2.0's manifest Start ride (res/xml/shortcuts.xml) is off: its label followed the phone's language |
 | Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
 | Friends in the bar, Progress on Today (4.15) | yes | same | the page's own on both sides (D79) |
 | Consent for health data on the server (4.14) | the sheets and the switch | same | the page's own on both sides (D78). The privacy link: a new tab in Chrome, the browser in the app (app.open), because a page of this site would open inside the app |
@@ -2587,7 +2587,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Notification numbers (3.15) | an alert's notification | the live notification and an alert's | `display.notify`: the app's live notification line (live.js `noteValues`, no native change) and, on both sides, an alert notification's "Now …" line; Chrome has no live notification (row above) |
 | Reminders when the app is closed | no | yes | the workouts': Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.get, remind.set, §11.7) |
 | Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, the weight log's weigh-ins and the rider's own height both ways, and (4.3 with app 1.6.0) drinks and foods, written only (health.*, §11.7, D66). An older app has all but drinks and foods, and the page offers it only what it can do |
-| Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58) |
+| Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58); 4.16: three more (one thing at a glance, today, quick starts) from the same payload (`glance`), each with its own setup screen; their buttons are the action links Chrome's shortcuts use |
 | Food, water, fasting, vitamins, height, Today, the AI coach (4.0) | yes | same | the page's own on both sides: the logs in IndexedDB and the cloud (D59), the pages (D61), plain `fetch` to Open Food Facts and the AI provider (D62) |
 | Body measurements and body fat (4.7) | yes | same | the page's own on both sides: a log like the others (D59) and arithmetic on the device (D70). Nothing goes to Health Connect now: an estimate is no measurement, and any new kind there needs an app version of its own |
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
@@ -2681,10 +2681,33 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
   counts the layout's text at the phone's own font size (`linesFit`: Paint's font box at `applyDimension(SP)`, which
   follows Android 14's curve), the gaps in dp: a line is ~24 dp at 100 % and ~36 dp at 150 %, where fixed dp let two
   lines push Start out of the rider's widget (1.4.0's phone check).
-  An older page sends no `items`: the week and Start, as before. `WidgetSetup` is the widget's setup screen
-  (`android:configure`, `widgetFeatures="reconfigurable|configuration_optional"`): the launcher may skip it when the
-  widget is placed and offers it on a long press; it answers OK at once, draws the widget and opens the app at
-  `#/settings?open=widget` (`WIDGET_SETUP`, by its hash when the app is open).
+  An older page sends no `items`: the week and Start, as before. 1.4.0's `WidgetSetup` (`android:configure`) answered
+  OK at once, drew the widget and opened the app at `#/settings?open=widget` (`WIDGET_SETUP`, by its hash when the app
+  is open); 4.16 makes it a screen of its own (below), whose button for the lines still opens that page.
+- **Widgets and shortcuts (4.16).** Three widgets beside "This week" (Glance.kt): *at a glance* (2 × 2: one Today
+  tracker, as water, the fast, food, vitamins, weight, measurements, height, or the week, the streak, the month's
+  challenge, what is planned next; its value, line, bar and button), *today* (4 × 2: a row per tracker, each with the
+  + of its Today tile) and *quick starts* (4 × 1: up to five actions). When hello lists `glance`, the page adds
+  `glance { v, lang, items, links }` to `widget.update` (js/ui/glance.js), also after every log a tile shows and every
+  30 minutes while it is open: an item is a Today tile's own data (value, unit, line, share of its goal, the words of
+  its +) with its page, its end (`ends`) and whether its value stays after it (`keep`: a weight does, a day's water
+  shows a dash); a running fast adds `fast { at, goalH }`, a live clock on the widget. Each widget keeps its own
+  settings (`GlanceModel.Config`: what it shows, its button, its look: like the phone, dark or light; Momentum's accent
+  or, Android 12+, the phone's colours), chosen in `WidgetSetup`, a native screen in the app's language
+  (`Links.inAppLanguage`) that comes when a widget is placed and again from a touch and hold
+  (`widgetFeatures="reconfigurable"`); the week's has it too. Every text is one line, sized to the widget's width at
+  the phone's font size (`fitSp`), so a word never breaks ("Démarrer" did). A button opens the app with an *action
+  link* (Links.kt: `momentum:do/<action>` → `#/do/<action>?at=<ms>`, stamped when it arrives; opened again from
+  Recents, an old tap is not done twice). The page (js/core/app-links.js, js/ui/app-links-run.js) goes to the
+  action's page and does what that page's own button does: a tile's + through the tile's own stores, with Undo, so
+  Today, sync and Health Connect stay right; nothing else writes the rider's data. A link older than 10 minutes, seen
+  before, or before the first setup only opens the app; during a live ride or workout only water is done and the live
+  screen stays. The app icon's shortcuts are the rider's choice (`display.shortcuts`, Settings › General ›
+  Shortcuts, at most 8; launchers show about 4): `shortcuts.set { items, words }` publishes them in the app's language
+  (ids `do_<action>`) and relabels copies on the home screen; `shortcuts.pin` asks Android to add one there. App
+  1.2.0's manifest shortcut is off (`android:enabled="false"`): its label followed the phone's language, and Android
+  keeps its id "ride" for a copy pinned before, which turns grey and says where to add it again. The icons come from
+  index.html's sprite (tools/make-action-icons.py).
 - **Reminders with the app closed.** In the app, Settings › Goals › Workout reminders' first button is "Remind me on
   this phone", above Google Calendar and the calendar file: it saves the days and time like they do and calls
   `remind.set { on, days, time, title, text }` → `{ on, days, time, next, exact, notify }`. An alarm (AlarmManager)

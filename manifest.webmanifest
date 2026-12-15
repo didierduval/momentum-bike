@@ -20,6 +20,36 @@
       "name": "Start ride",
       "url": "./#/ride?go=1",
       "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ]
+    },
+    {
+      "name": "Add a glass of water",
+      "short_name": "Add water",
+      "url": "./#/do/water",
+      "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ]
+    },
+    {
+      "name": "Start or end the fast",
+      "short_name": "Fasting",
+      "url": "./#/do/fasting",
+      "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ]
+    },
+    {
+      "name": "Log your weight",
+      "short_name": "Weigh-in",
+      "url": "./#/do/weight",
+      "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ]
+    },
+    {
+      "name": "Scan a food's barcode",
+      "short_name": "Scan food",
+      "url": "./#/do/scan",
+      "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ]
+    },
+    {
+      "name": "Search Momentum",
+      "short_name": "Search",
+      "url": "./#/do/search",
+      "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ]
     }
   ]
 }

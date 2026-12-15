@@ -129,13 +129,13 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
-        <!-- 1.4.0 (3.15): the widget's setup — says yes at once and opens Settings › General › Home-screen widget -->
+        <!-- 1.4.0 (3.15): the widget's setup; 4.16: every widget's, a screen of its own (what it shows, its button, its look) -->
         <activity
             android:name=".WidgetSetup"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
-            android:theme="@android:style/Theme.NoDisplay">
+            android:theme="@style/Theme.Momentum">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -152,6 +152,41 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_week" />
         </receiver>
+        <!-- 4.16 widgets and shortcuts (Glance.kt): one thing at a glance, the day at a glance, quick starts -->
+        <receiver
+            android:name=".TileWidget"
+            android:exported="false"
+            android:label="@string/widget_tile_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tile" />
+        </receiver>
+        <receiver
+            android:name=".TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_today_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today" />
+        </receiver>
+        <receiver
+            android:name=".QuickWidget"
+            android:exported="false"
+            android:label="@string/widget_quick_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick" />
+        </receiver>
+        <!-- end 4.16 widgets and shortcuts -->
         <!-- 1.5.0: the barcode scanner's screen (Scanner.kt): Play services fetches it with an app from the Play Store;
              installed by hand, Scanner.kt asks for it the first time -->
         <meta-data

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.16 widgets and shortcuts (Glance.kt, Links.kt, WidgetSetup): Android's own words, in the app's language where the
+     page said it (Links.inAppLanguage); the widgets' contents and buttons take the page's words when it sent them. -->
+<resources>
+    <string name="widget_tile_name">Momentum: auf einen Blick</string>
+    <string name="widget_tile_description">Wasser, das Fasten, dein Gewicht, die Woche … eins davon, mit seinem Knopf.</string>
+    <string name="widget_today_name">Momentum: heute</string>
+    <string name="widget_today_description">Dein Tag auf einen Blick, ein + in jeder Zeile.</string>
+    <string name="widget_quick_name">Momentum: Schnellstarts</string>
+    <string name="widget_quick_description">Bis zu fünf Knöpfe: Fahrt, Workout, Gehen, Wasser …</string>
+    <string name="shortcut_moved">Diese Verknüpfung ist umgezogen. Füge sie in Momentum neu hinzu: Optionen › Allgemein › Verknüpfungen.</string>
+    <string name="glance_wait">Öffne Momentum einmal</string>
+    <string name="glance_today">Heute</string>
+    <string name="glance_water">Wasser</string>
+    <string name="glance_fasting">Fasten</string>
+    <string name="glance_food">Essen</string>
+    <string name="glance_supplements">Vitamine</string>
+    <string name="glance_weight">Gewicht</string>
+    <string name="glance_measures">Körpermaße</string>
+    <string name="glance_height">Größe</string>
+    <string name="glance_week">Diese Woche</string>
+    <string name="glance_next">Als Nächstes</string>
+    <string name="glance_challenge">Monats-Challenge</string>
+    <string name="glance_streak">Serie</string>
+    <string name="glance_do_ride">Fahrt starten</string>
+    <string name="glance_do_workout">Workout</string>
+    <string name="glance_do_walk">Gehen</string>
+    <string name="glance_do_run">Laufen</string>
+    <string name="glance_do_outride">Rad draußen</string>
+    <string name="glance_do_water">Ein Glas</string>
+    <string name="glance_do_fasting">Fasten</string>
+    <string name="glance_do_supplements">Vitamine</string>
+    <string name="glance_do_food">Essen</string>
+    <string name="glance_do_scan">Scannen</string>
+    <string name="glance_do_weight">Wiegen</string>
+    <string name="glance_do_measures">Messen</string>
+    <string name="glance_do_height">Größe</string>
+    <string name="glance_do_search">Suchen</string>
+    <string name="wsetup_title">Dein Widget</string>
+    <string name="wsetup_shows">Es zeigt</string>
+    <string name="wsetup_rows">Seine Zeilen, bis zu 5</string>
+    <string name="wsetup_quick">Seine Knöpfe, bis zu 5</string>
+    <string name="wsetup_max">Bis zu 5. Nimm zuerst einen Haken weg.</string>
+    <string name="wsetup_button">Sein Knopf</string>
+    <string name="wsetup_button_auto">Der passende</string>
+    <string name="wsetup_button_none">Kein Knopf</string>
+    <string name="wsetup_look">Sein Aussehen</string>
+    <string name="wsetup_theme_phone">Wie das Handy: hell oder dunkel</string>
+    <string name="wsetup_theme_dark">Dunkel</string>
+    <string name="wsetup_theme_light">Hell</string>
+    <string name="wsetup_colour_app">Die Farbe von Momentum</string>
+    <string name="wsetup_colour_phone">Die Farben des Handys</string>
+    <string name="wsetup_lines">Seine Zeilen: Wähle sie in Momentum</string>
+    <string name="wsetup_done">Fertig</string>
+    <string name="wsetup_later">Um es später zu ändern, halte das Widget gedrückt.</string>
+</resources>

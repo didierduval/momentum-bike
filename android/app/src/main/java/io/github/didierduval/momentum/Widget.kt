@@ -4,7 +4,9 @@
 // shows 0 once their week is over (a new week starts on Monday), even when the app has not run since. 1.4.0 (3.15,
 // D58): the parts the rider chose in Settings › General › Home-screen widget — the week, strength days, the streak,
 // up next, the last activity, Start — top to bottom, as many lines as the widget's size fits; a line whose time is
-// over (a streak, a planned day) goes. WidgetSetup is the widget's setup: it opens that Settings sheet.
+// over (a streak, a planned day) goes. 4.16: every word on one line, sized to the widget's width (the French "Démarrer"
+// broke in two on a narrow widget with large text), the widget's own look and button (GlanceModel.Config), and
+// WidgetSetup, the setup of every Momentum widget (Glance.kt has the others), when it is placed and again later.
 package io.github.didierduval.momentum
 
 import android.app.Activity
@@ -15,15 +17,26 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.os.Bundle
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.RemoteViews
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import io.github.didierduval.momentum.GlanceModel.Kind
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -31,7 +44,14 @@ import org.json.JSONObject
 class WidgetOps(private val ctx: Context) {
     fun handle(op: String, args: JSONObject, call: Call) {
         when (op) {
-            "widget.update" -> call.ok(JSONObject().put("placed", WeekWidget.save(ctx, args)))
+            "widget.update" -> {
+                // 4.16: the other widgets' contents come with the week (`glance`), kept apart from it
+                val glance = args.optJSONObject("glance")
+                args.remove("glance")
+                val week = WeekWidget.save(ctx, args)
+                val more = Glance.save(ctx, glance, args.optString("accent"))
+                call.ok(JSONObject().put("placed", week || more))
+            }
             else -> call.fail("NotSupportedError", "Unknown operation $op")
         }
     }
@@ -46,6 +66,8 @@ class WeekWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         draw(context, manager, id)
     }
+
+    override fun onDeleted(context: Context, ids: IntArray) = Glance.forget(context, ids)
 
     companion object {
         /** The Start ride button: MainActivity opens the ride page (the manifest shortcut's #/ride?go=1). */
@@ -105,18 +127,12 @@ class WeekWidget : AppWidgetProvider() {
         }
 
         private fun draw(ctx: Context, manager: AppWidgetManager, id: Int) {
-            manager.updateAppWidget(id, views(ctx, heightDp(ctx, manager.getAppWidgetOptions(id))))
+            manager.updateAppWidget(id, views(ctx, id, Glance.Size.of(ctx, manager.getAppWidgetOptions(id))))
         }
 
-        /** The widget's height now (portrait: its max height; landscape: its min height), 0 when not known. */
-        private fun heightDp(ctx: Context, options: Bundle?): Int {
-            if (options == null) return 0
-            val landscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            return options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
-                else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        }
-
-        private fun views(ctx: Context, heightDp: Int): RemoteViews {
+        private fun views(ctx: Context, id: Int, size: Glance.Size): RemoteViews {
+            val heightDp = size.h
+            val config = Glance.config(ctx, id, Kind.WEEK)
             val week = try { JSONObject(prefs(ctx).getString("week", null) ?: "{}") } catch (e: JSONException) { JSONObject() }
             val now = System.currentTimeMillis()
             val over = week.optLong("weekEnds", 0).let { it > 0 && now >= it }
@@ -130,8 +146,15 @@ class WeekWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.widget_minutes, minutes.toString())
             v.setTextViewText(R.id.widget_goal, week.optString("goalText").ifBlank { ctx.getString(R.string.widget_goal, goal) })
             v.setProgressBar(R.id.widget_progress, goal, minutes.coerceAtMost(goal), false)
-            val start = if (week.has("start")) week.optString("start") else ctx.getString(R.string.widget_start)
-            val showStart = "start" in items && start.isNotBlank()
+            // the button: Start as the page says it (its own), none, or one of the action links (4.16)
+            val own = if (week.has("start")) week.optString("start") else ctx.getString(R.string.widget_start)
+            val chosen = config.button.takeIf { it in GlanceModel.ACTIONS }
+            val start = if (chosen != null) Glance.words(ctx, chosen) else own
+            val showStart = when (config.button) {
+                "auto" -> "start" in items && own.isNotBlank()
+                "none" -> false
+                else -> chosen != null
+            }
             v.setTextViewText(R.id.widget_start, start)
             v.setViewVisibility(R.id.widget_start, if (showStart) View.VISIBLE else View.GONE)
             // the lines that have something to say now, in the drawn order; then as many as the size fits
@@ -145,15 +168,33 @@ class WeekWidget : AppWidgetProvider() {
                 v.setViewVisibility(lineId(key), if (text != null) View.VISIBLE else View.GONE)
             }
             val accent = try { Color.parseColor(week.optString("accent")) } catch (e: IllegalArgumentException) { null }
-            if (accent != null && Build.VERSION.SDK_INT >= 31) {
-                v.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
-                v.setColorStateList(R.id.widget_start, "setBackgroundTintList", ColorStateList.valueOf(accent))
+            // 4.16: its look (Momentum's dark until the rider chose another) and words that fit the width on one line
+            val look = Look(ctx, config, accent ?: Glance.accent(ctx))
+            look.card(v, R.id.widget_root)
+            look.text(v, R.id.widget_title, look.text2)
+            look.text(v, R.id.widget_minutes, look.text)
+            look.text(v, R.id.widget_goal, look.text2)
+            for (key in LINES) look.text(v, lineId(key), look.text)
+            look.bar(v, R.id.widget_progress)
+            look.button(v, R.id.widget_start)
+            val dm = ctx.resources.displayMetrics
+            if (size.w > 0) {
+                val inner = Glance.dp(dm, size.w - PADDING_DP)
+                v.setTextViewTextSize(R.id.widget_start, TypedValue.COMPLEX_UNIT_SP, GlanceModel.fitSp(15f, 10f,
+                    inner - Glance.dp(dm, Glance.BUTTON_SIDE_DP)) { sp -> Glance.widthPx(dm, sp, start, true) })
+                val goalText = week.optString("goalText").ifBlank { ctx.getString(R.string.widget_goal, goal) }
+                val beside = inner - Glance.widthPx(dm, 30f, minutes.toString(), true) - Glance.dp(dm, GAP_DP)
+                v.setTextViewTextSize(R.id.widget_goal, TypedValue.COMPLEX_UNIT_SP,
+                    GlanceModel.fitSp(14f, 10f, beside) { sp -> Glance.widthPx(dm, sp, goalText, false) })
             }
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(ctx, 20, open, flags))
-            val ride = Intent(ctx, MainActivity::class.java).setAction(ACTION_START).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            v.setOnClickPendingIntent(R.id.widget_start, PendingIntent.getActivity(ctx, 21, ride, flags))
+            if (chosen != null) v.setOnClickPendingIntent(R.id.widget_start, Glance.doIt(ctx, chosen))
+            else {
+                val ride = Intent(ctx, MainActivity::class.java).setAction(ACTION_START).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                v.setOnClickPendingIntent(R.id.widget_start, PendingIntent.getActivity(ctx, 21, ride, flags))
+            }
             return v
         }
 
@@ -181,19 +222,191 @@ class WeekWidget : AppWidgetProvider() {
 }
 
 /**
- * 1.4.0 (3.15, D58): the widget's setup, which Android opens when the widget is placed (where the launcher asks for
- * it) and from the widget's own settings (long press). It says yes at once — the widget is placed as it is — and opens
- * Settings › General › Home-screen widget in the app, where the rider picks the parts.
+ * The setup of every Momentum widget (4.16; 1.4.0 opened the app's Settings for the week's), which Android opens when
+ * a widget is placed and again from its touch and hold: what it shows, what its button does and its look, in the
+ * app's language. Done keeps them (GlanceModel.Config) and draws the widget; back leaves it as it was (a widget being
+ * placed is then not placed). The week's lines stay in the app (Settings › General › Home-screen widget): a button
+ * opens them.
  */
 class WidgetSetup : Activity() {
+    private var id = AppWidgetManager.INVALID_APPWIDGET_ID
+    private lateinit var kind: Kind
+    private lateinit var words: Context
+    private lateinit var box: LinearLayout
+    private var show = ""
+    private var rows = mutableListOf<String>()
+    private var button = "auto"
+    private var theme = "phone"
+    private var colour = "app"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        id = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        WeekWidget.redraw(this)   // with a setup screen, Android leaves the first drawing to it
+        setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        kind = Glance.kindOf(this, id) ?: return finish()
+        words = Links.inAppLanguage(this)
+        val c = Glance.config(this, id, kind)
+        show = c.show
+        rows = c.rows.toMutableList()
+        button = c.button
+        theme = c.theme
+        colour = c.colour
+        build()
+    }
+
+    private fun say(res: Int) = words.getString(res)
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun build() {
+        box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(24))
+        }
+        val scroll = ScrollView(this).apply { addView(box) }
+        if (Build.VERSION.SDK_INT >= 30) {   // edge to edge (Android 15 always): keep clear of the bars
+            window.setDecorFitsSystemWindows(false)
+            scroll.setOnApplyWindowInsetsListener { v, insets ->
+                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+                insets
+            }
+        }
+        setContentView(scroll)
+        title(say(R.string.wsetup_title))
+        when (kind) {
+            Kind.WEEK -> {
+                link(say(R.string.wsetup_lines)) {
+                    save()
+                    startActivity(Intent(this, MainActivity::class.java).setAction(WeekWidget.ACTION_SETUP)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+                buttons()
+            }
+            Kind.TILE -> {
+                heading(say(R.string.wsetup_shows))
+                radios(GlanceModel.TILE_SHOWS.map { it to say(Glance.contentName(it)) }, show) { show = it }
+                buttons()
+            }
+            Kind.TODAY -> {
+                heading(say(R.string.wsetup_rows))
+                checks(GlanceModel.TODAY_ROWS.map { it to say(Glance.contentName(it)) }, GlanceModel.TODAY_MAX)
+            }
+            Kind.QUICK -> {
+                heading(say(R.string.wsetup_quick))
+                checks(GlanceModel.ACTIONS.map { it to Glance.words(this, it) }, GlanceModel.QUICK_MAX)
+            }
+        }
+        heading(say(R.string.wsetup_look))
+        radios(listOf("phone" to say(R.string.wsetup_theme_phone), "dark" to say(R.string.wsetup_theme_dark),
+            "light" to say(R.string.wsetup_theme_light)), theme) { theme = it }
+        if (Build.VERSION.SDK_INT >= 31) {   // the phone's own colours come with Android 12
+            space(8)
+            radios(listOf("app" to say(R.string.wsetup_colour_app), "phone" to say(R.string.wsetup_colour_phone)), colour) { colour = it }
+        }
+        space(24)
+        box.addView(Button(this).apply {
+            text = say(R.string.wsetup_done)
+            isAllCaps = false
+            textSize = 16f
+            setTextColor(getColor(R.color.w_on_accent))
+            backgroundTintList = ColorStateList.valueOf(getColor(R.color.w_accent))
+            minHeight = dp(48)
+            setOnClickListener { save() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        box.addView(TextView(this).apply {
+            text = say(R.string.wsetup_later)
+            textSize = 14f
+            setTextColor(getColor(R.color.w_text2_dark))
+            setPadding(0, dp(12), 0, 0)
+        })
+    }
+
+    /** The button's choice: its own, none, or one of the action links. */
+    private fun buttons() {
+        heading(say(R.string.wsetup_button))
+        radios(listOf("auto" to say(R.string.wsetup_button_auto), "none" to say(R.string.wsetup_button_none)) +
+            GlanceModel.ACTIONS.map { it to Glance.words(this, it) }, button) { button = it }
+    }
+
+    private fun save() {
+        val known = if (kind == Kind.QUICK) GlanceModel.ACTIONS else GlanceModel.TODAY_ROWS
+        val c = GlanceModel.Config(show, if (kind == Kind.TODAY || kind == Kind.QUICK) known.filter { it in rows } else rows,
+            button, theme, colour)
+        Glance.setConfig(this, id, c)
+        Glance.redraw(this, id, kind)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
-        startActivity(Intent(this, MainActivity::class.java).setAction(WeekWidget.ACTION_SETUP)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
+    }
+
+    private fun title(text: String) = box.addView(TextView(this).apply {
+        this.text = text
+        textSize = 22f
+        setTextColor(getColor(R.color.w_text_dark))
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(8), 0, dp(4))
+    })
+
+    private fun heading(text: String) = box.addView(TextView(this).apply {
+        this.text = text
+        textSize = 14f
+        setTextColor(getColor(R.color.w_text2_dark))
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(20), 0, dp(4))
+    })
+
+    private fun space(h: Int) = box.addView(View(this), LinearLayout.LayoutParams(1, dp(h)))
+
+    private fun link(text: String, onTap: () -> Unit) = box.addView(TextView(this).apply {
+        this.text = "$text ›"
+        textSize = 16f
+        setTextColor(getColor(R.color.w_accent))
+        minHeight = dp(48)
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(16), 0, 0)
+        setOnClickListener { onTap() }
+    })
+
+    private fun radios(options: List<Pair<String, String>>, chosen: String, onPick: (String) -> Unit) {
+        val group = RadioGroup(this)
+        for ((key, label) in options) {
+            group.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                textSize = 16f
+                minHeight = dp(48)
+                setTextColor(getColor(R.color.w_text_dark))
+                buttonTintList = ColorStateList.valueOf(getColor(R.color.w_accent))
+                isChecked = key == chosen
+                setOnCheckedChangeListener { _, on -> if (on) onPick(key) }
+            })
+        }
+        box.addView(group)
+    }
+
+    /** Ticks, up to `max`, never none (a widget with no row would be empty). */
+    private fun checks(options: List<Pair<String, String>>, max: Int) {
+        for ((key, label) in options) {
+            box.addView(CheckBox(this).apply {
+                text = label
+                textSize = 16f
+                minHeight = dp(48)
+                setTextColor(getColor(R.color.w_text_dark))
+                buttonTintList = ColorStateList.valueOf(getColor(R.color.w_accent))
+                isChecked = key in rows
+                setOnCheckedChangeListener { view, on ->
+                    when {
+                        on && key !in rows && rows.size >= max -> {
+                            view.isChecked = false
+                            Toast.makeText(this@WidgetSetup, say(R.string.wsetup_max), Toast.LENGTH_SHORT).show()
+                        }
+                        on -> if (key !in rows) rows.add(key)
+                        rows.size <= 1 -> view.isChecked = true
+                        else -> rows.remove(key)
+                    }
+                }
+            })
+        }
     }
 }

@@ -44,7 +44,7 @@ const ROW = Object.freeze({
   rest: 'Vibration, sounds, offline, updates and the rest',
   background: 'Recording with the screen off, live notification',
   fullscreen: 'Full screen while riding',
-  shortcut: 'Home-screen shortcut (Start ride)',
+  shortcut: 'Shortcuts on the app icon',   // 4.16: the rider's own choice in the app (was Start ride alone)
   openLinks: 'Momentum links open the app',
   floating: 'Floating numbers',
   accounts: 'Accounts and sync',   // 3.10 (§12)
@@ -131,6 +131,7 @@ const NATIVE = Object.freeze({
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
   'health.write': ROW.health, 'health.writeLog': ROW.health, 'health.remove': ROW.health,
   'widget.update': ROW.widget,
+  'shortcuts.set': ROW.shortcut, 'shortcuts.pin': ROW.shortcut,   // 4.16 (Links.kt)
   'app.vibrate': ROW.buzz,
   'app.filmDone': ROW.film,
 });

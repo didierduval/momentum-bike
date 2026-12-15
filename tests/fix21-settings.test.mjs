@@ -427,7 +427,7 @@ test('css: a word longer than its box breaks inside the sheet lead, the steps an
 test('docs: UX §5.7, §7.40, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.1 say 61 rows and one rest', () => {
   const counts = S.PAGE_KEYS.map((p) => S.pageRows(p).length);
   const total = counts.reduce((a, b) => a + b, 0);
-  assert.equal(total, 85);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2: Share;
+  assert.equal(total, 86);   // 4.16: the app's General › Shortcuts   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2: Share;
   // 2.11.0: Heart-rate alert; 3.2: General › Activities; 3.4: Strength › Switch sides; 3.6: Strength › − and + buttons;
   // 3.7: Appearance › Accent colour; 3.10: the Account page (4 rows); 3.15: Floating numbers, Notification numbers,
   // Home-screen widget (D58); 4.3: General › Also share (D66); 4.9: Goals › Set up my goals (D72); 4.10: the Walkthrough page (D74);

@@ -40,7 +40,8 @@ test('3.7 hub: Appearance after General — Theme, Accent colour, Zone colours; 
   assert.match(INDEX, /<symbol id="i-palette" viewBox="0 0 24 24">/);
   assert.deepEqual(S.pageRows('appearance'), ['theme', 'accent', 'zoneColors']);
   // health: §11.7, app only, as healthMore (4.3); 3.15 (D58): Notification numbers, and the app's Home-screen widget
-  assert.deepEqual(S.pageRows('general'), ['language', 'units', 'fullscreen', 'activities', 'notices', 'widget', 'health', 'healthMore']);
+  assert.deepEqual(S.pageRows('general'), ['language', 'units', 'fullscreen', 'activities', 'notices', 'widget', 'shortcuts',
+    'health', 'healthMore']);   // 4.16: the app's Shortcuts
   const view = read('js/ui/views/settings.js');
   assert.match(view, /accent: \(\) => accentRow\(\),/);
   assert.match(view, /const btns = OPTIONS\.accent\.map\(\(id\) => \{/);
@@ -226,7 +227,7 @@ test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (74 rows since 3.10 and H
   assert.match(s57, /\[i-palette\] +Appearance +> +Dark · Sunset/);
   assert.match(s57, /\[i-globe\] +General +> +Metric · English/);
   // 3.15 (D58): Bike rides › Floating numbers, General › Notification numbers and Home-screen widget; 4.3: Also share (D66); 4.10: the Walkthrough page (D74); 4.14: Account › Health data on the server (D78)
-  assert.match(UX, /\*\*85 rows, at most 11 a page:\*\* Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · /);
+  assert.match(UX, /\*\*86 rows, at most 11 a page:\*\* Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 9 · Appearance 3 · /);   // 4.16: General › Shortcuts
   assert.match(read('docs/ARCHITECTURE.md'), /\n- \*\*D53 Appearance: the accent colour \(3\.7\)\.\*\*/);
   const cc = read('docs/CONTRACT_CHANGES.md');
   assert.match(cc, /\n {4}accent: 'sunset', +\/\/ NEW 3\.7 \(ARCHITECTURE §10 D53\)/);
