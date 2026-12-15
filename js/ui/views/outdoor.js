@@ -76,6 +76,12 @@ class OutdoorView {
     this.disposers = [];
     this.sport = ctx.combo?.outdoorPart?.sport ?? savedSport();   // 2.16.0: a session's part picks its sport
     if (this.workout) this.sport = sportOf(this.workout.sport);   // 3.1: a workout picks its own
+    // 4.16: a shortcut's or a widget's walk, run or ride outside (#/outdoor?sport=…) picks it, as a tap on its chip does
+    const asked = params?.query?.sport;
+    if (!this.workout && !ctx.combo?.outdoorPart && SPORTS.includes(asked)) {
+      this.sport = asked;
+      saveSport(asked);
+    }
     this.lastSplits = null;
     this.mode = null;
     this.pocket = null;

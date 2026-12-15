@@ -10,7 +10,9 @@
 import { createHealth } from '../native/health.js';
 import { linkLogs } from '../native/health-logs.js';
 import { linkWeights } from '../native/health-weights.js';
-import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
+import { createPhone, linkWords, reminderAlarm, shortcutItems, widgetWeek } from '../native/phone.js';
+import { shortcutsOf } from '../core/app-links.js';   // 4.16: the app's shortcuts
+import { dayKey } from '../core/day.js';
 import { t } from './strings.js';
 import { setBuzzer } from './feedback.js';
 import { isDemo } from '../core/activity.js';
@@ -18,6 +20,7 @@ import { DATE_LOCALE, LANG } from '../core/format.js';
 import { validateWidget } from '../core/screen-config.js';
 
 const WIDGET_DELAY_MS = 600;   // a burst of saves and settings redraws the widget once
+const GLANCE_EVERY_MS = 30 * 60_000;   // 4.16: while the app runs, the widgets' times and lines stay true
 const REMIND_LANG = 'momentum.remindLang';   // localStorage: the language the app has the workouts' reminder's words in (4.1)
 
 /**
@@ -53,7 +56,7 @@ export function startPhoneExtras(ctx, bridge) {
     if ((pick?.kind !== 'today' && pick?.kind !== 'next') || !pick.item) return null;
     const [y, m, d] = String(pick.key).split('-').map(Number);
     return { text: t('widget.next', { day: un.shortDay(pick.key), name: un.itemName(pick.item) }),
-      ends: new Date(y, m - 1, d + 1).getTime() };
+      ends: new Date(y, m - 1, d + 1).getTime(), name: un.itemName(pick.item), day: un.dayWord(pick.key, dayKey(now)) };
   };
   const lastLine = async (records) => {
     let last = null;
@@ -77,11 +80,33 @@ export function startPhoneExtras(ctx, bridge) {
       if (!Array.isArray(records)) return;
       const items = validateWidget(ctx.settings?.display?.widget);
       const now = Date.now();
-      const next = items.includes('next') ? await nextLine(records, now).catch(quietly('next')) : null;
+      const glance = phone.has('glance');   // 4.16 (app 1.8.0): the other widgets too
+      const next = items.includes('next') || glance ? await nextLine(records, now).catch(quietly('next')) : null;
       const last = items.includes('last') ? await lastLine(records).catch(quietly('last')) : '';
-      phone.widget(widgetWeek(records, ctx.settings, { now, t, accent: accent(), next, last: last ?? '' }));
+      const week = widgetWeek(records, ctx.settings, { now, t, accent: accent(), next: items.includes('next') ? next : null,
+        last: last ?? '' });
+      if (glance) week.glance = await glanceOf(records, now, next).catch(quietly('glance'));
+      phone.widget(week);
     }, WIDGET_DELAY_MS);
   };
+  /** 4.16: the other widgets' contents (js/ui/glance.js, loaded only in an app that has them). */
+  const glanceOf = async (records, now, next) => {
+    const [{ glancePayload }, { challengeCardModel }] = await Promise.all([import('./glance.js'), import('./challenge.js')]);
+    let challenge = null;
+    try { challenge = challengeCardModel(records, { now }); } catch (err) { console.warn('[phone] challenge', err); }
+    return glancePayload(ctx, { records, now, challenge, next: next?.name ? { name: next.name, day: next.day, ends: next.ends } : null });
+  };
+  /** 4.16: the app's shortcuts follow the rider's choice and the app's language; sent again only when they change. */
+  let shortcutsSent = '';
+  const syncShortcuts = () => {
+    if (!phone.has('shortcuts')) return;
+    const items = shortcutItems(shortcutsOf(ctx.settings), t);
+    const sig = JSON.stringify(items);
+    if (sig === shortcutsSent) return;
+    shortcutsSent = sig;
+    phone.shortcuts(items, linkWords(t)).then((r) => { if (r) shortcutRoom = r; });
+  };
+  let shortcutRoom = null;   // { max, pin }: how many the menu shows, whether "Add to home screen" works
   /** The workouts' reminder goes to the app, which says its words as they came: their language is noted (see the start). */
   const sendReminder = (choice) => {
     try { globalThis.localStorage?.setItem(REMIND_LANG, LANG); } catch { /* private mode */ }
@@ -132,8 +157,13 @@ export function startPhoneExtras(ctx, bridge) {
     drawWidget();
     syncReminders();
     remindAgain();
+    syncShortcuts();
   });
   for (const log of ['water', 'supplements', 'doses', 'fasts', 'weights', 'people', 'heights']) ev.on(log, remindAgain);
+  // 4.16: the widgets show the trackers too
+  for (const log of ['water', 'supplements', 'doses', 'fasts', 'food', 'weights', 'measures', 'people', 'heights']) {
+    ev.on(log, () => { if (phone.has('glance')) drawWidget(); });
+  }
   ev.on('library', drawWidget);   // 3.15: a plan changed, so may the widget's Up next
 
   // other apps' weigh-ins (a scale's) and heights come into the logs; 4.3: asked first, as Android's settings may have
@@ -145,9 +175,19 @@ export function startPhoneExtras(ctx, bridge) {
   });
   fromHealth();
   globalThis.document?.addEventListener?.('visibilitychange', () => {
-    if (globalThis.document.visibilityState === 'visible') fromHealth();
+    if (globalThis.document.visibilityState === 'visible') {
+      fromHealth();
+      if (phone.has('glance')) drawWidget();   // 4.16: a new day since, a fast that went on
+    }
   });
   drawWidget();
+  phone.ready.then(() => {   // 4.16
+    syncShortcuts();
+    if (!phone.has('glance')) return;
+    // the widgets' times and lines stay true while the app runs (a new day, a streak's end); never keeps a test alive
+    const every = setInterval(drawWidget, GLANCE_EVERY_MS);
+    every?.unref?.();
+  });
   phone.remindState().then((s) => {
     remindOn = s?.on === true;
     let words = null;
@@ -181,6 +221,12 @@ export function startPhoneExtras(ctx, bridge) {
     canRemind: () => phone.has('remind'),
     /** 3.15 (D58): the app's widget shows the parts the rider chooses (app 1.4.0 on: 'widgetParts'). */
     canWidget: () => phone.has('widgetParts'),
+    /** 4.16 (app 1.8.0): the app icon's shortcuts are the rider's choice, and one can go on the home screen. */
+    canShortcuts: () => phone.has('shortcuts'),
+    /** { max, pin } once the app said: how many the menu shows, whether a shortcut can be put on the home screen. */
+    shortcutRoom: () => shortcutRoom,
+    /** Android's "Add to home screen" for one action. @param {string} id @returns {Promise<{ asked: boolean }|null>} */
+    pinShortcut: (id) => phone.pinShortcut(shortcutItems([id], t)[0]),
     remindOn: () => remindOn,
     /**
      * The sheet's "Remind me on this phone": on, with these days and time (the sheet saves them too).

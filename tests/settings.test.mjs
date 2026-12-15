@@ -64,7 +64,8 @@ const V2_DEFAULTS = {
     tileStart: {},
     pages: { off: [], now: null, ride: null, lapsMini: true, graphWindow: 'whole', graphLanes: ['hr', 'cadence', 'level'],
       graphZones: 'auto', lapStats: null, lapTable: true },
-    float: null, notify: ['power', 'heartRate', 'cadence', 'distance'], widget: ['week', 'start'] },
+    float: null, notify: ['power', 'heartRate', 'cadence', 'distance'], widget: ['week', 'start'],
+    shortcuts: null },   // 4.16: the app icon's shortcuts, null = the default (tests/widgets-shortcuts-4-16.test.mjs)
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -140,7 +141,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       pages: { off: ['graph'], now: ['heartRate', 'power', 'cadence'], ride: ['avgPower', 'distance', 'timeInZones'],
         lapsMini: false, graphWindow: 'last10', graphLanes: ['hr'], graphZones: 'hr', lapStats: ['avgHr', 'avgPower'],
         lapTable: false },
-      float: ['time', 'heartRate', 'power'], notify: ['heartRate', 'speed'], widget: ['week', 'streak', 'next', 'start'] },
+      float: ['time', 'heartRate', 'power'], notify: ['heartRate', 'speed'], widget: ['week', 'streak', 'next', 'start'],
+      shortcuts: ['water', 'scan', 'workout'] },   // 4.16
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,

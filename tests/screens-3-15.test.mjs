@@ -326,22 +326,26 @@ test('the widget in the app 1.4.0: its parts, what its size fits, the lines that
   assert.equal(fits(220, { font: 150 }), 1, '150 %: one line (24 dp a line counted two, and Start was cut off)');
   assert.equal(fits(200, { font: 150, start: false }), 2);
   assert.equal(fits(300, { said: 2 }), 2);
-  assert.match(kt, /OPTION_APPWIDGET_MIN_HEIGHT\s+else AppWidgetManager\.OPTION_APPWIDGET_MAX_HEIGHT/);
+  // 4.16: every widget's size comes from one place (Glance.Size), the height as before
+  assert.match(read('android/app/src/main/java/io/github/didierduval/momentum/Glance.kt'),
+    /OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager\.OPTION_APPWIDGET_MAX_HEIGHT/);
   assert.match(kt, /override fun onAppWidgetOptionsChanged\(/);
   // a line goes once it is no longer true, should the app not have run since
   assert.match(kt, /"streak" -> week\.optLong\("streakEnds", 0\)/);
   assert.match(kt, /"next" -> week\.optLong\("nextEnds", 0\)/);
   assert.match(kt, /if \(\(key == "strength" && over\) \|\| \(ends > 0 && now >= ends\)\) return ""/);
-  // the setup screen: yes at once, draws the widget, opens Settings › General › Home-screen widget
+  // the setup screen: 1.4.0 said yes at once and opened Settings › General › Home-screen widget; 4.16 is a screen of
+  // its own (tests/widgets-shortcuts-4-16.test.mjs) whose Done draws the widget, and the lines' button opens that page
   assert.match(kt, /const val ACTION_SETUP = "io\.github\.didierduval\.momentum\.WIDGET_SETUP"/);
   assert.match(kt, /class WidgetSetup : Activity\(\)/);
-  assert.match(kt, /WeekWidget\.redraw\(this\)/);
+  assert.match(kt, /Glance\.redraw\(this, id, kind\)/);
+  assert.match(kt, /setAction\(WeekWidget\.ACTION_SETUP\)/);
   assert.match(kt, /setResult\(RESULT_OK, Intent\(\)\.putExtra\(AppWidgetManager\.EXTRA_APPWIDGET_ID, id\)\)/);
   const manifest = read('android/app/src/main/AndroidManifest.xml');
   assert.match(manifest, /android:name="\.WidgetSetup"[\s\S]*?<action android:name="android\.appwidget\.action\.APPWIDGET_CONFIGURE" \/>/);
   const info = read('android/app/src/main/res/xml/widget_week.xml');
   assert.match(info, /android:configure="io\.github\.didierduval\.momentum\.WidgetSetup"/);
-  assert.match(info, /android:widgetFeatures="reconfigurable\|configuration_optional"/);
+  assert.match(info, /android:widgetFeatures="reconfigurable"/);   // 4.16: the setup comes when it is placed too
   const layout = read('android/app/src/main/res/layout/widget_week.xml');
   for (const id of ['widget_week_box', 'widget_strength', 'widget_streak', 'widget_next', 'widget_last']) {
     assert.ok(layout.includes(`@+id/${id}`), id);

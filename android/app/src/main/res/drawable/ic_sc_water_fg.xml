@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.16: water (index.html's i-drop), made by tools/make-action-icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="2"
+        android:scaleY="2"
+        android:translateX="30"
+        android:translateY="30">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M12 3.5c3.7 4.2 6 7.2 6 10.5a6 6 0 0 1-12 0c0-3.3 2.3-6.3 6-10.5z"
+            android:strokeWidth="2"
+            android:strokeColor="#FFFF3D8F"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M9.2 14.6a2.9 2.9 0 0 0 2.3 2.6"
+            android:strokeWidth="2"
+            android:strokeColor="#FFFF3D8F"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

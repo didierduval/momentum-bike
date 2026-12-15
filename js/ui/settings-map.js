@@ -50,7 +50,7 @@ export const PAGE_LISTS = Object.freeze({
     'equipment']]],   // 3.6 adjustSec: − and + buttons
   // 3.2 (E8) Activities; health: the app (§11.7), healthMore (4.3, D66): what it could share too; 3.15 (D58):
   // Notifications, and the app's Home-screen widget
-  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'allReminders', 'widget', 'health', 'healthMore']]],   // allReminders: docs/reminders.md
+  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'allReminders', 'widget', 'shortcuts', 'health', 'healthMore']]],   // allReminders: docs/reminders.md
   appearance: [[null, ['theme', 'accent', 'zoneColors']]],   // 3.7 (D53): Theme and Zone colours came from General
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
@@ -118,7 +118,7 @@ export const ROW_TITLES = Object.freeze({
   autoNext: 'wopt.autoNext', repSets: 'wopt.repSets', weightStep: 'set.strength.weightStep', figures: 'wopt.figures',
   equipment: 'set.strength.equipment',
   language: 'set.lang.title', units: 'set.you.units', fullscreen: 'set.general.fullscreen', activities: 'set.activities',
-  notices: 'scr.notify.title', allReminders: 'rem.title', widget: 'scr.widget.title', health: 'set.data.health', healthMore: 'health.more',
+  notices: 'scr.notify.title', allReminders: 'rem.title', widget: 'scr.widget.title', shortcuts: 'sc.title', health: 'set.data.health', healthMore: 'health.more',
   theme: 'set.app.theme', accent: 'set.accent', zoneColors: 'set.app.zoneColors',
   sounds: 'set.sound.sounds', haptics: 'set.sound.haptics', voice: 'set.sound.voice', voiceEvery: 'set.sound.voiceEvery',
   test: 'set.sound.test', alertTime: 'set.alerts.time', alertDistance: 'set.alerts.distance', alertHr: 'set.alerts.hr.title',
@@ -145,6 +145,7 @@ const SHOWN = Object.freeze({
   consent: signedIn, syncNow: syncing, signOut: signedIn, deleteAccount: signedIn,
   strengthDays: (ctx, records) => strengthDaysRowShown(records),
   widget: (ctx) => !!ctx.phone?.canWidget?.(),
+  shortcuts: (ctx) => !!ctx.phone?.canShortcuts?.(),   // 4.16
   health: (ctx) => !healthRow(ctx.phone?.health?.status ?? null).hidden,
   healthMore: (ctx) => moreParts(ctx) !== '',
   voiceEvery: (ctx) => ctx.settings?.feedback?.voice === true,

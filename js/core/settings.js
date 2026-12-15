@@ -17,6 +17,7 @@ import {
   DEFAULT_PAGES, HIDDEN_TILE, NOTE_DEFAULT, WIDGET_DEFAULT, cleanRemindText, validateFloat, validateNotify,
   validatePages, validateTileStart, validateWidget,
 } from './screen-config.js';   // 3.15 (D58): what the ride screen's pages, notifications, widget and floating numbers show
+import { validateShortcuts } from './app-links.js';   // 4.16: the Android app's shortcuts
 
 /** Schema version written by mergeSettings(). */
 export const SETTINGS_VERSION = 2;
@@ -90,10 +91,11 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
   // 3.15 (D58, js/core/screen-config.js): tileStart — how each Main tile that averages starts a ride; pages — the
   // pages after Main and their numbers; float — the floating numbers (null: automatic); notify — the numbers in the
-  // phone's notifications; widget — the Android home-screen widget's parts
+  // phone's notifications; widget — the Android home-screen widget's parts; 4.16 shortcuts — the app icon's
+  // shortcuts (js/core/app-links.js; null: the default)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
     zoneColors: 'standard', figures: 'animated', accent: 'sunset',   // 3.7 accent: Settings › Appearance (D53)
-    tileStart: {}, pages: DEFAULT_PAGES, float: null, notify: NOTE_DEFAULT, widget: WIDGET_DEFAULT },
+    tileStart: {}, pages: DEFAULT_PAGES, float: null, notify: NOTE_DEFAULT, widget: WIDGET_DEFAULT, shortcuts: null },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -627,6 +629,7 @@ function buildDisplay(d) {
     float: validateFloat(d.float),
     notify: validateNotify(d.notify),
     widget: validateWidget(d.widget),
+    shortcuts: validateShortcuts(d.shortcuts),   // 4.16
   };
 }
 

@@ -43,6 +43,7 @@ import { modeNameKey } from '../../ride/tile-modes.js';
 import {
   HIDDEN_TILE, MODE_METRICS, PAGE_KEYS as SCREEN_PAGES, TILE_MODES, homeModeOf, pagesAreDefault, validateTileStart,
 } from '../../core/screen-config.js';   // 3.15 (D58): Ride screen, Floating numbers, Notifications, widget
+import { shortcutsOf } from '../../core/app-links.js';   // 4.16: General › Shortcuts
 import {
   floatValue, notifyValue, openFloatSheet, openNotifySheet, openWidgetSheet, pageEditor, pageValue, widgetValue,
 } from '../screen-sheets.js';
@@ -112,10 +113,11 @@ export const SECTION_ALIASES = Object.freeze({
 export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals',
   height: 'profile',   // D54: ?open=height (the weight page's BMI card); ?open=age opens the date of birth
   widget: 'general',   // 3.15 (D58): the Android widget's configure screen opens General › Home-screen widget
-  reminders: 'general' });   // every reminder in one place (docs/reminders.md): General › Reminders
+  reminders: 'general',   // every reminder in one place (docs/reminders.md): General › Reminders
+  shortcuts: 'general' });   // 4.16: the app's shortcuts
 
 /** Rows only the Android app shows (ARCHITECTURE §11.7): hidden in a browser. */
-export const APP_ONLY_ROWS = Object.freeze(['health', 'healthMore', 'widget']);   // 3.15: the home-screen widget
+export const APP_ONLY_ROWS = Object.freeze(['health', 'healthMore', 'widget', 'shortcuts']);   // 3.15: the home-screen widget; 4.16 shortcuts
 
 /** At most this many rows on a page (PLAN §5). */
 export const MAX_PAGE_ROWS = 11;
@@ -1786,6 +1788,11 @@ function createSettings(root, ctx, params, deps) {
   };
   /** 3.15 (D58): General › Home-screen widget — also what the widget's configure screen opens (?open=widget). */
   const openWidget = () => openWidgetSheet({ openSheet, save, S });
+  /** 4.16: General › Shortcuts — the app icon's menu, and one on the home screen (the app only). */
+  const openShortcuts = async () => {
+    const { openShortcutsSheet } = await import('../shortcuts-sheet.js');
+    openShortcutsSheet(ctx, { openSheet });
+  };
 
   const openTextSheet = (title, text) => openSheet(h('p', { class: 'sheet__lead' }, text), { title });
 
@@ -2477,6 +2484,9 @@ function createSettings(root, ctx, params, deps) {
     // 3.15: the Android app's home-screen widget (APP_ONLY_ROWS: an app from before 3.15 or Chrome has none)
     widget: () => navRow({ onClick: openWidget, render: () => ({ hidden: !ctx.phone?.canWidget?.(),
       title: t('scr.widget.title'), sub: t('scr.widget.row'), value: widgetValue(S()) }) }),
+    // 4.16: the app icon's shortcuts (APP_ONLY_ROWS: Chrome, or an app without shortcuts.set, has none)
+    shortcuts: () => navRow({ onClick: openShortcuts, render: () => ({ hidden: !ctx.phone?.canShortcuts?.(),
+      title: t('sc.title'), sub: t('sc.row'), value: t('sc.count', { n: shortcutsOf(S()).length }) }) }),
     fullscreen: () => switchRow({ render: () => ({ title: t('set.general.fullscreen'),
       sub: t('set.general.fullscreen.help'), checked: S().display.fullscreen }),
     onToggle: (on) => save({ display: { fullscreen: on } }) }),
@@ -2845,7 +2855,8 @@ function createSettings(root, ctx, params, deps) {
   if (route.redirect) later(() => ctx.router.go(route.redirect, { replace: true }), 0);
   const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet,
     height: openHeightSheet, widget: ctx.phone ? openWidget : null,   // 3.15: the widget only in the app
-    reminders: openAllReminders }[route.open];
+    reminders: openAllReminders,
+    shortcuts: ctx.phone ? openShortcuts : null }[route.open];   // 4.16
   if (opener) later(opener, 0);
   // Back from a page: its row on the hub takes the focus again (after app.js focuses the view), scrolled into sight
   // when it sits below the fold (a short window such as 412 × 430, landscape)

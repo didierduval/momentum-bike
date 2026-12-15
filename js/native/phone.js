@@ -12,6 +12,7 @@ import { validateReminders } from '../core/settings.js';
 import { cleanRemindText, validateWidget } from '../core/screen-config.js';
 import { fmtInt } from '../core/format.js';
 import { strengthDaysThisWeek, strengthGoalShown } from '../train/strength-week.js';
+import { LINK_ACTIONS, TILE_ACTIONS } from '../core/app-links.js';
 
 /** Midnight that starts next Monday, local time: the widget shows 0 from then on until the app sends new numbers. */
 export function nextWeekStart(now) {
@@ -68,6 +69,48 @@ export function widgetWeek(records, settings, { now = Date.now(), t, accent = ''
     start: wants('start') && settings?.activities?.bike !== false ? t('ready.start') : '',
     accent: /^#[0-9a-f]{6}$/i.test(String(accent).trim()) ? String(accent).trim() : '',
   };
+}
+
+// ---- 4.16: the widgets' other contents and the app's shortcuts (js/ui/glance.js, js/core/app-links.js) ---------------
+
+/** The widgets' tiles: Today's trackers (js/ui/tiles/), in the order the widgets' setup lists them. */
+export const GLANCE_TILES = Object.freeze(['water', 'fasting', 'food', 'supplements', 'weight', 'measures', 'height']);
+
+/** A body's value stays true after its day (the last weigh-in); the day's (water, food, vitamins) mean nothing then. */
+const KEEPS = Object.freeze(['fasting', 'weight', 'measures', 'height']);
+
+/** A widget's words: a string, at most `max` long, without soft hyphens (a widget's line never breaks). */
+const text = (v, max) => (typeof v === 'string' ? v.replace(/\u00AD/g, '').slice(0, max) : '');
+
+/**
+ * One widget content as the app draws it: a Today tile's data (js/ui/tile.js TileData), or the week's, the streak's…
+ * `act` is the action link its button does (a tile's own +: its id), `action` the button's words; `ends` (epoch ms)
+ * is when its day is over: then a day's value shows a dash, a kept one stays without its line (`keep`).
+ * @param {string} id @param {object} data
+ * @param {{ title: string, href?: string, ends?: number, act?: string, action?: string }} o
+ */
+export function glanceItem(id, data, { title, href = '', ends = 0, act = null, action = null }) {
+  const share = typeof data?.share === 'number' && Number.isFinite(data.share) ? Math.max(0, Math.min(1, data.share)) : null;
+  const own = TILE_ACTIONS.includes(id) && typeof data?.action?.label === 'string';
+  const link = act ?? (own ? id : '');
+  return { title: text(title, 40), value: text(data?.value, 40), unit: text(data?.unit, 12), sub: text(data?.sub, 80),
+    share, done: data?.done === true, act: LINK_ACTIONS.includes(link) ? link : '',
+    action: text(action ?? (own ? data.action.label : ''), 40), href: text(data?.href ?? href, 60),
+    ends: Number.isFinite(ends) ? ends : 0, keep: KEEPS.includes(id) };
+}
+
+/** The words of every action link: short (the menu, a pinned icon, a widget's button), long (the menu when it has room). */
+export function linkWords(t) {
+  return Object.fromEntries(LINK_ACTIONS.map((a) => [a, { short: t(`link.${a}`), long: t(`link.${a}.long`) }]));
+}
+
+/**
+ * What shortcuts.set gets: the chosen actions in their order, with their words in the app's language.
+ * @param {string[]} actions @param {Function} t
+ */
+export function shortcutItems(actions, t) {
+  const words = linkWords(t);
+  return (Array.isArray(actions) ? actions : []).filter((a) => LINK_ACTIONS.includes(a)).map((id) => ({ id, ...words[id] }));
 }
 
 /**
@@ -187,6 +230,23 @@ export function createPhone(bridge) {
     buzz(pattern) {
       if (!features.has('vibrate')) return Promise.resolve(null);
       return bridge.call('app.vibrate', { pattern }).catch(quiet('app.vibrate'));
+    },
+    /**
+     * 4.16: the app icon's menu (as many as the phone shows) and the copies on the home screen, in the app's language.
+     * @param {{ id: string, short: string, long: string }[]} items
+     * @param {Record<string, { short: string, long: string }>} words every action's (the home screen's copies)
+     * @returns {Promise<{ max: number, pin: boolean }|null>}
+     */
+    async shortcuts(items, words) {
+      await ready;
+      if (!features.has('shortcuts')) return null;
+      return bridge.call('shortcuts.set', { items, words }).catch(quiet('shortcuts.set'));
+    },
+    /** 4.16: Android's own "Add to home screen" for one. @returns {Promise<{ asked: boolean }|null>} */
+    async pinShortcut(item) {
+      await ready;
+      if (!features.has('shortcuts')) return null;
+      return bridge.call('shortcuts.pin', item).catch(quiet('shortcuts.pin'));
     },
     /** 4.4 (app 1.7.0): the film the camera app took for "Film it" was looked at: the app deletes it. */
     filmDone() {

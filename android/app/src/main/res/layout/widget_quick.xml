@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.16: the quick-starts widget (Glance.kt QuickWidget): up to five actions the rider chose, each a round button with its
+     name under it (the names go when the widget is too low for them). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/quick_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="6dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:id="@+id/quick_slot0"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/quick_ic0"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_round"
+            android:backgroundTint="@color/w_accent"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/ic_act_ride" />
+
+        <TextView
+            android:id="@+id/quick_label0"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/w_text_dark"
+            android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/quick_slot1"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/quick_ic1"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_round"
+            android:backgroundTint="@color/w_accent"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/ic_act_ride" />
+
+        <TextView
+            android:id="@+id/quick_label1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/w_text_dark"
+            android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/quick_slot2"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/quick_ic2"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_round"
+            android:backgroundTint="@color/w_accent"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/ic_act_ride" />
+
+        <TextView
+            android:id="@+id/quick_label2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/w_text_dark"
+            android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/quick_slot3"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/quick_ic3"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_round"
+            android:backgroundTint="@color/w_accent"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/ic_act_ride" />
+
+        <TextView
+            android:id="@+id/quick_label3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/w_text_dark"
+            android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/quick_slot4"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/quick_ic4"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_round"
+            android:backgroundTint="@color/w_accent"
+            android:importantForAccessibility="no"
+            android:padding="9dp"
+            android:src="@drawable/ic_act_ride" />
+
+        <TextView
+            android:id="@+id/quick_label4"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textColor="@color/w_text_dark"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

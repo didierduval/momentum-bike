@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.16: a widget's icon (index.html's i-play), made by tools/make-action-icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8 5.7v12.6a1 1 0 0 0 1.5.86l10.1-6.3a1 1 0 0 0 0-1.7L9.5 4.84A1 1 0 0 0 8 5.7z" />
+</vector>

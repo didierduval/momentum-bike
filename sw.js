@@ -289,6 +289,11 @@ const PRECACHE = [
   './js/ui/auto-start.js',
   './js/ui/session-join.js',
   './js/ui/screen-sheets.js',
+  // 4.16 widgets and shortcuts (ARCHITECTURE §11.7): action links, the widgets' contents, Settings › Shortcuts
+  './js/core/app-links.js',
+  './js/ui/app-links-run.js',
+  './js/ui/glance.js',
+  './js/ui/shortcuts-sheet.js',
   './js/ui/views/combo.js',
   './js/train/strength-progress.js',
   './assets/icons/icon.svg',

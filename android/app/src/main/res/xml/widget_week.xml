@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 3 × 2 cells by default, resizable; redrawn every hour so a new week starts at 0 even with the app closed. 1.4.0:
-     a setup screen (WidgetSetup) the launcher may skip when the widget is placed and offers again on a long press. -->
+     a setup screen (WidgetSetup), offered again on a long press; 4.16: it comes when the widget is placed too. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="io.github.didierduval.momentum.WidgetSetup"
     android:description="@string/widget_description"
@@ -15,4 +15,4 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="3600000"
     android:widgetCategory="home_screen"
-    android:widgetFeatures="reconfigurable|configuration_optional" />
+    android:widgetFeatures="reconfigurable" />

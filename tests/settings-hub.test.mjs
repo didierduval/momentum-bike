@@ -69,12 +69,12 @@ test('twelve pages in the hub\'s order, each with its key, icon (in the sprite) 
 test('at most 11 rows a page, 86 in all, no row twice (5 · 8 · 4 · 10 · 9 · 9 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
   assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [5, 8, 4, 10, 9, 9, 3, 11, 11, 6, 5, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 86);   // General › Reminders (docs/reminders.md); the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 87);   // General › Reminders (docs/reminders.md); 4.16: the app's General › Shortcuts; the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
   // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
   // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget; 4.3 (D66) the app's
   // General › Also share; 4.9 (D72) Goals › Set up my goals; 4.10 (D74) the Walkthrough page; 4.14 (D78) Account › Health
-  // data on the server
+  // data on the server; 4.16 the app's General › Shortcuts
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -98,14 +98,14 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
     'switchSec', 'adjustSec', 'accent', 'account', 'consent', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
-    'widget', 'healthMore', 'setup', 'tourWhole', 'tourFirst', 'tourFull', 'tourButton', 'tourHint', 'allReminders'].sort(),
+    'widget', 'healthMore', 'setup', 'tourWhole', 'tourFirst', 'tourFull', 'tourButton', 'tourHint', 'allReminders', 'shortcuts'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
     + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect); '
     + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share); '
     + '4.9 one (Goals › Set up my goals); 4.10 five (the Walkthrough page); 4.14 one (Account › Health data on the server); '
-    + 'General › Reminders (docs/reminders.md)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 26);
+    + 'General › Reminders (docs/reminders.md); 4.16 one (the app\'s General › Shortcuts)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 27);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
