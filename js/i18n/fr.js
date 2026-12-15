@@ -6963,4 +6963,7 @@ export const STRINGS = Object.freeze({
   'rel.r4121.1': 'Amis\u00A0: supprimer ton compte efface d’abord tes photos et vidéos, et s’arrête si cela échoue.',
   'rel.r4121.2': 'Des règles plus strictes sur le serveur\u00A0: chacun ne voit que ce qu’il peut voir, et le compte de personne.',
   // ---- end 4.12.0 friends ----
+  // ---- 4.13.0 tablets (D77) ----
+  'rel.r4130.1': 'Sur une tablette, les onglets passent sur le côté et les pages prennent toute la largeur.',
+  // ---- end 4.13.0 tablets ----
 });

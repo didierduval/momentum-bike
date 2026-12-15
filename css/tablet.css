@@ -1,0 +1,101 @@
+/* Momentum on a tablet (4.13, UX_SPEC §7.85, ARCHITECTURE §10 D77). From 768 px wide and 521 px tall (every tablet, upright
+   or on its side, and a computer's window) the tab bar is a rail on the left, the pages use the width and sheets open as
+   dialogs in the middle. A page that is a stack of cards takes two columns (Today, the trackers, Progress, Train …); a list
+   or a form keeps one column, wider than a phone's. Every rule is inside that one query: a phone (320–430 px wide) and a
+   phone on its side (css/app.css §14, at most 520 px tall) stay exactly as they were. Linked last from index.html, so these
+   rules win over css/app.css §14's centred 600 px column at the same specificity. Tokens only; no script asks this query. */
+
+@media (min-width: 768px) and (min-height: 521px) {
+  /* --tabbar-h 0: nothing sits above a bottom tab bar any more (toasts, the plan test's mark, the workout page's toasts).
+     --pw: the page's column; --pw-wide on the pages of two columns. */
+  :root { --tabbar-h: 0px; --pw: 720px; --pw-wide: 1120px; --rail-edge: calc(var(--rail-w) + var(--safe-left) + 1px); }
+
+  /* ---- The shell: the rail on the left, the page beside it -------------------------------------------------------- */
+  body.app { flex-direction: row; max-width: none; margin-inline: 0; border-inline: 0; }
+  .tabbar { order: -1; display: flex; flex-direction: column; justify-content: center; gap: 12px; height: auto;
+            width: calc(var(--rail-w) + var(--safe-left)); padding: 8px 0 calc(8px + var(--safe-bottom)) var(--safe-left);
+            border-top: 0; border-right: 1px solid var(--c-line); }
+  .tab { flex: none; height: 64px; }
+  .toast-root { padding-left: calc(var(--rail-edge) + var(--gutter)); }
+  .lvl-mark { left: calc(50% + var(--rail-edge) / 2); }
+  /* where the rail is hidden (a ride, a workout, the editor, the summary, outside, a machine) the page has the whole width */
+  html:is([data-ride="riding"], [data-ride="paused"], [data-player="active"]) .toast-root,
+  html:is([data-route="summary"], [data-route="train"], [data-route="edit"], [data-route="outdoor"]) .toast-root,
+  html[data-route="machine"]:has(.mc--live) .toast-root { padding-left: calc(var(--gutter) + var(--safe-left)); }
+  html[data-route="machine"]:has(.mc--live) .lvl-mark { left: 50%; }
+
+  /* ---- Pages: a centred column, two of them where the page is a stack of cards ---------------------------------- */
+  :is(.page__head, .page__body, .topbar, .subtabs, .wt-find, .sticky-cta, .sed-foot, .wp-foot) {
+    width: 100%; max-width: calc(var(--pw) + 2 * var(--gutter)); margin-inline: auto; }
+  :is(.page__head, .page__body, .subtabs, .wt-find, .sed-foot, .wp-foot) { padding-left: var(--gutter); }
+  .topbar { padding-left: calc(var(--gutter) - 12px); }
+  .page:is(.stats-page, .year, .wt, :has(> .page__body:is(.dayp, .tracker:not(.ai-page), .wgt, .prog, .home)),
+    :has(> .page__body > .badges-group)) { --pw: var(--pw-wide); }
+
+  /* Today: the groups in two columns from 800 px wide, each then at least a 360 px phone's page (Up next's name, German's
+     longest, still fits beside its play button); from 768 to 799 px one wide column. The notices above and All features
+     below take both columns. */
+  @media (min-width: 800px) {
+    .page__body.dayp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; align-items: start; }
+    .dayp > .launch, .dayp > .hub-cards > * { grid-column: 1 / -1; }   /* .hub-cards: display contents (css/workouts.css) */
+    .dayp__group:first-of-type .dayp__title, .dayp__group:nth-of-type(2) .dayp__title { margin-top: 2px; }
+  }
+  .dayp__group { container-type: inline-size; }
+  .dtiles:not(:has(.dtile--wide)) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-columns: auto; }
+  @container (min-width: 440px) {
+    .dtiles:has(> .dtile:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container (min-width: 500px) {
+    .dtiles:has(> .dtile:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .launch__card { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px 24px; }
+
+  /* The trackers and the weight: the day on the left (its switcher, its card, which stays in sight), the rest on the right. */
+  .page__body:is(.tracker:not(.ai-page), .wgt) { display: grid; grid-template-columns: minmax(288px, 2fr) minmax(0, 3fr);
+    column-gap: 24px; row-gap: 0; align-items: start; }
+  :is(.tracker:not(.ai-page), .wgt) > * { grid-column: 2; margin-block: 0 14px; }
+  :is(.tracker:not(.ai-page), .wgt) > :is(.trk-day, .hgt-who) { grid-column: 1; }
+  :is(.tracker:not(.ai-page), .wgt) > :is(.trk-hero, .food-hero, .msr-fat, .hgt-hero, .wgt-now, .supp-today) { grid-column: 1; grid-row: span 60; }
+  .tracker > .supp-today { display: flex; flex-direction: column; gap: 14px; }   /* the vitamins' day: long, so it scrolls with the page */
+  @media (min-height: 640px) {   /* below the head (68 px) and the sub-tabs (66 px), where the tallest card (fasting) still fits */
+    :is(.tracker:not(.ai-page), .wgt) > :is(.trk-hero, .food-hero, .msr-fat, .hgt-hero, .wgt-now) {
+      position: sticky; top: calc(var(--page-head-h) + 4px + 66px + 12px); }
+  }
+
+  /* Progress: what the weeks add up to on the left, the weeks themselves on the right (their heads still stick). The last
+     row takes what the weeks need beyond the left column's rows (1fr: only a flexible row grows for an item that spans it).
+     .hub-cards, .prog-top and its .prog-embed draw nothing (css/workouts.css): their cards are placed one by one. */
+  .page__body.prog { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(9, auto) 1fr;
+    column-gap: 24px; row-gap: 0; align-items: start; }
+  .prog > *, .prog > :is(.hub-cards, .prog-top) > *, .prog > .prog-top > .prog-embed > * { grid-column: 1; margin-block: 0 12px; }
+  .prog > .prog-weeks { grid-column: 2; grid-row: 1 / -1; }
+  .prog > .prog-more { grid-column: 2; }
+
+  /* Train, Create, the Bike page, the stats, the year: the cards flow down two columns (.hub-cards: display contents). */
+  .page__body:is(.wt-body--hub, .home), .stats-page > .page__body, .year > .page__body > .stack { display: block; columns: 2;
+    column-gap: 24px; }
+  :is(.wt-body--hub, .home, .stats-page > .page__body, .year > .page__body > .stack) > *,
+  :is(.wt-body--hub, .home) > .hub-cards > * { break-inside: avoid; margin-block: 0 12px; }
+  /* Badges: a card a kind of badge, two across, under the count */
+  .page__body:has(> .badges-group) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; align-items: start; }
+  .page__body > .badges-lead { grid-column: 1 / -1; }
+
+  /* A kind's page (Strength …), Create's bike and outdoor workouts: the workouts two across in their card, a line between. */
+  .wt-body:not(.wt-body--hub) .wt-sec > .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wt-body:not(.wt-body--hub) .wt-sec > .list > .list-row:nth-child(2)::after { display: none; }
+  .wt-body:not(.wt-body--hub) .wt-sec > .list > .list-row:nth-child(even) { box-shadow: inset 1px 0 var(--c-line); }
+  .wt-body:not(.wt-body--hub) .wt-sec > .list > .list-row:only-child { grid-column: 1 / -1; }
+
+  /* ---- Sheets: a dialog in the middle (a bottom sheet across a tablet is a long way for the eye and the thumb) ---- */
+  .sheet { top: 0; bottom: 0; width: min(600px, calc(100% - 48px)); height: fit-content; max-height: min(88dvh, 900px);
+           margin: auto; padding-bottom: 0; border-radius: var(--r-sheet); border: 1px solid var(--c-line-strong);
+           overflow: clip;   /* its bottom corners round too: the action bar's own background stays inside them */
+           box-shadow: var(--e-4); animation: rise-in var(--t-base) var(--ease-out) both; }
+  .sheet.is-closing { animation: fade-out var(--t-base) var(--ease-in) both; }
+  .sheet__grab { visibility: hidden; height: 0; margin: 0; }
+  html[data-keyboard] .sheet { bottom: var(--kb-lift); max-height: calc(var(--kb-room) - 24px); }
+  :is(.sheet--find, .sheet--picker) { height: min(88dvh, 900px); }
+  html[data-keyboard] :is(.sheet--find, .sheet--picker) { height: calc(var(--kb-room) - 24px); }
+  .sheet--map { width: min(960px, calc(100% - 48px)); height: min(92dvh, 900px); max-height: min(92dvh, 900px); }
+  .sheet--page { width: min(720px, calc(100% - 48px)); height: min(100dvh - 48px, 1000px); max-height: none; border-radius: var(--r-sheet); }
+}

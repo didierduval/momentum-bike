@@ -655,10 +655,12 @@ Decisions:
 | Portrait phone (default) | — | single column, bottom tab bar, portrait ride template |
 | **Landscape phone** | `(orientation: landscape) and (max-height: 520px) and (min-width: 700px)` | tab bar becomes an 80 px **left rail**; ride uses the landscape template (§5.2.2); sheets become **side sheets**; page content is a centred column (max 640 px) except Ride home (2 columns). 1.1: the cockpit's fixed columns (216 + 2 × 142 px) need 700 px of width, so a narrower landscape window (a split-screen half, a pop-up view, a 640 × 360 phone) is a short window instead |
 | **Short window** (split screen, pop-up view) | `(max-height: 609px)` and not the landscape phone | the portrait layouts with a compact live ride: 48 px ride header, 24 px pager, 56 px ride controls and a Main page that fits without scrolling; bottom sheets; 56 px tab bar (§3.14) |
-| Wide (tablet, desktop) | `(min-width: 700px) and (min-height: 521px)` | everything renders in a centred column: pages max 600 px, the live ride max 520 px wide × 920 px tall (portrait template), tab bar inside the same column |
+| Wide (a window 700–767 px wide) | `(min-width: 700px) and (min-height: 521px)` | everything renders in a centred column: pages max 600 px, the live ride max 520 px wide × 920 px tall (portrait template), tab bar inside the same column |
+| **Tablet** (4.13, §7.85) | `(min-width: 768px) and (min-height: 521px)` | every tablet upright or on its side, and a computer's window: the tab bar is the 80 px **left rail**; pages a centred column of 720 px, **two columns** (up to 1120 px) where a page is a stack of cards; sheets are **dialogs in the middle**; the live ride keeps its 520 × 920 px column. All of it in `css/tablet.css`, linked last |
 
-Desktop Chrome / Edge therefore always gets the portrait layouts, centred (a desktop window under 610 px tall is wide
-and short at once: the centred column with the short-window frame). The landscape-phone query lives in three places
+Desktop Chrome / Edge therefore gets the tablet layout from 768 × 521 px (4.13), and the portrait layouts, centred, in a
+narrower window (a desktop window under 610 px tall is wide and short at once: the short-window frame inside the wide or
+tablet layout). No script asks the tablet query (§7.85). The landscape-phone query lives in three places
 that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: the header sub-line and the ring) and
 `dom.js` (the side sheet's drag direction).
 
@@ -689,6 +691,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals (five
   60 px items + 4 × 8 + 16 = 348 px, which fits a 390 px-tall phone).
 - Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
+- Tablet (4.13, §7.85): the same 80 px rail on the left (+ left inset), 64 px items 12 px apart, centred top to bottom;
+  hidden wherever the tab bar is (a ride, the player, the editor, the summary, outside, a machine running).
 - Tapping the active tab scrolls its page to the top; 2.0: on a sub-page or a query of that tab (a Workouts sub-list,
   `#/workout/<id>`, `#/badges`; 2.1 a Settings page) it returns to the tab's root (`app.js` `tabTap()`).
 
@@ -716,7 +720,10 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - Portrait: bottom sheet, full width, max-height 88dvh, top radius 28 px, `--c-surface-1`, top edge
   `--c-line-strong`, `--e-3`, 40 × 4 px grab handle, content scrolls inside `.sheet__body`. Landscape phone: **side
   sheet** from the right, width `min(420px, 62vw)`, full height, left radius 28 px. Wide screens: centred bottom sheet
-  max 560 px wide.
+  max 560 px wide. Tablet (4.13, §7.85): a **dialog in the middle**, `min(600px, 100% − 48px)` wide and as tall as its
+  content up to `min(88dvh, 900px)`, every corner 28 px, no grab handle; it rises in (`rise-in`) and fades out. The search
+  and the exercise picker keep their own height, the route map is 960 px wide, a sheet that is a page 720 px. While one
+  types it sits in the middle of the room above the keys.
 - Open: slide 280 ms `--ease-out` (fade 120 ms under reduced motion) with `.scrim` fading in. Close: 200 ms
   `--ease-in`.
 - Dismiss: tap scrim, drag the handle down > 80 px, Back gesture, Esc — **unless** opened with `dismissible: false`
@@ -7051,6 +7058,41 @@ the app cannot read shows its card plain, the rest of the page as ever. A link w
 Settings › Account › Delete account deletes the pictures and videos first; when that fails: "Your pictures and videos could not be
 deleted, so the account stays. Try again." Changing a hidden share: "Somebody looks at it first."
 
+### 7.85 Tablets (4.13, ARCHITECTURE §10 D77)
+
+From 768 px wide and 521 px tall: every iPad and Android tablet, upright or on its side, and a computer's window (§3.3). All
+of it is `css/tablet.css`, one media query, linked last; a phone (320–430 px) and a phone on its side are drawn exactly as
+before. No new words: the rail, the columns and the dialogs say it.
+
+**The rail.** The five tabs stand on an 80 px rail on the left, centred top to bottom (§3.5). Toasts and the plan test's mark
+centre on the page beside it. Where the tab bar hides, the rail hides, and the page has the whole width.
+
+**Pages.** A centred column of 720 px: lists and forms (Settings, a ride's page, a workout's page and its Start bar, the coach,
+Friends, outside, a machine). A page that is a stack of cards takes two columns, up to 1120 px:
+- **Today**: from 800 px wide the groups side by side (Move | Eat & drink, Body | Coach), the notices and All features across
+  both; from 768 to 799 px one wide column (two would each be narrower than a 360 px phone's page, and Up next's name breaks
+  inside a word in German). All features' groups side by side; a group with four tiles shows them in one row where they fit.
+- **Food, Water, Fasting, Vitamins, Weight, Measurements, Height**: the day on the left (its switcher and its card; on a screen
+  at least 640 px tall the card stays in sight while the right column scrolls); the rest on the right. Vitamins keeps the
+  day's doses on the left.
+- **Progress**: what the weeks add up to on the left, the weeks on the right; their heads still stick, more weeks still come
+  at the bottom.
+- **Train, Create, the Bike page, the stats pages, the year**: the cards flow down two columns.
+- **A kind's page** (Strength, Stretch, Yoga, Pilates) and Create's bike and outdoor workouts: the workouts two across in their
+  card, a line between them. The exercises: as many tiles a row as fit.
+- **Badges**: a card a kind of badge, two across, under the count.
+
+**Sheets** open as a dialog in the middle (§3.8); the paused sheet of a ride or a workout too.
+
+**Unchanged.** The live ride keeps its 520 × 920 px column (§3.3). The player lays itself out by its own frame, now the whole
+screen. The walkthrough finds its targets where they are: the rail's step lights up the rail, its bubble to the right.
+
+**The Android app** shows the same pages (it loads the live site, no new APK). It lays the page out as large as Android's font
+size asks (ARCHITECTURE §11.1): with a very large font a tablet is laid out narrower, and under 768 px it gets the phone's
+layout, as Chrome zoomed in.
+
+What's new: one line (§9.78).
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -11409,6 +11451,14 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `rel.r4120.3` | Try it now with made-up friends under Today › All features. Nothing is shared before you choose it. | Essaie maintenant avec des amis inventés, sous Aujourd’hui › Toutes les fonctions. Rien n’est partagé sans ton choix. | Probier es jetzt mit erfundenen Freunden aus, unter Heute › Alle Funktionen. Nichts wird geteilt, bevor du es wählst. |
 | `rel.r4121.1` | Friends: deleting your account first deletes your pictures and videos, and stops if that fails. | Amis : supprimer ton compte efface d’abord tes photos et vidéos, et s’arrête si cela échoue. | Freunde: Beim Löschen deines Kontos gehen zuerst deine Fotos und Videos; klappt das nicht, bleibt alles. |
 | `rel.r4121.2` | Stricter rules on the server: each person sees only what they may see, and nobody's account. | Des règles plus strictes sur le serveur : chacun ne voit que ce qu’il peut voir, et le compte de personne. | Strengere Regeln auf dem Server: Jede Person sieht nur, was sie sehen darf, und kein fremdes Konto. |
+
+### 9.78 4.13: tablets
+
+No new words on the pages (§7.85). The one line of What's new; `tests/tablet-4-13.test.mjs` checks it against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4130.1` | On a tablet, the tabs move to the side and the pages use the whole width. | Sur une tablette, les onglets passent sur le côté et les pages prennent toute la largeur. | Auf dem Tablet stehen die Tabs an der Seite, und die Seiten nutzen die ganze Breite. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

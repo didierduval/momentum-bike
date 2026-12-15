@@ -6966,4 +6966,7 @@ export const STRINGS = Object.freeze({
   'rel.r4121.1': 'Friends: deleting your account first deletes your pictures and videos, and stops if that fails.',
   'rel.r4121.2': "Stricter rules on the server: each person sees only what they may see, and nobody's account.",
   // ---- end 4.12.0 friends ----
+  // ---- 4.13.0 tablets (D77) ----
+  'rel.r4130.1': 'On a tablet, the tabs move to the side and the pages use the whole width.',
+  // ---- end 4.13.0 tablets ----
 });

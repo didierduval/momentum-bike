@@ -133,7 +133,8 @@ export default trackerView({
     return [
       lock,
       dayNav({ day, now, onPick: (key) => pick(view, key) }),
-      hero(m), parts(ctx, m), low(ctx, m),
+      // 4.13 (D77): the day's own cards together, the left column on a tablet; on a phone the wrapper draws nothing
+      h('div', { class: 'supp-today' }, hero(m), parts(ctx, m), low(ctx, m)),
       aboveUpper(list, m.today, { minor: isMinor(ctx.settings, now) }).map((x) => h('div', { class: 'card' }, note(aboveText(x)))),
       section(t('supp.list'), on.length ? rows(ctx, m, on) : h('div', { class: 'card' }, note(t('supp.list.none'))),
         { action: h('button', { class: 'btn btn--sm btn--ghost supp-all', type: 'button', dataset: { fk: 'supp-add2' }, onClick: () => openSupplementSheet(ctx) },
