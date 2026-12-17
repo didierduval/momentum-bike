@@ -7823,7 +7823,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `badge.group.rides` / `.distance` / `.time` / `.streak` / `.longest` | Rides / Distance / Time / Streaks / Longest ride |
 | `badge.group.count` / `badge.allDone` | {earned} of {total} / You've earned every badge in this group. |
 | `badge.rides` / `badge.distance` / `badge.time` / `badge.streak` | {n} rides / {n} km / {n} hours / {n}-day streak |
-| `badge.longest` / `.longestHours` / `.longestHours.one` (4.17.1, for French) | {n}-minute ride / {n}-hour ride / {n}-hour ride |
+| `badge.longest` / `.longestHours` / `badge.longestHours.one` (4.17.1, for French) | {n}-minute ride / {n}-hour ride / {n}-hour ride |
 | `badge.progress.rides` / `.distance` / `.time` / `.streak` / `.longest` | {value} of {goal} rides / {value} of {goal} km / {value} of {goal} hours / {value} of {goal} days in a row / {value} of {goal} min in one ride |
 | `badge.tile` | {badge}, earned {date} |
 | `badge.card.latest` / `badge.card.next` | Latest badge · {date} / Next: {badge} |

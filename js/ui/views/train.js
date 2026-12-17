@@ -751,8 +751,8 @@ function createPlayer(root, ctx) {
     syncFoot();
     renderAct(m);
     renderControls(m);
-    keepFocus(focused, moved);
     fitLabels();
+    keepFocus(focused, moved);
     syncPaused(st, m);
     const now = Date.now();
     if (now - lastAriaAt >= V.ariaMs) {
