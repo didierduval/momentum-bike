@@ -1065,7 +1065,8 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
   a tie, else stays; an own or shared workout's weight is kept; a band: his band of that id, else his nearest to
   `bandLevel` (mini-bands for an `m…` id or a mini-band exercise), else `{ level, colour: null }`; nothing known → body
   weight. 4.18.0: `used` (`strength-progress.lastLoads(records, workoutId, { before })`: per exercise `{ kg }` or
-  `{ band: { level, colour } }`) takes the place of a library or plan workout's hint and snaps the same way;
+  `{ band: { level, colour } }`) takes the place of a library or plan workout's hint: kept when he owns it in any kind
+  the exercise takes (`itemTarget` keeps such a weight, too, so a resolved workout resolves to itself), else snapped the same way;
   `ctx.train.lastLoads(id)` gives it. `resolveLoads` writes the result back as loads (`{ band: id, bandLevel }`) — the workout a record keeps ("the
   plan as run").
 - **Estimate** = get-ready + Σ work (reps × (down + up + hold) of `tempoOf(ex)`, else the catalogue's, else 3 s; or

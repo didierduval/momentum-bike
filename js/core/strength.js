@@ -611,9 +611,15 @@ export function weightKinds(ex, workout) {
   return kinds.length ? kinds : ['dumbbell'];
 }
 
-/** A weight: a library or plan hint snapped to the rider's nearest of the exercise's kind, else as it is. */
-export function resolveKg(item, kg, equipment, workout) {
+/**
+ * A library or plan workout's weight: one the rider owns of any kind the exercise takes stays (4.18.0: the kettlebell he
+ * used, also beside dumbbells; so a weight worked out once comes out the same again); else, and for a built-in `hint`,
+ * his nearest of the first kind he lists any of. His own and shared workouts: as it is.
+ */
+export function resolveKg(item, kg, equipment, workout, { hint = false } = {}) {
   if (!isReadyMade(workout)) return kg;
+  if (!hint && weightKinds(item.ex, workout).some((kind) => kindOn(equipment, kind)
+    && Math.abs((nearestWeight(equipment, kg, { kind }) ?? Infinity) - kg) < 0.01)) return kg;
   for (const kind of weightKinds(item.ex, workout)) {
     const mine = kindOn(equipment, kind) ? nearestWeight(equipment, kg, { kind }) : null;
     if (mine !== null) return mine;
@@ -661,7 +667,7 @@ function resolveBand(item, load, equipment, workout, was = null) {
  * turned into his nearest band `{ band: id, bandLevel: its level }`; a level with no band listed stays a level, a band
  * that is gone without a level becomes body weight. Not a valid workout → null.
  * 4.18.0: in a library or plan workout `used` (strength-progress.lastLoads: what the rider used in it last time, per
- * exercise) takes the hint's place, and is snapped the same way; his own and shared workouts keep their weights.
+ * exercise) takes the hint's place: kept when he owns it, of whichever kind, else snapped the same way; his own and shared workouts keep their weights.
  * @param {StrengthWorkout} workout
  * @param {{ equipment?: object|null, used?: Record<string, { kg?: number, band?: object }>|null }} [opts]
  * @returns {StrengthWorkout|null}
@@ -673,7 +679,7 @@ export function resolveLoads(workout, { equipment = null, used = null } = {}) {
     const load = it.load;
     if (!load) return null;
     const was = isReadyMade(w) ? used?.[it.ex] : null;
-    if (isNum(load.kg)) return { kg: resolveKg(it, was?.kg ?? load.kg, equipment, w), pair: load.pair === true };
+    if (isNum(load.kg)) return { kg: resolveKg(it, was?.kg ?? load.kg, equipment, w, { hint: !was?.kg }), pair: load.pair === true };
     const band = resolveBand(it, load, equipment, w, was?.band ?? null);
     if (!band) return null;
     return band.id ? { band: band.id, bandLevel: band.level } : { bandLevel: band.level };

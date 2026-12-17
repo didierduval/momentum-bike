@@ -92,7 +92,8 @@ export function lastLoads(records, workoutId, { before = Infinity } = {}) {
  * @typedef {{ ex: string, mode: 'reps'|'time', sets: number, value: number, next: number, up: boolean,
  *   kg?: number, wasKg?: number, pair?: boolean }} NextDose
  *   value: last target (reps or seconds, the most of its sets); next: what to try next time; 4.18.0 kg: the weight to do
- *   it with, when it is heavier than the workout's (wasKg), per dumbbell of a pair
+ *   it with, when it is heavier than the workout's (wasKg), per dumbbell of a pair; wasKg without kg: the repetitions go up
+ *   with the workout's own weight
  */
 
 /**
@@ -171,14 +172,15 @@ export function nextRows(record, { records = [], equipment = null, base = null, 
     const used = mostUsed(all)?.kg;
     const range = exerciseById(dose.ex)?.dose?.range;
     const one = isNum(plan) && items.every(({ it }) => sameKg(it.load?.kg, plan) && topDose(it) === topDose(first));
-    const plain = one && !calm && Array.isArray(range)
+    const could = one && Array.isArray(range)
       && items.every(({ it, b }) => !it.ladder && b.format !== 'emom' && b.format !== 'amrap');
+    const plain = could && !calm;
     const heavier = (kg, next) => ({ ...dose, next, up: true, kg, wasKg: plan, pair: first.load.pair === true });
     const topped = plain && dose.mode === 'reps' && all.every((s) => (s.reps ?? s.target?.reps) >= range[1]);
     if (!ready) {
       const kg = !plain ? null : !sameKg(used, plan) ? used : topped ? heavierWeight(dose.ex, plan, { equipment, workout }) : null;
       if (kg) rows.push(heavier(kg, sameKg(used, plan) ? range[0] : dose.value));
-      else if (dose.up) rows.push(dose);
+      else if (dose.up) rows.push(could ? { ...dose, wasKg: plan } : dose);
       continue;
     }
     if (dose.up) rows.push(dose);
@@ -196,7 +198,7 @@ export function nextRows(record, { records = [], equipment = null, base = null, 
       return d?.good && d.all.every((s) => sameKg(kgOf(s), plan));
     });
     const kg = topped || twice ? heavierWeight(dose.ex, plan, { equipment, workout }) : null;
-    if (kg && sameKg(resolveKg(first, kg, equipment, workout), kg)) offers.push(heavier(kg, usual));
+    if (kg) offers.push(heavier(kg, usual));
   }
   if (!ready) return { rows, ask: null };
   offers.sort((a, b) => a.kg / a.wasKg - b.kg / b.wasKg).splice(PROGRESS_RULES.heavier);
@@ -223,7 +225,8 @@ export const topDose = (item) => (item?.mode === 'time' ? item.sec
 /**
  * An own workout with "Next time" applied: an exercise that goes up goes to the dose shown (4.17.1: also after a run
  * with another dose than the workout's, and for a ladder): its item with the highest dose gets there, its other items
- * and each step of a ladder rise by as much. 4.18.0: one with a heavier weight gets that weight and the dose shown with it.
+ * and each step of a ladder rise by as much. 4.18.0: one with a heavier weight gets that weight and the dose shown with it;
+ * one whose repetitions go up with the weight of that run goes back to that weight when the workout was raised since.
  * Null when nothing goes up or the result is no valid workout.
  * @param {object} workout a StrengthWorkout of kv 'library'.workouts
  * @param {NextDose[]} doses nextTimes()
@@ -242,8 +245,9 @@ export function applyNext(workout, doses) {
     const dose = up.get(item?.ex);
     const time = item?.mode === 'time';
     if (!dose || !isNum(topDose(item)) || (dose.mode && (dose.mode === 'time') !== time)) continue;
-    if (dose.kg) {
-      item.load = { kg: dose.kg, pair: isNum(item.load?.kg) ? item.load.pair === true : dose.pair === true };
+    const kg = dose.kg ?? (item.load?.kg > dose.wasKg + 0.01 ? dose.wasKg : null);
+    if (kg) {
+      item.load = { kg, pair: isNum(item.load?.kg) ? item.load.pair === true : dose.pair === true };
       if (time) item.sec = dose.next;
       else if (!item.ladder) item.reps = dose.next;   // a ladder made of it since keeps its steps
       changed = true;

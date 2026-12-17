@@ -66,11 +66,34 @@ test('the weight most of the sets were done with: up, down, one lighter last set
 
 test('snapped to what you own now: sold, switched off, no list, pounds', () => {
   const r = [run(DUMBBELL, { kg: { 'goblet-squat': 16 } })];
-  assert.equal(squat(r, { ...KIT, dumbbells: [4, 8, 10] }), 10, 'the nearest one left');
+  assert.equal(squat(r, { ...KIT, dumbbells: [4, 8, 10], kettlebells: [12, 24] }), 10, 'the nearest one left');
   assert.equal(squat(r, { ...KIT, kinds: ['kettlebell'], kettlebells: [12] }), 12, 'a dumbbell or a kettlebell');
   assert.equal(squat(r, null), 16, 'no list at all: as it was');
   assert.equal(squat([], null), 12);
   assert.equal(squat([run(DUMBBELL, { kg: { 'goblet-squat': 15.88 } })], { ...KIT, dumbbells: [11.34, 15.88] }), 15.88);
+});
+
+test('a weight you used and own stays, also from the other kind\'s list; a hint keeps to the first kind', () => {
+  for (const [dumbbells, kettlebells, kg, first] of [[[4, 6, 8, 10], [16], 16, 10], [[16, 20], [8, 12], 12, 16]]) {
+    const kit = { ...KIT, dumbbells, kettlebells };
+    assert.equal(squat([], kit), first, 'never done: as before');
+    const r = run(DUMBBELL, { equipment: kit, kg: { 'goblet-squat': kg } });
+    const next = again(DUMBBELL, [r], kit);
+    assert.equal(kgOf(next, 'goblet-squat'), kg);
+    const steps = expandSteps(next, { equipment: kit }).filter((s) => s.ex === 'goblet-squat' && s.kind === 'work');
+    assert.deepEqual(steps.map((s) => s.target.kg), [kg, kg, kg], 'the run works it out once more');
+    const row = workoutPage(next, { equipment: kit }).blocks[0].items.find((x) => x.ex === 'goblet-squat');
+    assert.equal(row.dose.params.load, `${kg} kg`, 'and the page');
+    assert.equal(squat([r], { ...kit, kinds: ['dumbbell'] }), first, 'that kind switched off');
+  }
+  const kit = { ...KIT, dumbbells: [4, 6, 8, 10], kettlebells: [12, 16] };
+  const swung = run(DUMBBELL, { equipment: kit, kg: { 'goblet-squat': 12 } });
+  assert.equal(short(swung, { equipment: kit })[0], 'goblet-squat 3x10 12<10', 'the card says what the next start does');
+  const twelve = run(DUMBBELL, { equipment: kit, used: lastLoads([swung], 'st-dumbbell'), reps: { 'goblet-squat': 12 } });
+  const ask = card(twelve, { equipment: kit }).ask;
+  assert.equal(ask['goblet-squat'], 16, 'heavier from the list that holds it');
+  twelve.strength.next = ask;
+  assert.equal(squat([twelve], kit), 16);
 });
 
 test('the newest run counts, of this workout only, never a demo; an exercise without a done set: the run before', () => {
@@ -281,6 +304,92 @@ test('your own workout gets the weight and the repetitions, once; then it reads 
   assert.equal(holdsNext(applyNext(next, [{ ex: 'bicep-curl', mode: 'reps', next: 9, up: true, kg: 10 }]), rows), true, 'heavier since');
   assert.equal(kgOf(w, 'bicep-curl'), 6, 'the workout given is not changed');
 });
+
+test('a row without a weight means the weight of that run, also when the workout was raised since', () => {
+  const w = own([{ ex: 'goblet-squat', reps: 12, load: { kg: 8 } }]);
+  const raised = applyNext(w, card(run(w)).rows);
+  assert.deepEqual([raised.blocks[0].items[0].reps, kgOf(raised, 'goblet-squat')], [8, 10]);
+  const { rows } = card(run(w, { rpe: 8 }));
+  assert.deepEqual([rows[0].next, rows[0].kg, rows[0].wasKg], [13, undefined, 8]);
+  assert.equal(holdsNext(raised, rows), false);
+  const back = applyNext(raised, rows);
+  assert.deepEqual([back.blocks[0].items[0].reps, kgOf(back, 'goblet-squat')], [13, 8]);
+  assert.equal(holdsNext(back, rows), true);
+  const lighter = own([{ ex: 'goblet-squat', reps: 12, load: { kg: 6 } }]);
+  assert.equal(kgOf(applyNext(lighter, rows), 'goblet-squat'), 6, 'one made lighter since stays lighter');
+});
+
+test('your own workout: use, then rate or edit: it gets back what it had, unless it was changed in between', () => page(async (root) => {
+  const w = own([{ ex: 'goblet-squat', reps: 10, load: { kg: 8 } }, { ex: 'push-up', reps: 10 }]);
+  const now = run(w, { reps: { 'goblet-squat': 12 } });
+  const { ctx } = rig([now]);
+  let lib = { equipment: KIT, workouts: [w], plans: [] };
+  ctx.library = { get: () => lib, update: async (fn) => { const draft = structuredClone(lib); lib = fn(draft) ?? draft; return lib; } };
+  let stored = now;
+  ctx.db.rides.update = async (id, patch) => { stored = { ...stored, ...patch }; return stored; };
+  ctx.db.rides.get = async () => stored;
+  const held = () => lib.workouts[0].blocks[0].items.map((x) => [x.reps, x.load?.kg ?? null]);
+  const use = () => button(root, 'next-use');
+  const text = () => root.querySelector('.ssum-next')?.textContent ?? '';
+  const tap = async (b) => { b.click(); await settle(); };
+  const rate = (v) => tap(root.querySelectorAll('.chip').find((b) => String(b.dataset.rpe) === String(v)));
+  const mount = (r) => renderStrengthSummary(root, r, ctx, { records: [r] });
+  mount(now);
+  await tap(use());
+  assert.deepEqual(held(), [[8, 10], [11, null]]);
+  await rate(4);
+  assert.deepEqual(held(), [[8, 10], [11, null]], 'a rating that changes nothing');
+  assert.match(use().textContent, /Saved for next time/);
+  await rate(8);
+  assert.deepEqual(held(), [[10, 8], [10, null]], 'taken back');
+  assert.match(text(), /3 × 11up from 10/);
+  assert.match(use().textContent, /Use next time/);
+  await tap(use());
+  assert.deepEqual(held(), [[11, 8], [11, null]]);
+  await rate(6);
+  assert.deepEqual(held(), [[10, 8], [10, null]], 'the other way round, too');
+  await tap(use());
+  assert.deepEqual(held(), [[8, 10], [11, null]]);
+  // a tap on the rating while it is still being saved
+  await rate(8);
+  await rate(6);
+  use().click();
+  await rate(8);
+  assert.deepEqual(held(), [[10, 8], [10, null]]);
+  await rate(6);
+  await tap(use());
+  // the workout changed in between: it stays, and the row brings the weight of this run
+  lib = { ...lib, workouts: [{ ...lib.workouts[0], name: 'Renamed' }] };
+  await rate(8);
+  assert.deepEqual(held(), [[8, 10], [11, null]]);
+  assert.match(use().textContent, /Use next time/);
+  await tap(use());
+  assert.deepEqual(held(), [[11, 8], [11, null]]);
+  assert.equal(lib.workouts[0].name, 'Renamed');
+}));
+
+test('your own workout: use, then a set corrected', () => page(async (root) => {
+  const w = own([{ ex: 'goblet-squat', reps: 10, load: { kg: 8 } }]);
+  const now = run(w, { reps: { 'goblet-squat': 12 } });
+  const { ctx } = rig([now]);
+  let lib = { equipment: KIT, workouts: [w], plans: [] };
+  ctx.library = { get: () => lib, update: async (fn) => { const draft = structuredClone(lib); lib = fn(draft) ?? draft; return lib; } };
+  ctx.db.rides.update = async (id, patch) => ({ ...now, ...patch });
+  let sheet = null;
+  ctx.ui.sheet = (content, o) => { sheet = { content, o }; return { close() { o?.onClose?.(); } }; };
+  renderStrengthSummary(root, now, ctx, { records: [now] });
+  button(root, 'next-use').click();
+  await settle();
+  root.querySelector('.ssum-ex__row').click();
+  sheet.content.querySelectorAll('button').find((b) => b.className.includes('num-stepper__btn')).click();
+  sheet.o.onClose();
+  await settle();
+  assert.equal(lib.workouts[0].blocks[0].items[0].load.kg, 8);
+  assert.match(root.querySelector('.ssum-next').textContent, /3 × 11up from 10.*Use next time/);
+  button(root, 'next-use').click();
+  await settle();
+  assert.deepEqual([lib.workouts[0].blocks[0].items[0].reps, lib.workouts[0].blocks[0].items[0].load.kg], [11, 8]);
+}));
 
 test('accepted, then a run with it, then without; sets edited: asked afresh', () => {
   const first = run(DUMBBELL, { at: AT - 3 * DAY });

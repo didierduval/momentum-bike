@@ -913,6 +913,7 @@ class StrengthPage {
     if (patch.rpe >= PROGRESS_RULES.hardRpe && before.strength?.next) patch.strength = withoutNext(before.strength);
     this.record = { ...before, ...patch };
     this.syncRpe();
+    this.recheckNext();
     this.syncNext();
     this.writeRecord(patch).catch(() => {
       if (!this.alive) return;
@@ -987,6 +988,14 @@ class StrengthPage {
     if (old?.isConnected) old.replaceWith(this.nextSlot());
   }
 
+  /** 4.18.0: what Next time has to say now (strength-progress.nextRows). */
+  nextNews() {
+    const lib = this.ctx.library?.get?.() ?? null;
+    return nextRows(this.record, { records: this.records, equipment: lib?.equipment ?? null,
+      base: strengthWorkoutById(this.record.strength?.workout?.id),
+      young: ageGate(bornOf(this.ctx.settings?.profile), Date.now()) === 'no' });
+  }
+
   /**
    * 2.5.0 (UX §7.48): NEXT TIME — the dose to try next of each exercise that goes up ("Push-up · 3 × 13 · up from 12";
    * 4.17.0: no card when none does) and, for one of your own workouts, Use next time (the workout goes up in your library).
@@ -998,8 +1007,7 @@ class StrengthPage {
     if (isDemo(this.record)) return null;
     const workout = this.record.strength?.workout;
     const lib = this.ctx.library?.get?.() ?? null;
-    const { rows: doses, ask } = nextRows(this.record, { records: this.records, equipment: lib?.equipment ?? null,
-      base: strengthWorkoutById(workout?.id), young: ageGate(bornOf(this.ctx.settings?.profile), Date.now()) === 'no' });
+    const { rows: doses, ask } = this.nextNews();
     if (!doses.length) return null;
     const own = (lib?.workouts ?? []).find((w) => w?.id === workout?.id) ?? null;
     const dose = (d, v) => (d.mode === 'time' ? t('sprog.next.hold', { sets: d.sets, time: fmtDuration(v) })
@@ -1007,7 +1015,8 @@ class StrengthPage {
     const load = (d, kg) => fmtLoad(kg, this.units, { pair: d.pair });
     // already saved (this summary again, after a reload): the own workout, or this record, holds it all
     const next = this.record.strength?.next;
-    const saved = this.nextUsed || (ask ? Object.keys(ask).every((ex) => next?.[ex] === ask[ex]) : own && holdsNext(own, doses));
+    const saved = ask ? Object.keys(ask).every((ex) => next?.[ex] === ask[ex])
+      : own && (this.nextUsed?.rows === JSON.stringify(doses) || holdsNext(own, doses));
     let btn = null;
     if (ask || (own && !isReadyMade(workout))) {
       btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: saved ? true : null,
@@ -1043,21 +1052,47 @@ class StrengthPage {
   /** "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). */
   async useNext(own, doses) {
     const ctx = this.ctx;
+    let was = null;
+    let now = null;
     try {
-      await ctx.library.update((lib) => {
+      const saved = await ctx.library.update((lib) => {
         const i = (lib.workouts ?? []).findIndex((w) => w?.id === own.id);
         const next = i >= 0 ? applyNext(lib.workouts[i], doses) : null;
         if (!next) return;
+        was = lib.workouts[i];
         lib.workouts = lib.workouts.map((w, j) => (j === i ? { ...next, updatedAt: Date.now() } : w));
       });
+      now = JSON.stringify(saved?.workouts?.find((w) => w?.id === own.id));
     } catch (err) {
       console.warn('[summary] next time not saved', err);
       ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
       return;
     }
-    this.nextUsed = true;
+    this.nextUsed = { rows: JSON.stringify(doses), was, now };
+    this.recheckNext();   // rated while it was being saved
     ctx.ui?.toast?.(t('sprog.next.saved', { name: own.name || strengthName(this.record) }), { icon: 'check' });
     if (this.alive) this.render();
+  }
+
+  /**
+   * 4.18.0: the rating or the sets changed after "Use next time" on an own workout. Does the card say something else
+   * now, the workout gets back what it had (unless it was changed since), and the card asks afresh.
+   */
+  recheckNext() {
+    const used = this.nextUsed;
+    if (!used || used.rows === JSON.stringify(this.nextNews().rows)) return;
+    this.nextUsed = null;
+    if (!used.was) return;
+    const ctx = this.ctx;
+    ctx.library.update((lib) => {
+      lib.workouts = (lib.workouts ?? []).map((w) => (w?.id === used.was.id && JSON.stringify(w) === used.now
+        ? { ...used.was, updatedAt: Date.now() } : w));
+    }).then(() => {
+      if (this.alive) this.syncNext();
+    }, (err) => {
+      console.warn('[summary] next time not taken back', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+    });
   }
 
   /** 2.4.2 (UX §7.47): a session's part — "Next: Core 10 · Start", or "Session done" (one card, kept across renders). */
@@ -1370,7 +1405,7 @@ class StrengthPage {
       records: this.records });
     const patch = { strength: next.strength, summary: next.summary, sources: next.sources, achievements: next.achievements };
     this.record = next;
-    this.nextUsed = false;
+    this.recheckNext();
     this.render();
     this.writeRecord(patch).then(() => {
       if (this.alive) this.ctx.ui.toast(t('ssum.sets.saved'));
