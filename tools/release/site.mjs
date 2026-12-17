@@ -46,6 +46,18 @@ export async function liveVersion() {
   return /const VERSION = '([^']+)'/.exec(text)?.[1] ?? 'no answer';
 }
 
+/** Six tries while the line drops or the server is busy (HTTP 5xx); any other answer counts. `ask` gives { status, … }; `again` hears of each new try. */
+export async function insist(ask, again = () => {}) {
+  for (let n = 1; ; n += 1) {
+    try {
+      const r = await ask();
+      if (r.status < 500 || n === 6) return r;
+    } catch (err) { if (n === 6) throw err; }
+    again();
+    await sleep(400 * n);
+  }
+}
+
 /** `work` for every item, `n` at a time. */
 export async function each(items, n, work) {
   const todo = [...items];

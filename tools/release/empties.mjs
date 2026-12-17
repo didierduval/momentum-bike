@@ -5,7 +5,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { gunzipSync } from 'node:zlib';
-import { SITE, each, published, say, shownAll } from './site.mjs';
+import { SITE, each, insist, published, say, shownAll } from './site.mjs';
 
 const commit = process.argv[2] ?? 'HEAD';
 const { version, files } = published(commit);
@@ -24,10 +24,10 @@ const get = (url) => new Promise((done, fail) => {
 
 const commits = shownAll(commit, files);
 const bad = [];
-let fresh = 0;
+let fresh = 0, again = 0;
 await each(files, 8, async (f) => {
   try {
-    const { status, headers, body: raw } = await get(`${SITE}${f}?v=${version}`);
+    const { status, headers, body: raw } = await insist(() => get(`${SITE}${f}?v=${version}`), () => { again += 1; });   // a dropped line is no empty file
     const body = headers['content-encoding'] === 'gzip' && raw.length ? gunzipSync(raw) : raw;
     if (status === 200 && body.equals(commits.get(f))) return;
     if (status === 200 && !body.length && headers['x-cache'] === 'MISS') fresh += 1;   // straight from the origin, no old copy on the way
@@ -35,6 +35,6 @@ await each(files, 8, async (f) => {
   } catch (err) { bad.push(`${f}: ${err.code ?? err.message}`); }
 });
 agent.destroy();
-say(bad.length ? `${bad.length} of ${files.length} files come empty or wrong, ${fresh} of them fresh from GitHub` : `${files.length} files, none empty`);
+say(bad.length ? `${bad.length} of ${files.length} files come empty or wrong, ${fresh} of them fresh from GitHub` : `${files.length} files, none empty${again ? `, ${again} asked for again` : ''}`);
 for (const b of bad.slice(0, 10)) console.log('  ', b);
 process.exitCode = bad.length ? 1 : 0;
