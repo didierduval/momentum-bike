@@ -370,6 +370,20 @@ export function goalStatus(goal, rec, now) {
   };
 }
 
+/**
+ * Where a goal starts when it is saved: at today's weight; one for the same weight keeps the start it had, so a new date
+ * or pace never empties its bar. 4.17.1: a goal already passed starts afresh, else it stayed "reached" however often it
+ * was set again.
+ * @param {object|null} old settings.goals.weight until now @param {number} kg the goal weight
+ * @param {unknown} rec the weight log @param {number|null} curKg today's weight @param {number} now
+ * @returns {{ fromKg: number|null, fromAt: number }}
+ */
+export function goalStart(old, kg, rec, curKg, now) {
+  const st = goalStatus(old, rec, now);
+  const same = isObj(old) && Math.abs(old.kg - kg) < 0.01 && !(st?.dir === 'reached' && st.leftKg >= 0.1);
+  return { fromKg: same && isNum(old.fromKg) ? old.fromKg : curKg, fromAt: same && isNum(old.fromAt) ? old.fromAt : now };
+}
+
 // ---- energy ------------------------------------------------------------------------------------------------------
 
 /**
