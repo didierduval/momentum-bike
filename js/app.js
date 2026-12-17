@@ -559,6 +559,18 @@ export function routerState(replacedState, depth, { overGuard = false } = {}) {
 }
 
 /**
+ * 4.16.1: how many entries lie between the one shown (its history.state, its in-app depth) and the one at depth `at`.
+ * A ride's summary that took the guard's place (overRide) has the depth of the #/ride entry right below it: one more.
+ * 0: that entry is not below this one (a new page life, or the summary took its place).
+ * @param {any} state @param {number} depth @param {any} at
+ * @returns {number}
+ */
+export function stepsBackTo(state, depth, at) {
+  if (!isNum(depth) || !isNum(at) || at < 0) return 0;
+  return Math.max(0, depth - at + (state?.overRide === true ? 1 : 0));
+}
+
+/**
  * 1.3 (ARCHITECTURE §10 D20, D21): whether a settings patch sets the ride goal (`goals.ride`), so that
  * saveSettings() hands it to the idle recorder too. Starting a workout from Settings, a plan or the coach pick saves
  * the goal there; without this, a Today chip tapped earlier (ctx.setGoal → the recorder's own idle goal) would win.
@@ -1839,6 +1851,8 @@ function build(db, settings) {
     router: {
       go: (hash, opts) => go(hash, opts),
       back: () => back(),
+      place: () => place(),   // 4.16.1: where a session begins, and back to it
+      backTo: (at) => backTo(at),
       get current() {
         return current ? { route: current.route, id: current.id, query: { ...current.query } } : null;
       },
@@ -2277,7 +2291,8 @@ function onStrengthState(p) {
   if (p?.state === 'paused') requestSnapshot();
   if (active) {
     const pin = livePin();
-    if (current && pin && redirectFor(current, { pin })) go(pin);
+    // 4.16.1: from a summary only a session starts a workout: its next part takes the summary's place
+    if (current && pin && redirectFor(current, { pin })) go(pin, current.route === 'summary' ? { replace: true, fromSummary: true } : {});
   } else if (p?.state === 'idle' && p?.reason !== 'load') {
     maybeOfferUpdate();
   }
@@ -2874,6 +2889,7 @@ let swapSeq = 0;
 let routerOn = false;
 let renderSeq = 0;
 let goSeq = 0;
+let leaving = null;           // 4.16.1: the step back from a ride's summary, until it has landed (go, fromSummary)
 let depth = 0;                // in-app history entries below the current one
 const moduleCache = new Map();    // key → import promise (resolves to the module or null)
 const loadedModules = new Map();  // key → module, once loaded (synchronous openers)
@@ -2884,7 +2900,8 @@ function startRouter() {
   depth = isNum(st?.mDepth) ? st.mDepth : 0;
   // 4.9: a reload in the middle of the setup: a first start goes on with its history entries, else they go
   const steps = isNum(st?.[SETUP_GUARD_KEY]) ? st[SETUP_GUARD_KEY] : 0;
-  history.replaceState({ mDepth: depth, ...(steps ? { [SETUP_GUARD_KEY]: steps } : {}) }, '', routeHash(parseRoute(location.hash)));
+  history.replaceState({ mDepth: depth, ...(steps ? { [SETUP_GUARD_KEY]: steps } : {}),
+    ...(st?.overRide === true ? { overRide: true } : {}) }, '', routeHash(parseRoute(location.hash)));   // 4.16.1: a ride's summary stays one
   if (steps && ctx.settings.onboarded) history.go(-steps);
   if (isNum(st?.[TOUR_GUARD_KEY])) history.go(-st[TOUR_GUARD_KEY]);   // 4.10: a reload in the middle of a walkthrough ends it
   routerOn = true;
@@ -2912,13 +2929,25 @@ function onHashChange() {
  * Navigate. While someone else's history entry is on top (a closing overlay or the live-ride guard may be
  * rewinding it), wait up to 200 ms for that history.back() to land first, so it cannot undo this navigation.
  * @param {string} hash
- * @param {{ replace?: boolean, overGuard?: boolean }} [opts] overGuard: mark a replaced live-ride guard entry
- *   (routerState), so the summary's Done can step back instead of stacking another #/ride
+ * @param {{ replace?: boolean, overGuard?: boolean, fromSummary?: boolean }} [opts] overGuard: mark a replaced live-ride
+ *   guard entry (routerState), so the summary's Done can step back instead of stacking another #/ride; fromSummary
+ *   (4.16.1, with replace): the next part of a session takes the place of the summary, and of the #/ride entry right
+ *   below a ride's summary, so a session is one entry however many parts it has
  */
-function go(hash, { replace = false, overGuard = false } = {}) {
+function go(hash, { replace = false, overGuard = false, fromSummary = false } = {}) {
   if (!routerOn) return;
   const seq = ++goSeq;
   const st = history.state;
+  if (fromSummary && replace && (leaving || st?.overRide === true)) {   // a workout's start asks twice: one step back
+    if (!leaving) {
+      leaving = waitForHistory(st).finally(() => { leaving = null; });
+      history.back();
+    }
+    leaving.then(() => {
+      if (seq === goSeq) navigate(hash, true);
+    });
+    return;
+  }
   if (!isForeignState(st)) {
     navigate(hash, replace, overGuard);
     return;
@@ -2969,6 +2998,28 @@ function back() {
     return;
   }
   go(parentHash(current, { pin: livePin() }), { replace: true });
+}
+
+/** 4.16.1: the page shown, to come back to with backTo(): { hash, depth }. */
+function place() {
+  return { hash: routeHash(current ?? parseRoute(location.hash)), depth };
+}
+
+/**
+ * 4.16.1: back to a place() of before, over every entry since. Where it is gone (a reload in the middle of a ride counts
+ * from 0 again) its page takes the place of the entry the step back landed on, or of this one.
+ */
+function backTo(at) {
+  if (!routerOn) return;
+  const st = history.state;
+  const steps = isForeignState(st) ? 0 : stepsBackTo(st, depth, at.depth);
+  if (steps === 0) {
+    go(at.hash, { replace: true });
+    return;
+  }
+  const seq = ++goSeq;
+  waitForHistory(st).then(() => { if (seq === goSeq) navigate(at.hash, true); });
+  history.go(-steps);
 }
 
 async function render() {

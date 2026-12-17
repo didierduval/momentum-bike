@@ -3468,6 +3468,7 @@ export const STRINGS = Object.freeze({
   'combo.part': 'Part {n} of {count}',
   'combo.partDone': 'Part {n} of {count} done',
   'combo.next': 'Next: {name}',
+  'combo.nextBtn': 'Next: {name}',   // 4.16.1 the summary's fixed button, two lines at most
   'combo.then': 'Then: {name}',
   'combo.start.bike': 'Go to the bike',
   'combo.start.strength': 'Start',

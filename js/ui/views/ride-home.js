@@ -14,6 +14,7 @@
 // 4.0.1 (D63, UX §7.73): the bike is one of the Machines — the top bar says so, with the row of machines under it (Bike ·
 // Treadmill · Rower · Cross-trainer, ../machine-tabs.js). The week card left: Today and Train show the week (weekModel
 // and ringEl below are theirs, ../hub-cards.js).
+// 4.16.1: while the bike is connecting, connected or asleep its card stands first, before Today's ride (placeBike).
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -661,6 +662,29 @@ function createHome(root, ctx, params) {
   // While the bike is connecting, connected or asleep (§5.1.1) the cards go after the bike card, so they never push
   // Start ride and the knob-level row off the screen; else at the top.
   const cardsAnchor = () => (COMPACT_KINDS.has(s.kind) ? s.card.el : greetEl);
+  // 4.16.1 (UX §5.1.1): in those states the bike card itself comes before Today's ride, so Start ride and the knob-level
+  // row are on a small phone's first screen; else it is the page's last card.
+  const placeBike = () => {
+    const el = s.card.el;
+    const first = COMPACT_KINDS.has(s.kind);
+    if (first ? greetEl.nextElementSibling === el : body.lastElementChild === el) return;
+    const active = globalThis.document?.activeElement;
+    const had = !!(active && el.contains(active));
+    if (first) greetEl.after(el);
+    else body.append(el);
+    if (had) active.focus?.({ preventScroll: true });
+  };
+  // What the rider looks at stays where it is in the window when the card moves: the card itself after a tap in it
+  // (Connect bike at the foot of the page), else Today's ride — at the top of the page nothing scrolls.
+  body.addEventListener('click', (e) => { s.tappedCard = s.card.el.contains(e.target); }, true);
+  const holdPlace = () => {
+    const held = () => (s.tappedCard ? s.card.el : todayEl);
+    const top = held().getBoundingClientRect().top;
+    const still = !s.tappedCard && page.scrollTop <= 0;
+    return () => {
+      page.scrollTop = still ? 0 : page.scrollTop + held().getBoundingClientRect().top - top;
+    };
+  };
   const moveCards = () => {
     let after = cardsAnchor();
     for (const el of [cards.plan]) {
@@ -790,6 +814,7 @@ function createHome(root, ctx, params) {
     const m = model();
     const kindChanged = m.kind !== s.kind;
     s.kind = m.kind;
+    const keepPlace = kindChanged ? holdPlace() : null;   // 4.16.1
     if (force || m.key !== s.card.key) {
       for (const off of s.card.disposers) off();
       const built = buildCard(m);
@@ -797,7 +822,9 @@ function createHome(root, ctx, params) {
       s.card = { el: built.el, key: m.key, refs: built.refs, disposers: built.disposers };
     }
     updateCard(m);
+    if (kindChanged) placeBike();
     if (kindChanged) moveCards();
+    keepPlace?.();
   };
 
   const devRow = (m, { iconName, pill, second, opener = null }) => {

@@ -25,7 +25,7 @@ import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-r
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
 import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
 import { renderMachinePage } from './machine-detail.js';   // 3.13 treadmill, rower, cross-trainer (UX §7.69, D55)
-import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
+import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page (UX §7.56)
 import { mergeSavedLap, resplitSavedLaps, setSavedLapTrigger } from '../../ride/lap-edit.js';
 import { settingLapRule } from '../../core/lap-rule.js';   // 2.15.0 re-split a saved ride's laps
@@ -1457,8 +1457,11 @@ class DetailView {
   stickyCta() {
     const { h } = this;
     this.resumeEl = h('button', { class: 'resume-link', type: 'button', hidden: true, onClick: () => this.resume() });
-    return h('div', { class: 'sticky-cta' }, this.resumeEl,
-      h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done')));
+    if (!this.doneBtn) {   // 4.16.1: "Next: Core 10" between two parts of a session; one button, kept across renders
+      this.doneBtn = createDoneButton(this.ctx, { record: this.record ?? this.ride, onDone: () => this.done() });
+      this.closers.add(() => this.doneBtn?.destroy());
+    }
+    return h('div', { class: 'sticky-cta' }, this.resumeEl, this.doneBtn.el);
   }
 
   startResumeTimer() {
@@ -1508,6 +1511,7 @@ class DetailView {
   // ---- navigation ---------------------------------------------------------------------------------------------------
 
   done() {
+    if (this.isSummary && leaveSession(this.ctx, this.record ?? this.ride)) return;   // 4.16.1
     // The summary took the live ride's Back-guard entry (app.js marks it overRide): the entry right below is the ride
     // home the ride started from, so step back to it. Replacing would leave two #/ride entries (a dead Back).
     const hist = globalThis.history;

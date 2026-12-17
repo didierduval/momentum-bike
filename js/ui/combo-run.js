@@ -3,14 +3,15 @@
 // goes to Ride, where pedalling starts it as any ride; a strength part starts the player (ctx.train.start). Each part
 // is saved by app.js as any ride or workout is — the same side effects, once — and gets `combo: { id, index, count,
 // name }` just before (tag()). When it is saved ('ride-saved'), the cursor moves on and the rider lands on its summary,
-// where the session card says "Next: Core 10 · Start" (or "Session done" with the totals); the card also shows on Ride
+// where the session card says "Next: Core 10" (or "Session done" with the totals); the card also shows on Ride
 // home and the Workouts tab while a session runs, with Skip this part and End session. The cursor
 // (js/train/run-cursor.js) is kept in kv 'activeCombo', so after a reload or a crash the card offers Continue / End
 // session. The goal a bike part set is given back when the part ends, unless another goal was saved meanwhile (a plan's
 // next goal): the newest wins, and 1.3's goal sync is untouched (only ctx.setGoal writes the goal). 2.16.0: an outdoor
 // part opens #/outdoor with its sport picked ("Go outside"); the rider taps Start there and the GPS record it saves is
 // the part (outdoor-run.js tags it). Browser module: nothing runs at import time; app.js creates the runner, views
-// mount the card.
+// mount the card. 4.16.1: between two parts the summary's fixed button reads "Next: Core 10" and starts it
+// (createDoneButton, one for the three summaries); the last Done goes back to where the session began (leaveSession).
 
 import { t } from './strings.js';
 import { fmtDuration, fmtInt } from '../core/format.js';
@@ -186,8 +187,11 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
 
   /** Begin the part the cursor is on: a strength part opens the player, a bike part arms the next ride, an outdoor
    * part (2.16.0) opens #/outdoor, where its sport is picked and the rider taps Start. 3.14 (D56): `at`, when the part
-   * began — the ride that pedalling asked about began at its first pedalling second, before this call. */
-  function startPart({ at } = {}) {
+   * began — the ride that pedalling asked about began at its first pedalling second, before this call. 4.16.1:
+   * `fromSummary`, the part takes the place of the summary it is started from (app.js go()), so Back and the last Done
+   * never meet an earlier part's summary. */
+  function startPart({ at, fromSummary = false } = {}) {
+    const nav = fromSummary ? { replace: true, fromSummary: true } : undefined;
     const part = currentPart(cursor);
     if (!part || !['ready', 'transition', 'part'].includes(cursor.phase)) return false;
     if (busy()) {
@@ -199,7 +203,7 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
     const begun = cursor.phase === 'part' ? { ...cursor, partAt: from } : beginPart(cursor, { now: from });
     if (part.kind === 'strength') {
       cursor = begun;   // before the player starts: its record is this part's
-      const ok = ctx.train?.start?.({ workout: part.workout, from: '#/workouts' }) === true;
+      const ok = ctx.train?.start?.({ workout: part.workout, from: '#/workouts' }, { nav }) === true;
       if (!ok) {
         cursor = before;
         toast(t('err.generic'), { kind: 'warn' });
@@ -207,7 +211,7 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
       }
     } else if (part.kind === 'outdoor') {
       cursor = begun;   // the GPS record the rider starts from here on is this part's
-      ctx.router?.go?.('#/outdoor');
+      ctx.router?.go?.('#/outdoor', nav);
     } else {
       if (!bikeOn(ctx)) {
         toast(t('combo.needsBike'), { kind: 'warn' });
@@ -221,7 +225,7 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
       }
       armedGoal = ctx.settings?.goals?.ride ?? part.goal;
       cursor = begun;
-      ctx.router?.go?.('#/ride');
+      ctx.router?.go?.('#/ride', nav);
     }
     restored = false;
     persist();
@@ -278,12 +282,14 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
       const from = Number.isFinite(at) && at <= now() ? at : now();
       cursor = startRun(def, { now: from, idleGoal: ctx.settings?.goals?.ride ?? null });
       armedGoal = null;
+      const began = ctx.router?.place?.() ?? null;   // 4.16.1: before the first part opens its page
       if (!startPart({ at: from })) {
         cursor = null;
         persist();
         emit();
         return false;
       }
+      keepPlace(cursor.id, began);
       return true;
     },
 
@@ -343,6 +349,75 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
     persist();
   });
   return runner;
+}
+
+// ---- the summaries of a session's parts (4.16.1) -----------------------------------------------------------------------
+
+// Where the session began, for the last Done: { id, hash, depth } in sessionStorage, which lives as long as the page's
+// history does (a reload keeps both, a new start of the app has neither).
+const PLACE_KEY = 'momentum.sessionFrom';
+
+function keepPlace(id, at) {
+  try {
+    if (at) globalThis.sessionStorage?.setItem(PLACE_KEY, JSON.stringify({ ...at, id }));
+    else globalThis.sessionStorage?.removeItem(PLACE_KEY);
+  } catch { /* no storage: Done goes where it went before */ }
+}
+
+/** The part a summary's session waits for (its live part), or null: no session, another one's record, or it is over. */
+export function nextPartOf(ctx, record) {
+  const c = ctx?.combo?.cursor ?? null;
+  return c?.phase === 'transition' && !!c.id && record?.combo?.id === c.id ? currentPart(c) : null;
+}
+
+/**
+ * Done (and ✕) on a part's summary once its session is over: back to the page the session began on, over everything
+ * since. False: not such a summary — the view leaves as it does after any activity.
+ * @param {object} ctx
+ * @param {object|null} record
+ * @returns {boolean}
+ */
+export function leaveSession(ctx, record) {
+  const id = record?.combo?.id;
+  if (!id || typeof ctx?.router?.backTo !== 'function' || (ctx.combo?.active && ctx.combo.cursor?.id === id)) return false;
+  let at = null;
+  try {
+    at = JSON.parse(globalThis.sessionStorage?.getItem(PLACE_KEY) ?? 'null');
+  } catch { /* no storage */ }
+  if (at?.id !== id || typeof at.hash !== 'string') return false;
+  ctx.router.backTo(at);
+  return true;
+}
+
+/**
+ * The fixed button of a ride's, a workout's or an outdoor summary: Done — and while the record's session waits for its
+ * next part "Next: Core 10", which starts it. It follows the session (Skip this part, End session) in place.
+ * @param {object} ctx
+ * @param {{ record: object|null, onDone: () => void, onNext?: () => void }} opts onNext: just before the part starts
+ * @returns {{ el: Element, destroy: () => void }}
+ */
+export function createDoneButton(ctx, { record, onDone, onNext = null }) {
+  const { h, icon } = helpers(ctx);
+  let started = false;   // the next part is opening: a second quick tap does nothing, the words stay
+  const el = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'sum-done' }, onClick: () => {
+    if (started) return;
+    if (!nextPartOf(ctx, record)) {
+      onDone();
+      return;
+    }
+    onNext?.();
+    started = true;   // before the runner tells everyone
+    started = ctx.combo.startPart({ fromSummary: true }) === true;
+  } });
+  const render = () => {
+    if (started) return;
+    const part = nextPartOf(ctx, record);
+    el.replaceChildren(...(part ? [icon('play', 'ic--fill'), h('span', { class: 'btn__two' },
+      t('combo.nextBtn', { name: part.name ?? '' }))] : [t('common.done')]));
+  };
+  render();
+  const off = ctx?.events?.on?.('combo', render);
+  return { el, destroy: () => off?.() };
 }
 
 // ---- the session card ------------------------------------------------------------------------------------------------
@@ -415,7 +490,8 @@ export function createComboCard(ctx, { where, record = null }) {
     if (c.phase === 'transition') {
       over = t('combo.partDone', { n: c.index, count: c.count });
       title = t('combo.next', { name: part?.name ?? '' });
-      primary = button('start', t(part?.kind === 'bike' ? 'combo.start.bike' : part?.kind === 'outdoor'
+      // 4.16.1: on a summary the fixed button below starts it (createDoneButton)
+      if (where !== 'summary') primary = button('start', t(part?.kind === 'bike' ? 'combo.start.bike' : part?.kind === 'outdoor'
         ? 'combo.start.outdoor' : 'combo.start.strength'), () => runner()?.startPart(), 'btn--primary');
     } else if (part?.kind === 'bike') {
       why = t('combo.pedal');

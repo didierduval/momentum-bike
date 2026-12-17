@@ -15,7 +15,7 @@ import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { STRINGS, t } from '../strings.js';
-import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
+import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
 import { amrapScores, applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import { strengthBadgeCards } from '../badges.js';   // 2.7.0 strength rewards (UX §7.50)
 import { withChallengeCard, workoutChallengeAchievement } from '../challenge.js';   // monthly challenges (UX §7.29, §7.50)
@@ -802,8 +802,7 @@ class StrengthPage {
       this.footer(),
     ];
     const page = h('div', { class: ['page', 'str-page'] }, this.topbar(), h('div', { class: 'page__body' }, sections),
-      this.isSummary ? h('div', { class: 'sticky-cta' },
-        h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done'))) : null);
+      this.isSummary ? h('div', { class: 'sticky-cta' }, this.doneButton()) : null);
     this.root.replaceChildren(page);
     page.scrollTop = scroll;
   }
@@ -1101,9 +1100,19 @@ class StrengthPage {
 
   // ---- navigation ------------------------------------------------------------------------------------------------
 
+  /** 4.16.1: Done, or "Next: Core 10" between two parts of a session (one button, kept across renders). */
+  doneButton() {
+    if (!this.doneBtn) {
+      this.doneBtn = createDoneButton(this.ctx, { record: this.record, onDone: () => this.done(), onNext: () => this.saveNotes() });
+      this.closers.add(() => this.doneBtn?.destroy());
+    }
+    return this.doneBtn.el;
+  }
+
   /** ✕ / Done: back where the workout started (the entry under the summary), else the Workouts tab. */
   done() {
     this.saveNotes();
+    if (this.isSummary && leaveSession(this.ctx, this.record ?? this.ride)) return;   // 4.16.1
     const depth = globalThis.history?.state?.mDepth;
     if (isNum(depth) && depth > 0) this.ctx.router.back();
     else this.ctx.router.go('#/workouts', { replace: true });

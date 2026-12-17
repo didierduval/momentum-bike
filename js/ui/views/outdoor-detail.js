@@ -10,7 +10,7 @@ import { sportOf } from '../../outdoor/geo.js';
 import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../outdoor/outdoor-export.js';
 import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
-import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
+import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
 import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
 import { effortLabel, stepLength, stepTarget } from '../outdoor-workout-words.js';   // 3.1 a workout's steps
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
@@ -92,15 +92,23 @@ class OutdoorPage {
       this.isSummary ? null : h('button', { class: 'btn btn--danger btn--block od-delete', type: 'button',
         onClick: () => this.deleteRecord() }, this.icon('trash'), t('out.delete')));
     const page = h('div', { class: 'page od-page' }, top, body,
-      this.isSummary ? h('div', { class: 'sticky-cta' },
-        h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done')))
-        : null);
+      this.isSummary ? h('div', { class: 'sticky-cta' }, this.doneButton()) : null);
     this.root.replaceChildren(page);
   }
 
-  /** 2.16.0: a session's outdoor part — "Next: Yoga flow · Start", or "Session done" (one card, kept across renders). */
+  /** 4.16.1: Done, or "Next: Yoga flow" between two parts of a session (one button, kept across renders). */
+  doneButton() {
+    if (!this.doneBtn) {
+      this.doneBtn = createDoneButton(this.ctx, { record: this.record, onDone: () => this.done() });
+      this.closers.add(() => this.doneBtn?.destroy());
+    }
+    return this.doneBtn.el;
+  }
+
+  /** 2.16.0: a session's outdoor part — "Next: Yoga flow", or "Session done" (one card, kept across renders). On the
+   * summary only, as a ride's and a workout's: the button that starts the next part is there (4.16.1). */
   comboSlot() {
-    if (!this.record?.combo) return null;
+    if (!this.isSummary || !this.record?.combo) return null;
     if (!this.comboCard) {
       this.comboCard = createComboCard(this.ctx, { where: 'summary', record: this.record });
       this.closers.add(() => this.comboCard?.destroy());
@@ -346,6 +354,7 @@ class OutdoorPage {
   }
 
   done() {
+    if (this.isSummary && leaveSession(this.ctx, this.record)) return;   // 4.16.1
     this.ctx.router.go('#/workouts', { replace: true });
   }
 
