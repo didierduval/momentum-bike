@@ -1731,6 +1731,16 @@ textarea.input.wo-ed__note { min-height: 72px; }
 .big3__caption { grid-column: 1 / -1; margin-top: 10px; font-size: 13px; color: var(--c-text-2); text-align: center; font-variant-numeric: tabular-nums; }
 .big3 + .big3__caption { margin-top: -4px; }
 
+/* 4.17.0 "Against Tue 8 Dec": one quiet button, two or three differences side by side, no colours */
+.cmp { display: block; width: 100%; padding: 12px 16px; color: inherit; font: inherit; text-align: left; }
+.cmp__title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--c-text-2); }
+.cmp__title .ic { flex: none; width: 18px; height: 18px; color: var(--c-text-3); }
+.cmp__cells { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: baseline; gap: 8px; margin-top: 6px; }
+.cmp__cell { font-size: 20px; font-weight: var(--fw-bold); line-height: 1.15; font-variant-numeric: tabular-nums lining-nums; }
+.cmp__cell small { font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--c-text-2); }
+.cmp__cell--same { font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.cmp__knob { display: block; margin-top: 6px; font-size: 13px; color: var(--c-text-2); }
+
 /* Time in zones (§10.4): every zone in order; .is-empty for 0 s rows; --compact for the All-numbers page. */
 .zone-bars { display: flex; flex-direction: column; }
 .zone-bar { display: grid; grid-template-columns: 12px minmax(0, 7.6em) minmax(48px, 1fr) 3.3em 2.8em; align-items: center; column-gap: 8px;

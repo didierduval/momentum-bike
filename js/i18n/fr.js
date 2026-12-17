@@ -789,6 +789,11 @@ export const STRINGS = Object.freeze({
   'sum.big3.kcal': 'kcal',
   'sum.big3.avgPower': 'W moy.',
   'sum.big3.avgHr': 'bpm moy.',
+  'sum.cmp.title': 'Comparé au {date}',   // 4.17.0 against your last ride like this
+  'sum.cmp.same.time': 'même temps',
+  'sum.cmp.same.distance': 'même distance',
+  'sum.cmp.same.hr': 'même pouls',
+  'sum.cmp.knob': 'Molette {now}, ce jour-là {then}',
   'bests.title': 'Meilleurs efforts',
   'bests.col': 'Durée · W · W/kg · Rang · vs record',
   'bests.window.5': '5 s',

@@ -165,6 +165,7 @@ js/core/workout-draft.js  your own workouts: the editor's model — drafts, step
 js/core/strength-draft.js  2.1: the strength editor's model — drafts, edits, Undo, totals, Save's checks (pure, §10 D34)
 js/core/plans.js        training plans: the plans, their calendar, today's ride, rides that count (pure, §10 D22)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
+js/ride/compare.js      against your last ride like this: the similar ride and the differences (pure, 4.17.0)
 js/ride/ghost.js        race your past self: tracks over moving time, gaps, ghost choice, result, copy (pure, §10 D24)
 js/ride/metrics.js      all stats math (pure)
 js/ride/coach.js        the coach pick: today's ride from the recent rides and the weekly goal (pure, §10 D23)

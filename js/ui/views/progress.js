@@ -232,7 +232,10 @@ export function recordRows(rec, rides, { units = 'metric', now = Date.now() } = 
     const end = keyMs(rec.longestStreak.endDate);
     rows.push(row('longestStreak', t('unit.days', { n: rec.longestStreak.days }), { date: end, rideId: null }));
   }
-  return rows;
+  // 4.17.0: the ride a person remembers comes first; watts lead only once the bike has measured some
+  if (rows.some((r) => r.power && !r.est)) return rows;
+  const lead = ['longestRide', 'farthestRide', 'longestStreak'];
+  return [...rows.filter((r) => lead.includes(r.key)), ...rows.filter((r) => !lead.includes(r.key))];
 }
 
 /**
