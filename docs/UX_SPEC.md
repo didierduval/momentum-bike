@@ -2320,7 +2320,17 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
    after 60 minutes paused."
 3. `.big3`: Time (moving) · Distance · Calories (labels `sum.big3.*`, units in the label: "TIME", "KM", "KCAL").
    Fallbacks: no distance → Avg power; no power either → Avg heart rate. Caption under it (13 px text-2, centred):
-   "Elapsed 41:12 · paused 2:05" (omitted when nothing was paused).
+   "Elapsed 41:12 · paused 2:05" (omitted when nothing was paused). 4.17.0: unless the bike measured the power, the third
+   number is the average heart rate (with ≥ 60 s of it) and the calories lead the caption: "340 kcal est. · Elapsed 41:12 ·
+   paused 2:05".
+   3a. **Against your last ride like this** (4.17.0, `.cmp`; also on the ride detail; `js/ride/compare.js`): one button,
+   "Against Tue 8 Dec" (the same day: "Tue 8 Dec, 11:32") over two or three cells "+2 min" · "+0.4 km" · "−3 bpm"; a tap opens
+   that ride. The other ride is the newest earlier one of the last 60 days with the same bike workout; for a ride without a
+   workout, the newest whose moving time is within 10 %. A cell without a difference says "same time", "same distance" or "same
+   heart rate" (up to 3 beats apart). Distance only when both rides took it from the same kind of source (the bike's, or worked
+   out from the watts); heart rate only when both rides have it for at least half the time. "Knob 7, then 6" under them when the
+   average levels are 1 or more apart. No colours and no "better": lower is not always good. No such ride: no card. Demo rides
+   are never compared and never the other ride.
    3b. **Workout card** (1.3, workout rides only, §7.24; also on the ride detail): `.wo-sum` titled "Workout" — the line
    "Pyramid · completed" (`i-check` in `--c-ok`) or "Pyramid · stopped at step 9 of 15" (`i-workout`; the step the ride
    ended in, from its moving time), the workout's profile bar (§5.2.10) with the steps ridden filled and the last one
@@ -2345,6 +2355,8 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
    one primary action is Done; on Progress the same card uses `.btn--primary.btn--sm`).
 8. One-time nudge card (the setup skipped and weight/age never set): "Add your weight and age so calories and heart
    zones fit you." · `.btn.btn--sm` "Add" (→ Settings › Profile, `#/settings?section=profile`) · `.btn--text` "Later".
+- **Order of the cards 9–14** (4.17.0): as numbered when the bike measured the power. Otherwise Heart rate (12) · Ride
+  chart (10) · Power (9) · Zones (11) · Cadence, speed & level (13), and no Best efforts table (14).
 9. **Power** card (title "Power" + `.tag--est`): `.stats4` row 1 Avg · Weighted (NP) · Max · Intensity (IF); row 2
    Training load (TSS) · Variability (VI) · Work (kJ) · W/kg (avg). `.dq` line ("Power estimated from your cadence ×
    knob level · calibration 100 %"). Without power: card replaced by one line "This bike doesn't give us power, so
@@ -2378,7 +2390,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
 Same sections 3–19 without the celebration, the FTP nudge, the one-time nudge and the sticky bar. Header: `.topbar`
 back · ride name · ⋯ (Rename · Share picture (1.4, §7.32) · Export TCX · Export CSV · Recalculate with current
 settings · Delete ride). Below the top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL,
-DEMO) and `.tag--est` when power was estimated. 1.4 (§7.28): the ⋯ menu adds "Race this ride" (`race.this`, `i-flag`)
+DEMO). 1.4 (§7.28): the ⋯ menu adds "Race this ride" (`race.this`, `i-flag`)
 before Delete ride, for a ride that can be a ghost (not a demo ride, with a distance): the next ride races it, toast
 `race.set`. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
 re-computes zones / load with the current FTP, weight and max HR after a confirm ("This updates this ride's power,
@@ -2491,7 +2503,8 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
 7. **Records** (`.records`, title "Records"; power-based rows carry `.tag--est` when estimated): `.chips` "All time |
    This year | 90 days"; rows: Best 5 s ·
    1 min · 5 min · 20 min · 60 min (W, W/kg, date) · Longest ride · Farthest ride · Most work (kJ) · Highest training
-   load · Longest streak. `.badge--new` "NEW" on records set in the last 7 days; tap → ride.
+   load · Longest streak. 4.17.0: until a bike has measured power, Longest ride · Farthest ride · Longest streak stand first.
+   `.badge--new` "NEW" on records set in the last 7 days; tap → ride.
 8. **Totals** (`.table--totals`): columns This week · This month · This year · All time; rows Rides · Time ·
    Distance · Calories.
 9. **FTP** card (`.ftp`): "FTP 175 W" · "Set by you · 12 Nov" or "Suggested by Momentum · 19 Nov" · "2.33 W/kg" ·
@@ -7620,6 +7633,8 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `ach.delta.best` / `ach.delta.zone` / `ach.delta.over` | +{delta} on your best / {time} in Zone {z} / +{amount} over |
 | `ach.week.value` / `ach.week.delta` | {value} of {goal} min / Weekly goal done |
 | `sum.big3.time` / `sum.big3.kcal` / `sum.big3.avgPower` / `sum.big3.avgHr` | Time / kcal / Avg W / Avg bpm (the distance label is the unit word, "km" / "mi") |
+| `sum.cmp.title` / `sum.cmp.knob` | Against {date} / Knob {now}, then {then} |
+| `sum.cmp.same.time` / `sum.cmp.same.distance` / `sum.cmp.same.hr` | same time / same distance / same heart rate |
 | `bests.title` / `bests.col` | Best efforts / Time · W · W/kg · Rank · vs best |
 | `bests.window.5` / `.60` / `.300` / `.1200` / `.3600` | 5 s / 1 min / 5 min / 20 min / 60 min |
 | `bests.rank.1` / `.2` / `.3` / `bests.vsBest` | PR / 2nd / 3rd / {signed} W |

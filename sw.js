@@ -93,6 +93,7 @@ const PRECACHE = [
   './js/ble/protocols/hrs.js',
   './js/ride/alerts.js',
   './js/ride/coach.js',
+  './js/ride/compare.js',
   './js/ride/ghost.js',
   './js/ride/badges.js',
   './js/ride/grip-hr.js',

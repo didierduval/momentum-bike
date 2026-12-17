@@ -793,6 +793,11 @@ export const STRINGS = Object.freeze({
   'sum.big3.kcal': 'kcal',
   'sum.big3.avgPower': 'Avg W',
   'sum.big3.avgHr': 'Avg bpm',
+  'sum.cmp.title': 'Against {date}',   // 4.17.0 against your last ride like this
+  'sum.cmp.same.time': 'same time',
+  'sum.cmp.same.distance': 'same distance',
+  'sum.cmp.same.hr': 'same heart rate',
+  'sum.cmp.knob': 'Knob {now}, then {then}',
   'bests.title': 'Best efforts',
   'bests.col': 'Time · W · W/kg · Rank · vs best',
   'bests.window.5': '5 s',

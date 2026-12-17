@@ -1,6 +1,6 @@
 // Post-ride summary (#/ride/<id>?new=1) and ride detail (#/ride/<id>) of UX_SPEC §5.4: celebration, headline trio,
 // achievements, insight, effort rating, FTP suggestion, Power / Heart rate / Cadence cards, ride chart, zones, time per
-// level, best efforts, laps, power curve, notes, data sources, export, rename, recalculate, delete with Undo and the
+// level, best efforts (4.17.0: only with measured power), laps, power curve, notes, data sources, export, rename, recalculate, delete with Undo and the
 // 5-minute "Resume ride" escape hatch. The exported pure helpers build every displayed value (unit-tested in
 // tests/detail-logic.test.mjs); maths come from js/ride/metrics.js, copy from js/ui/strings.js, numbers from
 // js/core/format.js. The view itself only talks to `ctx` (db, ui, router, events, charts, dom, exporter).
@@ -16,6 +16,7 @@ import {
   BEST_WINDOWS, PR_KEYS, celebration, effortRanks, eftp, insights, isDemoRide, isoWeekStart, largestRemainder,
   powerZones, recomputeRide, rpeLoad, suggestFtp, weekProgress,
 } from '../../ride/metrics.js';
+import { compareRide } from '../../ride/compare.js';   // 4.17.0 against your last ride like this
 import { goalText, insightText, t, tList, tParts, zoneDescriptor, zoneShort } from '../strings.js';
 import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided workouts (UX §5.4.2 item 3b)
 import { canRaceRide, raceResultCard, raceThisRide } from '../race.js';   // 1.4 race your past self (UX §7.28)
@@ -150,26 +151,71 @@ function stat(metric, value, unit = '', extra = {}) {
   return out;
 }
 
+/** 4.17.0: watts lead a ride's page only when the bike measured them; else the heart rate does. */
+export function powerMeasured(ride) {
+  return isNum(ride?.summary?.avgPower) && !rideEstimates(ride).power;
+}
+
 /**
  * The summary trio (UX §5.4.2 item 3): Time (moving) · Distance · Calories; no distance → Avg power; no power
- * either → Avg heart rate. `label` is the trio label ("Time", "km", "kcal"); `name` the full metric label.
+ * either → Avg heart rate. 4.17.0: without measured power the average heart rate takes the place of the calories, which
+ * go into the line below (big3Kcal). `label` is the trio label ("Time", "km", "kcal"); `name` the full metric label.
  * @param {object} ride
  * @param {'metric'|'imperial'} [units]
  */
 export function big3Items(ride, units = 'metric') {
   const s = ride?.summary ?? {};
   const est = rideEstimates(ride);
+  const avgHr = () => stat('avgHr', fmtInt(s.avgHr), t('unit.bpm'), { label: t('sum.big3.avgHr') });
+  const hrFirst = !powerMeasured(ride) && isNum(s.avgHr) && hrSeconds(s) >= HR_CARD_MIN_SEC;
   const items = [stat('movingTime', fmtDuration(s.movingSec), '', { label: t('sum.big3.time') })];
   if (isNum(s.distanceM)) {
     const d = distance(s.distanceM, units);
     items.push(stat('distance', d.value, t(`unit.${d.unit}`), { label: t(`unit.${d.unit}`), est: est.distance }));
-  } else if (isNum(s.avgPower)) {
+  } else if (isNum(s.avgPower) && !hrFirst) {
     items.push(stat('avgPower', fmtInt(s.avgPower), t('unit.w'), { label: t('sum.big3.avgPower'), est: est.power }));
   } else {
-    items.push(stat('avgHr', fmtInt(s.avgHr), t('unit.bpm'), { label: t('sum.big3.avgHr') }));
+    items.push(avgHr());
   }
-  items.push(stat('kcal', fmtInt(s.kcal), t('unit.kcal'), { label: t('sum.big3.kcal'), est: est.kcal }));
+  items.push(hrFirst && isNum(s.distanceM) ? avgHr()
+    : stat('kcal', fmtInt(s.kcal), t('unit.kcal'), { label: t('sum.big3.kcal'), est: est.kcal }));
   return items.map((it) => ({ ...it, name: t(`label.${it.metric}`) }));
+}
+
+/** 4.17.0: the calories for the small line under the trio, when the heart rate has their place in it; else null. */
+export function big3Kcal(ride) {
+  const kcal = ride?.summary?.kcal;
+  if (!isNum(kcal) || big3Items(ride).some((it) => it.metric === 'kcal')) return null;
+  return stat('kcal', fmtInt(kcal), t('unit.kcal'), { est: rideEstimates(ride).kcal });
+}
+
+/**
+ * 4.17.0 "Against Tue 8 Dec" (UX §5.4.2 item 3a): the signed differences to the last ride like this one (js/ride/compare.js),
+ * without a colour or a verdict. A cell is a value with its unit, or the words for "the same"; null without such a ride.
+ * @param {object} ride
+ * @param {object[]} rides
+ * @param {{ units?: 'metric'|'imperial', now?: number }} [opts]
+ * @returns {{ id: string, title: string, cells: { key: string, value: string, unit: string }[], knob: string|null } | null}
+ */
+export function compareModel(ride, rides, { units = 'metric', now = Date.now() } = {}) {
+  const c = compareRide(ride, rides);
+  if (!c) return null;
+  const at = c.ride.startedAt;
+  const sameDay = new Date(at).toDateString() === new Date(ride.startedAt).toDateString();
+  const cell = (key, n, digits, unit) => (Number(n.toFixed(digits)) === 0 ? { key, value: t(`sum.cmp.same.${key}`), unit: '' }
+    : { key, value: fmtSigned(n, digits), unit });
+  const cells = [cell('time', c.sec / 60, 0, t('unit.min'))];
+  if (c.m !== null) {
+    const { unit } = distance(0, units);
+    cells.push(cell('distance', units === 'imperial' ? c.m / 1609.344 : c.m / 1000, 1, t(`unit.${unit}`)));
+  }
+  if (c.bpm !== null) cells.push(cell('hr', c.bpm, 0, t('unit.bpm')));
+  return {
+    id: c.ride.id,
+    title: t('sum.cmp.title', { date: sameDay ? dateTimeLabel(at, now) : dayLabel(at, now) }),
+    cells,
+    knob: c.level && t('sum.cmp.knob', { now: fmtInt(c.level.now), then: fmtInt(c.level.then) }),
+  };
 }
 
 /** "Elapsed 41:12 · paused 2:05" under the trio; null when nothing was paused. */
@@ -855,10 +901,14 @@ class DetailView {
       this.celebrate(), this.comboSlot(), this.autoFinishedBanner(), this.big3(), friendsRow(this.ctx, ride), this.raceCard(), this.achStrip(), this.insightCard(plain),
       this.rpeCard(), this.stretchCard(), this.ftpCard(), this.nudgeCard(),
     ] : [this.detailHead(), this.big3(), friendsRow(this.ctx, ride), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
-    sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
-      this.bestsCard(), this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
-    // 1.3 guided workouts: "Pyramid · stopped at step 9 of 15" right under the headline trio
-    sections.splice(sections.findIndex((el) => el?.classList?.contains('big3')) + 1, 0, workoutSummaryCard(ride));
+    // 4.17.0: the heart rate and the chart first, and no table of best watts, unless the bike measured them
+    sections.push(...(powerMeasured(ride)
+      ? [this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(), this.bestsCard()]
+      : [this.hrCard(), this.chartCard(), this.powerCard(), this.zonesCard(), this.cadenceCard()]),
+    this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
+    // 4.17.0 "Against Tue 8 Dec" right under the headline trio, then 1.3 "Pyramid · stopped at step 9 of 15"
+    sections.splice(sections.findIndex((el) => el?.classList?.contains('big3')) + 1, 0, this.compareCard(),
+      workoutSummaryCard(ride));
     const page = h('div', { class: 'page' }, this.topbar(), h('div', { class: 'page__body' }, sections),
       this.isSummary ? this.stickyCta() : null);
     this.root.replaceChildren(page);
@@ -984,23 +1034,39 @@ class DetailView {
     const device = deviceText(this.ride.device);
     return h('div', { class: 'row row--wrap' },
       h('span', { class: 'u-muted u-num' }, timeSpanLabel(this.ride.startedAt, this.ride.endedAt)),
-      device && h('span', { class: 'u-muted' }, device), badges, this.est.power && this.estTag());
+      device && h('span', { class: 'u-muted' }, device), badges);
   }
 
   big3() {
     const { h } = this;
     const text = elapsedCaption(this.ride.summary);
-    let caption = null;
+    let elapsed = null;
     if (text) {   // the caption reads as it is (elapsed and paused); long-press explains the elapsed time
-      caption = h('p', { class: 'big3__caption', dataset: { metric: 'elapsed' }, tabindex: '0' }, text);
-      this.infos.set(caption, { metric: 'elapsed', label: t('label.elapsed'),
+      elapsed = h('span', { dataset: { metric: 'elapsed' }, tabindex: '0' }, text);
+      this.infos.set(elapsed, { metric: 'elapsed', label: t('label.elapsed'),
         value: fmtDuration(this.ride.summary?.elapsedSec), unit: '', est: false });
     }
+    const k = big3Kcal(this.ride);   // 4.17.0: here when the heart rate has its place above
+    const kcal = k && this.metricEl('span', null, k, `${k.value} ${k.unit}`, k.tag && ' ', k.tag && this.estTag());
+    const caption = (kcal || elapsed) && h('p', { class: 'big3__caption' }, kcal, kcal && elapsed && ' · ', elapsed);
     return h('div', { class: 'big3' },
       big3Items(this.ride, this.units).map((it) => this.metricEl('div', 'big3__item', it,
         h('div', { class: 'big3__val', 'aria-hidden': 'true' }, it.value),
         h('div', { class: 'big3__label', 'aria-hidden': 'true' }, it.label, it.tag && this.estTag()))),
       caption);
+  }
+
+  /** 4.17.0 "Against Tue 8 Dec": +2 min · +0.4 km · −3 bpm; a tap opens that ride. */
+  compareCard() {
+    const m = compareModel(this.ride, this.rides, { units: this.units });
+    if (!m) return null;
+    const { h, icon } = this;
+    return h('button', { class: 'card cmp', type: 'button', dataset: { fk: 'sum-compare' },
+      onClick: () => this.ctx.router.go(`#/ride/${encodeURIComponent(m.id)}`) },
+    h('span', { class: 'cmp__title' }, h('span', null, m.title), icon('chevron-right')),
+    h('span', { class: 'cmp__cells' }, m.cells.map((c) => h('span', { class: ['cmp__cell', !c.unit && 'cmp__cell--same'] }, c.value,
+      c.unit && h('small', null, ` ${c.unit}`)))),
+    m.knob && h('span', { class: 'cmp__knob' }, m.knob));
   }
 
   /** 1.4 race your past self (UX §5.4.2, §7.28): the result when this ride raced an earlier one (long-press explains). */
