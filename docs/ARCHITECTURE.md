@@ -2475,7 +2475,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   step of a release; a test fails until it has run). A file with the same content is copied from the cache of the version before, the others
   are downloaded, and each one is checked, so half a file or an old one counts as not arrived. Good downloads wait in
   `momentum-shell-part` for the next try. `config/` has no hash, because it may go out without a release. All or nothing stays, and
-  anything unexpected ends in the full download. *Else*: a list in a file of its own, which a browser may hold ten minutes too long.
+  anything unexpected ends in the full download. A version taken while a newer one installs or waits deletes no cache; the newer one's
+  activate does. *Else*: a list in a file of its own, which a browser may hold ten minutes too long.
   **Sync heals itself** (amends D78; §12.3, §12.5). The same account again keeps the notes of what was changed and deleted
   meanwhile; a device that missed a withdrawal starts afresh in the same round; what could not be read is never sent as deleted;
   a row the server refuses waits a day and stops nothing.
@@ -3077,7 +3078,7 @@ works offline as before and syncs when it can.
   not yet acted on here: `DELETE /rest/v1/items?user_id=eq.<id>`, `forgetAccount()` (no cursor, no base: the next consent
   joins afresh), then `cleared`. 4.17.1: given again before this device heard that it had been taken back (`missed`): the account was
   emptied without it, so it starts afresh, too, and joins in the same round; else it would take for synced what is not there any
-  more. A failed call is an ordinary failed round, tried again.
+  more. For that a decision that goes up keeps a later withdrawal of the account in it (the sign-in sheet's tick on a device that has not heard of it). A failed call is an ordinary failed round, tried again.
 - **Asking who was signed in before** (js/app.js): when the status says 'ask', once a start, as soon as nothing else is open
   (no ride, workout, outdoor activity, tour, shared link or sheet), the consent sheet. Closed without an answer: it asks at
   the next start; sync waits meanwhile.

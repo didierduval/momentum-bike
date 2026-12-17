@@ -929,6 +929,8 @@ export const STRINGS = Object.freeze({
   'restore.replaceWarn.health': 'Das löscht zuerst die Fahrten, Workouts und Gesundheitsdaten auf diesem Handy.',
   'restore.replaceWarn.account': 'Das löscht zuerst die Fahrten und Workouts auf allen deinen Geräten und in deinem Konto.',
   'restore.replaceWarn.account.health': 'Das löscht zuerst die Fahrten, Workouts und Gesundheitsdaten auf allen deinen Geräten und in deinem Konto.',
+  'restore.replaceWarn.later': 'Das löscht zuerst die Fahrten und Workouts auf diesem Handy, dann auf deinen anderen Geräten, sobald das Synchronisieren wieder an ist.',
+  'restore.replaceWarn.later.health': 'Das löscht zuerst die Fahrten, Workouts und Gesundheitsdaten auf diesem Handy, dann auf deinen anderen Geräten, sobald das Synchronisieren wieder an ist.',
   'restore.go': 'Wiederherstellen',
   'restore.done': 'Wiederhergestellt: {added} neu, {skipped} schon vorhanden.',
   'restore.doneSettings': 'Wiederhergestellt: {added} neu, {skipped} schon vorhanden. Profil und Einstellungen sind auch zurück.',

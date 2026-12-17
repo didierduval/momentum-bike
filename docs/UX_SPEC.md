@@ -2434,7 +2434,8 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   "Restore a backup" → file picker → sheet "Restore this backup?" with what the file holds under it (4.17.1: "12 activities ·
   1121 health entries", the activities left out when there are none) and `.seg` "Merge | Replace" (Replace shows the
   danger line "This deletes the rides and workouts on this phone first."; 4.16.1: signed in with consent given, "This
-  deletes the rides and workouts on all your devices and in your account first.", since the deletions sync) → Replace first
+  deletes the rides and workouts on all your devices and in your account first.", since the deletions sync; 4.17.1: signed in with
+  sync switched off, "This deletes the rides and workouts on this phone first, and on your other devices once sync is on again.") → Replace first
   saves a backup file of what is here, and deletes nothing when that fails (4.16.1; 4.17.1: in the Android app also when the file
   could not be written, which Chrome never tells) → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
@@ -5693,7 +5694,7 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   same card shows on Ride home and at the top of the Workouts tab until the next part starts, there with Start (a bike
   part next: Go to the bike). Skip: toast "Part skipped." End session asks
   "End the session? The parts you finished are saved. The rest is skipped."
-- **Session done:** after the last part (saved or skipped; 4.17.1: also a walk, run or ride outside), the card says "Session done — {name} — 2 of 2 parts done —
+- **Session done:** after the last part (saved or skipped; 4.17.1: also a walk, run or ride outside, on its summary; skipped, at once on the outdoor page), the card says "Session done — {name} — 2 of 2 parts done —
   42:10 · 310 kcal" (the saved parts' time and kcal), once.
 - **Goal:** the goal a bike part set is given back when the part ends (the goal from before the session), unless
   another goal was saved meanwhile — a plan's next goal after a plan day — which then stays (newest wins).
@@ -7839,6 +7840,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
 | `restore.title` / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore this backup? / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
 | `restore.replaceWarn.account` / `restore.replaceWarn.account.health` | This deletes the rides and workouts on all your devices and in your account first. / This deletes the rides, workouts and health logs on all your devices and in your account first. |
+| `restore.replaceWarn.later` / `restore.replaceWarn.later.health` | This deletes the rides and workouts on this phone first, and on your other devices once sync is on again. / This deletes the rides, workouts and health logs on this phone first, and on your other devices once sync is on again. |
 | `restore.holds.activities` (`.one`) / `restore.holds.health` (`.one`) | {n} activities (`.one`: 1 activity) / {n} health entries (`.one`: 1 health entry) |
 | `restore.done` / `restore.bad` | Restored: {added} added, {skipped} already here. / This file isn't a Momentum backup. |
 

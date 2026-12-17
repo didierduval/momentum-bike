@@ -182,8 +182,11 @@ export function createConsent({ auth, kv, now = Date.now, onChange = () => {} })
       let rec = consentOfUser(await auth.request('/auth/v1/user', { method: 'GET' }));
       const here = copy?.user === id ? copy : null;   // read after the call: a decision made meanwhile counts
       if (here && !here.sent && here.rec && decidedAt(here.rec) > decidedAt(rec)) {
-        const answer = await auth.request('/auth/v1/user', { method: 'PUT', body: { data: { [CONSENT_FIELD]: here.rec } } });
-        rec = consentOfUser(answer) ?? here.rec;
+        // 4.17.1: a withdrawal this device has not heard of stays in the account: it emptied it, for every device (missed)
+        const own = rec?.withdrawn && !(Date.parse(here.rec.withdrawn) >= Date.parse(rec.withdrawn))
+          ? { ...here.rec, withdrawn: rec.withdrawn } : here.rec;
+        const answer = await auth.request('/auth/v1/user', { method: 'PUT', body: { data: { [CONSENT_FIELD]: own } } });
+        rec = consentOfUser(answer) ?? own;
       }
       if (copy !== here && copy?.user === id && !copy.sent) {   // decided again during the calls: the next round sends it
         return { state: consentState(copy.rec), clear: false, missed: false, withdrawn: null };

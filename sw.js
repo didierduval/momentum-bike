@@ -464,7 +464,7 @@ KAtfA157cRkw YU8AdD9jr9EF tvZWuAZjjOj7 eeU6aPolPotU G6JPdxedeFCo lxYGVrpYfvPZ fB
 5jljjhoMENlZ gl3reK37a9uZ krKw/fZdofA5 UKAqYP1uoCUy FxnHtgUCTznw OYlz4U7NT1dl cWgGNdBG6sMJ 6GoAvG9Tcu/7
 XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO H5vHq14+uVvO 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
 vLY2lzJBXQFR GD5FqV7bVU3x FssrQWjuqW+b dLZLhTLWT/xS xwCuJy9kHCkS tJ4lty1lvbeZ kqjsbYCkEIKS pM8v9TQwB4Rc
-rG7qg109VTjm AmmmqobEMmIL +iIhte5z2MUJ sHJQIghMTyjL VJ3BPDU1+8j8 YGIFGay+HQ9W GSKEz6igEMFN mVWSyWitO+Bd
+rG7qg109VTjm AmmmqobEMmIL +iIhte5z2MUJ sHJQIghMTyjL VJ3BPDU1+8j8 YGIFGay+HQ9W QE2Oy+jJ73kq mVWSyWitO+Bd
 uvVcimcKMZiI 0eFKhg5hcHT2 ZIdebsC36nrv l7SQEmp7bX+D 52c4JCMS2sVB WvNJc5SYJncr nbTCGMdIBtK/ EAXHOEvZms3z
 nKXWajo/e7Ek fZ60/AAp6eGb wUJrF6/9F3fN it1dbk4hMaX+ ASZ+aN5qWOv6 5akfFGgWzQkD WM/EZLU8CVWE zPIsEc8d/Uyx
 gwPuz20x4aug vjGvl4FnbEL8 vHNsC31L67m7 9OS9wEx372rV AIBGttpCuh0n V/HfNs8h1EaE Kt+8pV9SiPvo 4J+gDFyWcbHq
@@ -476,8 +476,8 @@ NzyT3FEPbMGu M/OcK2n/hJww qplVT5RtvUSq zzhNdnw6H71W GYhjp2MdTVOR UZ8FES6BjDw6 ZU
 ELemLHXSzdVN Tu9+LWQtRi66 ubAGruenuPRc 1mlE7V0mmABJ oyWi5W9ej4b0 SB2h1LyPtsTo ir669qWgKp56 8acV+P6kmFus
 PP+ENgJISeAe hE8p1gAFq5yE GPZeU6ImIcwF cond932F0ntw 0fge5dU33ttp 6rFmMyxq2xi2 olQAGEbnR9Vr E7KN8JsJfPqR
 LfUbRtEzM3EY a7/y8o8DEDs/ wFksPFk3cybV 88CSLSC+ML8M SYyhCsk8Lvez q2aoqXEyPBGO dkK8MvvjEtuc qmAyvC+zH9Lx
-7gjOIo9SgoHe rW6ghcv5xdgy H22JTiKwUJ+K ZQNue77sAW8e gcmGwU4pYY4A gTHLCYPoQa18 Uu1gNcRkEd9j lTacrBpuiQoo
-JK409n5qiVgX pXrRSSbDBPmc mBad/ClBLWjy C0HNgDUwF739 NK1sBqjX2h9N SFpNLeGmz1nb zLJeX6PkiBxt OiG1aHdmCYfL
+7gjOIo9SgoHe rW6ghcv5xdgy H22JTiKwUJ+K ZQNue77sAW8e gcmGwU4pYY4A gTHLCYPoQa18 tjdlySPK2yrB lTacrBpuiQoo
+JK409n5qiVgX 8iSjTPajP904 AaetLcG7XQGd l+OW4/Mju84O NK1sBqjX2h9N SFpNLeGmz1nb zLJeX6PkiBxt OiG1aHdmCYfL
 vgjxnSQ1PoX3 xEn3vUKFxsuM V5B/g9jPOVPs ftxHGTzHfM4M v40Zc5t8i/7K XcuAIJ9pIzM0 Ex24dzOtn4L9 81TgtPIuOaJg
 9b1qkQUry4hp xCJkT+JIMx01 NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod 2pTctIMjMv7H
 NBAkzJMgNK5+ RD0CrJALBc4S aZfOJKyWtU0x A6lXHv//b+im T81pw44HWbBd bfky+iOJo550 xdjNLU5ic0qR l95AWwATYnx4
@@ -490,7 +490,7 @@ LYYdHLztUnXk jj39AXuuAoPX w/L1nHthr6G8 vQIsZUVbxoqd oNIXusVcFxnu tAYuqXADvZVi aa
 Gc7emSZfciXY iEVfwK42+sAN rIWmtg8H+2fG ZqTYlQgNDRjV pvMY7/LCJfrS tWL8zOCIrIdU 5Psjwsq3+PeO vKYkwQ030cYH
 DLluqi02Q2C4 DLC4skkpZJH3 ZHlZCQG3X8AF 8TQzXEoB+F1+ 27I1KiBVFc0Q 2Bd1sWfQV6ku 4NDMSyammDxv 3NqowclBy+1f
 zlkFPndt+Jne pws3fY7U6U3Y N7GXZd6ISpoh cYpjsqS1N6e9 Tt+4UoKuzYu9 kp1bMA3KuhAb Jv/g61D7g6N9 ul2d4hk2+Mkz
-ikhQvw/1qyfc J0I3MFd5o25w EPOHkNFkkOEL iZDg7J/Ne9rd SF8XMneSIi7C WuIdHaoVdckY LocP9Dl3iUGE bd3lUEcKzOgb
+ikhQvw/1qyfc J0I3MFd5o25w EPOHkNFkkOEL iZDg7J/Ne9rd SF8XMneSIi7C WuIdHaoVdckY LocP9Dl3iUGE fi1/Yc/G+7E8
 nxMpv+f92zA5 22AR1ALSGIt3 IMx5Gn5pb7E0 iGzE0KSFv2pg 6H3JYJiTpAwq 6s+Y6ztYd/DM stQj3RVa+HyH igsnEoSCCb/m
 gKMwd8WbQTsi Zh5tcTS9qiMU OHbSJqvCbahs +IAidTZFjwHF KBgi5m4nd7Ux 11JXBPgu1fVE unt3oE8oO5ox kCrqeJrPhnzs
 5giQ5VLtRrwu tS82OGM0/SV0 Yx3nF1IzXSsp TSbXHeOo8vkx E60VHGvEKJGl uJx7axlWrknY pfmBivvhDIyJ lS0dB4sB0op6
@@ -698,7 +698,9 @@ async function install(hashes) {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    const names = await caches.keys();
+    // 4.17.1: while a newer version installs or waits nothing is deleted, or its files would go too; its activate clears up
+    const newer = self.registration?.installing || self.registration?.waiting;
+    const names = newer ? [] : await caches.keys();
     await Promise.all(cachesToDelete(names).map((name) => caches.delete(name)));
     await self.clients.claim();
   })());

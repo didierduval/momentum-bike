@@ -263,10 +263,6 @@ test('C5: Pause and Discard stop the belt whatever its speed reads', () => {
   }
 });
 
-test('S1: the outdoor page never shows, so never ends, a session that is done', () => {
-  assert.match(read('js/ui/combo-run.js'), /\(c\.phase !== 'done' \|\| where !== 'outdoor'\)/);
-});
-
 test('C3: the map\'s half sentence about OpenStreetMap stands in About & privacy, in three languages', async () => {
   for (const lang of ['en', 'fr', 'de']) {
     const { STRINGS } = await import(`../js/i18n/${lang}.js`);

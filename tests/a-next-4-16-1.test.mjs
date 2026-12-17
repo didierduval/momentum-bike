@@ -112,6 +112,29 @@ test('the card: no Start on a summary, Skip and End session stay; Start stays ev
   assert.equal(nextPartOf(ctx, record)?.kind, 'bike');
 });
 
+test('S1 (4.17.1): "Session done" on the outdoor page only when its last part was skipped there, never as a saved one leaves it', () => {
+  const { ctx, begin, save } = rig();
+  const done = (card) => words(card.el).includes(EN['combo.done.title']);
+  begin(CORE, WALK);
+  save('strength');
+  ctx.combo.startPart();
+  const skipped = createComboCard(ctx, { where: 'outdoor' });
+  assert.deepEqual(keys(skipped.el), ['combo-skip-outdoor', 'combo-end-outdoor']);
+  ctx.combo.skip();
+  assert.equal(done(skipped), true);
+  assert.deepEqual(keys(skipped.el), ['combo-share-outdoor']);
+  skipped.destroy();
+  assert.equal(ctx.combo.cursor, null, 'seen');
+  begin(CORE, WALK);
+  save('strength');
+  ctx.combo.startPart();
+  const left = createComboCard(ctx, { where: 'outdoor' });
+  const record = save('outdoor');
+  assert.equal(words(left.el), '');
+  left.destroy();
+  assert.equal(done(createComboCard(ctx, { where: 'summary', record })), true, 'it waited for the summary');
+});
+
 test('Done after the session goes back to where it began; between parts and for other records the view leaves itself', () => {
   const { ctx, log, begin, save } = rig();
   begin(CORE, RIDE);

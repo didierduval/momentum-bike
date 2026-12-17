@@ -929,6 +929,8 @@ export const STRINGS = Object.freeze({
   'restore.replaceWarn.health': 'Cela supprime d’abord les sorties, séances et suivis santé de ce téléphone.',
   'restore.replaceWarn.account': 'Cela supprime d’abord les sorties et séances de tous tes appareils et de ton compte.',
   'restore.replaceWarn.account.health': 'Cela supprime d’abord les sorties, séances et suivis santé de tous tes appareils et de ton compte.',
+  'restore.replaceWarn.later': 'Cela supprime d’abord les sorties et séances de ce téléphone, puis de tes autres appareils dès que la synchro est réactivée.',
+  'restore.replaceWarn.later.health': 'Cela supprime d’abord les sorties, séances et suivis santé de ce téléphone, puis de tes autres appareils dès que la synchro est réactivée.',
   'restore.go': 'Restaurer',
   'restore.done': 'Restauré : {added} ajoutées, {skipped} déjà présentes.',
   'restore.doneSettings': 'Restauré : {added} ajoutées, {skipped} déjà présentes. Ton profil et tes réglages sont de retour aussi.',

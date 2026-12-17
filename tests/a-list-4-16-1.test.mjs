@@ -84,7 +84,8 @@ test('A14: the words say what is compared, in three languages', async () => {
 test('A13: the account is named only for somebody signed in who has given consent', () => {
   const ctx = (user, state) => ({ cloud: { auth: { user: () => user }, consent: { state: () => state } } });
   assert.equal(S.restoreReachesAccount(ctx({ id: 'u' }, 'given')), true);
-  for (const c of [ctx(null, 'given'), ctx({ id: 'u' }, 'withdrawn'), ctx({ id: 'u' }, 'ask'), ctx({ id: 'u' }, 'unknown'), {}, null]) {
+  assert.equal(S.restoreReachesAccount(ctx({ id: 'u' }, 'withdrawn')), 'later', '4.17.1: when sync is on again');
+  for (const c of [ctx(null, 'given'), ctx(null, 'withdrawn'), ctx({ id: 'u' }, 'ask'), ctx({ id: 'u' }, 'unknown'), {}, null]) {
     assert.equal(S.restoreReachesAccount(c), false);
   }
   const health = { health: { water: [] } };
@@ -93,6 +94,9 @@ test('A13: the account is named only for somebody signed in who has given consen
   assert.equal(S.replaceWarnKey({}, true), 'restore.replaceWarn.account');
   assert.equal(S.replaceWarnKey(health, true), 'restore.replaceWarn.account.health');
   for (const b of [{}, health]) assert.match(t(S.replaceWarnKey(b, true)), /on all your devices and in your account first\.$/);
+  assert.equal(S.replaceWarnKey({}, 'later'), 'restore.replaceWarn.later');
+  assert.equal(S.replaceWarnKey(health, 'later'), 'restore.replaceWarn.later.health');
+  for (const b of [{}, health]) assert.match(t(S.replaceWarnKey(b, 'later')), /on this phone first, and on your other devices once sync is on again\.$/);
 });
 
 test('A13: both sheets say it, and save a backup file before anything is deleted', () => {

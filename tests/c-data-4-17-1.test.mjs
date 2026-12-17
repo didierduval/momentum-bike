@@ -210,6 +210,38 @@ test('C1 (data-2): sync off and on again on one device while the other is closed
   }
 });
 
+test('C1: … also when it signs out and in again first: the tick there does not wipe out the withdrawal it never heard of', async () => {
+  const server = fakeServer();
+  const phone = await device('phone', server);
+  const laptop = await device('laptop', server);
+  try {
+    await phone.consent.give();
+    await phone.round();
+    await laptop.round();
+    await phone.ride('r1');
+    await phone.water('w1');
+    await phone.round();
+    laptop.clock.now = T0 + DAY;
+    await laptop.consent.withdraw();
+    await laptop.round();
+    laptop.clock.now += MIN;
+    await laptop.consent.give();
+    await laptop.round();
+    phone.clock.now = T0 + 2 * DAY;
+    phone.signIn(null);
+    phone.signIn(SAM);
+    await phone.consent.give(SAM.id);   // js/ui/account.js finish()
+    assert.equal(await phone.round(), 'idle');
+    assert.deepEqual([server.ids('ride'), server.ids('streams'), server.ids('water')], [['r1'], ['r1'], ['w1']]);
+    await laptop.round();
+    assert.deepEqual([await laptop.rides(), laptop.waters()], [['r1'], ['w1']]);
+    const rec = phone.consent.record();
+    assert.ok(rec.withdrawn && rec.given > rec.withdrawn, 'given, and the withdrawal stays known');
+  } finally {
+    stop(phone, laptop);
+  }
+});
+
 test('C1 (data-2): … and what it deleted or changed and had not sent yet holds on both; a recalculation does not', async () => {
   const server = fakeServer();
   const phone = await device('phone', server);

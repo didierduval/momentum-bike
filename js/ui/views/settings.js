@@ -561,14 +561,21 @@ const bringsHealth = (backup) => Boolean(backup?.health || backup?.weights);
  * leaves this phone's as they are). Shared by Settings and History › Restore.
  * 4.16.1: with an account that syncs, the deletions reach it and every device, and the words say so.
  * @param {{ health?: object|null, weights?: object|null }} backup parseBackup()'s
- * @param {boolean} [account] restoreReachesAccount()'s
+ * 4.17.1: with sync switched off they reach the other devices once it is on again, and the words say that.
+ * @param {boolean|'later'} [account] restoreReachesAccount()'s
  */
-export const replaceWarnKey = (backup, account = false) => `restore.replaceWarn${account ? '.account' : ''}${
-  bringsHealth(backup) ? '.health' : ''}`;
+export const replaceWarnKey = (backup, account = false) => `restore.replaceWarn${
+  account === 'later' ? '.later' : account ? '.account' : ''}${bringsHealth(backup) ? '.health' : ''}`;
 
-/** 4.16.1: somebody is signed in and has given consent: what "Replace" deletes here goes everywhere. @param {object} ctx */
-export const restoreReachesAccount = (ctx) => Boolean(ctx?.cloud?.auth?.user?.())
-  && ctx.cloud.consent?.state?.() === 'given';
+/**
+ * 4.16.1: somebody is signed in and has given consent: what "Replace" deletes here goes everywhere. 4.17.1 'later':
+ * consent is taken back, and what is deleted meanwhile goes everywhere when it is given again (js/cloud/sync.js join()).
+ * @param {object} ctx @returns {boolean|'later'}
+ */
+export const restoreReachesAccount = (ctx) => {
+  const state = ctx?.cloud?.auth?.user?.() ? ctx.cloud.consent?.state?.() : null;
+  return state === 'withdrawn' ? 'later' : state === 'given';
+};
 
 /**
  * The whole "Restored: …" toast; it names the health logs when the file brought some. Shared the same way.

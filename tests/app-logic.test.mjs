@@ -837,6 +837,20 @@ test('sw.js: activate deletes only its own older caches, then claims', async () 
   assert.deepEqual(Array.from(s.get('cachesToDelete')(null)), []);
 });
 
+test('sw.js (4.17.1): taken while a newer version installs or waits, it leaves that one its files; the next activate clears up', async () => {
+  const names = ['momentum-shell-0.9.0', `momentum-shell-${app.APP_VERSION}`, 'momentum-shell-99.0.0', 'momentum-shell-part'];
+  for (const registration of [{ installing: {} }, { waiting: {} }]) {
+    const s = loadSw({ cacheNames: names });
+    s.self.registration = registration;
+    assert.equal((await dispatch(s, 'activate')).waited, 'ok');
+    assert.deepEqual(s.deleted, []);
+    assert.equal(s.self.claimed, true);
+    s.self.registration = { installing: null, waiting: null };
+    await dispatch(s, 'activate');
+    assert.deepEqual(s.deleted, [names[0], names[2], names[3]]);
+  }
+});
+
 test('sw.js: SKIP_WAITING message (string or { type })', () => {
   const s = loadSw();
   s.listeners.message({ data: 'SKIP_WAITING' });
