@@ -141,9 +141,22 @@ async function walk(app, see) {
   await see('walk-paused', ['.od-finish']);
 }
 
+/** 4.18.0: Up next on a free day with a workout of Tuesday's still open and a next one after it, both of the longest names. */
+async function open(app, see) {
+  // the made-up day has a ride already: a free day has none. Deleted from here the page must be told
+  await app.run(`(async () => { const { events, db: { rides } } = window.__momentum; for (const r of await rides.list()) if (new Date(r.startedAt).toDateString() === new Date().toDateString()) { await rides.delete(r.id); events.emit('ride-deleted', { id: r.id }); } })()`);
+  await app.run(`window.__momentum.library.update((l) => ({ ...l, plans: l.plans.map((p) => ({ ...p, entries: p.entries.slice(0, 2).map((e, i) =>
+    ({ ...e, what: { type: 'strength', id: 'st-legs' }, rule: { ...e.rule, days: [i ? 'SA' : 'TU'] } })) })) }))`);
+  for (const [name, hash] of [['open-today', '#/today'], ['open-train', '#/workouts']]) {
+    await app.show(hash);
+    if (!await app.run(`!!document.querySelector('.upnext-slot [data-kind="open"]')`)) throw new Error('nothing is offered once more');
+    await see(name);
+  }
+}
+
 /** [name, what it does, the app's flags]: one tab each. */
 const PARTS = [
-  ['pages', pages], ['sheets', sheets], ['ride', ride, '&demo=1'],
+  ['pages', pages], ['sheets', sheets], ['open', open], ['ride', ride, '&demo=1'],
   ['reps', (app, see) => player(app, see, { name: 'reps', id: 'st-dumbbell', phases: ['ready', 'reps', 'reps-side', 'rest'] })],
   ['timed', (app, see) => player(app, see, { name: 'timed', id: 'st-core-10', phases: ['lead', 'timed', 'timed-side', 'switch'] })],
   ['wait', (app, see) => player(app, see, { name: 'wait', id: 'st-full-body', phases: ['auto', 'timeUp', 'waiting'], options: { autoNext: false, repSets: 'auto' } })],

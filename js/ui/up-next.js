@@ -2,7 +2,8 @@
 // Workouts tab and on Ride home: today's first item of the active plans with Start (a strength workout starts; a ride
 // or a bike workout becomes the next ride's goal, and the Workouts tab goes to Ride) and Open plan, else the next
 // planned day (4.18.0: on a free day first what stayed undone in the last two, "From Tuesday"), else the gentle
-// Core 10 suggestion, else (Workouts tab only) "Make a plan". What it shows comes from the pure js/core/my-plans.js; the card reads the records itself and follows the 'settings', 'library' and ride events.
+// Core 10 suggestion, else (Workouts tab only) "Make a plan". What it shows comes from the pure
+// js/core/my-plans.js; the card reads the records itself and follows the 'settings', 'library' and ride events.
 // Also here: the lookups, names and words every My plans screen uses (the plan page is views/my-plan.js), New plan,
 // and the one-time move of 2.4.0's My week (settings.goals.week) into a plan named "My week".
 
