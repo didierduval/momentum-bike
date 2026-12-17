@@ -2379,7 +2379,7 @@ export const STRINGS = Object.freeze({
   'wopt.repSets': 'Wiederholungssätze',
   'wopt.repSets.tap': 'Auf „Fertig“ warten',
   'wopt.repSets.auto': 'Enden von selbst',
-  'wopt.repSets.help': '„Enden von selbst“: Ein Satz endet nach etwa der Zeit, die deine Wiederholungen brauchen. Korrigiere die Zahl in der Pause.',
+  'wopt.repSets.help': '„Enden von selbst“: Ein Satz endet nach etwa der Zeit, die deine Wiederholungen brauchen. Yoga, Pilates und Dehnen enden immer so.',
   'wopt.voice': 'Sprachansagen',
   'wopt.voice.help': 'Eine Stimme nennt jede Übung, die Pausen und was als Nächstes kommt. Wiederholungen werden nie laut gezählt.',
   'wopt.figures': 'Bewegte Bilder',
@@ -3550,11 +3550,9 @@ export const STRINGS = Object.freeze({
   // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
   'sprog.next.title': 'Nächstes Mal',
   'sprog.next.leadUp': 'Jeder Satz am Ziel: nächstes Mal eine Wdh. mehr pro Satz (Halten 5 s länger).',
-  'sprog.next.leadSame': 'Nächstes Mal gleich, und jeden Satz ans Ziel bringen.',
   'sprog.next.reps': '{sets} × {n}',
   'sprog.next.hold': '{sets} × {time}',
   'sprog.next.up': 'statt {was}',
-  'sprog.next.same': 'gleich',
   'sprog.next.use': 'Fürs nächste Mal übernehmen',
   'sprog.next.used': 'Fürs nächste Mal gespeichert',
   'sprog.next.saved': '{name} wird nächstes Mal etwas härter.',
@@ -6502,7 +6500,7 @@ export const STRINGS = Object.freeze({
   'tour.first.help.s': 'Tipp oben auf ?, und die Seite führt dich herum.',
   // Today
   'tour.today.next': 'Als Nächstes',
-  'tour.today.next.s': '▶ startet es sofort.',
+  'tour.today.next.s': 'Ein Tipp, und du kannst loslegen.',
   'tour.today.week': 'Deine Woche',
   'tour.today.week.s': 'Voller Punkt: geschafft. Gestrichelt: geplant.',
   'tour.today.eat': 'Essen und trinken',
@@ -6521,7 +6519,7 @@ export const STRINGS = Object.freeze({
   'tour.today.tabs.s': 'Ein zweiter Tipp bringt dich nach oben.',
   // Train and Create
   'tour.train.next': 'Als Nächstes',
-  'tour.train.next.s': '▶ startet es sofort.',
+  'tour.train.next.s': 'Ein Tipp, und du kannst loslegen.',
   'tour.train.kinds': 'Worauf hast du Lust?',
   'tour.train.kinds.s': 'Wähl eine Art, dann ein Training.',
   'tour.train.find': 'Du kennst die Übung?',

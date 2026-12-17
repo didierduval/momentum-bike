@@ -145,6 +145,7 @@ function cleanStep(s) {
     prev: isObj(s.prev) || Array.isArray(s.prev) ? json(s.prev) : null, last: s.last === true, ...common,
     // the expansion's index of the item in its block (strength.expandSteps); normalizeSteps numbers the others
     item: Number.isInteger(s.item) && s.item >= 0 ? s.item : null,
+    ...(s.alone === true ? { alone: true } : {}),   // 4.17.0: a rep set that ends on its own whatever repSets says
     // 2.6.0: an EMOM's minute (slot, its number of its count), an AMRAP's time (cap, seconds)
     ...(s.slot === true ? { slot: true, slotNo: posInt(s.slotNo) ?? 1, slotCount: posInt(s.slotCount) ?? 1 } : {}),
     ...(posInt(s.cap) ? { cap: posInt(s.cap) } : {}),
@@ -204,7 +205,8 @@ export function normalizeSteps(raw) {
     s.repPair = false;
     s.roundStart = false;
     s.item = null;
-    if (s.kind === 'switch') s.repPair = out[i - 1].mode === 'reps' && out[i + 1].mode === 'reps';
+    // 4.17.0: between two sides that always end alone it always plays
+    if (s.kind === 'switch') s.repPair = out[i - 1].mode === 'reps' && out[i + 1].mode === 'reps' && !out[i - 1].alone;
     if (s.kind !== 'work') return;
     const key = `${s.block}:${s.round}`;
     if (key !== lastKey) {
@@ -523,10 +525,12 @@ export class StrengthRecorder extends Emitter {
 
   /**
    * Work → 'skipped' (drops its own rest; a round or block rest still comes; Undo for 6 s); a rest, get-ready or side
-   * switch → ends now; a timed set that waits after its time → moves on.
+   * switch → ends now (a set after it gets its 3-2-1; 4.17.0 atOnce: the rest counted already); a timed set that waits
+   * after its time → moves on.
+   * @param {{ atOnce?: boolean }} [how]
    * @returns {boolean}
    */
-  skip() {
+  skip({ atOnce = false } = {}) {
     const now = this.#clock();
     this.#advanceTo(now);
     const run = this.#run;
@@ -534,7 +538,7 @@ export class StrengthRecorder extends Emitter {
     if (this.#state === 'running') {
       const p = run.pos;
       if (COUNTDOWNS.includes(p.phase)) {
-        this.#enter(p.index + 1, run.cursor, { by: 'user' });
+        this.#enter(p.index + 1, run.cursor, { by: 'user', fromCountdown: atOnce === true });
         ok = true;
       } else if (p.phase === 'await' && p.wait === 'done') {
         this.#enter(p.index + 1, run.cursor, { by: 'user' });
@@ -1209,7 +1213,7 @@ export class StrengthRecorder extends Emitter {
   #modeOf(step) {
     if (!step || step.kind !== 'work') return null;
     if (step.mode === 'time') return 'time';
-    return this.#run.opts.repSets === 'auto' ? 'auto' : 'tap';
+    return step.alone || this.#run.opts.repSets === 'auto' ? 'auto' : 'tap';
   }
 
   #repSec(ex) {
@@ -1251,7 +1255,7 @@ export class StrengthRecorder extends Emitter {
       }
       const perRep = this.#repSec(s.ex);
       planned[i] = Math.round(s.target.reps * perRep);
-      autoDur[i] = run.expandedRepSets === 'auto' && isNum(s.sec) && s.sec > 0 ? s.sec
+      autoDur[i] = (s.alone || run.expandedRepSets === 'auto') && isNum(s.sec) && s.sec > 0 ? s.sec
         : Math.max(1, Math.round(s.target.reps * perRep)) + R.repAutoExtraSec;
     }
     ordinal[n] = work.length;
@@ -1260,7 +1264,7 @@ export class StrengthRecorder extends Emitter {
     /** A step's planned length (the get-ready at 0 is the run's prepSec, added apart). */
     const dur = (i, auto) => {
       const s = steps[i];
-      if (s.kind === 'work') return s.mode === 'time' ? s.target.sec : auto ? autoDur[i] : planned[i];
+      if (s.kind === 'work') return s.mode === 'time' ? s.target.sec : auto || s.alone ? autoDur[i] : planned[i];
       if (s.kind === 'prep') return i === 0 ? 0 : s.sec;
       if (s.kind === 'switch') return s.repPair && !auto ? 0 : s.sec || R.switchSec;
       return s.sec;
@@ -2247,11 +2251,12 @@ function runFromSnapshot(snap, now) {
   const p = run.pos;
   for (const e of sets) if (!p.log.includes(e.i)) p.log.unshift(e.i);
   if (phase === 'work' || phase === 'await') {
-    p.mode = step.mode === 'time' ? 'time' : opts.repSets === 'auto' && phase === 'await' ? 'auto' : p.mode ?? 'tap';
+    p.mode = step.mode === 'time' ? 'time'
+      : (step.alone || opts.repSets === 'auto') && phase === 'await' ? 'auto' : p.mode ?? 'tap';
   }
   const duration = (s) => {
     if (s.mode === 'time') return s.target.sec;
-    if (run.expandedRepSets === 'auto' && isNum(s.sec) && s.sec > 0) return s.sec;
+    if ((s.alone || run.expandedRepSets === 'auto') && isNum(s.sec) && s.sec > 0) return s.sec;
     return null;
   };
   if (phase === 'work' && p.mode !== 'tap') {

@@ -9,6 +9,7 @@
 
 import { DASH, fmtDuration, fmtInt, fmtLoad, isNum, kgToLb, lbToKg } from '../../core/format.js';
 import { DONE_STATUSES, WEEKLY_RULE, isDemo, isStrength } from '../../core/activity.js';
+import { styleOfWorkout } from '../../core/exercises.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
 import { STRENGTH_LIMITS, workoutTotals } from '../../core/strength.js';
 import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
@@ -331,7 +332,8 @@ function countsOf(record) {
 }
 
 /**
- * The trio under the header (UX §5.17): TIME (active) · REPS (SETS when no set counts reps) · KCAL (est.); without
+ * The trio under the header (UX §5.17): TIME (active) · REPS (SETS when no set counts reps; 4.17.0 EXERCISES for a
+ * stretch, yoga or Pilates workout: the poses done, as the player counts them) · KCAL (est.); without
  * calories the heart rate, else the exercises — a tile never shows "--".
  * @param {object} record
  * @returns {{ key: string, label: string, value: string, est: boolean }[]}
@@ -346,10 +348,14 @@ export function strengthBig3(record) {
     if (isNum(s.kcal)) items.push({ key: 'kcal', label: t('sum.big3.kcal'), value: fmtInt(s.kcal), est: true });
     return items;
   }
-  items.push(reps > 0 ? { key: 'reps', label: t('ssum.big3.reps'), value: fmtInt(reps), est: false }
+  const poses = styleOfWorkout(record.strength?.workout) === 'strength' ? 0
+    : new Set(sets.filter(isDoneSet).map((x) => `${x.block}:${x.item ?? x.ex}`)).size;
+  if (poses > 0) items.push({ key: 'exercises', label: t('ssum.big3.exercises'), value: fmtInt(poses), est: false });
+  else items.push(reps > 0 ? { key: 'reps', label: t('ssum.big3.reps'), value: fmtInt(reps), est: false }
     : { key: 'sets', label: t('ssum.big3.sets'), value: fmtInt(doneN), est: false });
   if (isNum(s.kcal)) items.push({ key: 'kcal', label: t('sum.big3.kcal'), value: fmtInt(s.kcal), est: true });
   else if (isNum(s.avgHr)) items.push({ key: 'avgHr', label: t('sum.big3.avgHr'), value: fmtInt(s.avgHr), est: false });
+  else if (poses > 0) return items;   // never the same tile twice
   else items.push({ key: 'exercises', label: t('ssum.big3.exercises'), value: fmtInt(new Set(sets.map((x) => x.ex)).size), est: false });
   return items;
 }
@@ -791,7 +797,8 @@ class StrengthPage {
       friendsRow(this.ctx, r),
       this.strength ? this.amrapCard() : null,   // 2.6.1: an AMRAP's score
       this.strength ? this.rpeCard() : null,
-      this.strength ? this.workoutCard() : null,
+      // 4.17.0: every set done is the header's own news; the card says what is missing
+      this.strength && !(this.isSummary && isComplete(r)) ? this.workoutCard() : null,
       this.strength ? this.exercisesCard() : null,
       this.strength && this.isSummary ? this.nextCard() : null,
       this.achStrip(),
@@ -954,39 +961,37 @@ class StrengthPage {
   }
 
   /**
-   * 2.5.0 (UX §7.48): NEXT TIME — each exercise's dose to try next ("Push-up · 3 × 13 · up from 12", "Plank · 3 × 0:40
-   * · same again") and, for one of your own workouts, Use next time (the workout goes up in your library).
+   * 2.5.0 (UX §7.48): NEXT TIME — the dose to try next of each exercise that goes up ("Push-up · 3 × 13 · up from 12";
+   * 4.17.0: no card when none does) and, for one of your own workouts, Use next time (the workout goes up in your library).
    */
   nextCard() {
     const { h } = this;
-    const doses = nextTimes(this.record);
+    const doses = nextTimes(this.record).filter((d) => d.up);
     if (!doses.length || isDemo(this.record)) return null;
     const wid = this.record.strength?.workout?.id;
     const own = (this.ctx.library?.get?.()?.workouts ?? []).find((w) => w?.id === wid) ?? null;
     const dose = (d, v) => (d.mode === 'time' ? t('sprog.next.hold', { sets: d.sets, time: fmtDuration(v) })
       : t('sprog.next.reps', { sets: d.sets, n: v }));
-    const anyUp = doses.some((d) => d.up);
     // already saved (this summary again, after a reload): the own workout holds the higher dose of every exercise
     const items = own ? (own.blocks ?? []).flatMap((b) => b?.items ?? []) : [];
-    const saved = this.nextUsed || (own && doses.filter((d) => d.up).every((d) => {
+    const saved = this.nextUsed || (own && doses.every((d) => {
       const mine = items.filter((x) => x?.ex === d.ex).map((x) => (d.mode === 'time' ? x.sec : x.reps));
       return mine.length > 0 && Math.max(...mine) >= d.next;
     }));
     let btn = null;
-    if (own && anyUp) {
+    if (own) {
       btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: saved ? true : null,
         dataset: { fk: 'next-use' }, onClick: () => this.useNext(own, doses) },
       saved ? [this.icon('check'), t('sprog.next.used')] : t('sprog.next.use'));
     }
     return h('section', { class: 'card ssum-next', 'aria-labelledby': 'ssum-next-title' },
       h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id: 'ssum-next-title' }, t('sprog.next.title'))),
-      h('p', { class: 'ssum-next__lead' }, t(anyUp ? 'sprog.next.leadUp' : 'sprog.next.leadSame')),
-      h('ul', { class: 'ssum-next__list' }, doses.map((d) => h('li', { class: ['ssum-next__row', d.up && 'is-up'] },
+      h('p', { class: 'ssum-next__lead' }, t('sprog.next.leadUp')),
+      h('ul', { class: 'ssum-next__list' }, doses.map((d) => h('li', { class: 'ssum-next__row is-up' },
         h('span', { class: 'ssum-next__name' }, exerciseName(d.ex, this.record.strength?.workout)),
         h('span', { class: 'ssum-next__dose u-num' }, dose(d, d.next)),
-        h('span', { class: 'ssum-next__why' }, d.up
-          ? t('sprog.next.up', { was: d.mode === 'time' ? fmtDuration(d.value) : String(d.value) })
-          : t('sprog.next.same'))))),
+        h('span', { class: 'ssum-next__why' },
+          t('sprog.next.up', { was: d.mode === 'time' ? fmtDuration(d.value) : String(d.value) }))))),
       btn);
   }
 
@@ -1041,7 +1046,7 @@ class StrengthPage {
   insightCard(hideTitle) {
     const { h, icon } = this;
     const title = hideTitle ? '' : this.insight.title;
-    if (!title && !this.insight.sentence) return null;
+    if (!this.insight.sentence && (!title || title === t('ssum.plain'))) return null;   // 4.17.0: no bare "Good work."
     return h('section', { class: 'card card--accent insight' },
       h('span', { class: 'insight__ic', 'aria-hidden': 'true' }, icon('sparkle')),
       title && h('h2', { class: 'insight__title' }, title),
