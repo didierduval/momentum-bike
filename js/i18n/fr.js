@@ -766,6 +766,7 @@ export const STRINGS = Object.freeze({
   'cel.streak.over': 'Série',
   'cel.streak.days': '{n} jours d’affilée',
   'cel.streak.weeks': '{n} semaines d’affilée',
+  'cel.streak.weeks.one': '{n} semaine d’affilée',
   'cel.streak.sub': 'Record : {best}',
   'cel.demo.title': 'Sortie démo.',
   'cel.demo.line': 'Les sorties démo ne comptent pas dans tes progrès.',

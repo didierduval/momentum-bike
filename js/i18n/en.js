@@ -768,6 +768,7 @@ export const STRINGS = Object.freeze({
   'cel.streak.over': 'Streak',
   'cel.streak.days': '{n} days in a row',
   'cel.streak.weeks': '{n} weeks in a row',
+  'cel.streak.weeks.one': '1 week in a row',
   'cel.streak.sub': 'Best: {best}',
   'cel.demo.title': 'Demo ride.',
   'cel.demo.line': "Demo rides aren't counted in your progress.",

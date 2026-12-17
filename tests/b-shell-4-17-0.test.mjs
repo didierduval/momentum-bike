@@ -198,8 +198,8 @@ test('the widgets: the weeks, until the Monday by which the next one has to be d
   settings.goals.weeklyMinutes = 150;
   const now = at(2026, 12, 15);
   const line = (records) => { const w = widgetWeek(records, settings, { now, t }); return [w.streak, w.streakEnds]; };
-  assert.deepEqual(line(weeksOf(6)), ['Goal reached 6 weeks in a row', at(2026, 12, 21, 0)]);
-  assert.deepEqual(line([...weeksOf(6), ride(at(2026, 12, 14), 150)]), ['Goal reached 7 weeks in a row', at(2026, 12, 28, 0)]);
+  assert.deepEqual(line(weeksOf(6)), ['6 weeks in a row', at(2026, 12, 21, 0)]);
+  assert.deepEqual(line([...weeksOf(6), ride(at(2026, 12, 14), 150)]), ['7 weeks in a row', at(2026, 12, 28, 0)]);
   assert.deepEqual(line([]), ['', 0]);
   assert.equal(streakEnds({ thisWeekMet: true }, at(2026, 10, 20)), at(2026, 11, 2, 0), 'over the night the clocks go back');
   const ctx = { settings, health: Object.fromEntries(['food', 'water', 'fasts', 'supplements', 'doses', 'measures', 'heights', 'people', 'foods']

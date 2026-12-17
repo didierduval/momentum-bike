@@ -62,7 +62,7 @@ export function widgetWeek(records, settings, { now = Date.now(), t, accent = ''
     goalText: t('widget.goal', { goal: week.goal }),
     strength: sw ? t(sw.met ? 'week.strength.done' : 'week.strength.line', { days: fmtInt(sw.days), n: fmtInt(sw.goal) })
       : '',
-    streak: st?.weeks ? t('streak.weeks', { n: st.weeks }) : '',   // 4.17.0 (Q3): weeks with the goal reached
+    streak: st?.weeks ? t('cel.streak.weeks', { n: st.weeks }) : '',   // 4.17.0 (Q3): with the goal reached; short, the app cuts a long line
     streakEnds: st?.weeks ? streakEnds(st, now) : 0,
     next: wants('next') && typeof next?.text === 'string' ? next.text : '',
     nextEnds: wants('next') && Number.isFinite(next?.ends) ? next.ends : 0,

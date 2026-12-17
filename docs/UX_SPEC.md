@@ -6631,7 +6631,7 @@ changes a ride in progress (they apply when the screen is next drawn).
   sending, the words are kept for next time.
 - **Home-screen widget** (Settings › General, the Android app 1.4.0 on; `display.widget`): a switch a part, top to
   bottom — This week (minutes against the goal), Strength days ("Strength · 1 of 2 days", once there are strength
-  workouts and the goal is on), Streak ("Goal reached 7 weeks in a row"; until 4.17.0 days), Up next ("Up next · Thu 17 Dec · Leg day", your plans as
+  workouts and the goal is on), Streak ("7 weeks in a row" with the goal reached; until 4.17.0 days), Up next ("Up next · Thu 17 Dec · Leg day", your plans as
   Train's Up next), Last activity ("Last · Tue 15 Dec · Leg day"), Start ride; one stays on. The widget shows the
   week and Start, then as many lines as its height fits; a line whose time is over goes (the streak after the week it
   would break, Up next after its day, strength days after their week) until the app draws it again — dates in full,
