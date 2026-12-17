@@ -81,9 +81,9 @@ class OutdoorPage {
           h('p', { class: 'od-head__when' }, `${fmtDate(r.startedAt, 'long')} · ${fmtClock(r.startedAt)}`))),
       this.comboSlot(),
       this.isSummary ? medal : null,
-      this.statsGrid(s, sport, units),   // 4.17.1: the numbers first, then the map
-      this.routeCard(),
+      this.statsGrid(s, sport, units),
       this.isSummary ? null : medal,
+      this.routeCard(),   // 4.17.1: the map under the numbers
       friendsRow(this.ctx, r),
       this.stepsCard(sport, units),   // 3.1: the workout's steps, each one's time, distance and pace
       this.splitsCard(units),

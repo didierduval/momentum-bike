@@ -2500,7 +2500,7 @@ function onCue(cue) {
   safe(() => feedback.handleCue(cue), 'cue feedback');
   const text = cueToastText(cue, t, ctx.settings.units);
   // 4.17.1: with no ride on, the Bike page's card shows the bike is there: a toast on that page lay on Start ride
-  const linked = (cue.kind === 'connected' || cue.kind === 'bike-back') && !rideActive();
+  const linked = (cue.kind === 'connected' || cue.kind === 'bike-back') && !activityActive();
   if (text && linked && current?.route === 'ride') dom.announce(text);
   else if (text) {
     const drop = dom.toast(text, { kind: cue.toast?.kind ?? 'cue' });
