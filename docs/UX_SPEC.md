@@ -699,7 +699,7 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   `#/workout/<id>`, `#/badges`; 2.1 a Settings page) it returns to the tab's root (`app.js` `tabTap()`).
 - 4.17.0: Back and Forward bring a page back as it was left: scrolled to the same place, the focus on the control that had
   it (`pagePlace()`, `putBack()`). A page opened by a tab or a link starts at its top; another filter of the same page
-  keeps the place.
+  keeps the place. After an activity is deleted, the list it was opened from is back at its place, with its filter.
 
 ### 3.6 Page scaffold
 - Normal views: `.page` (vertical scroll container, `scroll-padding-top: 64px`) → `.page__head` (64 px,
@@ -731,7 +731,7 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   types it sits in the middle of the room above the keys.
 - Open: slide 280 ms `--ease-out` (fade 120 ms under reduced motion) with `.scrim` fading in. Close: 200 ms
   `--ease-in`.
-- 4.17.0: after a button of the sheet or a tap beside it closed it, the scrim stays in the way of taps for 350 ms, so the
+- 4.17.0: after a button of the sheet (Save, Done, a choice) or a tap beside it closed it, the scrim stays in the way of taps for 350 ms, so the
   second tap of a double tap lands on nothing. Not after Back, Esc, a drag or a sheet that replaces it.
 - Dismiss: tap scrim, drag the handle down > 80 px, Back gesture, Esc — **unless** opened with `dismissible: false`
   (paused sheet, crash recovery). Each open sheet pushes one history state (`{ overlay: id }`, same hash) so Back

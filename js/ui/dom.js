@@ -22,6 +22,7 @@ const TOAST_ICONS = { lap: 'flag', cue: 'sparkle', warn: 'warning', error: 'warn
 const BANNER_ICONS = { warn: 'warning', danger: 'warning', info: 'info' };
 
 const SECOND_TAP_MS = 350;       // 4.17.0: how long a closed sheet's scrim still takes taps (a double tap on Save)
+const NO_TAP = new Set(['back', 'escape', 'drag', 'replaced', 'lock']);   // closed without a tap: no second one follows
 const LEAVE_MS = 200;            // exit animation (UX §3.8: close 200 ms) before an overlay / toast node goes
 const DRAG_DISMISS_PX = 80;      // UX §3.8: drag the handle > 80 px
 const HOLD_TAP_MAX_MS = 250;     // a shorter press is a tap → the confirm dialog
@@ -451,7 +452,7 @@ function closeOverlay(o, reason = 'close', { transferTo = null, restoreFocus = t
   registry.delete(o.id);
   for (const off of o.cleanups) safeCall(off);
   // 4.17.0: after a tap that closed it, the scrim takes a second one: it would land on the page behind (the tab bar)
-  leave(o.scrim, null, reason === 'close' || reason === 'scrim' ? SECOND_TAP_MS : 0);
+  leave(o.scrim, null, NO_TAP.has(reason) ? 0 : SECOND_TAP_MS);
   leave(o.panel, o.slide ?? null);
   restack();
   syncPageInert();

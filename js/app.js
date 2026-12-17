@@ -2979,7 +2979,9 @@ let leaving = null;           // 4.16.1: the step back from a ride's summary, un
 let depth = 0;                // in-app history entries below the current one
 // 4.17.0: the place on each page (pagePlace() and its address) by its entry's depth, for Back and Forward
 const places = new Map();
-let returning = null;         // 'entry': Back or Forward led to this page; 'same': the same page, another filter
+// 'entry': Back or Forward led to this page; 'same': the same page, another filter; 'below': it takes the place of a page
+// opened from it (an activity that was deleted)
+let returning = null;
 let stopPutBack = null;
 const moduleCache = new Map();    // key → import promise (resolves to the module or null)
 const loadedModules = new Map();  // key → module, once loaded (synchronous openers)
@@ -3077,9 +3079,11 @@ function go(hash, { replace = false, overGuard = false, fromSummary = false } = 
 
 function navigate(hash, replace, overGuard = false) {
   if (!routerOn || dead) return;
-  const target = routeHash(parseRoute(hash));
+  let target = routeHash(parseRoute(hash));
+  const list = replace ? places.get(depth - 1)?.hash : null;
+  if (target === '#/history' && list?.startsWith('#/progress?')) target = list;   // 4.17.0: the list with its filter
   if (routeHash(parseRoute(location.hash)) !== target) {
-    returning = replace && staysOnPage(parseRoute(target)) ? 'same' : null;
+    returning = !replace ? null : staysOnPage(parseRoute(target)) ? 'same' : 'below';
     if (replace || opensHere(parseRoute(target))) {   // 4.16.1: a sheet of the page shown is no step of its own
       history.replaceState(routerState(history.state, depth, { overGuard }), '', target);
     } else {
@@ -3250,7 +3254,7 @@ function swapView(mod, r) {
       mounted = { view: { unmount() {} }, r: stays, depth, failed: true };
     }
     root.focus({ preventScroll: true });
-    const before = places.get(depth);
+    const before = places.get(returning === 'below' ? depth - 1 : depth);
     const at = returning === 'same' ? left : returning && before?.hash === routeHash(stays) ? before : null;
     returning = null;
     stopPutBack = at && (at.top > 0 || at.sel) ? putBack(root, at) : null;

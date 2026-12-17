@@ -103,8 +103,16 @@ test('the router: a place per history entry, for Back and Forward and another fi
   assert.ok(swap.indexOf('putBack(root, at)') > swap.indexOf('root.focus('), 'after the page took the focus');
   assert.match(swap, /before\?\.hash === routeHash\(stays\)/, 'the same page only');
   assert.match(/function onHashChange\([\s\S]*?\n\}/.exec(src)[0], /returning = isNum\(st\?\.mDepth\) \? 'entry' : null;/);
-  assert.match(/function navigate\([\s\S]*?\n\}/.exec(src)[0], /returning = replace && staysOnPage\(parseRoute\(target\)\) \? 'same' : null;/,
-    'a tab or a link: the top');
+  const nav = /function navigate\([\s\S]*?\n\}/.exec(src)[0];
+  assert.match(nav, /returning = !replace \? null : staysOnPage\(parseRoute\(target\)\) \? 'same' : 'below';/, 'a tab or a link: the top');
+  // an activity deleted: the list it was opened from, at its place and with its filter
+  assert.match(swap, /places\.get\(returning === 'below' \? depth - 1 : depth\)/);
+  assert.match(nav, /target === '#\/history' && list\?\.startsWith\('#\/progress\?'\)\) target = list;/);
+  for (const view of ['detail', 'strength-detail', 'outdoor-detail', 'machine-detail']) {
+    const del = /async delete(?:Ride|Record)\([\s\S]*?\n  \}/.exec(read(`js/ui/views/${view}.js`))[0];
+    assert.match(del, /'#\/history'/, view);
+    assert.match(del, /router\.go\((?:to|'#\/history'), \{ replace: true \}\)/, view);
+  }
   assert.doesNotMatch(read('js/ui/views/history.js'), /restoreTop|memory\.scrollTop/);
   assert.doesNotMatch(read('js/ui/views/badges.js'), /restoreTop|memory/);
   assert.doesNotMatch(read('js/ui/views/settings.js'), /leftPage/);
@@ -112,7 +120,7 @@ test('the router: a place per history entry, for Back and Forward and another fi
 
 // ---- B4: two quick taps ----------------------------------------------------------------------------------------------------
 
-test('a sheet closed by its button or beside it leaves the scrim in the way for 350 ms; Back does not', () => onPage(() => {
+test('a sheet closed by a tap, whatever its reason, leaves the scrim in the way for 350 ms; Back, Esc, a drag do not', () => onPage(() => {
   const root = dom.h('div', { id: 'overlay-root' });
   document.body.append(root);
   const scrim = () => root.querySelector('.scrim');
@@ -127,8 +135,19 @@ test('a sheet closed by its button or beside it leaves the scrim in the way for 
   mock.timers.tick(60);
   assert.equal(scrim(), null, 'gone after 350 ms');
   mock.timers.tick(1000);
-  open()('back');
-  assert.equal(scrim().inert, true, 'a tap after Back reaches the page');
+  for (const reason of ['saved', 'done', 'pick', 'scrim']) {
+    open()(reason);
+    assert.notEqual(scrim().inert, true, reason);
+    mock.timers.tick(340);
+    assert.ok(scrim(), reason);
+    mock.timers.tick(1000);
+    assert.equal(scrim(), null, reason);
+  }
+  for (const reason of ['back', 'escape', 'drag', 'replaced', 'lock']) {
+    open()(reason);
+    assert.equal(scrim().inert, true, `a tap after ${reason} reaches the page`);
+    mock.timers.tick(1000);
+  }
 }));
 
 test('Today: the water tile counts glasses 300 ms apart, every other button waits 600 ms', () => onPage(() => {
