@@ -2536,11 +2536,19 @@ function restoreStrength(snap) {
   return ok;
 }
 
+let dropLinkToast = null;   // 4.17.1: "Connected" or "Bike reconnected", gone once the Bike page opens
+
 function onCue(cue) {
   if (dead || !cue) return;
   safe(() => feedback.handleCue(cue), 'cue feedback');
   const text = cueToastText(cue, t, ctx.settings.units);
-  if (text) dom.toast(text, { kind: cue.toast?.kind ?? 'cue' });
+  // 4.17.1: with no ride on, the Bike page's card shows the bike is there: a toast on that page lay on Start ride
+  const linked = (cue.kind === 'connected' || cue.kind === 'bike-back') && !activityActive();
+  if (text && linked && current?.route === 'ride') dom.announce(text);
+  else if (text) {
+    const drop = dom.toast(text, { kind: cue.toast?.kind ?? 'cue' });
+    if (linked) dropLinkToast = drop;
+  }
   const sr = cueAnnouncement(cue, t);
   if (sr) dom.announce(sr);
 }
@@ -3344,6 +3352,10 @@ function swapView(mod, r) {
 
 function setRouteAttrs(r) {
   rootEl().dataset.route = r.route;
+  if (r.route === 'ride' && dropLinkToast) {
+    dropLinkToast();
+    dropLinkToast = null;
+  }
   const want = litTab(r.route, r.query, ctx?.settings);
   for (const a of tabsEl()?.querySelectorAll('a.tab') ?? []) {
     if (a.getAttribute('href') === want) a.setAttribute('aria-current', 'page');

@@ -24,6 +24,7 @@ export const COMBO_LIMITS = Object.freeze({
   combos: 20, parts: 8, minParts: 2, nameLength: 40,
   maxSec: 4 * 3600,          // a session lasts up to 4 hours (estimated)
   partSlackMs: 5000,         // a record started up to 5 s before its part began is still that part
+  partStaleMs: 6 * 3600 * 1000,   // 4.17.1: one started more than 6 h after it is not (as a ride to resume, 6 h)
 });
 
 /** The ride lengths the part sheet offers, in minutes (a ride goal is 5 min or more, as everywhere). */
@@ -330,7 +331,8 @@ const partMatches = (part, record) => {
  * The `combo` field a record just finished gets when it is the running part: the cursor in phase 'part', the
  * record of the part's kind (a ride for a bike part, a strength workout for a strength part, an outdoor record for an
  * outdoor part), started once the part
- * began (5 s of slack). Null otherwise: a ride or workout done between parts stays outside the session.
+ * began (5 s of slack). 4.17.1: at most 6 h after it began, and for a strength part only its own workout: a part begun
+ * and left does not claim what is done days later. Null otherwise: a ride or workout done between parts stays outside the session.
  * @param {object|null} cursor the run cursor (kv 'activeCombo')
  * @param {object} record the record about to be saved
  * @returns {{ id: string, index: number, count: number, name: string }|null}
@@ -341,6 +343,9 @@ export function partTag(cursor, record) {
   if (!part || !partMatches(part, record)) return null;
   const from = isNum(cursor.partAt) ? cursor.partAt : cursor.startedAt;
   if (!isNum(record.startedAt) || (isNum(from) && record.startedAt < from - COMBO_LIMITS.partSlackMs)) return null;
+  if (isNum(from) && record.startedAt > from + COMBO_LIMITS.partStaleMs) return null;
+  const wid = part.kind === 'strength' ? part.workout?.id : null;
+  if (wid && (record.strength?.workout?.id ?? wid) !== wid) return null;
   const name = typeof cursor.def?.name === 'string' ? cursor.def.name : '';
   const sid = typeof cursor.def?.id === 'string' && COMBO_ID_RE.test(cursor.def.id) ? cursor.def.id : null;
   return { id: cursor.id, index: cursor.index, count: cursor.count, name, ...(sid ? { sid } : {}) };

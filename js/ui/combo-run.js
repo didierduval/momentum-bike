@@ -533,7 +533,8 @@ export function createComboCard(ctx, { where, record = null }) {
   function render() {
     if (!st.alive) return;
     const c = runner()?.cursor ?? null;
-    const show = mine(c) && (c.phase !== 'part' || where !== 'summary');
+    // 4.17.1: the outdoor page is left in the moment the last part is saved: "Session done" waits for the summary
+    const show = mine(c) && (c.phase !== 'part' || where !== 'summary') && (c.phase !== 'done' || where !== 'outdoor');
     if (show && c.phase === 'done' && !st.totals) loadTotals(c);
     el.replaceChildren(...(show ? [build(c)] : []));
   }

@@ -18,7 +18,7 @@ import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the
 import { streakShown } from '../../ride/insights.js';   // 4.17.0 the flame counts weeks (D81)
 import { STRINGS, t } from '../strings.js';
 import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
-import { amrapScores, applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
+import { amrapScores, applyNext, nextTimes, topDose } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import { strengthBadgeCards } from '../badges.js';   // 2.7.0 strength rewards (UX §7.50)
 import { withChallengeCard, workoutChallengeAchievement } from '../challenge.js';   // monthly challenges (UX §7.29, §7.50)
 import {
@@ -976,7 +976,7 @@ class StrengthPage {
     // already saved (this summary again, after a reload): the own workout holds the higher dose of every exercise
     const items = own ? (own.blocks ?? []).flatMap((b) => b?.items ?? []) : [];
     const saved = this.nextUsed || (own && doses.every((d) => {
-      const mine = items.filter((x) => x?.ex === d.ex).map((x) => (d.mode === 'time' ? x.sec : x.reps));
+      const mine = items.filter((x) => x?.ex === d.ex && (x.mode === 'time') === (d.mode === 'time')).map(topDose);   // 4.17.1: a ladder's top
       return mine.length > 0 && Math.max(...mine) >= d.next;
     }));
     let btn = null;
@@ -996,7 +996,7 @@ class StrengthPage {
       btn);
   }
 
-  /** "Use next time": the own workout goes up in the library (each exercise that went up, one rep or 5 s a set). */
+  /** "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). */
   async useNext(own, doses) {
     const ctx = this.ctx;
     try {

@@ -4109,7 +4109,7 @@ export const STRINGS = Object.freeze({
   'out.delete': 'Supprimer l’activité',
   'out.routeAria': 'Ton parcours',
   'out.noRoute': 'Aucune trace GPS n’a été enregistrée.',
-  'out.routeNote': 'Touche la carte pour l’ouvrir en grand. Le fond de carte vient d’OpenStreetMap, qui voit la zone affichée ; le bouton carte montre la trace seule.',
+  'out.routeNote': 'Touche la carte pour l’ouvrir en grand.',
   'out.k.time': 'Temps en mouvement',
   'out.k.elapsed': 'Temps total',
   'out.k.maxSpeed': 'Vitesse max',
@@ -4375,6 +4375,7 @@ export const STRINGS = Object.freeze({
   'map.zoomIn': 'Zoomer',
   'map.zoomOut': 'Dézoomer',
   'map.tiles': 'Fond de carte',
+  'map.privacy': 'Le fond de carte vient d’OpenStreetMap, qui voit la zone affichée. Le bouton carte, sur la carte, le coupe.',   // 4.17.1: in Settings › About & privacy
   'map.open': 'Ouvrir la carte',
   'map.locate': 'Revenir à ta position',
   'map.offline': 'Pas de fond de carte sans internet. Ta trace reste dessinée.',

@@ -5,7 +5,8 @@
 // The session starts with Start or by itself when the machine starts moving while the Machines page is open.
 // Belt control (a treadmill's speed, incline, Start and Stop over FTMS) is the rider's choice, per phone and off until
 // switched on (localStorage 'momentum.machine.belt'), with a top speed the app never asks for more than; Stop goes
-// out ahead of anything queued and is also sent at Finish and by Pause while control is on. app.js pins the router to
+// out ahead of anything queued and is also sent at Finish and by Pause while control is on (4.17.1: whatever the speed
+// reads, a belt just started counts down before it moves). app.js pins the router to
 // #/machine while machineState() is running or paused, and calls recoverMachine() at launch.
 
 import { MachineConnection } from '../ble/machine.js';
@@ -428,7 +429,7 @@ export function startMachine(ctx, { auto = false } = {}) {
 export function pauseMachine() {
   if (machineState() !== 'running') return;
   rec.pause();
-  if (beltReady() && isNum(lastReading?.speed) && lastReading.speed > 0) {   // the belt stops with the session
+  if (beltReady()) {   // the belt stops with the session (4.17.1: also one that is only about to start)
     conn.pauseBelt().then((ok) => (ok ? true : beltStop())).catch(() => {});
   }
   writeSnapshot();
@@ -484,9 +485,9 @@ export async function finishMachine(ctx) {
   return record.id;
 }
 
-/** Throw the live session away (a belt still moving under belt control is stopped first). */
+/** Throw the live session away (under belt control the belt is stopped first). */
 export async function discardMachine(ctx) {
-  if (beltReady() && isNum(lastReading?.speed) && lastReading.speed > 0) await beltStop().catch(() => false);
+  if (beltReady()) await beltStop().catch(() => false);
   rec = null;
   recovered = null;
   unwire();
