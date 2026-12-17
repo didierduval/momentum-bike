@@ -117,6 +117,7 @@ export function open(ctx, { first = false, page = null, onClose = null } = {}) {
   const done = btn('icon-btn tour__done', 'tour-done', t('common.done'), () => close(), icon('check'));
   const bubble = h('div', { class: 'tour__bubble' }, arrow,
     h('div', { class: 'tour__head' }, mark, title, shut), text, h('div', { class: 'tour__foot' }, back, bar, done, go));
+  bubble.addEventListener('click', (e) => e.stopPropagation());   // 4.16.1: a step replaces Next's icon, so root would not find it in the bubble any more
   const root = h('div', { class: 'tour is-moving', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': ids.title }, spot, bubble);
   root.addEventListener('click', (e) => {   // a tap beside the bubble goes on, but a page's tour ends with its page
     if (!bubble.contains(e.target) && !st.moving && (after() || (first && st.part < parts.length - 1))) next();
