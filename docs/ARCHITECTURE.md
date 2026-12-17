@@ -765,7 +765,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   console's release, after a gap that breaks the count-up, or when a counted value falls at once by more than two
   steps to 78 or less (a quick re-grip). `cleanGripHr()` applies the same rules to saved 1 Hz streams. **Recorder:** every bike
   `heartRate` goes through the filter in `ingest()` before it is buffered, so the count-up is not shown, recorded,
-  averaged, zoned or spoken; `stats().hrMeasuring` tells the HR tile to say "Measuring…" (`hrMissingKey`); a Bluetooth
+  averaged, zoned or spoken; `stats().hrMeasuring` tells the HR tile to say "Reading…" (`hrMissingKey`); a Bluetooth
   reconnect keeps the filter's state (the console's contact does not restart). A strap is never filtered. **Release:**
   `bike.js` sends the first 0x2A37 "no contact" (contact bit off or 0 bpm) after a value once as `Reading.hrContact = 0`
   (the FTMS HR field's 0 never counts: some modules keep it at 0 while 0x2A37 reads); the recorder then ends the grip

@@ -1,5 +1,5 @@
 // 1.2 grip heart rate (UX §7.22, ARCHITECTURE §10 D19): the TEB6 console starts every grip contact at 72 bpm and
-// counts up in steps of 3 until it meets the pulse; Momentum shows "Measuring…" and records nothing meanwhile, ends
+// counts up in steps of 3 until it meets the pulse; Momentum shows "Reading…" and records nothing meanwhile, ends
 // the grip value as soon as the grips are let go, and the demo bike's grips behave like the console. 2.10.6: the console
 // also starts from other values, steps by 2 as well as 3 and goes down too — all of it measuring until a 1-bpm change.
 // The sequences below are synthetic, shaped like real rides (no recorded data in this file).
@@ -135,7 +135,7 @@ test('cleanGripHr: saved 1 Hz streams lose each contact\'s warm-up, nothing else
   assert.deepEqual(cleanGripHr([], []), { hr: [], removed: 0 });
 });
 
-test('recorder: the count-up is recorded as no value, shown as "Measuring…"; letting go ends the value at once', () => {
+test('recorder: the count-up is recorded as no value, shown as "Reading…"; letting go ends the value at once', () => {
   const r = rig({ gripWarmup: true });
   const seq = [...countUp(90), 89, 91, 92];               // 14 s of count-up, then the pulse
   r.run(seq.length, (s) => ({ cadence: 80, heartRate: seq[s] }));
@@ -152,12 +152,12 @@ test('recorder: the count-up is recorded as no value, shown as "Measuring…"; l
 
   r.run(3, (s) => ({ cadence: 80, heartRate: [72, 72, 75][s] }));   // a new contact
   assert.equal(r.rec.stats().heartRate, null);
-  assert.equal(r.rec.stats().hrMeasuring, true, 'the tile says Measuring…');
+  assert.equal(r.rec.stats().hrMeasuring, true, 'the tile says Reading…');
   assert.equal(r.rec.stats().hrStale, true);
 });
 
-test('the tile: "Measuring…" while the grips count up (UX §9)', () => {
-  assert.equal(t('tile.hrMeasuring'), 'Measuring…');
+test('the tile: "Reading…" while the grips count up (UX §9)', () => {
+  assert.equal(t('tile.hrMeasuring'), 'Reading…');
   assert.equal(hrMissingKey({ hrSource: 'grips', measuring: true }), 'tile.hrMeasuring');
   assert.equal(hrMissingKey({ hrSource: 'grips', measuring: false }), 'tile.hrGrips');
   assert.equal(hrMissingKey({ hrSource: 'grips', measuring: true, hrmState: 'reconnecting' }), 'tile.hrStrap');
