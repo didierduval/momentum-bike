@@ -918,7 +918,7 @@ export const STRINGS = Object.freeze({
   'hist.demoOnly': 'Les sorties démo sont listées mais ne comptent pas dans tes progrès.',
   'backup.saved': 'Sauvegarde enregistrée dans Téléchargements.',
   'backup.file': 'momentum-sauvegarde-{date}.json',
-  'restore.title': 'Restaurer cette sauvegarde ?',   // 4.17.1: what it holds is the line under it
+  'restore.title': 'Restaurer cette sauvegarde ?',   // 4.17.1: what it holds is the line under it
   'restore.holds.activities': '{n} activités',
   'restore.holds.activities.one': '{n} activité',
   'restore.holds.health': '{n} entrées santé',

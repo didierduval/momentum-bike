@@ -164,7 +164,7 @@ export function recapCopy(recap, { units = 'metric' } = {}) {
 }
 
 /** 4.17.1 The health logs (with the weight log) whose entries a day can be counted by; foods, people and supplements are lists. */
-const DAY_LOGS = Object.freeze(['water', 'food', 'fasts', 'doses', 'heights', 'measures', 'labs']);
+const DAY_LOGS = Object.freeze(['water', 'food', 'fasts', 'doses', 'heights', 'measures']);
 
 /**
  * 4.17.1 What the backup reminder needs to know of the health logs and of sync: the days with an entry after the last

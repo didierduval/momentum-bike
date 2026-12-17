@@ -2655,7 +2655,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Bluetooth bikes and straps | Web Bluetooth | bridge | js/native/bluetooth.js over Ble.kt (§11.2) |
 | Bluetooth machines (treadmill, rower, cross-trainer) | Web Bluetooth | bridge | the same path: the bridge passes every service the page asks for, so FTMS and RSC need nothing new (D55) |
 | Reconnect by itself | only with a Chrome flag | yes | Chrome keeps getDevices() and watchAdvertisements() behind chrome://flags; the app remembers the devices picked (§11.2) |
-| Save and open files | downloads | bridge | 768 KB pieces to Downloads; a calendar file opens the calendar (§11.3) |
+| Save and open files | downloads | bridge | 768 KB pieces to Downloads; a calendar file opens the calendar (§11.3). The app says whether the file was written (4.17.1: a failed backup stops Replace); Chrome never tells |
 | Share | share sheet | bridge | app.share, files included |
 | Copy | clipboard | bridge | app.clipboard |
 | Spoken cues | speech | bridge | Android's text-to-speech (tts.*) |

@@ -2437,6 +2437,11 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   saves a backup file of what is here, and deletes nothing when that fails (4.16.1; 4.17.1: in the Android app also when the file
   could not be written, which Chrome never tells) → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
+  4.17.1: the profile and settings of the file come with Replace, and with Merge only onto a phone not in use yet: no ride or
+  workout, no entry in a health log, at most the one weigh-in and height the setup writes (one rule for Settings and here,
+  `settingsComeBack()`). What an older file does not know (fields of `settings.health`, the date of birth, the everyday
+  activity) stays as it is on the phone; sharing with friends always stays the phone's, and what the AI does not get is what
+  either says.
 
 **2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
 1.x. Once it holds another kind:
@@ -4003,7 +4008,7 @@ banner):
   date every backup (Settings › Backup & data › Back up everything, History › Back up everything) saves; a restore
   onto a phone without one brings the backup's.
   4.17.1: who only logs health is reminded too: never backed up and 7 days with a health entry (food, water, fasts, doses,
-  weight, height, measurements, lab values; not what came from Health Connect), or one since a backup 30 days old. Nobody is
+  weight, height, measurements; not what came from Health Connect), or one since a backup 30 days old. Nobody is
   reminded whose account holds everything (signed in, consent given, synced within 7 days, nothing refused).
 - **Words:** never backed up: "Back up your activities" / "They're only stored on this phone. Save a copy in case it's
   lost or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've trained 9 times
