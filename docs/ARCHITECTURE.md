@@ -222,6 +222,9 @@ js/ui/equipment-sheet.js  2.1: My equipment — props, bands, mini-bands, weight
 js/ui/my-exercise-sheet.js  2.1: your own exercises — the list and the sheet (§10 D34)
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
+tools/look/             4.17: the app in a Chrome of its own with made-up data; check.mjs: does every screen fit 320 x 648 in
+                        three languages (README.md there)
+tools/release/          4.17: the checks of a published version: an update, the files, a first start (README.md there)
 docs/                   ARCHITECTURE.md (this), CONTRACT_CHANGES.md, UX_SPEC.md, research/BRIEF.md, design/
 ```
 
@@ -1429,7 +1432,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 87 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: at most 11 rows a page (how many there are: UX §7.40; the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,

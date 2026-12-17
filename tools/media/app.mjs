@@ -4,8 +4,8 @@ import { sleep } from './chrome.mjs';
 /** A quiet Thursday evening. The pictures say 18:42 whatever the time is when they are made. */
 export const MOMENT = new Date(2027, 2, 11, 18, 42).getTime();
 
-/** In the page: Date starts at `start`; __speed(k) makes Date, performance.now() and the timers run k times as fast. */
-const clock = (start) => `(() => {
+/** In the page: Date starts at `start`; __speed(k) makes Date, performance.now() and the timers run k times as fast, __jump(ms) moves the wall clock. */
+export const clock = (start) => `(() => {
   const D = Date, perf = performance.now.bind(performance), st = setTimeout.bind(window), si = setInterval.bind(window);
   let k = 1, real0 = D.now(), fake0 = Number(sessionStorage.getItem('media.now')) || ${start}, p0 = perf(), pf0 = p0;
   const now = () => Math.round(fake0 + (D.now() - real0) * k);
@@ -14,6 +14,7 @@ const clock = (start) => `(() => {
   window.setTimeout = (f, ms = 0, ...a) => st(f, ms / k, ...a);
   window.setInterval = (f, ms = 0, ...a) => si(f, ms / k, ...a);
   window.__speed = (next) => { fake0 = now(); real0 = D.now(); pf0 = performance.now(); p0 = perf(); k = next; };
+  window.__jump = (ms) => { fake0 += ms; };
   addEventListener('pagehide', () => sessionStorage.setItem('media.now', String(now())));
   Object.defineProperty(navigator, 'languages', { get: () => [window.__lang], configurable: true });
 })();`;
