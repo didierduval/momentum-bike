@@ -675,8 +675,11 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride
 html[data-route="summary"] .toast-root { bottom: calc(var(--safe-bottom) + 100px); }
 html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(var(--safe-bottom) + 148px); }
 /* 4.16.1: over an open sheet at the top, whatever the page: at the bottom Undo lay on the sheet's buttons. An interval
-   alert (and a toast under it) keeps its place. */
-html:has(#overlay-root > .sheet:not(.is-closing)) .toast-root:not(:has(> .alert-banner)) { top: calc(var(--safe-top) + 8px); bottom: auto; }
+   alert (and a toast under it) keeps its place. The search has its field at the top and no buttons at its foot: there the
+   toast stands at the bottom, above the keyboard. */
+html:has(#overlay-root > .sheet--find:not(.is-closing)) .toast-root:not(:has(> .alert-banner)) {
+  top: auto; bottom: calc(max(var(--kb-lift, 0px), var(--safe-bottom)) + 8px); }
+html:has(#overlay-root > .sheet:not(.is-closing, .sheet--find)) .toast-root:not(:has(> .alert-banner)) { top: calc(var(--safe-top) + 8px); bottom: auto; }
 
 /* ==========================================================================================================
    5. BUTTONS (§4.2) — :active scales to .98 and lightens one surface step; disabled = opacity .4 (§2)

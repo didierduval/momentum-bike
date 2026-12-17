@@ -762,7 +762,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - One at a time; a new toast replaces the current one. Placement: **live ride → top**, 8 px under the ride header,
   or under the `.ride__banner` while one is shown (a toast never covers a banner); in landscape at the top of the
   pages area; everywhere else → bottom, 12 px above the tab bar (or the sticky Done bar). 4.16.1: while a sheet is open → top, 8 px from
-  the edge, on every page, so that Undo never lies on the sheet's buttons; a toast that was there already moves along.
+  the edge, on every page, so that Undo never lies on the sheet's buttons; a toast that was there already moves along. The search
+  (`.sheet--find`) has its field at the top and no buttons at its foot: there the toast is at the bottom, 8 px above the edge or the keyboard.
 - Durations: info 4 s; lap and cue toasts 6 s; toasts with an action (Undo, Reload) 10 s; errors 6 s.
 - Max width 560 px, `--c-surface-2` at 96 % opacity, border `--c-line-strong`, radius 18, `--e-2`, 14 px text with an
   optional 20 px icon and one `.toast__action` text button (brand-text, 48 px hit).
@@ -6438,7 +6439,7 @@ height in feet and inches) with the decimal sign of the language.
 - **Goal**: none yet → `wgt.goal.none` and **Set a goal**. Set → the goal weight and how (by a date, or a pace), a bar
   from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same) with the
   share done and what is left, the line of what it asks (`wgt.goal.lineLose` / `lineGain`; the date passed →
-  `wgt.goal.late`; there, or past it as seen from where it started (4.16.1) → `wgt.goal.there`), the day the current pace gets there
+  `wgt.goal.late`; there, or past it as seen from where it started (4.16.1; a start weight that the weigh-ins around it contradict gives way to them) → `wgt.goal.there`), the day the current pace gets there
   (`wgt.goal.proj`; the trend there or past it → `wgt.goal.projThere`; heading away → `wgt.goal.projAway`; a day that is over
   already → `wgt.goal.projWait`), and, when the pace asked is faster than about 1 % of the weight a week, a gentle
   `wgt.goal.tooFast` with that safe pace. The goal sheet: the goal weight, By a date (a date from tomorrow) or At a pace

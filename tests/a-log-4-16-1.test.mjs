@@ -34,9 +34,10 @@ async function onPage(fn) {
 
 // ---- A2 ------------------------------------------------------------------------------------------------------------
 
-test('a toast stands at the top while a sheet is open; an interval alert keeps its place', () => {
+test('a toast stands at the top while a sheet is open, at the bottom over the search; an interval alert keeps its place', () => {
   const css = read('css/app.css');
-  assert.match(css, /\nhtml:has\(#overlay-root > \.sheet:not\(\.is-closing\)\) \.toast-root:not\(:has\(> \.alert-banner\)\) \{ top: calc\(var\(--safe-top\) \+ 8px\); bottom: auto; \}/);
+  assert.match(css, /\nhtml:has\(#overlay-root > \.sheet--find:not\(\.is-closing\)\) \.toast-root:not\(:has\(> \.alert-banner\)\) \{\n  top: auto; bottom: calc\(max\(var\(--kb-lift, 0px\), var\(--safe-bottom\)\) \+ 8px\); \}/);
+  assert.match(css, /\nhtml:has\(#overlay-root > \.sheet:not\(\.is-closing, \.sheet--find\)\) \.toast-root:not\(:has\(> \.alert-banner\)\) \{ top: calc\(var\(--safe-top\) \+ 8px\); bottom: auto; \}/);
 });
 
 // ---- A3 ------------------------------------------------------------------------------------------------------------
@@ -137,6 +138,19 @@ test('a goal without a start, or set where one was, goes both ways as before', (
     assert.equal(goalStatus({ ...LOSE, fromKg }, weighed(79), NOW).dir, 'gain');
     assert.equal(goalStatus({ ...LOSE, fromKg }, weighed(81), NOW).dir, 'lose');
   }
+});
+
+test('a goal set on a wrong weight goes by the weigh-in that shows it', () => {
+  const log = (...list) => validateWeights({ entries: list.map(([daysAgo, kg], i) => ({ id: `w${i}`, at: NOW - daysAgo * DAY, kg })) });
+  const at = (goal, rec) => { const st = goalStatus(goal, rec, NOW); return [st.dir, Math.round(st.leftKg * 10) / 10, st.fromKg]; };
+  const old = { ...GAIN, kg: 75, fromKg: 72, fromAt: NOW - DAY };
+  assert.deepEqual(at(old, log([60, 72], [0, 80])), ['lose', 5, 80], 'set on an old weigh-in');
+  assert.deepEqual(at(old, log([0, 80])), ['lose', 5, 80], 'set on the weight of the profile');
+  assert.deepEqual(at(old, log([60, 72], [0.5, 80], [0, 78])), ['lose', 3, 80], 'and on the way down');
+  assert.ok(weightGap(mergeSettings({ goals: { weight: old } }), log([60, 72], [0, 80]), NOW).kcal < 0, 'the calorie goal too');
+  assert.deepEqual(at({ ...GAIN, kg: 70, fromKg: 56, fromAt: NOW - DAY }, log([1, 76])), ['lose', 6, 76], 'a typo put right later');
+  assert.deepEqual(at({ ...LOSE, fromKg: 80.5, fromAt: NOW - 2 * DAY }, log([2, 80.5], [0, 79.5])), ['reached', 0.5, 80.5], 'a real last step');
+  assert.deepEqual(at(LOSE, log([90, 86], [0, 79.5])), ['reached', 0.5, 86], 'nobody weighed in between');
 });
 
 test('the setup asks nobody to gain back what they lost past their goal', () => {

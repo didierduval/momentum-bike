@@ -302,9 +302,27 @@ export function dayEnd(iso) {
   return d ? new Date(d.y, d.m - 1, d.d, 23, 59, 59, 999).getTime() : null;
 }
 
+/** More than this from a goal's start weight, and this much more per week between the two, is no change of the body. */
+const START_OFF_KG = 2;
+const START_OFF_WEEKLY = 1.5;
+
+/**
+ * 4.16.1: the weight a goal that looks passed really started from. A goal set on an old weight or on a typo has a wrong
+ * `fromKg`: when the weigh-in just before the goal was set, or the first one after it, lies on the other side of the
+ * goal and too far off for the time between, that weigh-in is the start.
+ */
+function realStart(goal, rec) {
+  if (!isNum(goal.fromAt)) return goal.fromKg;
+  const list = weighIns(rec);
+  const before = list.filter((e) => e.at <= goal.fromAt).length;
+  const real = [list[before - 1], list[before]].find((e) => e && (e.kg - goal.kg) * (goal.fromKg - goal.kg) < 0
+    && Math.abs(e.kg - goal.fromKg) > START_OFF_KG + (START_OFF_WEEKLY * Math.abs(e.at - goal.fromAt)) / WEEK);
+  return real ? real.kg : goal.fromKg;
+}
+
 /**
  * Where the goal stands (D54) from the latest weigh-in: the direction ('lose' | 'gain', 'reached' within 0.1 kg, or
- * 4.16.1 past it, seen from where it started: a goal to lose never turns into one to gain), what
+ * 4.16.1 past it, seen from where it really started (realStart): a goal to lose never turns into one to gain), what
  * is left, the weekly pace it asks (a pace goal: its own; a date goal: what is left over the weeks left, null once the
  * date has passed: `late`), its target time (a pace goal: when that pace gets there), whether that pace is faster than
  * about 1 % of the weight a week (`tooFast`, with that safe pace in kg), the progress from the goal's start (0–1) and
@@ -322,8 +340,9 @@ export function goalStatus(goal, rec, now) {
   const cur = last.kg;
   const left = Math.abs(cur - goal.kg);
   // > 0: set to lose, < 0: to gain; a goal set where one was already is one to stay, and goes both ways
-  const asked = isNum(goal.fromKg) && Math.abs(goal.fromKg - goal.kg) >= 0.1 ? goal.fromKg - goal.kg : 0;
-  const past = asked * (goal.kg - cur) > 0;
+  const isPast = (from) => isNum(from) && Math.abs(from - goal.kg) >= 0.1 && (from - goal.kg) * (goal.kg - cur) > 0;
+  const start = isPast(goal.fromKg) ? realStart(goal, rec) : goal.fromKg;
+  const past = isPast(start);
   const dir = left < 0.1 || past ? 'reached' : goal.kg < cur ? 'lose' : 'gain';
   let perWeek = null;
   let byAt = null;
@@ -339,7 +358,7 @@ export function goalStatus(goal, rec, now) {
     }
   }
   const safeKg = SAFE_WEEKLY * cur;
-  const fromKg = isNum(goal.fromKg) ? goal.fromKg : cur;
+  const fromKg = isNum(start) ? start : cur;
   const whole = fromKg - goal.kg;
   const progress = dir === 'reached' ? 1 : Math.abs(whole) < 1e-9 ? 0 : clamp((fromKg - cur) / whole, 0, 1);
   return {
