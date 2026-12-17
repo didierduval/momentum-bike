@@ -49,6 +49,7 @@ export const STRINGS = Object.freeze({
   'unit.days.one': '1 Tag',
   'unit.weeks': '{n} Wochen',
   'unit.weeks.one': '1 Woche',
+  'unit.wk': '{n} Wo.',
   'unit.rides': '{n} Fahrten',
   'unit.rides.one': '1 Fahrt',
 
@@ -67,11 +68,8 @@ export const STRINGS = Object.freeze({
   'week.doneSub.one': 'Letzter Tag der Woche',
   'week.ringCentre': 'von {goal} min',
   'week.compact': '{value} von {goal} min diese Woche',
-  'streak.days': 'Tage in Folge: {n}',
-  'streak.makeIt': 'Fahr oder trainiere heute, dann werden es {n}',
-  'streak.tomorrow': 'Komm morgen wieder, dann werden es {n}',
-  'streak.start': 'Fahr heute, um eine Serie zu starten',
-  'streak.fresh': 'Neue Woche, neuer Ring.',
+  'streak.weeks': 'Ziel {n} Wochen in Folge erreicht',
+  'streak.weeks.one': 'Ziel 1 Woche erreicht',
   // 1.1: last week's recap and the backup reminder (UX §7.20; copy deck §9.2 recap.*, §9.12 backup.nudge.*)
   'recap.title': 'Letzte Woche · {range}',
   'recap.close': 'Rückblick auf letzte Woche schließen',
@@ -768,6 +766,7 @@ export const STRINGS = Object.freeze({
   'cel.streak.over': 'Serie',
   'cel.streak.days': '{n} Tage in Folge',
   'cel.streak.weeks': '{n} Wochen in Folge',
+  'cel.streak.weeks.one': '1 Woche in Folge',
   'cel.streak.sub': 'Rekord: {best}',
   'cel.demo.title': 'Demo-Fahrt.',
   'cel.demo.line': 'Demo-Fahrten zählen nicht zu deinem Fortschritt.',
@@ -2222,7 +2221,6 @@ export const STRINGS = Object.freeze({
   // ── 2.0 · H4 Counting and data (UX §9.2, §9.9) ──
   // the zero lines once workouts keep the day streak (metrics.streak().withWorkouts); the 1.x lines stay for a rider
   // without workouts (PLAN §4.13)
-  'streak.startBoth': 'Fahr oder trainiere heute, um eine Serie zu starten',
   'prog.streak.zeroBoth': 'Fahr oder trainiere heute, um eine zu starten',
   // ── end H4 ──
 
@@ -4982,7 +4980,7 @@ export const STRINGS = Object.freeze({
   'scr.widget.strength': 'Krafttage',
   'scr.widget.strength.sub': 'Sobald du Krafttraining machst und sein Ziel an ist',
   'scr.widget.streak': 'Serie',
-  'scr.widget.streak.sub': 'Die Tage in Folge, an denen du dich bewegt hast',
+  'scr.widget.streak.sub': 'Die Wochen in Folge, in denen du dein Ziel erreicht hast',
   'scr.widget.next': 'Als Nächstes',
   'scr.widget.next.sub': 'Das nächste Training aus deinen Plänen',
   'scr.widget.last': 'Letzte Aktivität',
@@ -7015,8 +7013,7 @@ export const STRINGS = Object.freeze({
   'rem.list.title': 'Deine Erinnerungen',
   'rem.list.workouts': 'Training',
   'rem.more': 'Dranbleiben',
-  'rem.more.help': 'Serie: um {streak} an einem Tag, der noch nicht zählt. Woche: sonntags um {week}, deine Minuten im Vergleich zum Ziel.',
-  'rem.streak': 'Wenn deine Serie enden könnte',
+  'rem.more.help': 'Sonntags um {week}: deine Minuten im Vergleich zum Ziel.',
   'rem.week': 'Deine Woche, am Sonntagabend',
   'rem.week.title': 'Deine Woche',
   'rem.week.met': '{min} von {goal} min: Ziel erreicht. Stark!',
@@ -7043,7 +7040,6 @@ export const STRINGS = Object.freeze({
   'rem.ch.fastSoon': 'Fasten beginnt bald',
   'rem.ch.fastForgot': 'Fasten läuft noch',
   'rem.ch.fastTimer': 'Fasten-Timer',
-  'rem.ch.streak': 'Serie',
   'rem.ch.week': 'Deine Woche',
   'rem.act.glass': '{amount} trinken',
   'rem.act.taken': 'Genommen',
@@ -7082,7 +7078,7 @@ export const STRINGS = Object.freeze({
   'link.search': 'Suchen',
   'link.search.long': 'Momentum durchsuchen',
   'glance.streak': 'Serie',
-  'glance.streak.none': 'Beweg dich heute, um eine zu starten',
+  'glance.streak.none': 'Erreiche dein Wochenziel, um eine zu starten',
   'glance.next.none': 'Nichts geplant',
   'sc.count': '{n} Verknüpfungen',
   'sc.count.one': '{n} Verknüpfung',

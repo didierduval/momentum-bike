@@ -1614,7 +1614,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (`#/workouts`) is its 'do' mode (`viewModule(mode)`). `TABS` = Train · Create · Progress · Settings; `TAB_OF` puts
   `myplan`, `combo`, `challenge` and `create` under Create and `tabFor(route, query)` a workout's page opened with
   `from=create`; `parentHash` follows. Train's root: the date, one notice (`hub-cards.js` `place: 'train'`: backup,
-  else what's new, else install), the week card in numbers (`weekModel().streakDays`), Today (`up-next.js`
+  else what's new, else install), the week card in numbers (`weekModel()`; 4.17.0: its flame counts `weeks`), Today (`up-next.js`
   `buildToday`; `onPick` tells the page what it shows), Start tiles, session chips and Do it again chips
   (`do-again.js` `chips`). Create's root: + New (an outdoor workout too), ⋯, plans and challenges, sessions, the kinds,
   exercises. A kind's page reads the mode: ▶ rows on Train; editor rows, New workout and models (+ opens
@@ -2645,7 +2645,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | A short video for friends (4.12) | recorded anew by MediaRecorder from a canvas, without sound | same | the WebView has both. A browser without them (an older iPhone) sends the film itself with its place and date blanked (`cleanMp4`, js/social/media.js); an iPhone's Safari and WKWebView write MP4, Chrome and the WebView MP4 or WebM, and both play each other's MP4; a WebM from an older Chrome plays on newer iPhones only |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
-| Reminders for a fast (before it starts, the window's opening, forgotten), a streak and the week | a calendar for the fast's start and the window's opening; none for the rest | its own (app 1.5.0) | by name as in the next row, so the web release brings them (docs/reminders.md). A forgotten fast, a streak and the week's summary follow the logs and records, which a calendar cannot know: Chrome has none of them |
+| Reminders for a fast (before it starts, the window's opening, forgotten) and the week | a calendar for the fast's start and the window's opening; none for the rest | its own (app 1.5.0) | by name as in the next row, so the web release brings them (docs/reminders.md). A forgotten fast and the week's summary follow the logs and records, which a calendar cannot know: Chrome has none of them |
 | Buttons in reminders, Later and quiet hours | no | yes (an app that lists `remindActions`) | Chrome cannot post a reminder at all while Momentum is closed (no scheduled notifications without a push server, which Momentum does not have). In the app: Add a glass and Taken are done in the background, kept by the app and done by the page through the logs' stores when it runs (remind.actions, remind.done, the event remind.action); End the fast opens its sheet; Later posts it again; quiet hours move a reminder to their end (remind.prefs). The fast's timer in the notifications needs `fastTimer` (docs/reminders.md) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
@@ -2797,9 +2797,9 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   not posted late.
   The workouts' reminder has no name; its storage, its alarm (request code 30, no data) and its notification are 1.4.0's.
   Delete all data stops every one.
-- **More reminders, buttons, Later, quiet hours, the fast's timer (docs/reminders.md).** Five more names need no new app:
-  `fast-soon` (30 minutes before the eating window closes), `fast-forgot` (36 hours after a fast started), `streak`,
-  `week`, and `fast-end` also rings when the window opens without a running fast. The app that says `remindActions` in
+- **More reminders, buttons, Later, quiet hours, the fast's timer (docs/reminders.md).** Four more names need no new app:
+  `fast-soon` (30 minutes before the eating window closes), `fast-forgot` (36 hours after a fast started),
+  `week` (4.17.0: `streak` is gone; the page takes one that is on out of the app, `RETIRED`), and `fast-end` also rings when the window opens without a running fast. The app that says `remindActions` in
   hello also shows the page's buttons (`actions`, two at most): one with `hash` opens that page as a tap does (End the
   fast: its end sheet); one with `id` (`water.add`, `supp.done`) is kept by the app with its moment and the time its
   reminder stood for (`due`), the notification goes, and the page does it through the logs' stores (`remind.actions` →

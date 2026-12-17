@@ -30,6 +30,9 @@ export function dayStart(now, days) {
   return d.getTime();
 }
 
+/** 4.17.0: the Monday by which the next week has to reach the goal, or the weeks in a row are over. @param {{ thisWeekMet: boolean }} st */
+export const streakEnds = (st, now) => (st.thisWeekMet ? nextWeekStart(nextWeekStart(now)) : nextWeekStart(now));
+
 /**
  * What the widget shows: { items, minutes, goal, weekEnds, title, goalText, strength, streak, streakEnds, next,
  * nextEnds, last, start ('' without the bike or without Start: no button), accent }. 3.15 (D58): `items` are the parts
@@ -50,7 +53,6 @@ export function widgetWeek(records, settings, { now = Date.now(), t, accent = ''
   const sw = wants('strength') && strengthGoalShown(list, goalDays) ? strengthDaysThisWeek(list, { now, goal: goalDays })
     : null;
   const st = wants('streak') ? streak(list, now, { weeklyMinutes: week.goal }) : null;
-  const streakDays = st && st.days > 0 ? st.days : 0;
   return {
     items,
     minutes: week.minutes,
@@ -60,9 +62,8 @@ export function widgetWeek(records, settings, { now = Date.now(), t, accent = ''
     goalText: t('widget.goal', { goal: week.goal }),
     strength: sw ? t(sw.met ? 'week.strength.done' : 'week.strength.line', { days: fmtInt(sw.days), n: fmtInt(sw.goal) })
       : '',
-    // a streak lasts until the end of the day after its last day: tomorrow's midnight, or the next one's
-    streak: streakDays ? t('streak.days', { n: streakDays }) : '',
-    streakEnds: streakDays ? dayStart(now, st.todayCounted ? 2 : 1) : 0,
+    streak: st?.weeks ? t('cel.streak.weeks', { n: st.weeks }) : '',   // 4.17.0 (Q3): with the goal reached; short, the app cuts a long line
+    streakEnds: st?.weeks ? streakEnds(st, now) : 0,
     next: wants('next') && typeof next?.text === 'string' ? next.text : '',
     nextEnds: wants('next') && Number.isFinite(next?.ends) ? next.ends : 0,
     last: wants('last') && typeof last === 'string' ? last : '',

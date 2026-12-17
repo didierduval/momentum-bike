@@ -244,8 +244,10 @@ test('widgetWeek: the parts the rider chose, each line when it has something to 
   const w = widgetWeek(records, settings, { now, t, next, last: 'Last · Tue 8 Dec · Core 10' });
   assert.deepEqual(w.items, ['week', 'strength', 'streak', 'next', 'last', 'start']);
   assert.equal(w.strength, 'Strength · 1 of 2 days');
-  assert.equal(w.streak, '2-day streak');
-  assert.equal(w.streakEnds, new Date(2026, 11, 10).getTime(), 'nothing yet today: it lasts until Thursday 00:00');
+  assert.deepEqual([w.streak, w.streakEnds], ['', 0], '4.17.0: weeks with the goal reached; none yet');
+  const met = widgetWeek(records, { ...settings, goals: { weeklyMinutes: 60 } }, { now, t });
+  assert.match(met.streak, /^1 week/);
+  assert.equal(met.streakEnds, new Date(2026, 11, 21).getTime(), 'until next week is over');
   assert.deepEqual([w.next, w.nextEnds], [next.text, next.ends]);
   assert.equal(w.last, 'Last · Tue 8 Dec · Core 10');
   assert.equal(w.start, 'Start ride');

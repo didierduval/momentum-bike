@@ -51,6 +51,7 @@ export const STRINGS = Object.freeze({
   'unit.days.one': '1 day',
   'unit.weeks': '{n} weeks',
   'unit.weeks.one': '1 week',
+  'unit.wk': '{n} wk',
   'unit.rides': '{n} rides',
   'unit.rides.one': '1 ride',
 
@@ -69,11 +70,8 @@ export const STRINGS = Object.freeze({
   'week.doneSub.one': 'Last day of the week',
   'week.ringCentre': 'of {goal} min',
   'week.compact': '{value} of {goal} min this week',
-  'streak.days': '{n}-day streak',
-  'streak.makeIt': 'Ride or work out today to make it {n}',
-  'streak.tomorrow': 'Back tomorrow to make it {n}',
-  'streak.start': 'Ride today to start a streak',
-  'streak.fresh': 'New week, fresh ring.',
+  'streak.weeks': 'Goal reached {n} weeks in a row',
+  'streak.weeks.one': 'Goal reached 1 week',
   // 1.1: last week's recap and the backup reminder (UX §7.20; copy deck §9.2 recap.*, §9.12 backup.nudge.*)
   'recap.title': 'Last week · {range}',
   'recap.close': "Close last week's recap",
@@ -770,6 +768,7 @@ export const STRINGS = Object.freeze({
   'cel.streak.over': 'Streak',
   'cel.streak.days': '{n} days in a row',
   'cel.streak.weeks': '{n} weeks in a row',
+  'cel.streak.weeks.one': '1 week in a row',
   'cel.streak.sub': 'Best: {best}',
   'cel.demo.title': 'Demo ride.',
   'cel.demo.line': "Demo rides aren't counted in your progress.",
@@ -2224,7 +2223,6 @@ export const STRINGS = Object.freeze({
   // ── 2.0 · H4 Counting and data (UX §9.2, §9.9) ──
   // the zero lines once workouts keep the day streak (metrics.streak().withWorkouts); the 1.x lines stay for a rider
   // without workouts (PLAN §4.13)
-  'streak.startBoth': 'Ride or work out today to start a streak',
   'prog.streak.zeroBoth': 'Ride or work out today to start one',
   // ── end H4 ──
 
@@ -4985,7 +4983,7 @@ export const STRINGS = Object.freeze({
   'scr.widget.strength': 'Strength days',
   'scr.widget.strength.sub': 'Once you do strength workouts and their goal is on',
   'scr.widget.streak': 'Streak',
-  'scr.widget.streak.sub': 'The days in a row you moved',
+  'scr.widget.streak.sub': 'Weeks in a row with your weekly goal reached',
   'scr.widget.next': 'Up next',
   'scr.widget.next.sub': 'The next workout your plans hold',
   'scr.widget.last': 'Last activity',
@@ -7018,8 +7016,7 @@ export const STRINGS = Object.freeze({
   'rem.list.title': 'Your reminders',
   'rem.list.workouts': 'Workouts',
   'rem.more': 'Keep going',
-  'rem.more.help': 'Streak: at {streak} on a day that does not count yet. Week: on Sunday at {week}, your minutes against your goal.',
-  'rem.streak': 'When your streak could end',
+  'rem.more.help': 'On Sunday at {week}: your minutes against your goal.',
   'rem.week': 'Your week, on Sunday evening',
   'rem.week.title': 'Your week',
   'rem.week.met': '{min} of {goal} min: goal reached. Well done!',
@@ -7046,7 +7043,6 @@ export const STRINGS = Object.freeze({
   'rem.ch.fastSoon': 'Fast starts soon',
   'rem.ch.fastForgot': 'Fast still running',
   'rem.ch.fastTimer': 'Fasting timer',
-  'rem.ch.streak': 'Streak',
   'rem.ch.week': 'Your week',
   'rem.act.glass': 'Add {amount}',
   'rem.act.taken': 'Taken',
@@ -7085,7 +7081,7 @@ export const STRINGS = Object.freeze({
   'link.search': 'Search',
   'link.search.long': 'Search Momentum',
   'glance.streak': 'Streak',
-  'glance.streak.none': 'Move today to start one',
+  'glance.streak.none': 'Reach your weekly goal to start one',
   'glance.next.none': 'Nothing planned',
   'sc.count': '{n} shortcuts',
   'sc.count.one': '{n} shortcut',

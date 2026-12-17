@@ -190,7 +190,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
         } } }));
   };
 
-  // ---- the week card in numbers: ring, minutes of the goal, strength days, the streak, the day strip → Progress ----
+  // ---- the week card in numbers: ring, minutes of the goal, strength days, the weeks in a row, the day strip → Progress ----
   const renderWeek = () => {
     if (!train || !st.records) return;
     const m = weekModel(st.records, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
@@ -201,7 +201,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     const go = () => ctx.router?.go('#/progress');
     const had = week.contains(globalThis.document?.activeElement);
     const slim = place === 'today';   // 4.0 (D61): one row on Today — the ring, the numbers, the days as dots
-    const said = [t('train.week'), m.compact, m.strength?.text, m.streak.title].filter(Boolean).join(' · ');
+    const said = [t('train.week'), m.compact, m.strength?.text, m.weeks > 0 && t('streak.weeks', { n: m.weeks })].filter(Boolean).join(' · ');
     week.replaceChildren(h('section', {
       class: slim ? ['dtile', 'week', 'dweek'] : ['card', 'week', 'hub-week', 'tr-week'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
       'aria-label': said,
@@ -220,8 +220,8 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
         h('span', { class: 'tr-week__stats' },
           m.strength && h('span', { class: ['tr-week__stat', m.strength.met && 'is-met'], dataset: { metric: 'counting' } },
             icon('dumbbell'), h('span', { class: 'u-num' }, `${fmtInt(m.strength.days)}/${fmtInt(m.strength.goal)}`)),
-          h('span', { class: 'tr-week__stat tr-week__streak' }, icon('flame'),
-            h('span', { class: 'u-num' }, fmtInt(m.streakDays)))))),
+          m.weeks > 0 && h('span', { class: 'tr-week__stat tr-week__streak' }, icon('flame'),   // 4.17.0 (Q3)
+            h('span', { class: 'u-num' }, t('unit.wk', { n: fmtInt(m.weeks) })))))),
     h('div', { class: 'daystrip', 'aria-hidden': 'true' }, m.days.map((d) => h('span', {
       class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout',
         d.planned && 'is-planned'] }, d.letter)))));

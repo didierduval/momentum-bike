@@ -556,14 +556,10 @@ test('the strength card: this week, the last workout, the newest bests; nothing 
 
 // ---- Ride home, the recap, a ride's detail ---------------------------------------------------------------------------
 
-test('Ride home: "Last ride" counts rides only; "Ride or work out today"; the day strip marks workout days', () => {
+test('Ride home: "Last ride" counts rides only; the day strip marks workout days', () => {
   assert.equal(RH.lastRideText([fb2.rec, core.rec], NOW), 'No rides yet', 'a workout is no ride');
   assert.equal(RH.lastRideText([R2, ride(at(2026, 11, 26, 9)), core.rec], NOW), 'Last ride yesterday',
     'the newest ride, not today\'s workout');
-  const zero = { days: 0, todayCounted: false, weeks: 0, thisWeekMet: false };
-  const week = { daysLeft: 3, minutes: 30 };
-  assert.equal(RH.streakLine({ ...zero, withWorkouts: true }, week).title, 'Ride or work out today to start a streak');
-  assert.equal(RH.streakLine({ ...zero, withWorkouts: false }, week).title, 'Ride today to start a streak');
   const m = RH.weekModel(HISTORY, { weeklyMinutes: 150, now: NOW });
   assert.deepEqual(m.days.map((d) => d.workout), [false, false, true, false, true, false, false],
     'Wed 25 and Fri 27: counted workouts (the demo one on Thu 26 never)');

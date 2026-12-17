@@ -6,7 +6,7 @@
 // (phone-extras.js calls refresh). What is done does not ring: no water once the day's goal is reached, no vitamins
 // already taken or skipped, no start of a fast while one runs, no weigh-in twice a day.
 // Reminders (docs/reminders.md): the eating window's opening when no timer runs, 30 minutes before a fast starts, a
-// fast forgotten for 36 h, a streak about to end and the week's summary — by name too, so app 1.5.0 has them. An app that
+// fast forgotten for 36 h and the week's summary — by name too, so app 1.5.0 has them. An app that
 // lists 'remindActions' also gets buttons (Add a glass, Taken: done in the background, applied here through the stores by
 // reminder-actions.js; End the fast: opens its sheet), Later and quiet hours (the app's own); 'fastTimer': the running
 // fast's timer in the notifications.
@@ -21,7 +21,7 @@ import { DAY_PARTS, dosesOn, reminderSlots } from '../core/supplements.js';
 import { dayCodes } from '../core/tracker-calendar.js';
 import { goalReached, remindTimes, totalMl, waterGoal, workoutSecByDay } from '../core/water.js';
 import { latestWeighIn } from '../core/weight.js';
-import { streak, weekProgress } from '../ride/insights.js';
+import { weekProgress } from '../ride/insights.js';
 import { clockText, fastReminders, planName } from './fasting-sheets.js';
 import { fluidText, quickAmounts } from './water-words.js';
 
@@ -30,22 +30,22 @@ export const SEND_DELAY_MS = 400;
 const HOUR = 3_600_000;
 /** The heads-up before the eating window closes (minutes). */
 export const SOON_MIN = 30;
-/** A day that does not count for the streak yet is reminded at this time. */
-export const STREAK_TIME = '19:00';
 /** The week's summary: on Sunday, at this time. */
 export const WEEK_TIME = '18:00';
 
 /**
  * Each reminder's logs (ctx.health): until they are read nobody knows when it rings, so it stays as the app has it. The
- * weigh-in's days and time are settings; its log (ctx.weights) only says whether today's is done. The streak and the
- * week read the saved records (RECORDS) instead.
+ * weigh-in's days and time are settings; its log (ctx.weights) only says whether today's is done. The week reads
+ * the saved records (RECORDS) instead.
  */
 const LOGS = Object.freeze({ water: ['water'], supplements: ['supplements', 'doses'], 'fast-end': ['fasts'], 'fast-start': ['fasts'],
   'weigh-in': [], height: ['people', 'heights'], 'fast-soon': ['fasts'], 'fast-forgot': ['fasts'], 'fast-timer': ['fasts'],
-  streak: [], week: [] });
+  week: [] });
 export const PHONE_REMINDERS = Object.freeze(Object.keys(LOGS));
+/** 4.17.0: reminders that are no more (the evening a streak of days could end): the app drops one it still keeps. */
+export const RETIRED = Object.freeze(['streak']);
 /** The ones that need the saved rides and workouts. */
-const RECORDS = new Set(['water', 'streak', 'week']);
+const RECORDS = new Set(['water', 'week']);
 /** The ones only an app with the feature can show. */
 export const NEEDS = Object.freeze({ 'fast-timer': 'fastTimer' });
 
@@ -139,16 +139,6 @@ const BUILD = {
     return { channel: t('today.feat.height'), title: t('height.remind.alarm'), hash: '#/height',
       at: nextRemindAt(settings, health.people.entries(), health.heights.entries(), now) };
   },
-  /**
-   * A streak about to end: at 19:00 on the day it needs (today, or tomorrow when today counts already); nothing without
-   * a streak. A workout saved meanwhile sends it again, for the next day.
-   */
-  streak({ settings }, { now, records }) {
-    const st = streak(records, now, { weeklyMinutes: settings.goals.weeklyMinutes });
-    const key = st.todayCounted ? shiftDay(dayKey(now), 1) : dayKey(now);
-    return { channel: t('rem.ch.streak'), title: t('streak.days', { n: st.days }), text: t('streak.makeIt', { n: st.days + 1 }),
-      hash: '#/train', slots: st.days > 0 ? [oneDay(key, STREAK_TIME)] : [] };
-  },
   /** The week's minutes against the goal, on Sunday at 18:00: this week's, or next week's once this one has rung. */
   week({ settings }, { now, records }) {
     const today = dayKey(now);
@@ -171,7 +161,7 @@ function clockOf(ms) {
  * One reminder as the app keeps it (remind.put without its switches); null: the rider stopped it.
  * @param {string} name a PHONE_REMINDERS name @param {{ settings: object, health: object, weights?: object }} ctx
  * @param {{ now: number, sec?: number, records?: object[], can?: { actions?: boolean } }} day sec: today's active time in
- *   workouts (water's goal); records: every saved record (the streak, the week); can.actions: the app shows buttons
+ *   workouts (water's goal); records: every saved record (the week); can.actions: the app shows buttons
  */
 export function phoneReminder(name, ctx, { now, sec = 0, records = [], can = {} }) {
   const r = BUILD[name](ctx, { now, sec, records, can });
@@ -250,7 +240,9 @@ export function linkReminders(ctx, phone) {
     }), SEND_DELAY_MS);
   };
   const check = () => queue(async () => {
-    const answer = heard(await phone.reminders());
+    const list = await phone.reminders();
+    for (const name of RETIRED) if (list?.items?.some?.((x) => x?.name === name)) await phone.putReminder({ name, on: false });
+    const answer = heard(list);
     // the Later button's word follows the page's language
     if (answer && prefs && prefs.laterLabel !== words().laterLabel) heard(await phone.remindPrefs({ ...prefs, ...words() }));
   });

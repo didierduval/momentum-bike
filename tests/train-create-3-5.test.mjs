@@ -47,11 +47,11 @@ test('routes: Create is a page of Train (4.0; 3.5 a tab); your plans, sessions a
   assert.match(read('sw.js'), /'\.\/js\/ui\/views\/create\.js'/);
 });
 
-test('the week card in numbers: weekModel counts the streak\'s days', () => {
+test('the week card in numbers: 4.17.0: weekModel counts the weeks in a row', () => {
   const ride = (d) => ({ id: `r${d}`, kind: 'ride', startedAt: at(d), summary: { movingSec: 1800 } });
-  assert.equal(weekModel([], { now: at(9, 9) }).streakDays, 0);
-  assert.equal(weekModel([ride(7), ride(8)], { now: at(9, 9) }).streakDays, 2);
-  assert.equal(weekModel([ride(7), ride(8), ride(9)], { now: at(9, 20) }).streakDays, 3);
+  assert.equal(weekModel([], { now: at(9, 9) }).weeks, 0);
+  assert.equal(weekModel([ride(7), ride(8)], { now: at(9, 9) }).weeks, 0);
+  assert.equal(weekModel([ride(7), ride(8)], { now: at(9, 9), weeklyMinutes: 60 }).weeks, 1);
 });
 
 test('the sources: Train makes nothing, Create makes everything; the recap on Progress; the fixes', () => {

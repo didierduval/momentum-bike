@@ -277,11 +277,11 @@ test('the week card: "Strength · 1 of 2 days" once a strength workout exists; m
   assert.equal(m.days.length, 7);
 });
 
-test('the week card\'s markup (Today\'s and Train\'s; 4.0.1: the Bike page has none): its days before the streak', () => {
+test('the week card\'s markup (Today\'s and Train\'s; 4.0.1: the Bike page has none): its days before the flame', () => {
   const src = read('js/ui/hub-cards.js');
   const week = src.slice(src.indexOf('const renderWeek = () => {'), src.indexOf('const renderAll = () => {'));
   assert.match(week, /weekModel\(st\.records, \{ weeklyMinutes: ctx\.settings\?\.goals\?\.weeklyMinutes,\n\s+strengthDays: ctx\.settings\?\.goals\?\.strengthDays, planned: plannedWeek\(ctx\) \}\)/);   // 3.2 (E2)
-  assert.match(week, /\[t\('train\.week'\), m\.compact, m\.strength\?\.text, m\.streak\.title\]/, 'said in full');
+  assert.match(week, /\[t\('train\.week'\), m\.compact, m\.strength\?\.text, m\.weeks > 0 && t\('streak\.weeks', \{ n: m\.weeks \}\)\]/, 'said in full');
   assert.ok(week.indexOf("dataset: { metric: 'counting' }") > 0
     && week.indexOf("dataset: { metric: 'counting' }") < week.indexOf('tr-week__streak'), 'the days, then the streak');
   assert.doesNotMatch(read('js/ui/views/ride-home.js'), /renderWeek|case 'counting'/, 'the Bike page shows no week (D63)');

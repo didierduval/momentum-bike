@@ -1,12 +1,12 @@
 // Every reminder in one place (docs/reminders.md): Settings › General › Reminders, and #/settings?open=reminders. Each
 // tracker's row says whether this phone posts it and opens its own sheet (days, times, the calendar); in the Android app
-// (from 1.5.0) the streak and the week's switches, and with an app that lists 'remindActions' the quiet hours and Later.
+// (from 1.5.0) the week's switch, and with an app that lists 'remindActions' the quiet hours and Later.
 // Chrome cannot post a reminder while Momentum is closed: its rows open the calendar sheets, and the sheet says so.
 
 import { h } from './dom.js';
 import { t } from './strings.js';
 import { segControl, switchControl } from './controls.js';
-import { LATER_CHOICES, STREAK_TIME, WEEK_TIME } from './phone-reminders.js';
+import { LATER_CHOICES, WEEK_TIME } from './phone-reminders.js';
 import { WEIGH_IN, openRemindersSheet, remindersValueText } from './reminders.js';
 import { logRow, note, section } from './tracker-parts.js';
 import { phoneSwitches, timeText } from './tracker-reminders.js';
@@ -41,7 +41,7 @@ export function rowValue(ctx, row) {
 /** How many reminders this phone posts (the Settings row's value): the workouts' and the named ones. @param {object} ctx */
 export function remindersOn(ctx) {
   const link = ctx.phone?.reminders;
-  const named = REMINDER_ROWS.flatMap((r) => r.names).concat(['streak', 'week']);
+  const named = REMINDER_ROWS.flatMap((r) => r.names).concat(['week']);
   return (ctx.phone?.remindOn?.() ? 1 : 0) + (link ? named.filter((name) => link.on(name)).length : 0);
 }
 
@@ -54,7 +54,7 @@ export function openAllReminders(ctx) {
     } });
     return { row, el };
   });
-  const more = link ? phoneSwitches(ctx, [{ name: 'streak', label: t('rem.streak') }, { name: 'week', label: t('rem.week') }]) : null;
+  const more = link ? phoneSwitches(ctx, [{ name: 'week', label: t('rem.week') }]) : null;
   const when = link?.prefs() ? quietAndLater(ctx, link) : null;
   const draw = () => {
     for (const { row, el } of rows) {
@@ -68,7 +68,7 @@ export function openAllReminders(ctx) {
     h('p', { class: 'sheet__lead' }, t(link ? 'rem.lead.app' : 'rem.lead.web')),
     section(t('rem.list.title'), h('div', { class: 'list' }, rows.map((x) => x.el))),
     more && section(t('rem.more'), h('div', null, more.el,
-      note(t('rem.more.help', { streak: timeText(STREAK_TIME), week: timeText(WEEK_TIME) })))),
+      note(t('rem.more.help', { week: timeText(WEEK_TIME) })))),
     when && section(t('rem.when'), when.el),
     link && !when && note(t('rem.update')),   // an app without quiet hours and buttons
     !link && note(t('rem.chrome')));

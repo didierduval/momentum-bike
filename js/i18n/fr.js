@@ -49,6 +49,7 @@ export const STRINGS = Object.freeze({
   'unit.days.one': '{n} jour',
   'unit.weeks': '{n} semaines',
   'unit.weeks.one': '{n} semaine',
+  'unit.wk': '{n} sem.',
   'unit.rides': '{n} sorties',
   'unit.rides.one': '{n} sortie',
 
@@ -67,11 +68,8 @@ export const STRINGS = Object.freeze({
   'week.doneSub.one': 'Dernier jour de la semaine',
   'week.ringCentre': 'sur {goal} min',
   'week.compact': '{value} sur {goal} min cette semaine',
-  'streak.days': 'Jours d’affilée : {n}',
-  'streak.makeIt': 'Roule ou entraîne-toi aujourd’hui pour passer à {n}',
-  'streak.tomorrow': 'Reviens demain pour passer à {n}',
-  'streak.start': 'Roule aujourd’hui pour lancer une série de jours',
-  'streak.fresh': 'Nouvelle semaine, nouvel anneau.',
+  'streak.weeks': 'Objectif atteint {n} semaines d’affilée',
+  'streak.weeks.one': 'Objectif atteint {n} semaine',
   // 1.1: last week's recap and the backup reminder (UX §7.20; copy deck §9.2 recap.*, §9.12 backup.nudge.*)
   'recap.title': 'Semaine dernière · {range}',
   'recap.close': 'Fermer le bilan de la semaine dernière',
@@ -768,6 +766,7 @@ export const STRINGS = Object.freeze({
   'cel.streak.over': 'Série',
   'cel.streak.days': '{n} jours d’affilée',
   'cel.streak.weeks': '{n} semaines d’affilée',
+  'cel.streak.weeks.one': '{n} semaine d’affilée',
   'cel.streak.sub': 'Record : {best}',
   'cel.demo.title': 'Sortie démo.',
   'cel.demo.line': 'Les sorties démo ne comptent pas dans tes progrès.',
@@ -2222,7 +2221,6 @@ export const STRINGS = Object.freeze({
   // ── 2.0 · H4 Counting and data (UX §9.2, §9.9) ──
   // the zero lines once workouts keep the day streak (metrics.streak().withWorkouts); the 1.x lines stay for a rider
   // without workouts (PLAN §4.13)
-  'streak.startBoth': 'Roule ou entraîne-toi aujourd’hui pour lancer une série de jours',
   'prog.streak.zeroBoth': 'Roule ou entraîne-toi aujourd’hui pour en lancer une',
   // ── end H4 ──
 
@@ -4982,7 +4980,7 @@ export const STRINGS = Object.freeze({
   'scr.widget.strength': 'Jours de renfo',
   'scr.widget.strength.sub': 'Dès que tu fais du renfo et que son objectif est activé',
   'scr.widget.streak': 'Série',
-  'scr.widget.streak.sub': 'Les jours d’affilée où tu as bougé',
+  'scr.widget.streak.sub': 'Les semaines d’affilée avec ton objectif atteint',
   'scr.widget.next': 'À suivre',
   'scr.widget.next.sub': 'La prochaine séance de tes plans',
   'scr.widget.last': 'Dernière activité',
@@ -7015,8 +7013,7 @@ export const STRINGS = Object.freeze({
   'rem.list.title': 'Tes rappels',
   'rem.list.workouts': 'Entraînements',
   'rem.more': 'Garder le rythme',
-  'rem.more.help': 'Série\u00a0: à {streak} un jour qui ne compte pas encore. Semaine\u00a0: le dimanche à {week}, tes minutes face à ton objectif.',
-  'rem.streak': 'Quand ta série pourrait s’arrêter',
+  'rem.more.help': 'Le dimanche à {week}\u00a0: tes minutes face à ton objectif.',
   'rem.week': 'Ta semaine, le dimanche soir',
   'rem.week.title': 'Ta semaine',
   'rem.week.met': '{min} sur {goal} min\u00a0: objectif atteint. Bravo\u202f!',
@@ -7043,7 +7040,6 @@ export const STRINGS = Object.freeze({
   'rem.ch.fastSoon': 'Le jeûne commence bientôt',
   'rem.ch.fastForgot': 'Jeûne toujours en cours',
   'rem.ch.fastTimer': 'Minuteur du jeûne',
-  'rem.ch.streak': 'Série',
   'rem.ch.week': 'Ta semaine',
   'rem.act.glass': 'Boire {amount}',
   'rem.act.taken': 'Pris',
@@ -7082,7 +7078,7 @@ export const STRINGS = Object.freeze({
   'link.search': 'Chercher',
   'link.search.long': 'Chercher dans Momentum',
   'glance.streak': 'Série',
-  'glance.streak.none': 'Bouge aujourd\u2019hui pour en lancer une',
+  'glance.streak.none': 'Atteins ton objectif de la semaine pour en lancer une',
   'glance.next.none': 'Rien de prévu',
   'sc.count': '{n} raccourcis',
   'sc.count.one': '{n} raccourci',
