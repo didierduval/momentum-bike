@@ -15,6 +15,7 @@ const secOf = (records, day) => {
 /** @type {import('../tile.js').TileSpec} */
 export default {
   id: 'water', group: 'eat', icon: 'drop', title: 'today.feat.water', href: '#/water', events: ['water', 'settings'],
+  guardMs: 300,   // 4.17.0: several glasses in a row all count
   data(ctx, { now, records }) {
     const { units } = ctx.settings;
     const day = dayKey(now);

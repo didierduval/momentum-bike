@@ -28,6 +28,7 @@ import { t } from './strings.js';
  * @property {string[]} events the app events that change it ('water', 'settings'…)
  * @property {(ctx: object, env: TileEnv) => boolean} [shown] false: nothing to show for this rider (default: shown)
  * @property {boolean} [wide] the whole width
+ * @property {number} [guardMs] how soon its button takes the next tap (default 600)
  * @property {(ctx: object, env: TileEnv) => TileData} data
  */
 
@@ -57,7 +58,7 @@ export function createTile(ctx, spec) {
       console.error(`[today] ${spec.id}`, err);
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
     }
-  }, 600));
+  }, spec.guardMs ?? 600));
   const el = h('div', { class: ['dtile', `fam-${spec.id}`, spec.wide && 'dtile--wide'], dataset: { tile: spec.id } }, open, go);
   return {
     el,

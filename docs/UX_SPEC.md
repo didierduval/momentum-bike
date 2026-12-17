@@ -731,6 +731,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   types it sits in the middle of the room above the keys.
 - Open: slide 280 ms `--ease-out` (fade 120 ms under reduced motion) with `.scrim` fading in. Close: 200 ms
   `--ease-in`.
+- 4.17.0: after a button of the sheet or a tap beside it closed it, the scrim stays in the way of taps for 350 ms, so the
+  second tap of a double tap lands on nothing. Not after Back, Esc, a drag or a sheet that replaces it.
 - Dismiss: tap scrim, drag the handle down > 80 px, Back gesture, Esc — **unless** opened with `dismissible: false`
   (paused sheet, crash recovery). Each open sheet pushes one history state (`{ overlay: id }`, same hash) so Back
   closes it — except the live ride's "Ride in progress" sheet, which Back itself opens (no tap, so no history entry;

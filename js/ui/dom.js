@@ -21,6 +21,7 @@ export const TOAST_MS = Object.freeze({ info: 4000, lap: 6000, cue: 6000, warn: 
 const TOAST_ICONS = { lap: 'flag', cue: 'sparkle', warn: 'warning', error: 'warning' };
 const BANNER_ICONS = { warn: 'warning', danger: 'warning', info: 'info' };
 
+const SECOND_TAP_MS = 350;       // 4.17.0: how long a closed sheet's scrim still takes taps (a double tap on Save)
 const LEAVE_MS = 200;            // exit animation (UX §3.8: close 200 ms) before an overlay / toast node goes
 const DRAG_DISMISS_PX = 80;      // UX §3.8: drag the handle > 80 px
 const HOLD_TAP_MAX_MS = 250;     // a shorter press is a tap → the confirm dialog
@@ -449,7 +450,8 @@ function closeOverlay(o, reason = 'close', { transferTo = null, restoreFocus = t
   if (o.dismissible && reason !== 'back') histRelease(o.id, transferTo);
   registry.delete(o.id);
   for (const off of o.cleanups) safeCall(off);
-  leave(o.scrim);
+  // 4.17.0: after a tap that closed it, the scrim takes a second one: it would land on the page behind (the tab bar)
+  leave(o.scrim, null, reason === 'close' || reason === 'scrim' ? SECOND_TAP_MS : 0);
   leave(o.panel, o.slide ?? null);
   restack();
   syncPageInert();
@@ -1393,9 +1395,9 @@ function enter(...els) {
 /**
  * Animate a scrim / sheet / dialog / toast out, then remove it: `.is-closing` (css/app.css runs the exit animation;
  * removal on its 'animationend', or after a fallback delay without one). `slide` (a transform) instead slides a
- * dragged sheet away from where the finger left it.
+ * dragged sheet away from where the finger left it; `hold` (ms, 4.17.0) keeps it in the way of taps for that long.
  */
-function leave(el, slide = null) {
+function leave(el, slide = null, hold = 0) {
   let gone = false;
   const remove = () => {
     if (gone) return;
@@ -1403,6 +1405,11 @@ function leave(el, slide = null) {
     el.remove();
   };
   el.classList.remove('is-open');
+  if (hold) {
+    el.classList.add('is-closing');
+    setTimeout(remove, hold);
+    return;
+  }
   el.inert = true;
   if (slide) {
     el.style.transition = `transform ${LEAVE_MS}ms cubic-bezier(.3, 0, 1, 1)`;
