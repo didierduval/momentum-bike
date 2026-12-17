@@ -8,6 +8,7 @@ import { createWeightStore, writeRestoredWeights } from '../js/data/weight-store
 import { writeRestoredLibrary } from '../js/data/db.js';
 import { healthInUse } from '../js/ui/views/settings.js';
 import { healthForBackup } from '../js/ui/home-cards.js';
+import { WEEK_NAMES, addToWeek } from '../js/ui/up-next.js';
 
 const { createLibraryStore } = await import('../js/app.js');
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -91,4 +92,13 @@ test('after a holiday the backup reminder waits for this start\'s first round', 
   for (const state of ['off', 'idle', 'syncing']) assert.equal(said({ state, lastAt: T0 - 20 * DAY }), true, state);
   for (const state of ['offline', 'error']) assert.equal(said({ state, lastAt: T0 - 20 * DAY }), false, state);
   assert.equal(said({ state: 'offline', lastAt: T0 - 2 * DAY }), true, 'two days without a connection');
+});
+
+test('"Add to my week" knows your week by its name in every language', async () => {
+  const words = await Promise.all(['en', 'fr', 'de'].map((l) => import(`../js/i18n/${l}.js`).then((m) => m.STRINGS['myplan.weekName'])));
+  assert.deepEqual([...WEEK_NAMES].sort(), words.sort());
+  const gone = [];
+  const plans = [{ id: 'mp-gym', name: 'Gym', paused: false, entries: [] }, { id: 'mp-week', name: 'Ma semaine', paused: false, entries: [] }];
+  addToWeek({ library: { get: () => ({ plans }) }, router: { go: (to) => gone.push(to) } }, { type: 'strength', id: 'st-core-10' });
+  assert.match(gone[0], /^#\/myplan\/mp-week\?add=/, 'made in French, the app is in English now');
 });

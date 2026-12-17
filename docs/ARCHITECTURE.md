@@ -1525,7 +1525,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the start, a second moving when the last 10 s reached the stop speed or the steps 60 a minute; more than 15 s at once
   is a frozen-page gap whose seconds count when the next fix shows movement, the distance joining the two points
   (4.17.1: so is more than 15 s without a usable fix on a running page, but for the seconds the step counter showed no steps; the
-  seconds are shared evenly over the metres, across km marks; finished while paused, the record ends where the pause began);
+  seconds are shared evenly over the metres, across km marks; a first fix after the gap that is by its own time from before it is left
+  out; finished while paused, the record ends where the pause began);
   km or mile splits; kcal from heart rate when it covers half the moving time, else `kcalFromDistance`;
   snapshot / restore; `finish()` → `{ record, streams }`), `outdoor-export.js` (GPX 1.1 with Garmin's
   TrackPointExtension, TCX, `hideEnds` on by default). **The record:** id `'o' + startedAt`, `kind: 'outdoor'`,

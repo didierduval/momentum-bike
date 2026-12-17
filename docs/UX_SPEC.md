@@ -767,7 +767,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 ### 3.10 Toasts (`.toast`)
 - One at a time; a new toast replaces the current one. Placement: **live ride → top**, 8 px under the ride header,
   or under the `.ride__banner` while one is shown (a toast never covers a banner); in landscape at the top of the
-  pages area; everywhere else → bottom, 12 px above the tab bar (or the sticky Done bar). 4.16.1: while a sheet is open → top, 8 px from
+  pages area; 4.17.1: on the Bike page before a ride → top, under the page's head (at the bottom it lay on Start ride);
+  everywhere else → bottom, 12 px above the tab bar (or the sticky Done bar). 4.16.1: while a sheet is open → top, 8 px from
   the edge, on every page, so that Undo never lies on the sheet's buttons; a toast that was there already moves along. The search
   (`.sheet--find`) has its field at the top and no buttons at its foot: there the toast is at the bottom, 8 px above the edge or the keyboard.
 - Durations: info 4 s; lap and cue toasts 6 s; toasts with an action (Undo, Reload) 10 s; errors 6 s.
@@ -3444,7 +3445,8 @@ and + move, §7.65).
 
 #### 5.16.11 The end
 "Workout done" with the check in --c-ok fills the stage for 1.2 s (the done chord plays), then the workout is saved and
-its summary opens (`#/ride/<id>?new=1`, §5.17). Back still works during those 1.2 s (to the last set).
+its summary opens (`#/ride/<id>?new=1`, §5.17). Back still works during those 1.2 s (to the last set). 4.17.1: with every set
+skipped there is nothing to save, and the workout goes by itself, with Undo.
 
 #### 5.16.12 Layouts
 The layout follows the player's own frame, not the device: split screen and pop-up views count.

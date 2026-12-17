@@ -85,6 +85,7 @@ export class OutdoorRecorder {
     this.gap = null;            // { fromSec, toSec } waiting for its first fix
     this.at = null;             // 4.17.1: { k, movingSec } at the last usable position
     this.owed = 0;              // 4.17.1: seconds since then that were not counted and that nothing showed to be still
+    this.stale = 0;             // 4.17.1: positions from before the gap that came after it
     this.gaps = [];
     this.kcal = 0;
     this.kcalHrSec = 0;
@@ -132,6 +133,7 @@ export class OutdoorRecorder {
     if (fix && isNum(fix.t)) this.fixAt = fix.t;
     if (this.state !== 'running') return 'off';
     this.tick();   // 4.17.1: a page just woken may hear the fix before its own clock
+    if (this.#isStale(fix)) return 'stale';
     const res = this.track.add(fix);
     if (!res.point) return res.kind;
     this.pos = { ...res.point, alt: isNum(fix.alt) ? fix.alt : null };
@@ -153,9 +155,22 @@ export class OutdoorRecorder {
       this.gaps.push({ fromSec: this.gap.fromSec, toSec: this.gap.toSec, m: Math.round(res.addM), moving: moved });
       this.gap = null;
     }
-    this.at = { k: this.k, movingSec: this.movingSec };
+    this.at = { k: this.k, movingSec: this.movingSec, t: isNum(fix.t) ? fix.t : null };
     this.owed = 0;
+    this.stale = 0;
     return res.kind;
+  }
+
+  /**
+   * 4.17.1: after a gap a page may first hear the position it was frozen with. By the positions' own clock it is hardly
+   * newer than the last one, and taken for the first after the gap it would say that nobody moved. Three at most, in
+   * case a phone gives no true times.
+   */
+  #isStale(fix) {
+    if (!this.gap || this.stale >= 3 || !isNum(fix?.t) || !isNum(this.at?.t)) return false;
+    if ((fix.t - this.at.t) / 1000 >= (this.gap.toSec - this.gap.fromSec) / 2) return false;
+    this.stale += 1;
+    return true;
   }
 
   /** 4.17.1: add metres, the seconds owed for them shared evenly, closing each split on the way. */

@@ -672,6 +672,8 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"] .toast-ro
   top: calc(var(--safe-top) + var(--rhead-h) + 8px); bottom: auto; }
 html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride__banner:not([hidden])) .toast-root {
   top: calc(var(--safe-top) + var(--rhead-h) + 64px); }
+/* 4.17.1: before a ride, too, the Bike page says it at the top: at the bottom "30 min is your next ride" lay on Start ride */
+html[data-ride="idle"][data-route="ride"] .toast-root { top: calc(var(--safe-top) + 60px); bottom: auto; }
 html[data-route="summary"] .toast-root { bottom: calc(var(--safe-bottom) + 100px); }
 html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(var(--safe-bottom) + 148px); }
 /* 4.16.1: over an open sheet at the top, whatever the page: at the bottom Undo lay on the sheet's buttons. An interval
