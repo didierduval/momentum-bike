@@ -125,10 +125,10 @@ export const TOUR_PAGES = Object.freeze([
     step('parents', 'height', '[data-fk="height-parents"]', more),
   ]),
   page('progress', 'progress', 'tab.progress', [
-    step('health', 'heart', '.hweek', more),
-    step('stats', 'trophy', '.prog-stats'),
     step('month', 'calendar', '.month'),
     step('list', 'history', '.wk'),
+    step('health', 'heart', '.hweek', more),
+    step('stats', 'trophy', '.prog-stats'),
     step('empty', 'dumbbell', '[data-fk="empty-train"]'),
     step('backup', 'download', '.page__actions [aria-haspopup="dialog"]:not([data-fk])', more),
   ], { routes: Object.freeze(['progress', 'history']) }),

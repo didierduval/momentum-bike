@@ -309,14 +309,13 @@ test('Progress: the goal card\'s line says the same; focusable, its long-press e
   const src = read('js/ui/views/progress.js');
   const card = src.slice(src.indexOf('  goalCard(rides, settings, now) {'), src.indexOf('  streaksCard('));
   assert.match(card, /const sl = strengthGoalLine\(rides, settings, now\);/);
-  assert.match(card, /sl && h\('span', \{ class: 'goal__sub', tabindex: 0, dataset: \{ metric: 'counting', value: fmtInt\(sl\.days\),/);
-  // 3.5.1 (G1): Edit goal is a pencil on the top line; the strength line stays under the sub-line, before the streaks
-  assert.ok(card.indexOf("t('prog.goal.sub'") < card.indexOf('sl && h(') && card.indexOf('sl && h(') < card.indexOf("t('pg.streaks'"),
-    'under the sub-line, before the streaks');
-  assert.ok(card.indexOf("t('prog.goal.edit')") < card.indexOf("t('prog.goal.sub'"), '3.5.1: the pencil on the top line');
+  // 4.17.0: one line — a dumbbell and "1/2", the words as its name; before the weeks in a row and the pencil
+  assert.match(card, /sl && h\('span', \{ class: \['tr-week__stat', sl\.met && 'is-met'\], role: 'img', tabindex: 0, 'aria-label': sl\.text,\n\s+dataset: \{ metric: 'counting', value: fmtInt\(sl\.days\),/);
+  assert.ok(card.indexOf('sl && h(') < card.indexOf("t('prog.streak.goal')")
+    && card.indexOf("t('prog.streak.goal')") < card.indexOf("t('prog.goal.edit')"), 'strength days, weeks, pencil');
   assert.match(src, /goal: \(\) => this\.goalCard\(rides, settings, now\),\n {6}challenge: \(\) => challengeCard\(this\.ctx, rides, now\),/, 'its place is kept');
-  assert.match(src, /export const SUMMARY_CARDS = Object\.freeze\(\['ftpSuggest', 'goal'\]\);/,
-    '3.0: on the Progress tab, at the top (3.5.1: the streaks are the goal card\'s line)');
+  assert.match(src, /export const SUMMARY_CARDS = Object\.freeze\(\['goal', 'hrLine'\]\);/,
+    '3.0: on the Progress tab, at the top (4.17.0: the heart\'s sentence under it, the FTP suggestion on Fitness alone)');
 });
 
 // ---- the summary -------------------------------------------------------------------------------------------------------

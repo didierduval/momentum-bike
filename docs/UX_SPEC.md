@@ -2425,11 +2425,14 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
 
 **2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
 1.x. Once it holds another kind:
-- **Chips** under the head, `.chips.hist-types`: All · Rides · Workouts (`aria-pressed`; the route keeps the choice as
+- **Chips** right above the month card (4.17.0; under the head until then), `.chips.hist-types`: All · Rides · Workouts (`aria-pressed`; the route keeps the choice as
   `#/history?type=rides|workouts`, so Back from a detail returns to it and a tap on the History tab returns to All). Only
   when the history holds both rides and records of another kind; "Workouts" lists every kind that is not a ride. Under
   a filter the list, the month card and the calendar show that kind; a week's goal bar and its GOAL badge still read
-  the whole week.
+  the whole week. A tap keeps the chips at their height on the screen (4.17.0).
+- **One order** (4.17.0): last week's recap while it shows · the week in one line (§5.6 item 2) · "Same effort, fewer
+  heartbeats: +5 %" (`.hrline`, §5.6) · the chips · the month card · the weeks, with the health week and the stats links
+  (`.prog-side`) after the first two of them; on a tablet those two stay in the left column, under the month card.
 - **Month card** by filter: All → ACTIVITIES (every counted record; a session once, 2.4) · TIME · KM · KCAL; Rides →
   RIDES · TIME · KM · KCAL (1.x); Workouts → WORKOUTS (counted workouts, ≥ 3 done sets, §7.38) · TIME · REPS · KCAL;
   a history without a ride yet (no chips) shows the Workouts cells. TIME and KCAL are every listed kind's active time
@@ -2459,16 +2462,23 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   or a library saved by a newer Momentum on either side, leaves the phone's exactly as stored, never written back.
 
 ### 5.6 Progress (`#/progress`)
-Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
+Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides). Since 3.0 the Progress tab (§5.5) shows
+only item 2 and the heart's line; the other cards stand on the stats pages (`#/stats?only=…`), the FTP suggestion on
+Fitness alone (4.17.0):
 1. **FTP suggestion** (`.ftp-suggest`, only when §7.13 holds): "Your best 20 minutes (196 W, Thu 19 Nov) suggests an
    FTP of 186 W. Now: 175 W." (no FTP set: "You haven't set an FTP. Your rides suggest 186 W.") ·
    `.btn--primary.btn--sm` "Use 186 W" · `.btn--text` "Not now" (hides it until a different suggestion appears).
    Never applied automatically.
-2. **Weekly goal** (`.goal`): `.ring--132` "98" over "of 150 min" · overline "WEEKLY GOAL · 65%" · big "52 min to go"
-   · sub "4 days left · about 13 min a day" · `.btn--ghost.btn--sm` "Edit goal" (stepper sheet 30–1200 min, step 10)
-   · `.daystrip`. Met: `.ring--done`, "Goal done — 162 of 150 min". 2.1 (D38, §9.25.1): while the strength-days goal
-   shows, `prog.goal.strength.line` "Strength · 1 of 2 days" (met: `prog.goal.strength.done`) under the sub-line,
-   before Edit goal; Enter or a long-press on it opens "How workouts count".
+2. **Weekly goal** (`.goal`), one line since 4.17.0, as Today's week row: a 42 px ring (`.ring--done` once met) · "98 / 150
+   min" (`tr.weekGoal`) over the strength days "1/2" beside `i-dumbbell` (2.1, D38; while that goal shows) and the weeks in a
+   row with the goal reached, "6 wk" (`unit.wk`, as on Today and Train) beside `i-flame` (none: no flame) · a pencil, "Edit goal" (stepper sheet 30–1200 min,
+   step 10). The calendar below shows the days. For screen readers: "98 of 150 min this week",
+   `prog.goal.strength.line` / `.done`, "Goal reached 6 weeks in a row" (`streak.weeks`). Enter or a long-press explains the ring, the strength days
+   ("How workouts count") and the weeks.
+   - **The heart's line** (4.17.0, `.hrline`, right under it on the Progress tab): `prog.hr.line.better` "Same effort, fewer
+     heartbeats: +5 %" (`.worse`, `.same`) with a chevron → `#/stats?only=heart`. Only when `hrTrendModel()` has a change
+     (two rides with a heart rate and watts in each of the last two 4-week spans). The rides' streams say it, so it comes a
+     moment later; its place is kept from the start and nothing moves.
    - Right under it (1.4): the **monthly challenge** (`.chal`; rules and layout in §7.29) — "MONTHLY CHALLENGE" ·
      "December: 200 min" · "120 min so far · 5 days left" · the bar with its bronze / silver / gold marks · the legend
      Bronze 100 min · Silver 150 min · Gold 200 min · "Bronze reached · 30 min to silver" · the "Last 6 months" medals.
@@ -2496,8 +2506,9 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
    This year | 90 days"; rows: Best 5 s ·
    1 min · 5 min · 20 min · 60 min (W, W/kg, date) · Longest ride · Farthest ride · Most work (kJ) · Highest training
    load · Longest streak. `.badge--new` "NEW" on records set in the last 7 days; tap → ride.
-8. **Totals** (`.table--totals`): columns This week · This month · This year · All time; rows Rides · Time ·
-   Distance · Calories.
+8. **Totals** (`.table--totals`): columns This month · This year · All time (4.17.0: no This week, which Today, Train and
+   the list show; the table fits 320 px); rows Rides (once there is one) · Time · Distance · Calories; the distance is every
+   kind's (4.17.0), a walk's too.
 9. **FTP** card (`.ftp`): "FTP 175 W" · "Set by you · 12 Nov" or "Suggested by Momentum · 19 Nov" · "2.33 W/kg" ·
    `.btn--text` "Change" (FTP sheet).
 - Fewer than 3 non-demo rides: cards 5–7 render as `.placeholder` with "Ride 3 times to see trends."; cards 2–3 work
@@ -4652,7 +4663,11 @@ the page, `js/ui/year-chart.js` draws the month chart. Nothing is stored: it is 
   midnights, DST-safe). A ride belongs to the year, the month and the day it **started** in: one started on
   31 December at 23:59 counts in full to the old year, one started on 1 January at 00:00 to the new one. Demo rides
   never count (§7.16); they only add the note `year.demo` to the page of a year that has some.
-- **Totals:** rides, distance, moving time and calories — the very sums of Progress › Totals "This year" (§5.6 item 8).
+- **Totals:** rides, distance, moving time and calories — the very sums of Progress › Totals "This year" (§5.6 item 8), but
+  for the distance: here the rides' alone, there every kind's (4.17.0).
+- **A year without a ride** (4.17.0): any counted activity gives a year its page. Totals are then Distance (every kind's; none:
+  no cell) · Time · Activities · Calories; the Strength card as ever; the longest streak as the one highlight; no distance
+  per month.
 - **Months:** the twelve months, January first, each with its rides, distance and moving time. **Best month** = the
   most distance, compared to the 10 m (as Farthest ride is); equal distance → the more moving time (whole seconds);
   still equal → the earlier month. Only months with a ride compete, so a year with rides always has one.
@@ -4664,10 +4679,10 @@ the page, `js/ui/year-chart.js` draws the month chart. Nothing is stored: it is 
   the new one. A tie keeps the earlier run; no such day → no row.
 - **Title:** `year.title.sofar` "2026 so far" while the year runs (up to 31 December 24:00), `year.title.review` "2026
   in review" from 1 January on.
-- **The card's year** (`cardYear()`): during January, last year (in review) when it has a ride; otherwise the newest
-  year with rides — this year once it has one, else the latest earlier one. No non-demo ride at all → no card. So on
-  1 January the card becomes "2026 in review" and stays so for the month; from 1 February it shows "2027 so far" (still
-  "2026 in review" until the first ride of 2027).
+- **The card's year** (`cardYear()`): during January, last year (in review) when it has an activity (4.17.0; a ride before);
+  otherwise the newest year with one — this year once it has one, else the latest earlier one. Nothing but demo rides → no
+  card. So on 1 January the card becomes "2026 in review" and stays so for the month; from 1 February it shows "2027 so
+  far" (still "2026 in review" until the first activity of 2027).
 - **Numbers:** distance as History's week totals show it (1 decimal below 100, whole from 100, km or mi as set);
   integers of 10 000 and more grouped with a narrow no-break space, none below (§6 Formatting): "1240 km",
   "48 210 kcal"; screen readers get the plain number. `.tag--est` (§6): on the distance when any of the year's rides
@@ -4682,7 +4697,7 @@ the card's year.
 **The page** (`#/year`; a drill-down of Progress, so the Progress tab stays current, §3.2): `.topbar` with the back
 `.icon-btn` (`common.back`: the previous entry, else Progress), the title as `h1.topbar__title`, an empty right cell.
 `.page__body`, top to bottom:
-1. **Year chips** (`.chips`, `role="group"` named `year.chips`): one `.chip` per year with non-demo rides, newest
+1. **Year chips** (`.chips`, `role="group"` named `year.chips`): one `.chip` per year with a non-demo activity, newest
    first, the shown year `aria-pressed="true"`; none when there is only one year. A tap shows that year in place —
    the title and the cards change, the chips and the focus stay. The page remembers the year for the session (not
    stored), so Back from a ride opened here returns to the same year; the card's tap sets it to the card's year.
@@ -4697,7 +4712,7 @@ the card's year.
 4. **Distance per month** (`.card`, title `year.chart.title` + `.tag--est` when the distance is): the month chart
    below, in `<figure class="chart" data-chart="months">`.
 5. `.dq` (`i-info`) `year.demo` when that year has demo rides.
-- **No non-demo ride at all** (the page opened by its address, or every ride deleted): `.empty` (`i-calendar`) with
+- **No non-demo activity at all** (the page opened by its address, or every ride deleted): `.empty` (`i-calendar`) with
   `hist.empty.title` "No rides or workouts yet" / `year.empty` "Your year fills in as you train.", the demo note when demo rides
   exist, and the primary `hist.empty.start` "Go to Train" (→ `#/workouts`; 4.0.1, "Start a ride" before).
 - A ride saved, deleted or recalculated reloads the page; a change of units redraws it. While a ride is active the
@@ -5393,7 +5408,7 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
   personal bests, live bests and every "Ride 3 times" gate, the zone colours of Minutes per week, race your past self
   (until 4.0.1 also the monthly challenge, then in km), the rides, distance, time and longest-ride
   badges, the ride picture, TCX and CSV, Recalculate, Apply to earlier rides and the grip clean-up, the bike plans and
-  Ride home's last-ride line. The year needs a ride to have a review; its best month and longest ride are rides'.
+  Ride home's last-ride line. The year's best month and longest ride are rides' (4.17.0: a year without one has a review too).
 - **The coach** (§7.27): its bike rules — first ride, a new rider (fewer than 3 rides), welcome back, a hard ride
   yesterday, done for today, no bike yet, the rotations — look at rides only (2.4 adds a workout rated Hard or more to
   "hard yesterday"); form and its baseline count every kind, and the week's catch-up the weekly minutes above.
@@ -5759,7 +5774,7 @@ counts **counted workouts** only (≥ 3 done sets, never demo: PLAN §3.10) and 
   workouts" · "Next: 25 workouts"; a streak badge a workout earned shows here too).
 - **The year page** (#/year): a **Strength** card after Totals when the year has a counted workout — Workouts, Reps,
   Weight lifted ("850 kg" under a tonne, then "12.3 t"; "1102 lb" / "5.5 tons" for imperial riders, a dash for none)
-  and Longest hold ("2:15"). A year still needs a ride to have a page.
+  and Longest hold ("2:15"). 4.17.0: a year of workouts alone has its page too.
 
 ### 7.51 Workout reminders and ready-made plans (2.9.0)
 PLAN feature 19 (the rest of 2.4 H3) and feature 20 (2.4 H4, decision row 10), lean: both build on My plans (§7.46).
@@ -5999,8 +6014,7 @@ start page and the bike is one kind of workout among six.
 - **Progress** (`views/history.js` on `#/progress`): title Progress, ⋯ backup and restore as before; the chips
   All · Bike (4.0.1: Machines, with the treadmill, rower and cross-trainer sessions) · Outside · Workouts (the kinds the
   history holds, once it holds two; `?type=rides|outdoor|workouts`);
-  the top of the 2.x Progress page (the FTP suggestion, the weekly goal, the streaks: `progress.js`
-  `mountProgressCards`); **More stats**, links to `#/stats?only=records` (Records and totals), `fitness` (Fitness and
+  the top of the 2.x Progress page (the weekly goal: `progress.js` `mountProgressCards`; the order since 4.17.0: §5.5); **More stats**, links to `#/stats?only=records` (Records and totals), `fitness` (Fitness and
   form: load, minutes per week, power curve, FTP), `heart` (Heart rate), `strength`, `challenges`, `#/badges` and
   `#/year` (Records with a counted record; Fitness and Heart rate with a ride; Strength with a strength workout); then
   the month card and the weeks as §5.5. A stats page has a top bar (Back · its name) and "Nothing to show here yet."
@@ -6053,7 +6067,7 @@ The rider's wish: outdoor workouts made like bike workouts.
 
 The five extras the rider took after 3.0's proposal (E2, E6, E7, E8, E12).
 
-- **Planned days (E2).** The week strips (Train's and Today's week card, Progress's goal card) draw a day your
+- **Planned days (E2).** The week strips (Train's and Today's week card; Progress's goal card until 4.16) draw a day your
   plans hold something on (`up-next.js` `plannedWeek()`: My plans' items that still stand, paused plans left out) with
   a dashed outline until it is done; today keeps its own ring.
 - **Do it again (E7).** On Train after the week card, the last three different things you did (`js/ui/do-again.js`
@@ -6204,11 +6218,12 @@ Progress · Settings** (§3.5).
     have", `kit.unset`) and a chevron — its sheet on a tap. "Only what I have" is a pill beside the ready-made list's
     title (`aria-pressed`; its lead line read out through `aria-describedby`); the Library and the catalogue keep its row.
   - **Progress:** the goal card's top line ends with a pencil, "Edit goal" (its name); the two streak cards are one line
-    of it, a flame and "Streaks: 0 days · 0 weeks" (`pg.streaks`, a long-press explains the streak) — the cards
+    of it beside a flame (a long-press explains the streak) — the cards
     themselves, with your bests, moved to Records and totals (`#/stats?only=records`). "More stats" is a grid of icons
     with one word each (`pg.*`: Records, Fitness, Heart, Strength, Outside, Challenges, Badges, Year; each button
     named in full). This week's day bars left the history list (the goal card shows the week; past weeks keep theirs),
-    so the calendar comes up into the first screen.
+    so the calendar comes up into the first screen. 4.17.0: the goal card is one line without the day strip and the day
+    streak; the calendar right below shows the days (§5.5, §5.6).
 - **3.5.2 (P2, X1).** A timed set counting down says its target and its last time on one line under the countdown
   ("0:30 · last time 0:30", `pl.last`); the card under the exercise's name no longer repeats them (the get-ready, a
   rep set and a set at 0:00 keep their lines). Create › + New › Exercise opens the exercise editor at once (the list of
@@ -7309,7 +7324,6 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `week.perDay` (`.one`) | {n} days left · about {perDay} min a day (`.one`: Last day of the week) |
 | `week.done` | Goal done — {value} of {goal} min |
 | `week.doneSub` (`.one`) | {n} days left this week (`.one`: Last day of the week) |
-| `week.ringCentre` | of {goal} min |
 | `week.compact` | {value} of {goal} min this week |
 | `streak.weeks` (`.one`) / `unit.wk` | Goal reached {n} weeks in a row (`.one`: Goal reached 1 week) / {n} wk |
 | `recap.title` / `recap.close` | Last week · {range} / Close last week's recap |
@@ -7698,7 +7712,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | Key | Text |
 |---|---|
 | `prog.title` | Progress |
-| `prog.goal.over` / `prog.goal.big` / `prog.goal.sub` / `prog.goal.edit` | Weekly goal · {pct}% / {value} min to go / same text as `week.perDay` (with its `.one`) / Edit goal |
+| `prog.goal.edit` | Edit goal |
 | `prog.streak.ride` / `prog.streak.goal` / `prog.streak.best` / `prog.streak.zero` | Day streak / Goal streak / Best {value} / Ride today to start one |
 | `prog.streak.zeroBoth` | Ride or work out today to start one |
 | `prog.load.title` / `prog.fitness` / `prog.fatigue` / `prog.form` | Fitness & form / Fitness / Fatigue / Form |
@@ -7711,7 +7725,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `prog.curve.title` / `prog.curve.all` / `prog.curve.90` / `prog.curve.ride` | Power curve / All time / Last 90 days / This ride |
 | `prog.rec.title` / `prog.rec.all` / `prog.rec.year` / `prog.rec.90` / `prog.rec.new` | Records / All time / This year / 90 days / New |
 | record rows | Best 5 s · Best 1 min · Best 5 min · Best 20 min · Best 60 min · Longest ride · Farthest ride · Most work · Highest training load · Longest streak |
-| `prog.totals` / columns / rows | Totals / This week · This month · This year · All time / Rides · Time · Distance · Calories |
+| `prog.totals` / columns / rows | Totals / This month · This year · All time / Rides · Time · Distance · Calories |
 | `prog.ftp.title` / `prog.ftp.user` / `prog.ftp.suggested` / `prog.ftp.none` | FTP / Set by you · {date} / Suggested by Momentum · {date} / Not set — we'll suggest one after a ride with 20 solid minutes. |
 | `prog.empty` / `prog.noPower` | Ride 3 times to see trends. / Power records need power data. |
 | `chal.title` / `chal.goal` | Monthly challenge / {month}: {gold} min |
@@ -8998,8 +9012,8 @@ week's strength days and `{n}` the goal, both through `format.fmtInt`; the `.one
 The lines say what is done, never what is missing.
 - **Ride home's week card** (§5.1.4): `week.strength.line` under the week's own lines — after "5 days left · …", before
   the streak line; in the compact card under its one line — as a `.week__sub` (13 px, text-2); met `week.strength.done`.
-- **Progress's goal card** (§5.6, item 2): `prog.goal.strength.line` / `.done`, the same words, under its sub-line and
-  before Edit goal.
+- **Progress's goal card** (§5.6, item 2): `prog.goal.strength.line` / `.done`, the same words; since 4.17.0
+  for screen readers, the eye sees a dumbbell and "1/2".
 - A long-press on either line (on Progress also Enter, the line being focusable) opens **How workouts count**, the §9.6
   sheet, with the week's value: "1" and `week.strength.unit` ("of 2 strength days"). The Workouts tab's ⋯ row
   (`wt.menu.counting`, §9.21) opens the same sheet without a value.
@@ -9248,7 +9262,8 @@ Keys `goalSheet.by.*` (Zones by · Power · Heart rate), `goalSheet.hr.*` (no ma
 "Waiting for heart rate"), `cue.hr.*` (the drift toasts in bpm), `set.alerts.hr.*` (Heart-rate alert, "Above {n} bpm",
 the sheet's text, "Alert above", its hint), `alert.hr.*` ("Heart rate {bpm}", "Above your {limit} bpm", spoken "Heart
 rate {bpm}. Ease off.") and `prog.hr.*` (the Progress card: title, "Average, last 4 weeks", "Week of {day}: {bpm} bpm",
-"This week", "Effort per heartbeat: {signed} % vs the 4 weeks before", better · worse · same · not yet, how it counts).
+"This week", "Effort per heartbeat: {signed} % vs the 4 weeks before", better · worse · same · not yet, how it counts; 4.17.0 `prog.hr.line.*`, the Progress tab's line: "Same effort, fewer
+heartbeats: {signed} %", "Same effort, more heartbeats: {signed} %", "Same effort, same heartbeats").
 The words are §7.52's. FR *tu* (« Sortie cardio Léger », « Lève le pied · 4 bpm de trop »), DE *du* („Pulsfahrt
 Leicht“, „Nachlassen · 4 bpm drüber“).
 
@@ -9836,7 +9851,6 @@ Kombi-Trainings“, „Vorlagen zum Kopieren“).
 | `cr.newOutdoor` | Outdoor workout |
 | `cr.newOutdoorSub` | A walk, run or ride outside, in steps |
 | `kit.unset` | Say what you have |
-| `pg.streaks` | Streaks: {days} · {weeks} |
 | `pg.records` | Records |
 | `pg.fitness` | Fitness |
 | `pg.heart` | Heart |

@@ -2096,12 +2096,24 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ride-row > .zmix { grid-column: 1 / -1; }
 
 /* Progress */
-.goal { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
-.goal > :not(.goal__ring, .daystrip) { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
-.goal > .daystrip { grid-column: 1 / -1; }
-.goal__big { margin-top: 2px; font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title); }
-.goal__sub { font-size: 13px; line-height: 1.4; color: var(--c-text-2); }
-.goal .btn--sm { margin-top: 10px; }
+.goal { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; }   /* 4.17.0: one line, as Today's week */
+.goal__ring { flex: none; width: 42px; height: 42px; }
+.goal__ring .ring__center::after { width: 20px; height: 20px; }
+.goal .tr-week__nums { flex: 1; gap: 3px; }
+.goal .tr-week__big { gap: 3px; font-size: 14px; }
+.goal .tr-week__big b { font-size: 20px; }
+.goal .tr-week__stats { gap: 2px 12px; font-size: 13px; }
+.goal .tr-week__stat .ic { width: 15px; height: 15px; }
+.goal__edit { flex: none; margin-right: -8px; }
+.goal__edit .ic { width: 18px; height: 18px; }
+/* 4.17.0: "Same effort, fewer heartbeats: +5 %" → Heart. Two lines have room, so nothing moves when the sentence comes. */
+.hrline { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; color: var(--c-text-1);
+          font: inherit; font-size: 14px; font-weight: var(--fw-medium); line-height: 1.3; text-align: start; cursor: pointer; }
+.hrline:active { background: var(--c-surface-2); }
+.hrline__text { flex: 1; min-width: 0; text-wrap: balance; font-variant-numeric: tabular-nums lining-nums; }
+.hrline .ic { flex: none; width: 18px; height: 18px; }
+.hrline__ic { color: var(--fam-cardio); }
+.hrline__go { color: var(--c-text-3); }
 .streaks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .streak { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 2px 10px; padding: 14px; }
 .streak > :not(.streak__ic) { grid-column: 2; }

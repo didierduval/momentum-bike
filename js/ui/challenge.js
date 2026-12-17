@@ -210,7 +210,7 @@ export function workoutChallengeCardModel(records, { now = Date.now() } = {}) {
     const target = c.targets[level];
     const reached = i <= reachedAt;
     const name = t(`chal.level.${level}`);
-    return { level, name, target, amount: t('srew.chal.n', { n: target }), pos: target / gold, reached,
+    return { level, name, target, amount: fmtInt(target), pos: target / gold, reached,
       sr: t(reached ? 'srew.sr.levelReached' : 'srew.sr.level', { level: name, target }) };
   });
   const history = past.map((m) => ({

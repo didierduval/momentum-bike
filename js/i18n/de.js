@@ -66,7 +66,6 @@ export const STRINGS = Object.freeze({
   'week.done': 'Ziel erreicht — {value} von {goal} min',
   'week.doneSub': 'Noch {n} Tage diese Woche',
   'week.doneSub.one': 'Letzter Tag der Woche',
-  'week.ringCentre': 'von {goal} min',
   'week.compact': '{value} von {goal} min diese Woche',
   'streak.weeks': 'Ziel {n} Wochen in Folge erreicht',
   'streak.weeks.one': 'Ziel 1 Woche erreicht',
@@ -936,10 +935,6 @@ export const STRINGS = Object.freeze({
 
   // §9.9 Progress
   'prog.title': 'Fortschritt',
-  'prog.goal.over': 'Wochenziel · {pct} %',
-  'prog.goal.big': 'Noch {value} min',
-  'prog.goal.sub': 'Noch {n} Tage · etwa {perDay} min pro Tag',
-  'prog.goal.sub.one': 'Letzter Tag der Woche',
   'prog.goal.edit': 'Ziel bearbeiten',
   'prog.streak.ride': 'Tage in Folge',
   'prog.streak.goal': 'Wochen in Folge',
@@ -988,7 +983,6 @@ export const STRINGS = Object.freeze({
   'prog.rec.highestLoad': 'Höchste Belastung',
   'prog.rec.longestStreak': 'Längste Serie',
   'prog.totals': 'Summen',
-  'prog.totals.week': 'Diese Woche',
   'prog.totals.month': 'Dieser Monat',
   'prog.totals.year': 'Dieses Jahr',
   'prog.totals.all': 'Gesamt',
@@ -3947,6 +3941,10 @@ export const STRINGS = Object.freeze({
   'prog.hr.better': 'Dein Herz arbeitet für die gleiche Leistung weniger: Du wirst fitter.',
   'prog.hr.worse': 'Dein Herz arbeitet für die gleiche Leistung mehr. Müdigkeit, Hitze oder eine Pause können das bewirken.',
   'prog.hr.same': 'Etwa wie in den 4 Wochen davor.',
+  // 4.17.0: the Progress tab's line
+  'prog.hr.line.better': 'Gleiche Leistung, weniger Herzschläge: {signed} %',
+  'prog.hr.line.worse': 'Gleiche Leistung, mehr Herzschläge: {signed} %',
+  'prog.hr.line.same': 'Gleiche Leistung, gleich viele Herzschläge',
   'prog.hr.notYet': 'Fahr in jedem der letzten zwei 4-Wochen-Zeiträume mindestens zweimal mit Puls, um zu sehen, wie sich deine Fitness ändert.',
   'prog.hr.how': 'Griffe oder Brustgurt: Nur Sekunden mit Puls zählen, in Fahrten mit mindestens 2 Minuten davon.',
   // ── end 2.11 · H1 ──
@@ -4655,7 +4653,6 @@ export const STRINGS = Object.freeze({
   'cr.newOutdoorSub': 'Gehen, Laufen oder Radfahren draußen, in Etappen',
   // 3.5.1: the Strength page's equipment line, Progress's goal card and stats grid (UX §7.64, §9.58; D51)
   'kit.unset': 'Sag, was du hast',
-  'pg.streaks': 'Serien: {days} · {weeks}',
   'pg.records': 'Rekorde',
   'pg.fitness': 'Form',
   'pg.heart': 'Herz',

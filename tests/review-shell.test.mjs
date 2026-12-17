@@ -172,17 +172,7 @@ test('pwa-3: ask for storage protection at an installed Chromium launch only', (
   assert.match(read('js/app.js'), /appinstalled[\s\S]{0,200}askPersistence\('installed'\)/);
 });
 
-// ---- stats-4, stats-5, stats-7 ---------------------------------------------------------------------------------------
-
-test('stats-4: the goal percent never reads 100 before the goal is met', () => {
-  assert.equal(P.goalPct(99.5, false), 99);
-  assert.equal(P.goalPct(99.4, false), 99);
-  assert.equal(P.goalPct(100, true), 100);
-  assert.equal(P.goalPct(133.2, true), 133);
-  assert.equal(P.goalPct(42.6, false), 43);
-  assert.equal(P.goalPct(null, false), 0);
-  assert.equal(P.goalPct(-3, false), 0);
-});
+// ---- stats-5, stats-7 (stats-4: the percent left with 4.17.0's one-line goal) ---------------------------------------------------------------------------------------
 
 test('stats-5: the minutes-per-week chart floors like the ring and History', () => {
   assert.equal(charts.weekMinutes(82 + 35 / 60), 82);

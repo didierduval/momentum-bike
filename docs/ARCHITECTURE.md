@@ -1015,8 +1015,10 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (the Totals table's "This year" column) and `records()` on the year's rides for the longest ride (Records' rule:
   whole seconds, ties → the earlier ride) and the longest ride streak (§7.14, days with ≥ 10 min; days outside the year
   are simply not in the list, so a New Year streak splits); `bestMonth()` = the most distance to the 10 m, then the
-  more whole moving seconds, then the earlier month. `reviewYears()` (years with rides, newest first, never after this
-  year) and `cardYear()` (January → last year when it has rides, else the newest year with rides) pick the years.
+  more whole moving seconds, then the earlier month. `reviewYears()` (years with a counted activity of any kind — 4.17.0,
+  a ride until then —, newest first, never after this year) and `cardYear()` (January → last year when it has one, else the
+  newest year with one) pick the years. 4.17.0: the Totals table adds up every kind's distance, the page of a year with
+  rides the rides' alone; a year without one shows every kind's, its activities, and neither chart nor ride highlights.
   **UI:** `js/ui/views/year.js` is both the Progress card's builder (`yearCard(ctx, rides, now)`, the one hook line in
   progress.js, between the streaks and Fitness & form) and the new view of the new route **`#/year`** (`data-route
   "year"`, a simple route in app.js's ROUTES / VIEW_MODULES / SIMPLE_ROUTES, Progress tab current, parent `#/progress`
@@ -1397,7 +1399,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   smaller id, and the record as passed rather than its stored copy) has the goal with it and one day fewer without it.
   A goal is read as Settings validates it (a whole 0–7, else 2). **The screens:** the week card's line is
   `weekModel().strength` in `views/ride-home.js` (under the week's own lines, compact card too) and Progress's
-  `strengthGoalLine()` in `views/progress.js` (under the goal card's sub-line): "Strength · 1 of 2 days", met "Strength
+  `strengthGoalLine()` in `views/progress.js` (4.17.0: "1/2" beside a dumbbell, these words for screen readers): "Strength · 1 of 2 days", met "Strength
   · 2 of 2 days · done"; a long-press on either opens `explain('counting')`, "How workouts count" (the weekly
   minutes, the counted workout that keeps the day streak, the strength day, WHO's 2 days), which the Workouts tab's ⋯
   row opens too. The summary model (`views/strength-detail.js`) takes `strengthGoal` — what `reachedStrengthGoal`
@@ -1624,7 +1626,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   shows `keepOn` only while the screen lock holds. 3.5.1 (K1, G1): the Strength page's `kitLine()` (My equipment,
   `equipmentRowValue`, its sheet) and `onlyMinePill()` replace 2.0's card and the switch row on the kind pages;
   Progress's `SUMMARY_CARDS` = ftpSuggest, goal (the goal card carries a pencil and the streaks' line; `streaks` moved
-  to `STAT_SECTIONS.records`), `statLinks()` gives each link `icon` and `short` for the grid, and this week's `wkbars`
+  to `STAT_SECTIONS.records`; 4.17.0: goal, hrLine — the week in one line, the heart-rate trend in a sentence), `statLinks()` gives each link `icon` and `short` for the grid, and this week's `wkbars`
   went. 3.5.2 (P2, X1): playerModel's `timerLine` (a 'timed' phase: the target and `pl.last`), drawn under the
   countdown (`.sp-timer__line`) while the card's target and last lines stay hidden; + New › Exercise calls
   `openMyExerciseSheet` (the editor) instead of the list. UX §7.64, §9.58.

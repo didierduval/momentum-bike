@@ -6,7 +6,8 @@
 // started in. js/ui/views/year.js writes the words.
 // 2.0 (PLAN §3.10, UX §7.38): time and calories count every kind of record (a workout's active time), the longest
 // streak follows the day streak (workouts' work time and counted workouts keep a day); the ride count, distance, the
-// best month and the longest ride count rides only, and a year needs a ride to have a review.
+// best month and the longest ride count rides only.
+// 4.17.0: every counted activity gives a year its review, a walk or a workout as much as a ride (until then only a ride).
 // 2.7.0 (D27, UX §7.50): yearStrength() — the year's counted workouts, sets, reps, weight lifted and longest hold, by
 // the strength badges' rules (badges.strengthMeasures), for a Strength card on the page.
 
@@ -106,8 +107,8 @@ export function yearRides(rides, year) {
 }
 
 /**
- * Years with at least one non-demo ride, newest first, never later than the year of `now` (a ride dated in the
- * future by a wrong clock has no review). A year of workouts only has none (2.0).
+ * Years with at least one non-demo record of any kind (4.17.0; until then a ride), newest first, never later than the
+ * year of `now` (a ride dated in the future by a wrong clock has no review).
  * @param {object[]} rides every saved record, any kind
  * @param {{ now?: number }} [opts]
  * @returns {number[]}
@@ -115,7 +116,7 @@ export function yearRides(rides, year) {
 export function reviewYears(rides, { now = Date.now() } = {}) {
   const last = yearOf(now);
   const years = new Set();
-  for (const r of counted(rides).filter(isRide)) {
+  for (const r of counted(rides)) {
     const y = yearOf(r.startedAt);
     if (isReviewYear(y) && (last === null || y <= last)) years.add(y);
   }
@@ -123,9 +124,9 @@ export function reviewYears(rides, { now = Date.now() } = {}) {
 }
 
 /**
- * The year the Progress card shows (UX §7.31): during January last year, "in review", when it has a ride; otherwise
- * the newest year with rides — this year once it has one, else the latest earlier year; null without any non-demo
- * ride (no card).
+ * The year the Progress card shows (UX §7.31): during January last year, "in review", when it has an activity;
+ * otherwise the newest year with one — this year once it has one, else the latest earlier year; null without any
+ * non-demo record (no card).
  * @param {object[]} rides
  * @param {{ now?: number }} [opts]
  * @returns {number|null}
@@ -168,12 +169,13 @@ export function bestMonth(months) {
  * rule: the most moving time, ties → the earlier ride) and the longest day streak inside the year (§7.14, 2.0 §7.38:
  * days with ≥ 10 min of weekly-goal time or a counted workout; days outside the year never count, ties → the earlier
  * run). Demo rides only add to `demoRides`. 2.0: `movingSec` and `kcal` count every kind of record (a workout's active
- * time), `rideSec` is the rides' moving time; rides, distance, the best month and the longest ride count rides only.
+ * time), `rideSec` is the rides' moving time; rides, distance, the best month and the longest ride count rides only;
+ * 4.17.0: `activities` every record (a session once) and `distanceAllM` every kind's distance, for a year without rides.
  * @param {object[]} rides saved records, any kind, any order
  * @param {number} year
  * @param {{ now?: number }} [opts]
  * @returns {{ year: number, from: number, to: number, final: boolean, current: boolean, rides: number,
- *   distanceM: number, movingSec: number, rideSec: number, kcal: number,
+ *   activities: number, distanceAllM: number, distanceM: number, movingSec: number, rideSec: number, kcal: number,
  *   months: { month: number, from: number, to: number, rides: number, distanceM: number, movingSec: number,
  *     rideSec: number, kcal: number, future: boolean, current: boolean }[],
  *   bestMonth: { month: number, rides: number, distanceM: number, movingSec: number } | null,
@@ -203,7 +205,7 @@ export function yearReview(rides, year, { now = Date.now() } = {}) {
     && r.startedAt < b.to).length;
   return {
     year, from: b.from, to: b.to, final: isNum(now) && now >= b.to, current: isNum(now) && now >= b.from && now < b.to,
-    rides: totals.rides, distanceM: totals.distance, movingSec: totals.seconds, rideSec: totals.rideSec,
+    rides: totals.rides, activities: totals.activities, distanceAllM: totals.distanceAll, distanceM: totals.distance, movingSec: totals.seconds, rideSec: totals.rideSec,
     kcal: totals.kcal,
     months,
     bestMonth: bestMonth(months),

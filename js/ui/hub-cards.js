@@ -36,7 +36,7 @@ function activityOf(ctx) {
  * @param {object} ctx app context
  * @param {{ place?: 'train'|'progress'|'today' }} [opts] 3.5 (D51): Train's notice and week card, or Progress's recap;
  *   4.0 (D61): Today's — the notice and the week in one row
- * @returns {{ cards: HTMLElement, week: HTMLElement, update: (records: object[]) => void, tick: () => void,
+ * @returns {{ cards: HTMLElement, week: HTMLElement, ready: Promise<void>, update: (records: object[]) => void, tick: () => void,
  *   destroy: () => void }}
  */
 export function createHubCards(ctx, { place = 'train' } = {}) {
@@ -234,7 +234,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     renderWeek();
   };
 
-  readCardMemory(ctx.db).then((memory) => {
+  const ready = readCardMemory(ctx.db).then((memory) => {
     if (!st.alive) return;
     st.memory = memory;
     renderAll();
@@ -268,6 +268,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
   return {
     cards,
     week,
+    ready,   // 4.17.0: what stands above the list is there when the page is drawn first
     update(records) {
       if (!st.alive) return;
       st.records = Array.isArray(records) ? records : [];

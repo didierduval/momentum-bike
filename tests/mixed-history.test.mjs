@@ -416,8 +416,8 @@ test('the year: time and calories of every kind, rides and distance of rides; th
   assert.equal(r.months[5].movingSec, 300 * 60, 'June shows its workout time');
   assert.equal(r.longestRide.movingSec, 3600, 'the longest ride, not the 5-hour workout');
   assert.equal(r.demoRides, 1, 'demo records only add to the demo count');
-  assert.deepEqual(Y.reviewYears([workout(at(2025, 6, 1)), ride(at(2026, 1, 5))], { now: at(2026, 11, 1) }), [2026],
-    'a year of workouts only has no review');
+  assert.deepEqual(Y.reviewYears([workout(at(2025, 6, 1)), ride(at(2026, 1, 5))], { now: at(2026, 11, 1) }), [2026, 2025],
+    '4.17.0: a year of workouts only has its review too');
   assert.deepEqual(Y.yearRides(list, 2026).map((x) => x.id), [list[0].id, list[2].id]);
   assert.equal(Y.yearRecords(list, 2026).length, 6);
   const est = YV.yearEstimates(Y.yearRecords(list, 2026));

@@ -122,7 +122,7 @@ test('key-less §9 rows and §5.7 settings rows have keys', () => {
     'prog.rec': ['power5', 'power60', 'power300', 'power1200', 'power3600', 'longestRide', 'farthestRide', 'mostKj',
       'highestLoad', 'longestStreak'],
     'sum.card': ['power', 'chart', 'zones', 'hr', 'cadence', 'bests', 'laps', 'curve', 'notes', 'about'],
-    'prog.totals': ['week', 'month', 'year', 'all', 'rides', 'time', 'distance', 'kcal'],
+    'prog.totals': ['month', 'year', 'all', 'rides', 'time', 'distance', 'kcal'],
     // 2.1: the hub's nine pages, then the two sub-headings (Interval alerts, Heart-rate strap); 3.7 Appearance
     'set.group': ['profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound', 'devices', 'data', 'about',
       'alerts', 'strap'],
@@ -173,8 +173,6 @@ test('§9 copy with notes, plurals and voice is transcribed correctly', () => {
     'pause.auto.noData': STRINGS['banner.noData'],
     'label.level': 'Knob level',
     'label.np': 'Weighted · NP',
-    'prog.goal.sub': STRINGS['week.perDay'],
-    'prog.goal.sub.one': STRINGS['week.perDay.one'],
     'rideName.zone': '{zoneName} ride',
     'set.storage.ok': '{size} · protected',
     'zmix.aria': 'Mostly zone {a} and zone {b}',
