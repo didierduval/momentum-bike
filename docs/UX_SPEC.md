@@ -1155,10 +1155,10 @@ in the short-stop state it reads "Resume" with the play icon). Landscape: stacke
 Lap 52 px. Short windows (§3.14): both 56 px tall in a 64 px row.
 
 **All numbers** `.nums` > `.nums__group` (a `.card`) > `.nums__head` (`.nums__title` 15 / 700 text-1 +
-`.nums__meta` 12.5 px text-2) + `.nums__grid` (3 columns, gap 14 × 10) of `.nstat` (`data-metric`, `tabindex="0"`;
+`.nums__meta` 12.5 px text-2) + `.nums__grid` (3 columns, 2 on a page under 360 px, gap 14 × 10) of `.nstat` (`data-metric`, `tabindex="0"`;
 `.nstat__label` 11 / 700 uppercase text-2 with optional `.tag--est`, then `.nstat__val` 22 / 700 + `.nstat__unit`
 12 / 600 text-2, then an optional `.nstat__foot` 11.5 px text-2 for "after 20:00" or "from power").
-`.nstat--wide` spans 3 columns (zone sentences). `.laps-mini` is a 6-column mini table (13 px, tabular: label ·
+`.nstat--wide` spans the whole row (zone sentences). `.laps-mini` is a 6-column mini table (13 px, tabular: label ·
 Time · km · W · rpm · bpm).
 
 **Laps page**: `.lapcard` (a `.card`: `.lapcard__head` "Lap 3", `.lapcard__time` 40 / 700, `.lapcard__stats` row of

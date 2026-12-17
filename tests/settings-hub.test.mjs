@@ -66,15 +66,10 @@ test('twelve pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 87 in all, no row twice (5 · 8 · 4 · 10 · 9 · 10 · 3 · 11 · 11 · 6 · 5 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [5, 8, 4, 10, 9, 10, 3, 11, 11, 6, 5, 5]);
+// 4.17.0: how many rows there are stands in one place, the line in UX_SPEC §7.40 that tests/fix21-settings.test.mjs compares
+// with PAGE_LISTS; which rows they are stands in the next test
+test('at most 11 rows a page, no row twice', () => {
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 87);   // General › Reminders (docs/reminders.md); 4.16: the app's General › Shortcuts; the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
-  // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
-  // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
-  // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget; 4.3 (D66) the app's
-  // General › Also share; 4.9 (D72) Goals › Set up my goals; 4.10 (D74) the Walkthrough page; 4.14 (D78) Account › Health
-  // data on the server; 4.16 the app's General › Shortcuts
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -105,7 +100,6 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
     + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share); '
     + '4.9 one (Goals › Set up my goals); 4.10 five (the Walkthrough page); 4.14 one (Account › Health data on the server); '
     + 'General › Reminders (docs/reminders.md); 4.16 one (the app\'s General › Shortcuts)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 27);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {

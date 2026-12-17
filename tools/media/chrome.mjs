@@ -11,15 +11,19 @@ const PLACES = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** Starts Chrome with an empty profile of its own (never the one somebody uses). */
-export async function launch() {
+/**
+ * Starts Chrome with an empty profile of its own (never the one somebody uses), deleted by close(). `profile`: a folder of
+ * the caller instead, which stays, so the same copy of the app can be opened again. `args`: more of Chrome's own flags.
+ */
+export async function launch({ profile = null, args = [] } = {}) {
   const exe = PLACES.find((p) => p && existsSync(p));
   if (!exe) throw new Error('Chrome not found: set CHROME to its path');
-  const dir = mkdtempSync(join(tmpdir(), 'momentum-media-'));
+  const dir = profile ?? mkdtempSync(join(tmpdir(), 'momentum-media-'));
+  const portFile = join(dir, 'DevToolsActivePort');
+  rmSync(portFile, { force: true });   // of the time before
   const proc = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run',
     '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--disable-extensions', '--disable-sync',
-    '--font-render-hinting=none', '--force-color-profile=srgb', 'about:blank'], { stdio: 'ignore' });
-  const portFile = join(dir, 'DevToolsActivePort');
+    '--font-render-hinting=none', '--force-color-profile=srgb', ...args, 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 200 && !existsSync(portFile); i += 1) await sleep(50);
   const [port, path] = readFileSync(portFile, 'utf8').trim().split('\n');
   const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
@@ -31,21 +35,27 @@ export async function launch() {
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.id) {
-      const { done, fail } = waiting.get(m.id);
+      const { done, fail } = waiting.get(m.id) ?? {};
+      if (!done) return;   // too late
       waiting.delete(m.id);
       if (m.error) fail(new Error(m.error.message)); else done(m.result);
     } else for (const l of listeners) l(m);
   };
   const send = (method, params = {}, sessionId = undefined) => new Promise((done, fail) => {
     last += 1;
-    waiting.set(last, { done, fail });
+    const id = last;
+    // never wait for ever for a page that hangs; two minutes are enough for the longest film frame or PDF
+    const timer = setTimeout(() => { if (waiting.delete(id)) fail(new Error(`no answer from the page: ${method}`)); }, 120_000);
+    timer.unref();
+    const over = (then) => (x) => { clearTimeout(timer); then(x); };
+    waiting.set(last, { done: over(done), fail: over(fail) });
     ws.send(JSON.stringify({ id: last, method, params, sessionId }));
   });
 
   return {
-    /** A tab with its own storage. */
-    async page({ width = 390, height = 844, scale = 2, dark = true, mobile = true, lang = 'en', init = '' } = {}) {
-      const { browserContextId } = await send('Target.createBrowserContext');
+    /** A tab with its own storage, or (`own: false`) with the profile's, which outlives it. */
+    async page({ width = 390, height = 844, scale = 2, dark = true, mobile = true, lang = 'en', init = '', own = true } = {}) {
+      const { browserContextId } = own ? await send('Target.createBrowserContext') : {};
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const cmd = (method, params) => send(method, params, sessionId);
@@ -63,6 +73,8 @@ export async function launch() {
       if (init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: init });
       const page = {
         cmd, errors, size,
+        /** Hears every event of this tab: (method, params). */
+        on(hear) { listeners.add((m) => { if (m.sessionId === sessionId) hear(m.method, m.params); }); },
         /** Opens an address, or loads the page again (no address). */
         async go(url = null) {
           const loaded = new Promise((done, fail) => {
@@ -92,14 +104,17 @@ export async function launch() {
           return Buffer.from(data, 'base64');
         },
         async pdf(params) { return Buffer.from((await cmd('Page.printToPDF', { printBackground: true, preferCSSPageSize: true, ...params })).data, 'base64'); },
-        async close() { await send('Target.disposeBrowserContext', { browserContextId }); },
+        async close() { await (own ? send('Target.disposeBrowserContext', { browserContextId }) : send('Target.closeTarget', { targetId })); },
       };
       return page;
     },
     async close() {
-      await send('Browser.close').catch(() => {});
-      await sleep(600);
-      try { rmSync(dir, { recursive: true, force: true }); } catch { /* Chrome still holds a file: the system clears it */ }
+      const gone = new Promise((done) => { if (proc.exitCode !== null) done(); else proc.once('exit', done); });
+      await Promise.race([send('Browser.close').catch(() => {}), gone]);
+      await Promise.race([gone, sleep(5000)]);
+      proc.kill();
+      if (profile) return;
+      try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 }); } catch { /* Chrome still holds a file: the system clears it */ }
     },
   };
 }
