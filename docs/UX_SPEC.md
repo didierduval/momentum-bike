@@ -3399,6 +3399,9 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
 - Desktop keys: Space Pause / Resume, Enter the Done block, → Skip, ← Back — also after a click, which leaves the
   focus on the control clicked; a control reached with Tab keeps its own Space and Enter, and an open sheet keeps the
   keys.
+- **The focus** (4.17.1): when the button that had it goes with its moment (Done as the rest begins), it goes to the main
+  control that shows: the Done block, Done early, else Skip rest, and from there on to the next set's. Only from a button of
+  the player; nothing to see after a tap.
 - **System Back** never leaves a live workout (the guard of §7.11 as `createBackGuard`, armed while the workout runs or
   is paused, released when it ends): while running, the sheet "Workout in progress — Pause first, then hold Finish to
   end it." (Keep going · Pause workout); while paused, the toast "Your workout is paused. Hold Finish to end it."; an
@@ -6491,7 +6494,7 @@ height in feet and inches) with the decimal sign of the language.
   18.5–24.9 for the height, adults only) in soft green; BMI adds faint lines at 18.5, 25 and 30. Tap or drag: the
   day, the weigh-in and the trend.
 - **Goal**: none yet → `wgt.goal.none` and **Set a goal**. Set → the goal weight and how (by a date, or a pace), a bar
-  from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same) with the
+  from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same; 4.17.1: one already passed starts afresh) with the
   share done and what is left, the line of what it asks (`wgt.goal.lineLose` / `lineGain`; the date passed →
   `wgt.goal.late`; there, or past it as seen from where it started (4.16.1; a start weight that the weigh-ins around it contradict gives way to them) → `wgt.goal.there`), the day the current pace gets there
   (`wgt.goal.proj`; the trend there or past it → `wgt.goal.projThere`; heading away → `wgt.goal.projAway`; a day that is over

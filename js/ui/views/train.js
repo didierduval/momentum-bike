@@ -186,6 +186,20 @@ export function keyAction(ev, { tabbed = false } = {}) {
 }
 
 /**
+ * 4.17.1: where the focus goes when the player draws another moment, for a screen reader and a keyboard: to the first
+ * main control that shows (the Done block, Done early, Skip rest) when the button that had it is gone; Skip rest, where it
+ * was put and not chosen, hands it on when the rest is over. Null: it stays (always, when it was on no button).
+ * @param {{ button: boolean, hidden: boolean, disabled: boolean, put: boolean, moved: boolean }} was the control with
+ *   the focus: is it a button of the player, is it hidden or off now, was it given the focus here; moved: another phase
+ * @param {{ el: object, on: boolean }[]} mains main controls, the first that is on wins
+ * @returns {object|null}
+ */
+export function nextFocus(was, mains) {
+  if (!was.button || !(was.hidden || (was.moved && (was.disabled || was.put)))) return null;
+  return mains.find((m) => m.on)?.el ?? null;
+}
+
+/**
  * Whether the paused sheet takes a tap yet: the second tap of a double tap on Pause lands where the sheet opens (its
  * last row, "Skip this exercise", lies over the Pause control), so for the Pause debounce (PLAN §4.7: 600 ms) after it
  * opens the sheet takes none.
@@ -721,6 +735,8 @@ function createPlayer(root, ctx) {
     const m = modelOf(st);
     lastModel = m;
     const phase = typeof m.phase === 'string' ? m.phase : 'none';
+    const focused = globalThis.document?.activeElement ?? null;   // before it is hidden: the browser drops it then
+    const moved = el.dataset.screen !== phase;
     setData(el, 'screen', phase);
     setData(el, 'state', str(m.state) || st.state);
     setText(h1, str(m.h1));
@@ -735,6 +751,7 @@ function createPlayer(root, ctx) {
     syncFoot();
     renderAct(m);
     renderControls(m);
+    keepFocus(focused, moved);
     fitLabels();
     syncPaused(st, m);
     const now = Date.now();
@@ -752,6 +769,19 @@ function createPlayer(root, ctx) {
         toast(str(away.notice), { duration: 6000 });
       }
     }
+  }
+
+  /** 4.17.1 (nextFocus): the focus never falls off the player between a set and its rest. */
+  let putOn = null;   // the control it was put on here
+  function keepFocus(focused, moved) {
+    if (focused !== putOn) putOn = null;
+    const gone = (x) => !!x.closest('[hidden]');
+    const button = !!focused && el.contains(focused) && focused.tagName === 'BUTTON' && !overlayOpen();
+    const to = nextFocus({ button, hidden: button && gone(focused), disabled: button && focused.disabled,
+      put: button && focused === putOn, moved }, [doneBtn, earlyBtn, skipC.btn].map((x) => ({ el: x, on: !gone(x) && !x.disabled })));
+    if (!to || to === focused) return;
+    putOn = to;
+    to.focus({ preventScroll: true });
   }
 
   function renderHeader(m) {
@@ -1384,6 +1414,11 @@ function createPlayer(root, ctx) {
   listen(globalThis.document, 'keydown', (ev) => {
     if (ev.key === 'Tab') tabbed = true;
     if (dead || overlayOpen()) return;
+    // 4.17.1: a key held down never presses the control the focus has just been put on
+    if (ev.repeat && (ev.key === 'Enter' || ev.key === ' ') && ev.target === putOn) {
+      ev.preventDefault();
+      return;
+    }
     const action = keyAction(ev, { tabbed });
     if (!action) return;
     ev.preventDefault();   // a clicked control keeps the focus: its own Space or Enter would press it as well
