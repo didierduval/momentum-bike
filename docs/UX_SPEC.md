@@ -5232,8 +5232,9 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
   played + 5 s per timed side switch, in whole minutes rounded to the nearest ("under 1 min" below 60 s); it does not
   change with Rep sets. UX §5.2's example: a circuit of 3 rounds of band row 12 reps (3 s a rep), push-up 10 reps,
   plank 0:30, 0:15 between exercises, 1:00 between rounds, get-ready 0:10 → 10 + 3 × (36 + 30 + 30) + 3 × 2 × 15 +
-  2 × 60 = 508 s → "About 8 min". "6 exercises · 18 sets" counts different exercises and sets as played (a set done
-  each side counts twice, as it is logged).
+  2 × 60 = 508 s → "About 8 min". "6 exercises · 18 sets" counts the exercises as the page lists and the player
+  numbers them (4.17.1: one that comes twice counts twice) and sets as played (a set done each side counts twice, as it is
+  logged).
 - **Too much** (a shared workout, an old file, the editor's input before 2.1's checks): numbers are kept in range; an
   exercise without its reps or time is left out; beyond one warm-up, four main blocks and one cool-down, the rest is
   left out; past 40 exercises, 300 sets or 3 hours, the block that crosses the line keeps the rounds (then the
@@ -7819,7 +7820,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `badge.group.rides` / `.distance` / `.time` / `.streak` / `.longest` | Rides / Distance / Time / Streaks / Longest ride |
 | `badge.group.count` / `badge.allDone` | {earned} of {total} / You've earned every badge in this group. |
 | `badge.rides` / `badge.distance` / `badge.time` / `badge.streak` | {n} rides / {n} km / {n} hours / {n}-day streak |
-| `badge.longest` / `.longestHours` | {n}-minute ride / {n}-hour ride |
+| `badge.longest` / `.longestHours` / `.longestHours.one` (4.17.1, for French) | {n}-minute ride / {n}-hour ride / {n}-hour ride |
 | `badge.progress.rides` / `.distance` / `.time` / `.streak` / `.longest` | {value} of {goal} rides / {value} of {goal} km / {value} of {goal} hours / {value} of {goal} days in a row / {value} of {goal} min in one ride |
 | `badge.tile` | {badge}, earned {date} |
 | `badge.card.latest` / `badge.card.next` | Latest badge · {date} / Next: {badge} |

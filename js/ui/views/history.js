@@ -32,7 +32,7 @@ import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimat
 import {
   backupAllRides, replaceWarnKey, restoreReachesAccount, restoreToast, restoredSettings, shouldRestoreSettings,
 } from './settings.js';
-import { strengthBadges, strengthName } from './strength-detail.js';
+import { exercisesIn, strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
 import { machinesTitle } from '../machine-tabs.js';   // 4.0.1 (D63) the filter's name
@@ -195,7 +195,7 @@ export function workoutRowModel(record, units = 'metric') {
   return {
     name: strengthName(record),
     kind: t(strength ? 'hist.row.kind.strength' : 'hist.row.kind.other'),
-    meta: strength ? t('hist.row.strength', { clock, time, n: new Set(sets.map((x) => x.ex)).size })
+    meta: strength ? t('hist.row.strength', { clock, time, n: exercisesIn(sets) })
       : t('hist.row.other', { clock, time }),
     kpi: kpi ?? kcal,
     sub: kpi ? kcal : null,
@@ -242,7 +242,7 @@ export function sessionShareModel(records, units = 'metric') {
       rows.push({ name: outdoorName(r), line: [time, distOf(dm)].filter(Boolean).join(' · ') });
     } else {
       const sets = Array.isArray(r.strength?.sets) ? r.strength.sets.filter((x) => x && typeof x.ex === 'string') : [];
-      const n = new Set(sets.map((x) => x.ex)).size;
+      const n = exercisesIn(sets);
       rows.push({ name: strengthName(r), line: [time, n > 0 ? t('wt.count.exercises', { n }) : null].filter(Boolean).join(' · ') });
     }
     const at = Number.isInteger(r.combo?.index) && r.combo.index >= 0 ? r.combo.index : k;

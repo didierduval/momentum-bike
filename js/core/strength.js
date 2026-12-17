@@ -746,7 +746,8 @@ export function estimateMinutes(sec) {
 }
 
 /**
- * Totals of a workout as planned: exercises (distinct ids), work sets (each side counts, as each is logged), planned
+ * Totals of a workout as planned: exercises (its rows, 4.17.1: one that comes twice counts twice, as the player numbers
+ * them and the page lists them), work sets (each side counts, as each is logged), planned
  * work, rest and timed-switch seconds (without get-ready). Not a valid workout → zeros.
  * @param {StrengthWorkout} workout
  * @param {{ tempoOf?: (ex: string) => { down: number, up: number, hold: number }|null }} [opts]
@@ -756,7 +757,7 @@ export function workoutTotals(workout, { tempoOf = null } = {}) {
   const w = validateStrengthWorkout(workout, { tempoOf });
   if (!w) return { exercises: 0, sets: 0, workSec: 0, restSec: 0, switchSec: 0 };
   const s = planSums(w, { prepSec: 0, tempoOf });
-  const exercises = new Set(w.blocks.flatMap((b) => b.items.map((it) => it.ex))).size;
+  const exercises = w.blocks.reduce((n, b) => n + b.items.length, 0);
   return { exercises, sets: s.sets, workSec: s.workSec, restSec: s.restSec, switchSec: s.switchSec };
 }
 

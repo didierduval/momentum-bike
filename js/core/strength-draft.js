@@ -907,7 +907,7 @@ function prepOf(defaults) {
 /**
  * The sticky footer's numbers: the estimate in seconds (strength.estimateSec's sum with the rider's get-ready: the
  * get-ready, every set's work, the rests as played, 5 s per timed side switch, 0:15 between blocks — never clamped,
- * so a draft past 3 hours says how long it is), the different exercises and the sets as played (a set done each side
+ * so a draft past 3 hours says how long it is), the exercises (its rows) and the sets as played (a set done each side
  * counts twice). Blocks without exercises count nothing.
  * @param {StrengthDraft} draft
  * @param {{ defaults?: EditorDefaults, tempoOf?: (id: string) => object|null }} [opts]
@@ -923,7 +923,7 @@ export function draftTotals(draft, { defaults = {}, tempoOf = null } = {}) {
     sec += f.sec + (i ? L.blockRestSec : 0);
     sets += f.sets;
   });
-  return { sec, exercises: new Set(blocks.flatMap((b) => b.items.map((it) => it.ex))).size, sets };
+  return { sec, exercises: blocks.reduce((n, b) => n + b.items.length, 0), sets };
 }
 
 /** The draft as Save would read it (cleaned text, the blocks' numbers), for isDirty. */

@@ -242,13 +242,16 @@ export function doneResult(record, { hr = false, day = null } = {}) {
  */
 export function doneLine(record, { hr = false } = {}) {
   const { reps, sets } = countsOf(record);
-  const exercises = new Set(setsOf(record).filter(isDoneSet).map((s) => s.ex)).size;
+  const exercises = exercisesIn(setsOf(record).filter(isDoneSet));
   const parts = [fmtDuration(activeSecOf(record)), t('wt.count.exercises', { n: exercises }),
     reps > 0 ? t('done.reps', { n: reps }) : t('wt.count.sets', { n: sets })];
   const avg = record?.summary?.avgHr;
   if (hr && isNum(avg) && avg > 0) parts.push(t('done.bpm', { n: Math.round(avg) }));
   return parts.join(' · ');
 }
+
+/** 4.17.1: how many exercises these sets are of: one that comes twice in the workout counts twice, as in the player. */
+export const exercisesIn = (sets) => new Set(sets.map((x) => `${x.block}:${x.item ?? x.ex}`)).size;
 
 /** Planned work sets of the workout as run (each side counts, as each is logged); the logged count when unknown. */
 export function plannedSets(record) {
@@ -350,14 +353,14 @@ export function strengthBig3(record) {
     return items;
   }
   const poses = styleOfWorkout(record.strength?.workout) === 'strength' ? 0
-    : new Set(sets.filter(isDoneSet).map((x) => `${x.block}:${x.item ?? x.ex}`)).size;
+    : exercisesIn(sets.filter(isDoneSet));
   if (poses > 0) items.push({ key: 'exercises', label: t('ssum.big3.exercises'), value: fmtInt(poses), est: false });
   else items.push(reps > 0 ? { key: 'reps', label: t('ssum.big3.reps'), value: fmtInt(reps), est: false }
     : { key: 'sets', label: t('ssum.big3.sets'), value: fmtInt(doneN), est: false });
   if (isNum(s.kcal)) items.push({ key: 'kcal', label: t('sum.big3.kcal'), value: fmtInt(s.kcal), est: true });
   else if (isNum(s.avgHr)) items.push({ key: 'avgHr', label: t('sum.big3.avgHr'), value: fmtInt(s.avgHr), est: false });
   else if (poses > 0) return items;   // never the same tile twice
-  else items.push({ key: 'exercises', label: t('ssum.big3.exercises'), value: fmtInt(new Set(sets.map((x) => x.ex)).size), est: false });
+  else items.push({ key: 'exercises', label: t('ssum.big3.exercises'), value: fmtInt(exercisesIn(sets)), est: false });
   return items;
 }
 
