@@ -21,6 +21,7 @@ import {
 import { WHATS_NEW_RELEASE, mountWhatsNew, readUiMemory, whatsNewDue } from './whats-new.js';
 import { installEligible, readUi, ringEl, weekModel, writeUi } from './views/ride-home.js';
 import { plannedWeek } from './up-next.js';   // 3.2 (E2): the planned days of the week
+import { dayKey } from '../core/day.js';
 import { SETUP_KV, draftWaits } from '../core/setup-settings.js';   // 4.9 (D72): "Set up my goals"
 
 /** The live activity's kind (ctx.activity()), or null. */
@@ -145,7 +146,8 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
   const setupDue = () => {
     const { at, card } = ctx.settings?.health?.setup ?? {};
     if (place !== 'today' || !ctx.openSetup || at !== null || card !== true || live()) return '';
-    return st.draft ? 'open' : 'new';
+    if (st.draft) return 'open';
+    return readUi().setupLater === dayKey(Date.now()) ? '' : 'new';   // 4.17.1: "Look around first" today: from tomorrow on
   };
   const closeSetup = () => Promise.resolve(ctx.saveSettings({ health: { setup: { ...ctx.settings.health.setup, card: false } } }))
     .catch((err) => console.warn('[today] closing the setup card', err));   // the 'settings' event takes it away

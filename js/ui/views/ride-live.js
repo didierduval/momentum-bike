@@ -2063,6 +2063,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     if (st?.overlay) return;                                     // an overlay entry: dom.js's business
     if (guard && st?.rideGuard === guard) { guardDue = false; return; }   // onto our guard again (Forward)
     guardDue = true;                                             // re-armed for the next tap, not pushed here
+    if (st === null || st === undefined) return;                 // 4.17.1: a new address (a widget, a reminder), no Back
     onBack();
   });
   let watcher = null;

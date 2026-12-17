@@ -127,7 +127,7 @@ test('withoutOpening: what a page was asked to open goes, what says which page i
     ['#/height?open=person', '#/height'], ['#/coach?open=settings', '#/coach'], ['#/friends?tab=people&open=me', '#/friends?tab=people'],
     ['#/ride?open=race', '#/ride'], ['#/ride?open=video', '#/ride']]) assert.equal(bare(asked), stays, asked);
   for (const same of ['#/food', '#/ride?go=1', '#/friends?tab=people', '#/stats?only=streak', '#/progress?type=ride',
-    '#/settings?section=general&row=units', '#/settings?open=ftp', '#/edit/new?add=squat', '#/workouts?section=mine']) {
+    '#/settings?section=general&row=units', '#/settings?open=workouts', '#/edit/new?add=squat', '#/workouts?section=mine']) {
     const r = app.parseRoute(same);
     assert.equal(app.withoutOpening(r), r, `${same}: the very same route`);
   }

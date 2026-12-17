@@ -139,6 +139,12 @@ div.splan-ai { display: flex; flex-direction: column; align-items: flex-start; g
   .splan-rem__time { grid-column: 1; grid-row: 2; width: 130px; }
 }
 
+/* 4.17.1: a short phone: a smaller logo, and no room for a bar that is not there, so that all the welcome says is seen */
+@media (orientation: portrait) and (max-height: 700px) {
+  .setup__top:not(:has(> :not([hidden]))) { min-height: 16px; }
+  .setup__icon { width: 56px; height: 56px; margin-top: 0; border-radius: 14px; }
+}
+
 /* A short, wide screen: the question scrolls on the left with the whole height, its buttons stand on the right */
 @media (orientation: landscape) and (max-height: 520px) {
   .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 34%); grid-template-rows: auto minmax(0, 1fr); }

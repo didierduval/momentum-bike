@@ -408,7 +408,7 @@ test('saved in the Android app: it posts the reminders itself and Android is ask
   await phoneOf(t, ctx, phone, NOW);
   assert.equal(ctx.phone.canRemind(), true);
   const done = await saveSetup(ctx, planOf(ctx, { ...ADULT, remind: { water: true } }), { now: NOW });
-  assert.deepEqual(done, { calendar: [], blocked: false }, 'nothing for the calendar');
+  assert.deepEqual(done, { calendar: [], without: {}, blocked: false }, 'nothing for the calendar');
   assert.deepEqual([...phone.named.keys()].sort(), ['supplements', 'water', 'weigh-in']);
   assert.deepEqual([phone.alarm.on, phone.alarm.days, phone.alarm.time], [true, ['MO', 'WE', 'FR'], ctx.settings.goals.reminders.time]);
   const asks = phone.calls.filter((c) => c.args?.ask === true && c.args.on === true);

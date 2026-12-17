@@ -383,15 +383,23 @@ export function sameRoute(a, b) {
 
 /** 4.16.1: what an address asks its page to open once (a sheet, the scanner), with the meal it is for and the search's "again". */
 const OPENS_ONCE = Object.freeze(['add', 'scan', 'meal', 'end', 'start', 'open', 'again']);
+/** 4.17.1: the same in Settings: what its `open` opens, and the page that stays under it (settings.js OPEN_PAGES). */
+export const SETTINGS_OPENS = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals', height: 'profile',
+  widget: 'general', reminders: 'general', shortcuts: 'general' });
 
 /**
  * 4.16.1: the route that stays once its page has been told to open something: without those words. Kept in the address
  * they opened the sheet again on Back and on a reload, and the same reminder or shortcut tapped again was no new address.
- * The trackers, the coach, Friends and the Bike page (its race and video sheets); any other route comes back as it is.
+ * The trackers, the coach, Friends and the Bike page (its race and video sheets), 4.17.1 Settings too (the page its sheet
+ * opens over stays); any other route comes back as it is.
  * @param {{ route: string, query?: Record<string, string> }} r
  */
 export function withoutOpening(r) {
   const query = r?.query ?? {};
+  if (r?.route === 'settings' && Object.hasOwn(SETTINGS_OPENS, query.open)) {
+    const { open, again, ...rest } = query;
+    return { ...r, query: { section: SETTINGS_OPENS[open], ...rest } };
+  }
   if (!(HEALTH_PAGES.has(r?.route) || r?.route === 'ride') || !OPENS_ONCE.some((k) => Object.hasOwn(query, k))) return r;
   return { ...r, query: Object.fromEntries(Object.entries(query).filter(([k]) => !OPENS_ONCE.includes(k))) };
 }
@@ -1585,14 +1593,14 @@ function linkSeen(at) {
 
 /**
  * Do the waiting link's action on its page: never before the app is ready nor during the first start; during a live
- * ride or workout only a glass of water (the rest waits for nothing: the live screen stays).
+ * ride, workout or (4.17.1) activity outside only a glass of water (the rest waits for nothing: the live screen stays).
  */
 async function runPendingLink() {
   const link = pendingLink;
   if (!link || !shareReady || dead || !ctx || !routerOn) return;
   pendingLink = null;
   if (!ctx.settings?.onboarded) return;
-  if (link.action !== 'water' && (activityActive() || ctx.train?.active === true)) return;
+  if (link.action !== 'water' && (activityActive() || outdoorLive() || ctx.train?.active === true)) return;
   await delay(LINK_SETTLE_MS);
   if (dead) return;
   try {
@@ -1608,6 +1616,7 @@ async function runPendingLink() {
 let pendingShare = null;   // { code, v } taken from the address bar, until its add sheet opens
 let pendingHello = null;   // 2.10.2: the language of a "Share Momentum" link ('en' | 'fr' | 'de'), until it is used
 let shareWaiting = false;  // a link waits (here or in this tab's sessionStorage)
+let shareOpening = false;  // 4.17.1: it was taken and its sheet is on its way: no walkthrough, no question under it
 let shareReady = false;    // recovery and the first start are done: an add sheet may open
 let lockBusy = false;      // 2.3.3: another window holds the lock (this one shows "Use here" or "Sent to Momentum")
 let lastShare = null;      // 2.3.3: { code, at } of the last code taken, so one tap seen twice opens one sheet
@@ -1660,7 +1669,7 @@ async function useHello({ early = false } = {}) {
   }
   if (early) return;   // asked once the app is ready
   pendingHello = null;
-  if (activityActive() || ctx.train?.active === true) return;
+  if (activityActive() || outdoorLive() || ctx.train?.active === true) return;
   const name = t(`set.lang.${lang}`);
   const ok = await ctx.ui?.confirm?.({ title: t('hello.offer.title', { lang: name }), body: t('hello.offer.body', { lang: name }),
     okText: t('hello.offer.ok', { lang: name }), cancelText: t('hello.offer.keep') });
@@ -1778,14 +1787,17 @@ function takeShare() {
  */
 async function openPendingShare() {
   if (!shareWaiting || !shareReady || dead || !ctx || !routerOn || !ctx.settings?.onboarded) return;
-  if (activityActive() || ctx.train?.active === true) return;
+  if (activityActive() || outdoorLive() || ctx.train?.active === true) return;
   const share = takeShare();
   if (!share) return;
+  shareOpening = true;
   try {
     const mod = await import('./ui/share.js');
     await mod.openAddSheet(ctx, share);
   } catch (err) {
     console.warn('[app] shared link not opened', err);
+  } finally {
+    shareOpening = false;
   }
 }
 
@@ -4133,9 +4145,9 @@ function fallbackRecovery(snap) {
 
 /**
  * 4.9 (D72): the setup — the first start, and later "Set up my goals" (Settings, Today, the search), never over something
- * live. @param {{ first?: boolean }} [opts] @returns {Promise<string|null>} how it closed; null: it did not open
+ * live. @param {{ first?: boolean, sent?: Promise<object>|null }} [opts] sent (4.17.1): what a waiting link holds @returns {Promise<string|null>} how it closed; null: it did not open
  */
-async function openSetup({ first = false } = {}) {
+async function openSetup({ first = false, sent = null } = {}) {
   if (dead || (!first && (liveKind() != null || outdoorLive()))) return null;
   const mod = await loadModule('setup');
   if (typeof mod?.open !== 'function') {
@@ -4144,7 +4156,7 @@ async function openSetup({ first = false } = {}) {
   }
   recorder.suppressAutoStart('setup', true);
   try {
-    return await mod.open(ctx, { first });
+    return await mod.open(ctx, { first, sent });
   } catch (err) {
     console.error('[app] setup failed', err);
     return null;
@@ -4154,7 +4166,9 @@ async function openSetup({ first = false } = {}) {
 }
 
 async function runFirstStart() {
-  return !dead && !ctx.settings.onboarded ? openSetup({ first: true }) : null;
+  if (dead || ctx.settings.onboarded) return null;
+  const share = shareWaiting ? pendingShare ?? storedShare() : null;   // 4.17.1: it only looks; openPendingShare() takes it
+  return openSetup({ first: true, sent: share && import('./ui/share.js').then((m) => m.whatWaits(share)) });
 }
 
 // ---- 4.10 the walkthrough (ARCHITECTURE §10 D74, UX §7.82) --------------------------------------------------------
@@ -4205,7 +4219,7 @@ async function beginTour(setup) {
   if (ctx.settings.tour.first !== 'due') return;
   await new Promise((resolve) => { setTimeout(resolve, FIRST_TOUR_MS); });
   for (let i = 0; i < FIRST_TOUR_TRIES && !dead && current?.route === 'today'; i += 1) {
-    if (canFind() && !shareWaiting && !document.querySelector('#overlay-root > *')) {
+    if (canFind() && !shareWaiting && !shareOpening && !document.querySelector('#overlay-root > *')) {
       openTour({ first: true });
       return;
     }
@@ -4220,7 +4234,7 @@ let consentAsking = false;
 let consentAsked = false;
 
 /** Nothing runs and nothing stands in front of the page: the walkthrough's and the search's rule, and no sheet open. */
-const consentFree = () => canFind() && !tourOn && !shareWaiting && !activityActive() && !outdoorLive()
+const consentFree = () => canFind() && !tourOn && !shareWaiting && !shareOpening && !activityActive() && !outdoorLive()
   && ctx.train?.active !== true && !document.querySelector('#overlay-root > *');
 
 /**

@@ -671,7 +671,7 @@ test('entry points: "Share picture" in the summary\'s share sheet and the ride â
   assert.ok(sheet.indexOf("'picture.share'") < sheet.indexOf("'sum.export.tcx'"), 'first row of the share sheet');
   assert.match(menu, /\['image', t\('picture\.share'\), \(\) => this\.sharePicture\(\)\]/);
   assert.ok(menu.indexOf("'hist.row.sheet.rename'") < menu.indexOf("'picture.share'"), 'after Rename');
-  assert.ok(detail.includes("import('../ride-picture.js').then((m) => m.shareRidePicture(ctx, ride, streams))"));
+  assert.ok(detail.includes("import('../ride-picture.js').then((m) => m.shareRidePicture(ctx, ride, streams, { hr }))"));
   assert.doesNotMatch(detail, /^import .*ride-picture/m, 'no static import (loaded on the tap, no import cycle)');
   const sw = read('sw.js');
   for (const f of ['ride-picture.js', 'ride-picture-layout.js']) assert.ok(sw.includes(`'./js/ui/${f}'`), f);

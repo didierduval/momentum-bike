@@ -3745,7 +3745,8 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
   also kept (desktop Back button, browsers without `CloseWatcher`), but it is pushed only after a tap or key press that
   followed the browser's last Back — at mount when the ride started from a tap, else at the rider's next tap — and
   never from `popstate`: Chrome marks the entry below an entry pushed without such an activation as skippable, and
-  its Back then jumps over it and closes the installed app. A Back (close request, or a `popstate` that leaves the
+  its Back then jumps over it and closes the installed app. A `popstate` without a state is no Back (4.17.1): an address
+  that has just come in, from a widget or a reminder; the live screen stays as it is. A Back (close request, or a `popstate` that leaves the
   guard — that re-arms it for the next tap), while **riding**, opens the sheet "Ride in progress" (no history entry of
   its own) — "Pause first, then hold Finish to end it." — `.btn` "Keep riding" (focus) and `.btn` "Pause ride"; while
   **paused** (banner or sheet) it shows the toast "Your ride is paused. Hold Finish to end it." instead. With a
@@ -4785,7 +4786,9 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
 - **Where:** the first row of the summary's share sheet (§5.4.2 item 1) and the row after Rename in the ride detail's ⋯
   menu (§5.4.3): `picture.share` with `i-image`. Demo rides too, marked as such (below). The row closes its sheet; the
   picture is made and handed over well within the tap's user activation, which Web Share needs (`js/ui/views/detail.js`
-  loads `js/ui/ride-picture.js` on that tap). One picture at a time: a tap while one is on its way does nothing.
+  loads `js/ui/ride-picture.js` on that tap). 4.17.1: a ride with an average heart rate asks first, in the sheet of Share
+  what you did: a switch `done.hr`, off, and `share.action`. Off, neither the number nor heart-rate zones are on the picture;
+  a ride without a heart rate is shared at once. One picture at a time: a tap while one is on its way does nothing.
 - **Share or download:** when `navigator.canShare({ files })` accepts the PNG (Chrome on Android, and desktop Chrome
   where the system has a share menu), `navigator.share({ files: [new File([png], name, { type: 'image/png' })],
   title })` with the ride name as the title. The rider closing the share sheet (`AbortError`) is not an error: nothing
@@ -5574,8 +5577,9 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   Bike rides, `alerts` → Sound, voice & alerts, `bike` and `strap` → Bike & heart-rate strap, `app` → General (`goals`,
   `sound`, `data` are page keys already); `?open=ftp` → Bike rides with the FTP sheet, `?open=weight` and `?open=age`
   → Profile with that sheet, `?open=weekly` → Goals with the weekly goal sheet (over the `section` page when both are
-  given); `?open=workouts` → `#/workouts?section=mine` (the entry is replaced); any other value → the hub. The URL
-  stays as it came (no second navigation), so Back and a tap on the tab work as on any page. In the code today: the
+  given); `?open=workouts` → `#/workouts?section=mine` (the entry is replaced); any other value → the hub. Before its sheet
+  opens, the address becomes the page's own (4.17.1: `?open=ftp` → `?section=ride`), so the same link opens it again, and a
+  reload or Back does not. In the code today: the
   goal sheet's and the summary's "Set FTP" open `?open=ftp`, the summary's profile nudge `?section=profile` (2.0:
   `?section=you`, still an alias), and `#/diagnostics` goes back to `?section=devices`.
 - **Back and focus:** a page's Back (its `.topbar` back or the system Back) goes to the previous entry, else to the
@@ -6949,10 +6953,17 @@ stands beside the question.
 - ✕ at the first start opens **Stop here?**: **Make my plan now** (straight to the last screen with what is known) and **Go on
   later** (Today, with a card to go on). In the app already in use ✕ just closes.
 
-**The first screen.** The app's icon, "Welcome to Momentum", what it is in one line, three points (about 3 minutes, what is ready
-afterwards, no account). **Start** · **I already use Momentum** · **Look around first**. The second opens a sheet with **Sign in**
+**The first screen.** The app's icon, "Welcome to Momentum", what it is in one line, three points (no account, about 3 minutes, what is
+ready afterwards). **Start** · **I already use Momentum** · **Look around first**. The second opens a sheet with **Sign in**
 (not where accounts are off) and **Open a backup file**; then "Getting your data" and Today, and nothing is asked. An account
 without a setup of its own goes on with the questions. After 15 seconds one may start here already.
+After **Look around first** the card on Today that offers the questions waits for the next day (4.17.1).
+
+**With a friend's link** (4.17.1: a workout, a plan, a session, a result, a challenge, an invitation). The first screen says so in
+place of the two points about the questions: "Somebody sent you “…”", with the name of what was sent and who sent it where the
+link has them (cleaned, at most 40 characters), else "Somebody sent you something." **See it** opens it on Today at once · **Set
+up my goals** (the link opens afterwards) · **I already use Momentum**. The card on Today offers the questions; the first
+walkthrough waits until the sheet is closed.
 
 **The questions**, in this order, those without a place in somebody's plan left out:
 
@@ -10157,7 +10168,7 @@ Keys `wgt.*` and `set.you.born*` (the D54 group at the end of `js/i18n/en.js`). 
 | `wgt.log.waist` | Waist {v} |
 | `wgt.log.all` | Show all {n} |
 | `wgt.remind.title` | Weigh-in reminder |
-| `wgt.remind.help` | Your calendar reminds you to weigh in. |
+| `wgt.remind.help` | Through your calendar. |
 | `wgt.remind.lead` | Same days, same time, same scale: that is how weigh-ins compare best. Pick the days and the time. |
 | `wgt.remind.event` | Weigh-in · Momentum |
 | `wgt.remind.alarm` | Time to weigh in |
@@ -10683,6 +10694,11 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.hello.start` | Start | Commencer | Los geht’s |
 | `setup.hello.have` | I already use Momentum | J’utilise déjà Momentum | Ich nutze Momentum schon |
 | `setup.hello.later` | Look around first | D’abord jeter un œil | Erst mal umsehen |
+| `setup.sent` | Somebody sent you something. | On t’a envoyé quelque chose. | Jemand hat dir etwas geschickt. |
+| `setup.sent.name` | Somebody sent you “{name}”. | On t’a envoyé « {name} ». | Jemand hat dir „{name}“ geschickt. |
+| `setup.sent.by` | {by} sent you something. | {by} t’a envoyé quelque chose. | {by} hat dir etwas geschickt. |
+| `setup.sent.by.name` | {by} sent you “{name}”. | {by} t’a envoyé « {name} ». | {by} hat dir „{name}“ geschickt. |
+| `setup.sent.see` | See it | Voir | Ansehen |
 | `setup.hello.goOn` | Go on where I stopped | Reprendre où j’en étais | Da weitermachen, wo ich war |
 | `setup.hello.afresh` | Start again | Recommencer | Von vorn anfangen |
 | `setup.hello.toPlan` | Straight to my plan | Aller directement à mon plan | Direkt zu meinem Plan |

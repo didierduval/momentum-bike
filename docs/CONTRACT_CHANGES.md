@@ -2060,7 +2060,7 @@ Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) a
 }
 ```
 (4.16: every shortcut's `icons` is the 192 px icon above. The action links `#/do/<action>` are the Android app's too,
-ARCHITECTURE §11.7: the page does the action with its own stores. A manifest is one language, English; Chrome shows
+ARCHITECTURE §11.7: the page does the action with its own stores; 4.17.1: in a browser the fast's only opens its page. A manifest is one language, English; Chrome shows
 as many as its platform has room for, in this order.)
 No `orientation` member (respect the phone's rotation lock). `launch_handler` (2.3.3, PLAN §7.3): a share link
 tapped while Momentum is installed and open goes to the open window through `window.launchQueue` (no reload, the bike

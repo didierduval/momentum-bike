@@ -45,7 +45,7 @@ Walked through on 14 December 2026 as made-up people. It had three steps (units,
 
 | # | Screen | Asks | For whom |
 |---|---|---|---|
-| 1 | Welcome to Momentum | Start · I already use Momentum · Look around first | all |
+| 1 | Welcome to Momentum | Start · I already use Momentum · Look around first; with a friend's link: See it · Set up my goals · I already use Momentum | all |
 | 2 | When were you born? | day, month, year | all |
 | 3 | Are you female or male? | female, male, or left out | all |
 | 4 | How tall are you, and how much do you weigh? | units, height, weight | all |
@@ -143,7 +143,10 @@ the app then only adds up what is eaten. Muscle or weight gain asks for 1.6 g of
 hours before bed. The last meal three hours before bed.
 
 **Reminders.** In the Android app they ring on the phone; the permission is asked once, at the end, and only when one is on. In a
-browser they become one calendar file, offered on the last sheet.
+browser they become one calendar file, offered on the last sheet. Closed without taking the file, they are off again (or as they
+were before), so that no page speaks of a reminder that nobody gets (4.17.1).
+
+A plan without fasting (pregnant, ill, or not wanted) also ends the fasting reminders on the phone; a fast that runs goes on (4.17.1).
 
 ## The second time
 

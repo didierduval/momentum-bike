@@ -8,6 +8,7 @@
 import { closeTopOverlay, h, icon, trapFocus } from '../dom.js';
 import { t } from '../strings.js';
 import { LANG } from '../../core/format.js';
+import { dayKey } from '../../core/day.js';
 import { SETUP_KV, SETUP_STEPS, answered, cleanAnswers, cleanDraft, inUse, makePlan, personFrom, resumeAnswers, startAnswers, stepsFor, targetOf,
   weekQuestion, weightRoom } from '../../core/setup.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
@@ -18,7 +19,7 @@ import { planScreen } from '../setup-plan.js';
 import { openAllSet, ringingNow, saveBasics, saveSetup } from '../setup-save.js';
 import { STEP_SCREENS } from '../setup-steps.js';
 import { suppName, suppOf, workoutName } from '../setup-words.js';
-import { markWhatsNewSeen } from '../whats-new.js';
+import { markWhatsNewSeen, writeUiMemory } from '../whats-new.js';
 import { localeUnits, restoreLibrary, restoredSettings } from './settings.js';
 
 const LEAVE_MS = 400;        // the exit animation's fallback
@@ -26,13 +27,15 @@ const SOON_MS = 260;         // a single choice is seen before the next question
 const DRAFT_MS = 400;        // a burst of taps is written once
 const SYNC_WAIT_MS = 15_000; // longer than this, the rider may go on without their data
 const ROUTE_WAIT_MS = 1500;
+const SENT_WAIT_MS = 1000;   // 4.17.1: the welcome waits no longer for the name of what a link holds
 
 let current = null;
 
 /**
  * Show the setup over everything. Called again while it is open it gives the same promise.
  * @param {object} ctx app context
- * @param {{ first?: boolean, step?: string|null }} [o] first: before the app's first page
+ * @param {{ first?: boolean, sent?: Promise<{ name: string, by: string }>|null }} [o] first: before the app's first page;
+ *   sent (4.17.1): a friend's link waits, and what it holds
  * @returns {Promise<'saved'|'later'|'closed'|'brought'>} brought: the rider's own data came from an account or a backup
  */
 export function open(ctx, o = {}) {
@@ -42,18 +45,19 @@ export function open(ctx, o = {}) {
 }
 
 /** What the setup starts from: the draft, else what the app knows already. */
-async function load(ctx, { first = false } = {}) {
+async function load(ctx, { first = false, sent = null } = {}) {
   const now = Date.now();
+  const waits = sent && Promise.race([sent.catch(() => null), new Promise((r) => { setTimeout(r, SENT_WAIT_MS, null); })]);
   const [records, raw] = await Promise.all([Promise.resolve(ctx.db.rides.list()).catch(() => []), Promise.resolve(ctx.db.kv.get(SETUP_KV, null)).catch(() => null)]);
   const have = { settings: ctx.settings, library: ctx.library.get(), weights: ctx.weights.get(), supplements: ctx.health.supplements.entries() };
   const start = startAnswers({ ...have, records, now, suggest: suppOf });
   if (first && start.units === 'metric') start.units = localeUnits(globalThis.navigator?.language ?? null);
   const draft = cleanDraft(raw, now);
   const again = !first && inUse({ ...have, records });
-  return { first, again, records, start, draft, answers: draft ? resumeAnswers(draft, { start, settings: ctx.settings }) : start };
+  return { first, again, sent: sent && (await waits ?? { name: '', by: '' }), records, start, draft, answers: draft ? resumeAnswers(draft, { start, settings: ctx.settings }) : start };
 }
 
-function create(ctx, { first, again, records, start, draft, answers }, resolve) {
+function create(ctx, { first, again, sent, records, start, draft, answers }, resolve) {
   const st = { answers, waits: draft !== null, step: 'hello', from: null, now: Date.now(), person: null, plan: null, screen: null, closing: false, saving: false, soon: 0,
     view: { open: null } };   // waits: a draft that nobody has gone on with yet
   const titleId = uid('setup');
@@ -236,11 +240,20 @@ function create(ctx, { first, again, records, start, draft, answers }, resolve) 
         done && !st.waits && button('btn--ghost', 'setup-to-plan', t('setup.hello.toPlan'), () => show('plan')),
       ].filter(Boolean) };
     }
-    const points = [['clock', 'setup.hello.point.time'], ['target', 'setup.hello.point.ready'], ['shield', 'setup.hello.point.here']];
+    // 4.17.1: the best sentence first; who comes with a friend's link reads of that, and sees it with one tap: the questions
+    // wait on the second button, and on Today's card
+    const here = ['shield', t('setup.hello.point.here')];
+    const points = sent ? [['share', t(`setup.sent${sent.by ? '.by' : ''}${sent.name ? '.name' : ''}`, sent)], here]
+      : [here, ['clock', t('setup.hello.point.time')], ['target', t('setup.hello.point.ready')]];
     return { top: h('img', { class: 'setup__icon', src: 'assets/icons/icon-192.png', alt: '', width: '88', height: '88' }), title: t('setup.hello.title'), lead: t('setup.hello.lead'),
-      body: [h('ul', { class: 'setup-points' }, points.map(([ic, key]) => h('li', null, icon(ic), h('span', null, t(key)))))],
-      actions: [button('btn--primary btn--xl', 'setup-start', t('setup.hello.start'), startNow), button('btn--ghost', 'setup-have', t('setup.hello.have'), bringBack),
-        button('btn--text', 'setup-later', t('setup.hello.later'), () => leaveNow())] };
+      body: [h('ul', { class: 'setup-points' }, points.map(([ic, text]) => h('li', null, icon(ic), h('span', null, text))))],
+      actions: sent ? [button('btn--primary btn--xl', 'setup-see', t('setup.sent.see'), () => leaveNow()), button('btn--ghost', 'setup-start', t('setup.again'), startNow),
+        button('btn--text', 'setup-have', t('setup.hello.have'), bringBack)]
+        : [button('btn--primary btn--xl', 'setup-start', t('setup.hello.start'), startNow), button('btn--ghost', 'setup-have', t('setup.hello.have'), bringBack),
+          button('btn--text', 'setup-later', t('setup.hello.later'), () => {
+            writeUiMemory({ setupLater: dayKey(Date.now()) });   // 4.17.1: asked just now; Today's card offers it from tomorrow on
+            leaveNow();
+          })] };
   }
 
   // ---- "I already use Momentum" ----

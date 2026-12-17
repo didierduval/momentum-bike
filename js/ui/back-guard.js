@@ -126,7 +126,8 @@ function watchCloses(win, onClose) {
  * entry below the guard entry — runs `onBack` instead of leaving. The guard entry ({ [key]: token }, `href` as its
  * URL) is pushed at arm() when an activation came after the last Back (the Start tap that opened the player), else at
  * the next tap or key press, never from popstate (Chrome would mark the entry below skippable), and never over an
- * open overlay's entry. A screen remounted on its own guard entry (a Diagnostics round trip) adopts it.
+ * open overlay's entry. 4.17.1: a popstate without a state is no Back but an address that has just come in (a widget's
+ * link, a reminder): the router gives every entry it has shown a state. A screen remounted on its own guard entry (a Diagnostics round trip) adopts it.
  * @param {{ href?: string|null, onBack: () => void, key?: string, win?: object,
  *   tracker?: { pushAllowed(): boolean }|null }} opts href: the screen's hash ('#/train'); win: window (a fake in
  *   tests); tracker: the page-wide gesture tracker (trackHistoryGestures())
@@ -199,6 +200,7 @@ export function createBackGuard({ href = null, onBack, key = TRAIN_GUARD_KEY, wi
         if (s?.overlay) return;                                   // an overlay entry: dom.js's business
         if (guard && s?.[key] === guard) { guardDue = false; return; }   // onto our guard again (Forward)
         guardDue = true;                                          // re-armed for the next tap, not pushed here
+        if (s === null || s === undefined) return;                // 4.17.1: a new address (a widget, a reminder), no Back
         fire();
       });
       unwatch = watchCloses(win, fire);

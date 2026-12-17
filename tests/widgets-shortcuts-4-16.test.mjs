@@ -103,7 +103,7 @@ test('a link does what Today\'s + does, through the app\'s own store, with Undo;
   // the app wires it: captured before the router, run once the page is ready, never before the first setup
   const src = read('js/app.js');
   assert.match(src, /if \(!ctx\.settings\?\.onboarded\) return;/);
-  assert.match(src, /if \(link\.action !== 'water' && \(activityActive\(\) \|\| ctx\.train\?\.active === true\)\) return;/);
+  assert.match(src, /if \(link\.action !== 'water' && \(activityActive\(\) \|\| outdoorLive\(\) \|\| ctx\.train\?\.active === true\)\) return;/);
   assert.match(src, /mod\.runLink\(ctx, link, \{ openFind: \(\) => openFind\(\) \}\)/);
 });
 

@@ -27,6 +27,7 @@ import { OUTDOOR_WORKOUT_LIMITS, readyOutdoorById } from '../core/outdoor-workou
 import { outdoorWorkoutMeta, outdoorWorkoutName, stepText } from './outdoor-workout-words.js';
 import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
 import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
+import { cleanText } from '../core/friend-challenge.js';
 import { keepForUpdate } from '../core/share-handoff.js';
 import { OWN_PLAN_LIMITS, isOwnPlanId, planById, planShape, putRidePlan } from '../core/plans.js';
 import { readyPlanById, readyShape } from '../core/ready-plans.js';
@@ -36,6 +37,9 @@ import { isFull } from '../core/strength-draft.js';
 import { dotParts, openExerciseSheet } from './exercise-sheet.js';
 import { stillFigure } from './figure.js';   // 2.10.5 the read-only page's pictures
 import { workoutPage } from './workouts-model.js';
+
+/** 4.17.1: at most so much of a link's names on the welcome (the app's own names are no longer). */
+const SENT_NAME_MAX = 40;
 
 /** Rows the add sheet lists before "+ n more". */
 const MAX_ROWS = 8;
@@ -588,6 +592,27 @@ export function doneView(env, { units = 'metric', nameOf = null } = {}) {
       line: t('done.weekRides', { n: dn, total: pl }) }));
   }
   return { name: typeof nameOf === 'function' ? nameOf(env) : env.d?.n ?? '', day, line, rows };
+}
+
+/**
+ * 4.17.1: what the welcome of somebody new says of a link that waits: its name and who sent it, '' where the link does not
+ * say or cannot be read (its own sheet says so then). Strangers write links: only a short name of each is shown.
+ * @param {{ code: string, v?: number }} share
+ * @returns {Promise<{ name: string, by: string }>}
+ */
+export async function whatWaits({ code, v = LINK_VERSION }) {
+  const said = (name, by = '') => ({ name: cleanText(name, SENT_NAME_MAX), by: cleanText(by, SENT_NAME_MAX) });
+  try {
+    if (v > LINK_VERSION) return said('');
+    const env = readEnvelope(await decodeShare(code));
+    if (env.kind === 'c') return said(env.def.n, env.def.by);
+    if (env.kind === 'r') return said('', env.result.by);
+    if (env.kind === 'f') return env.invite.what === 'p' ? said('', env.invite.name) : said(env.invite.name);
+    if (env.kind === 'o' && env.lib) return said(outdoorWorkoutName(readyOutdoorById(env.lib)));
+    return said(await sharedName(env));
+  } catch {
+    return said('');
+  }
 }
 
 /** The name of what a link holds, in this phone's language (a built-in's own name). */

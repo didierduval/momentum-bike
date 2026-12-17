@@ -21,12 +21,12 @@ let busy = false;
  * @param {object} ctx app context (settings.units, ui.toast)
  * @param {object} ride
  * @param {object|null} streams
- * @param {{ nav?: Navigator, doc?: Document }} [env]
+ * @param {{ hr?: boolean, nav?: Navigator, doc?: Document }} [env] hr (4.17.1): with the heart rate, only when the rider said so
  * @returns {Promise<'shared'|'cancelled'|'downloaded'|'busy'>}
  */
-export async function shareRidePicture(ctx, ride, streams, env = {}) {
+export async function shareRidePicture(ctx, ride, streams, { hr = false, ...env } = {}) {
   const units = ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric';
-  return sharePicture(ctx, () => pictureModel(ride, streams, { units }), pictureLayout, env);
+  return sharePicture(ctx, () => pictureModel(ride, streams, { units, hr }), pictureLayout, env);
 }
 
 /**

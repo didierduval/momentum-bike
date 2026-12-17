@@ -1,9 +1,9 @@
 // Doing what an action link asks (4.16, js/core/app-links.js), once its page shows: a tile's + exactly as on Today (the
 // tile's own action: a glass with Undo, the fast's start or its end sheet, the next vitamin, the weigh-in sheet…), or
-// the search. The link has already put its page in the address (app.js captureLink); loaded only when a link comes.
+// the search. In a browser a link starts no fast and ticks no vitamin (4.17.1): it opens their page. The link has already put its page in the address (app.js captureLink); loaded only when a link comes.
 
 import { TILES } from './tiles/index.js';
-import { linkLogs } from '../core/app-links.js';
+import { PAGE_ONLY, linkLogs } from '../core/app-links.js';
 
 /**
  * Run a link on the page it landed on.
@@ -19,6 +19,10 @@ export async function runLink(ctx, link, { openFind = null, now = Date.now() } =
   }
   const spec = TILES[link?.action];
   if (!spec) return 'none';
+  if (!ctx.native && PAGE_ONLY.includes(link.action)) {   // 4.17.1: in a browser the fast and the vitamins wait for their button
+    ctx.router?.go?.(spec.href);
+    return 'opened';
+  }
   if (!linkLogs(link, now)) return 'late';   // tapped long ago: its page only
   const list = await Promise.resolve(ctx.db?.rides?.list?.()).catch(() => null);
   const env = { now, records: Array.isArray(list) ? list : [] };
