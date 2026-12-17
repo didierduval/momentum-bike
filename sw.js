@@ -434,6 +434,7 @@ const PRECACHE = [
   './js/ui/exercise-words.js',
   './js/ui/find-field.js',
   './js/ui/find-key.js',
+  './js/ui/form-guard.js',
   './js/ui/add-to-workout.js',
   // 4.11 the plans (D75): the one truth, its rules, the mock-up shop, the test and its gate
   './config/plans.json',

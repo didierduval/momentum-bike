@@ -244,7 +244,7 @@ test('an exercise that is saved already (4.5.1): a new film leaves its words alo
   assert.equal(savedFields(null).size, 0, 'a new one has none');
   // the sheet: both sets for a film, only this visit's for the AI, and a sentence of its own in both places
   const form = read('js/ui/my-exercise-sheet.js');
-  assert.match(form, /const saved = savedFields\(prev\);\n  const kept = new Set\(\);/);
+  assert.match(form, /const saved = savedFields\(prev\);\n  const kept = new Set\(list\(waiting\?\.kept\)\);/);
   assert.match(form, /filmedForm\(form, seen, \{ kept: new Set\(\[\.\.\.saved, \.\.\.kept\]\)/);
   assert.match(form, /wordedForm\(form, words, \{ kept, names: otherNames\(\) \}\)/);
   assert.match(form, /saved: prev !== null, onAnswer/);

@@ -43,7 +43,7 @@ export const FEATURE_WORDS = Object.freeze({
   yoga: ['poses, asana, relax, relaxation, balance', 'Yoga, postures, asana, détente, relaxation, équilibre',
     'Yoga, Haltungen, Asana, Entspannung, Gleichgewicht'],
   pilates: ['core strength, posture, mat work', 'Pilates, gainage en douceur, maintien, travail au sol', 'Pilates, Rumpfkraft, Körperhaltung, Körpermitte stärken'],
-  create: ['plan, planner, calendar, schedule, training plan, programme, program, timetable, make, create, my week, sessions',
+  create: ['plans, plan, planner, calendar, schedule, training plan, programme, program, timetable, make, create, my week, sessions',
     'Plans, créer, planifier, planning, calendrier, agenda, programme, programme d’entraînement, '
     + 'ma semaine, enchaînements',
     'Pläne, erstellen, planen, Kalender, Wochenplan, Trainingsplan, Programm, Terminplan, meine Woche, Kombi-Trainings'],
@@ -71,7 +71,7 @@ export const FEATURE_WORDS = Object.freeze({
   height: ['growth, grow, growing, child, children, kids, family, tall, how tall, percentile, growth curve, measure, centimetres',
     'Taille, croissance, grandir, enfant, enfants, famille, mesurer, courbe de croissance, percentile, centimètres',
     'Größe, Wachstum, wachsen, Kind, Kinder, Familie, messen, Körpergröße, Wachstumskurve, Perzentile, Zentimeter'],
-  history: ['past workouts, past rides, log, diary, activities, saved rides, what I did, streak, days in a row, recap, last week, Strava, GPX, TCX',
+  history: ['history, past workouts, past rides, log, diary, activities, saved rides, what I did, streak, days in a row, recap, last week, Strava, GPX, TCX',
     'Historique, séances passées, sorties passées, journal, activités, sorties enregistrées, ce que j’ai fait, jours d’affilée, '
     + 'jours de suite, bilan de la semaine, semaine dernière, Strava, GPX, TCX',
     'Verlauf, vergangene Workouts, vergangene Fahrten, Tagebuch, Aktivitäten, gespeicherte Fahrten, Serie, Tage in Folge, '

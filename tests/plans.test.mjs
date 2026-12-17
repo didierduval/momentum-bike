@@ -517,7 +517,8 @@ test('Settings › Goals › Training plan value; day words; the next ride\'s fa
   assert.equal(UI.planRowValue(null), 'Off');
   assert.equal(UI.planRowValue(state({ done: keys(4) }), { now: MON }), 'Ride 45 min · week 2 of 6');
   assert.equal(UI.planRowValue(state(), { now: THU }), 'Ride 45 min · week 1 of 6');
-  assert.equal(UI.planRowValue(state({ skipped: P.planSessions(ride45).map((x) => x.key) })), 'Ride 45 min · done');
+  assert.equal(UI.planRowValue(state({ skipped: P.planSessions(ride45).map((x) => x.key) })), 'Ride 45 min · Plan over', '4.17.0');
+  assert.equal(UI.planRowValue(state({ done: P.planSessions(ride45).map((x) => x.key) })), 'Ride 45 min · done');
   assert.equal(UI.dayWord(at(2026, 11, 26, 23), THU), 'today');
   assert.equal(UI.dayWord(at(2026, 11, 27, 1), THU), 'tomorrow');
   assert.equal(UI.dayWord(at(2026, 12, 2), THU), 'Wednesday');

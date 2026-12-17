@@ -11,6 +11,7 @@ import { DAY_PARTS, DOSE_UNITS, SUPP_LIMITS, readDose, reminderSlots, stockDays,
 import { LOW_DAYS } from '../core/supplements-settings.js';
 import { EN_DASH } from '../core/format.js';
 import { fieldError, numberField, parseNumberText, segControl, switchControl, uid } from './controls.js';
+import { openForm } from './form-guard.js';   // 4.17.0 asks before it throws a filled-in form away
 import { photoButtons, putWithUndo, removeWithUndo } from './tracker-parts.js';
 import { reminderDays } from './reminders.js';
 import { openTrackerReminders, timeText } from './tracker-reminders.js';
@@ -154,7 +155,7 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
 
   // ---- the label, read by the AI (only where it is set up)
   let close = null;
-  const abort = new AbortController();
+  let abort = null;   // one for each opening: closing the form stops the reading
   const readLabel = () => {
     const photo = photoButtons(ctx, { fk: 'supp-label', label: t('supp.label.read'), onPhoto: async (image) => {
       photo.busy(true);
@@ -194,7 +195,7 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     busy = true;
     const done = await putWithUndo(ctx, ctx.health.supplements, sup ? withPast(sup, next, today) : next, said, { ic: 'pill' });
     busy = false;
-    if (done) close?.();
+    if (done) close?.('saved');
   };
   /** Say what is missing right under its field, and go there. */
   const fail = (key, field, focus) => {
@@ -215,7 +216,7 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     onClick: () => put({ ...value(), name: name.value.trim() || sup.name, off: !sup.off }, t(sup.off ? 'supp.toast.back' : 'supp.toast.aside', { name: sup.name })) },
   icon(sup.off ? 'refresh' : 'pause'), t(sup.off ? 'supp.form.back' : 'supp.form.aside'));
   const del = sup && h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'supp-delete' }, onClick: async () => {
-    if (await removeWithUndo(ctx, ctx.health.supplements, sup.id, t('supp.toast.deleted', { name: sup.name }))) close?.();
+    if (await removeWithUndo(ctx, ctx.health.supplements, sup.id, t('supp.toast.deleted', { name: sup.name }))) close?.('saved');
   } }, icon('trash'), t('wgt.sheet.delete'));
   drawName();
   drawTimes();
@@ -228,8 +229,12 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     h('div', { class: 'field' }, h('span', { class: 'field__label' }, t('remind.days')), daySeg.el, dayRow),
     h('div', { class: 'field' }, h('span', { class: 'field__label' }, t('supp.form.food')), foodSeg.el),
     more, aside && h('div', { class: 'supp-aside' }, aside, h('p', { class: 'field__hint' }, t('supp.form.asideHint')), del));
-  close = ctx.ui.sheet(content, { title: t(sup ? 'supp.form.edit' : 'supp.form.add'), actions: [save],
-    initialFocus: sup ? '.chip' : name, onClose: () => abort.abort() });
+  const filled = () => JSON.stringify([name.value.trim(), dose.input.value, draft.unit, [...draft.times].sort(), draft.some, [...draft.days].sort(),
+    draft.food, count.input.value, per.input.value, until.value, noteField.value.trim(), exact.value]);
+  const start = filled();
+  close = openForm(ctx, content, { title: t(sup ? 'supp.form.edit' : 'supp.form.add'), actions: [save],
+    initialFocus: sup ? '.chip' : name, onClose: () => abort.abort() },
+  { changes: () => (filled() === start ? null : {}), onShow: () => { abort = new AbortController(); } });
   return close;
 }
 

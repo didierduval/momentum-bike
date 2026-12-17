@@ -707,7 +707,7 @@ test('3.5 a kind\'s page follows its tab: ▶ only on Train; the editor, New wor
   await withDom(async ({ doc }) => {
     const { ctx, went } = appCtx();
     const train = mountTab(doc, ctx, { section: 'strength' });
-    assert.equal(fk(train, 'new-workout'), null);
+    assert.ok(fk(train, 'new-workout'), '4.17.0: one quiet row at the end');
     assert.equal(fk(train, 'new-kind'), null);
     assert.ok(fk(train, 'play-strength-st-core-10'), 'a ready-made one with its ▶');
     workoutsView.unmount();

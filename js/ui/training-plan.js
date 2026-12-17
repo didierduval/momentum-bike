@@ -15,7 +15,7 @@ import {
 } from '../core/plans.js';
 import {   // 3.3 your own training plans (UX §7.62, D49)
   OWN_PLAN_LIMITS, addRide, addWeek, deleteRide, deleteWeek, draftOf, draftToPlan, duplicateWeek, goalAfterEdit,
-  isOwnPlanId, moveRide, moveWeek, myWorkout, newDraft, ownPlans, putRidePlan, setRide, stateAfterEdit,
+  isOwnPlanId, moveRide, moveWeek, myWorkout, newDraft, ownPlans, putRidePlan, setRide, stateAfterEdit, validateRideSpec,
 } from '../core/plans.js';
 import { cleanPlanName } from '../core/my-plans.js';
 import { reminderDays } from './reminders.js';
@@ -27,6 +27,7 @@ import {
 } from '../core/ready-plans.js';
 import { missingEquipment, workoutEquipment } from './workouts-model.js';
 import { pressRepeat } from './sheets.js';   // 3.3 the ride sheet's minutes
+import { guardForm, keptForm } from './form-guard.js';   // 4.17.0 a draft also survives a reload
 
 const DAY_MS = 86_400_000;
 const START_AHEAD_DAYS = 60;                 // the first day can be picked up to two months ahead
@@ -100,6 +101,22 @@ export function draftFacts(weeks) {
 /** 3.3: whether the draft changed since the editor opened (name and rides; the keys don't count). */
 export const draftSig = (d) => JSON.stringify([cleanPlanName(d?.name ?? ''), (d?.weeks ?? []).map((w) => w.map((r) => r.spec))]);
 
+/** The editor as this tab kept it (4.17.0: a reload, an update), every ride read back; null when there is none. @param {unknown} raw */
+export function revivedEdit(raw) {
+  const d = raw?.draft;
+  if (typeof raw?.start !== 'string' || typeof d?.name !== 'string' || !Array.isArray(d.weeks)) return null;
+  const str = (v) => (typeof v === 'string' ? v : null);
+  const weeks = d.weeks.slice(0, OWN_PLAN_LIMITS.maxWeeks).map((w) => (Array.isArray(w) ? w : []).map((r) => ({ spec: validateRideSpec(r?.spec), key: str(r?.key) }))
+    .filter((r) => r.spec).slice(0, OWN_PLAN_LIMITS.maxRides)).filter((w) => w.length);
+  if (!weeks.length) return null;
+  const back = typeof raw.back?.overview === 'string' ? { overview: raw.back.overview } : raw.back === 'plan' ? 'plan' : 'list';
+  return { draft: { id: str(d.id), name: d.name, from: str(d.from), weeks }, start: raw.start, follow: raw.follow === true, back,
+    copyOf: str(raw.copyOf), err: null };
+}
+
+/** 4.17.0: the title of a plan that ended: most of its rides skipped, it is over, not complete. @param {{ done: number, total: number }} st */
+export const planEndTitle = (st) => t(st.done === st.total ? 'plan.end.allTitle' : st.done * 2 < st.total ? 'plan.end.over' : 'plan.end.title');
+
 /** A ready-made plan's day in words: a strength workout's name (with "one more round"), a bike workout's. */
 export function readyDayName(what) {
   if (what?.type === 'bike') return libraryWorkout(what.id, t)?.name ?? what.id;
@@ -170,7 +187,7 @@ export function longDay(day, locale = DATE_LOCALE) {
 
 /**
  * Settings › Goals › Training plan value (UX §5.7): "Off", "Ride 45 min · week 2 of 6" (the week of the next ride),
- * or "Ride 45 min · done" once every ride is done or skipped.
+ * or "Ride 45 min · done" once every ride is done or skipped (4.17.0 "· Plan over": most of them skipped).
  * @param {object|null} state settings.training.plan
  * @param {{ now?: number }} [opts]
  */
@@ -179,7 +196,7 @@ export function planRowValue(state, { now = Date.now() } = {}) {
   if (!p) return t('set.goals.plan.off');
   const st = planStatus(p, state, { now });
   const name = planShortName(p.id);   // 3.3: yours by its own name
-  if (st.finished) return t('set.goals.plan.done', { name });
+  if (st.finished) return st.done * 2 < st.total ? `${name} · ${t('plan.end.over')}` : t('set.goals.plan.done', { name });
   return t('set.goals.plan.value', { name, week: st.week, weeks: st.weeks });
 }
 
@@ -211,7 +228,7 @@ export function planCardModel({ state, goal = null, now = Date.now(), rides = []
   if (!p) return null;
   const st = planStatus(p, state, { now, rides });
   if (st.finished) {
-    return { kind: 'finished', planId: p.id, title: t(st.done === st.total ? 'plan.end.allTitle' : 'plan.end.title'),
+    return { kind: 'finished', planId: p.id, title: planEndTitle(st),
       line: t('plan.end.line', { done: st.done, total: st.total, name: planName(p.id) }) };
   }
   const s = st.next;
@@ -752,8 +769,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
       show([
         h('div', { class: 'plan__head' }, title(planName(p.id))),
         h('div', { class: 'plan-next is-finished' },
-          h('p', { class: 'plan-next__name' }, icon('check'), h('span', null,
-            t(st.done === st.total ? 'plan.end.allTitle' : 'plan.end.title'))),
+          h('p', { class: 'plan-next__name' }, st.done * 2 >= st.total && icon('check'), h('span', null, planEndTitle(st))),
           h('p', { class: 'plan-next__meta' }, line)),
         weekList(p, st),
         // 3.3: Edit — add weeks to a plan of yours and it goes on; a built-in one becomes yours
@@ -761,8 +777,8 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
           onClick: () => editPlan(p, { follow: true, back: 'plan' }) }, icon('edit'),
         t('tp.edit')),
         // 2.10.2 Share what you did: the plan's result (rides done, week by week) and a link to the plan (3.3.1: a
-        // plan of yours too, inline)
-        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
+        // plan of yours too, inline); 4.17.0: no ride ridden, nothing to share
+        st.done > 0 && h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
           const rows = planWeeks(p, st).map((w) => ({ name: w.title, line: t('done.weekRides',
             { n: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
           const weeks = planWeeks(p, st).map((w) => [w.rides.filter((r) => r.status === 'done').length, w.rides.length]);
@@ -853,6 +869,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   const leaveEdit = async () => {
     if (dirty() && !(await ctx.ui.confirm({ title: t('tp.leaveTitle'), body: t('tp.leaveBody'), okText: t('tp.leave'),
       cancelText: t('tp.keep'), danger: true }))) return;
+    guard.drop();
     const back = s.edit?.back;
     s.edit = null;
     if (!s.closed) goBack(back);
@@ -1115,6 +1132,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
       ctx.saveSettings({ training: { plan: stateAfterEdit(state, saved.moved, saved.plan.id) } });
       if (goal) setNextGoal(ctx, goal);
     }
+    guard.drop();
     s.edit = null;
     ctx.ui?.toast?.(t('tp.saved', { name: saved.plan.name }), { icon: 'check' });
     if (s.closed) return;
@@ -1150,8 +1168,11 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   };
   if (typeof ctx.events?.on === 'function') s.offs.push(ctx.events.on('settings', onSettings));
 
-  const resume = parked;   // 3.3: an editor the app closed, or one the rider chose to go on with
+  // 3.3: an editor the app closed, or one the rider chose to go on with; 4.17.0 or this tab kept (not in place of a plan
+  // asked for by name)
+  const resume = parked ?? (planId ? null : revivedEdit(keptForm('plan')));
   parked = null;
+  const guard = guardForm(() => (s.view !== 'edit' || !s.edit ? undefined : dirty() ? s.edit : null), 'plan');
   if (resume) {
     s.edit = resume;
     showEdit('[data-fk="title"]');
@@ -1171,14 +1192,19 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
       for (const off of s.offs.splice(0)) off?.();
       // 3.3: an editor with changes — the app closed it (a ride starting): it comes back next time; the rider closed
       // it: asked first, and "Keep editing" opens it again
-      if (s.view !== 'edit' || !dirty()) return;
+      if (s.view !== 'edit' || !dirty()) {
+        guard.end();
+        return;
+      }
       const kept = s.edit;
       if (!RIDER_CLOSE.has(reason)) {
+        guard.end();
         parked = kept;
         return;
       }
       Promise.resolve(ctx.ui.confirm({ title: t('tp.leaveTitle'), body: t('tp.leaveBody'), okText: t('tp.leave'),
         cancelText: t('tp.keep'), danger: true })).then((leave) => {
+        guard.end(leave);
         if (leave) return;
         parked = kept;
         openPlanSheet(ctx, { openSheet });
