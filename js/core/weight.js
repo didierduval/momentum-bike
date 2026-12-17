@@ -271,21 +271,24 @@ export function weightPace(rec) {
 }
 
 /**
- * When the pace reaches a weight: { at } (ms), { reached: true } when the trend is already there, or null — no pace,
- * a pace older than PACE_STALE_DAYS, a pace heading away (or flat), or further than PROJECT_MAX_DAYS.
+ * When the pace reaches a weight: { at } (ms), { reached: true } when the trend is already there (4.16.1: or past it, in
+ * the goal's direction `dir`), { passed: true } when that day is over already (the last weigh-ins are older than it), or
+ * null — no pace, a pace older than PACE_STALE_DAYS, a pace heading away (or flat), or further than PROJECT_MAX_DAYS.
  * @param {ReturnType<typeof weightPace>} pace
  * @param {number} goalKg
  * @param {number} now
- * @returns {{ at: number }|{ reached: true }|null}
+ * @param {'lose'|'gain'|null} [dir] goalStatus().dir
+ * @returns {{ at: number }|{ reached: true }|{ passed: true }|null}
  */
-export function projectedDate(pace, goalKg, now) {
+export function projectedDate(pace, goalKg, now, dir = null) {
   if (!pace || !isNum(goalKg) || !isNum(now) || now - pace.at > PACE_STALE_DAYS * DAY) return null;
   const gap = goalKg - pace.kg;
-  if (Math.abs(gap) < 0.05) return { reached: true };
+  if (Math.abs(gap) < 0.05 || (dir === 'lose' && gap > 0) || (dir === 'gain' && gap < 0)) return { reached: true };
   if (pace.perDay === 0 || Math.sign(gap) !== Math.sign(pace.perDay)) return null;
   const days = gap / pace.perDay;
   if (days > PROJECT_MAX_DAYS) return null;
-  return { at: pace.at + days * DAY };
+  const at = pace.at + days * DAY;
+  return at < now ? { passed: true } : { at };
 }
 
 // ---- the goal ----------------------------------------------------------------------------------------------------
@@ -300,7 +303,8 @@ export function dayEnd(iso) {
 }
 
 /**
- * Where the goal stands (D54) from the latest weigh-in: the direction ('lose' | 'gain', 'reached' within 0.1 kg), what
+ * Where the goal stands (D54) from the latest weigh-in: the direction ('lose' | 'gain', 'reached' within 0.1 kg, or
+ * 4.16.1 past it, seen from where it started: a goal to lose never turns into one to gain), what
  * is left, the weekly pace it asks (a pace goal: its own; a date goal: what is left over the weeks left, null once the
  * date has passed: `late`), its target time (a pace goal: when that pace gets there), whether that pace is faster than
  * about 1 % of the weight a week (`tooFast`, with that safe pace in kg), the progress from the goal's start (0–1) and
@@ -317,7 +321,10 @@ export function goalStatus(goal, rec, now) {
   if (!isObj(goal) || !isNum(goal.kg) || !last) return null;
   const cur = last.kg;
   const left = Math.abs(cur - goal.kg);
-  const dir = left < 0.1 ? 'reached' : goal.kg < cur ? 'lose' : 'gain';
+  // > 0: set to lose, < 0: to gain; a goal set where one was already is one to stay, and goes both ways
+  const asked = isNum(goal.fromKg) && Math.abs(goal.fromKg - goal.kg) >= 0.1 ? goal.fromKg - goal.kg : 0;
+  const past = asked * (goal.kg - cur) > 0;
+  const dir = left < 0.1 || past ? 'reached' : goal.kg < cur ? 'lose' : 'gain';
   let perWeek = null;
   let byAt = null;
   let late = false;

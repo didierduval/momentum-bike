@@ -7,7 +7,7 @@
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
-import { DASH, isNum } from '../core/format.js';
+import { DASH, decimal, isNum } from '../core/format.js';
 
 const SAVE_MS = 350;              // debounce of stepper / typing saves (flushed when the sheet closes)
 const HOLD_DELAY_MS = 500;        // UX §4.4: press-and-hold repeats after 500 ms …
@@ -435,18 +435,22 @@ export function choiceGroup({ label, labelledBy, options, value, onPick }) {
 
 /**
  * Typed number field (`.field` > label + `.input` + `.field__error`). In-range input reports through onValid
- * as you type; commit() (blur, Enter) clamps an out-of-range value to the hard range and reports it.
+ * as you type; commit() (blur, Enter) clamps an out-of-range value to the hard range and reports it. 4.16.1: the number
+ * is selected when the field gets the focus, so what is typed takes its place (a second tap sets the cursor), and it is
+ * written with the language's decimal sign.
  * @param {{ label: string, value?: number|string|null, limits: { min: number, max: number }, decimals?: number,
- *   placeholder?: string, onValid?: (v: number) => void, onMessage?: (key: string|null) => void }} opts
+ *   placeholder?: string, onValid?: (v: number) => void, onMessage?: (key: string|null) => void, onEnter?: () => void }} opts
+ *   onEnter (4.16.1): the keyboard's tick, after the range check: the sheet's Save
  * @returns {{ el: HTMLElement, input: HTMLInputElement, commit: () => number|null, focus: () => void,
  *   set: (v: number|null) => void }}
  */
-export function numberField({ label, value = null, limits, decimals = 0, placeholder, onValid, onMessage, parse = parseNumberText }) {
+export function numberField({ label, value = null, limits, decimals = 0, placeholder, onValid, onMessage, onEnter, parse = parseNumberText }) {
   const id = uid('num');
+  const shown = (v) => decimal(stepperText(v, decimals));
   const err = fieldError(`${id}-err`);
   const input = h('input', {
     class: 'input', id, type: 'text', inputmode: decimals > 0 ? 'decimal' : 'numeric', autocomplete: 'off',
-    enterkeyhint: 'done', value: isNum(value) ? stepperText(value, decimals) : (value ?? ''),
+    enterkeyhint: 'done', value: isNum(value) ? shown(value) : (value ?? ''),
     placeholder: placeholder || null, 'aria-describedby': err.el.id,
   });
   const el = h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, label), input, err.el);
@@ -460,7 +464,7 @@ export function numberField({ label, value = null, limits, decimals = 0, placeho
     show(res.message);
     if (res.value === null) return null;
     if (commit) {
-      if (res.message) input.value = stepperText(res.value, decimals);
+      if (res.message) input.value = shown(res.value);
       onValid?.(res.value);
     } else if (!res.message) {
       onValid?.(res.value);
@@ -473,6 +477,17 @@ export function numberField({ label, value = null, limits, decimals = 0, placeho
     if (e.key !== 'Enter') return;
     e.preventDefault();
     check(true);
+    if (!e.repeat) onEnter?.();   // a key held down must not save what the range check just changed
+  });
+  let fresh = false;   // focused, and neither typed in nor tapped yet
+  input.addEventListener('focus', () => {
+    input.select();
+    fresh = true;
+  });
+  input.addEventListener('input', () => { fresh = false; });
+  input.addEventListener('click', () => {   // a sheet opens with the focus here: the tap that calls the keyboard keeps the selection
+    if (fresh) setTimeout(() => input.select());   // Chrome sets the cursor after the click
+    fresh = false;
   });
   return {
     el,
@@ -480,7 +495,7 @@ export function numberField({ label, value = null, limits, decimals = 0, placeho
     commit: () => check(true),
     focus: () => input.focus(),
     set(v) {
-      input.value = isNum(v) ? stepperText(v, decimals) : '';
+      input.value = isNum(v) ? shown(v) : '';
       show(null);
     },
   };

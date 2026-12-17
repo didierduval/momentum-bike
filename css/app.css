@@ -674,6 +674,9 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride
   top: calc(var(--safe-top) + var(--rhead-h) + 64px); }
 html[data-route="summary"] .toast-root { bottom: calc(var(--safe-bottom) + 100px); }
 html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(var(--safe-bottom) + 148px); }
+/* 4.16.1: over an open sheet at the top, whatever the page: at the bottom Undo lay on the sheet's buttons. An interval
+   alert (and a toast under it) keeps its place. */
+html:has(#overlay-root > .sheet:not(.is-closing)) .toast-root:not(:has(> .alert-banner)) { top: calc(var(--safe-top) + 8px); bottom: auto; }
 
 /* ==========================================================================================================
    5. BUTTONS (§4.2) — :active scales to .98 and lightens one surface step; disabled = opacity .4 (§2)
@@ -1372,7 +1375,8 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
          max-height: 88dvh; min-height: 0; padding-bottom: var(--safe-bottom); outline: none;
          border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--c-surface-1); border-top: 1px solid var(--c-line-strong);
          box-shadow: var(--e-3); animation: sheet-up var(--t-sheet) var(--ease-out) both; }
-/* Chrome's keyboard covers the page instead of shrinking it: the sheet moves up, above the keys (js/ui/dom.js keyboardRoom). */
+/* Chrome's keyboard covers the page instead of shrinking it: the sheet moves up, above the keys (js/ui/dom.js keyboardRoom).
+   In the Android app the page itself gets shorter: --kb-lift is 0 there (4.16.1). */
 html[data-keyboard] .sheet { bottom: var(--kb-lift); max-height: calc(var(--kb-room) - 12px); min-height: 0; }
 .sheet.is-closing { animation: sheet-down var(--t-base) var(--ease-in) both; }
 .sheet.is-dragging { animation: none; transform: translateY(var(--drag-y, 0px)); }

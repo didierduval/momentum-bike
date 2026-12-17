@@ -31,6 +31,7 @@ const LOCK_TOAST_MS = 3000;      // UX §7.10: locked-touch toast at most every 
 const FIT_RATIO = 0.58;          // UX §4.6 fit rule: average numeral width / font size
 const KEYBOARD_MIN_PX = 120;     // what the view loses to a keyboard; an address bar takes less
 const KEYBOARD_ROOM_PX = 240;    // the least a sheet's head, one field and its buttons need
+const TYPED = new Set(['text', 'search', 'number', 'tel', 'email', 'password', 'url', 'textarea']);   // fields that open a keyboard
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
 const CAPTURE = Object.freeze({ capture: true });   // option objects: Node's EventTarget ignores a bare `true`
 const BUBBLE = Object.freeze({ capture: false });   // in removeEventListener
@@ -274,6 +275,7 @@ const pageKey = Date.now().toString(36);
 let overlaySeq = 0;
 let listening = false;
 let pageInert = null;            // Map(element → its inert value before the first overlay opened)
+let heights = null;              // 4.16.1: pageHeights(), to know the Android app's keyboard by
 
 /**
  * Which open sheets a new sheet replaces (CONTRACT_CHANGES §8.2): a normal sheet replaces the other normal sheets
@@ -511,24 +513,51 @@ function restoreFocusAfter(o) {
  * Where a sheet goes while the on-screen keyboard is open (UX §3.8): Chrome on Android leaves the page its size and
  * only shrinks the part that is seen, so a bottom sheet's Save button lay behind the keys. `lift` is how far from the
  * page's bottom the keys reach, `room` the height left above them (null: no keyboard). The Android app shrinks its
- * page instead, a page zoomed by hand has no keyboard, and a phone on its side has too little room: all three stay
- * as they are.
- * @param {{ page: number, seen: number, top?: number, scale?: number }} view heights, offset and zoom of the view
+ * page instead (4.16.1): with `before`, the page's height before that, the sheet knows it too and has nothing to lift.
+ * A page zoomed by hand has no keyboard, and a phone on its side has too little room: both stay as they are.
+ * @param {{ page: number, seen: number, top?: number, scale?: number, before?: number }} view heights, offset and zoom of the view
  * @returns {{ lift: number, room: number|null }}
  */
-export function keyboardRoom({ page, seen, top = 0, scale = 1 }) {
+export function keyboardRoom({ page, seen, top = 0, scale = 1, before = page }) {
   const taken = page - seen;
-  if (!(taken >= KEYBOARD_MIN_PX) || !(seen >= KEYBOARD_ROOM_PX) || scale > 1.05) return { lift: 0, room: null };
+  if (!(taken >= KEYBOARD_MIN_PX || before - page >= KEYBOARD_MIN_PX) || !(seen >= KEYBOARD_ROOM_PX) || scale > 1.05) return { lift: 0, room: null };
   return { lift: Math.max(0, Math.round(taken - top)), room: Math.round(seen) };
+}
+
+/**
+ * 4.16.1: the page's height, and its height without a keyboard (`full`): the tallest one at this width. A page that gets
+ * shorter while nobody types, or that changes its width, is a split screen or a turned phone: its new height is the full one.
+ * @param {{ width: number, height: number, full: number }|null} was
+ * @param {{ width: number, height: number, typing: boolean }} now typing: a text field has the focus
+ * @returns {{ width: number, height: number, full: number }}
+ */
+export function pageHeights(was, { width, height, typing }) {
+  const anew = !was || width !== was.width || height > was.full || (height !== was.height && !typing);
+  return { width, height, full: anew ? height : was.full };
+}
+
+/** Whether a keyboard may be open: a text field has the focus, in a window that has it, on a touch screen. */
+function isTyping() {
+  return TYPED.has(document.activeElement?.type) && document.hasFocus()
+    && globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+}
+
+function readHeights() {
+  heights = pageHeights(heights, { width: window.innerWidth, height: window.innerHeight, typing: isTyping() });
+  return heights;
 }
 
 /** Tells css/app.css about the keyboard (data-keyboard, --kb-lift, --kb-room); the field one types in stays in view. */
 function onVisibleArea() {
   const view = window.visualViewport;
-  const { lift, room } = keyboardRoom({ page: window.innerHeight, seen: view.height, top: view.offsetTop, scale: view.scale });
+  const last = heights?.height;
+  const { height, full } = readHeights();
+  const { lift, room } = keyboardRoom({ page: height, seen: view.height, top: view.offsetTop, scale: view.scale, before: full });
   const root = document.documentElement;
+  const field = document.activeElement;
   if (room === null) {
     delete root.dataset.keyboard;
+    if (height !== last) keepInView(field);   // the app on its side: too low for more than this
     return;
   }
   const opens = !('keyboard' in root.dataset);
@@ -536,7 +565,6 @@ function onVisibleArea() {
   root.style.setProperty('--kb-lift', `${lift}px`);
   root.style.setProperty('--kb-room', `${room}px`);
   root.dataset.keyboard = '';
-  const field = document.activeElement;
   // a search field goes to the top, for what it finds
   if (opens) keepInView(field, field?.type === 'search' ? 'start' : 'nearest');
   else if (was !== `${room}px`) keepInView(field);
@@ -544,7 +572,8 @@ function onVisibleArea() {
 
 /** With the keyboard open a sheet's form is low: the field one types in is not left half behind its buttons. */
 function keepInView(field, block = 'nearest') {
-  if ('keyboard' in document.documentElement.dataset && field?.closest?.('.sheet__body')) field.scrollIntoView({ block });
+  const open = 'keyboard' in document.documentElement.dataset || (heights !== null && heights.full - heights.height >= KEYBOARD_MIN_PX);
+  if (open && field?.closest?.('.sheet__body')) field.scrollIntoView({ block });
 }
 
 function isSideSheet() {
@@ -735,6 +764,7 @@ function ensureGlobalListeners() {
   document.addEventListener('keydown', onKeyDown, CAPTURE);
   document.addEventListener('focusin', onFocusIn, CAPTURE);
   for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener?.(type, onVisibleArea);
+  if (window.visualViewport) readHeights();   // the page's height before any keyboard
 }
 
 ensureGlobalListeners();

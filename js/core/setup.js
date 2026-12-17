@@ -23,7 +23,7 @@ import { PAIN_AREAS, WEEK_KINDS, allowedExercises, buildWeek, kindsFor, limitsOf
 import { EDITOR_LIMITS, putWorkout } from './strength-draft.js';
 import { newStrengthId } from './strength.js';
 import { waterGoal, workoutSecByDay } from './water.js';
-import { PACES, SAFE_WEEKLY, bmiOf, dayEnd, entryId, healthyRange, latestWeighIn, weighIns, withEntry } from './weight.js';
+import { PACES, SAFE_WEEKLY, bmiOf, dayEnd, entryId, goalStatus, healthyRange, latestWeighIn, weighIns, withEntry } from './weight.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -142,7 +142,8 @@ export function startAnswers({ settings, library = null, weights = null, supplem
   const gear = [...list(eq?.kinds), props.includes('mat') && 'mat', (props.includes('chair') || props.includes('bench')) && 'chair', props.includes('door') && 'door'].filter(Boolean);
   const goal = settings.goals.weight;
   const kg = latestWeighIn(weights)?.kg ?? null;
-  const toward = !goal || kg === null ? [] : goal.kg < kg - 0.5 ? ['lose'] : goal.kg > kg + 0.5 ? ['gain'] : [];
+  const st = goalStatus(goal, weights, now);   // 4.16.1: a goal that is reached, or passed, asks for nothing any more
+  const toward = st && st.dir !== 'reached' && st.leftKg > 0.5 ? [st.dir] : [];
   return cleanAnswers({
     ...NO_ANSWERS,
     units: settings.units,

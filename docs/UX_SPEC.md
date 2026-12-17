@@ -740,7 +740,13 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - Keyboard (4.0): Chrome on Android keeps the page its size and lays the keyboard over it, so while one types the sheet
   moves up above the keys and is no taller than the room left there (`html[data-keyboard]`, `keyboardRoom` in
   js/ui/dom.js); the field stays in view and the Save button can be tapped without closing the keyboard. The Android app
-  shrinks its page itself. A phone on its side has too little room above the keys: nothing moves there.
+  shrinks its page itself: there the sheet has nothing to lift, but (4.16.1) gets the same state, so that the food sheet puts
+  its search on top and hides Done. It counts as a keyboard when the page gets 120 px or more shorter at the same width while
+  a text field has the focus (`pageHeights`): a turned phone or a split screen does not. A phone on its side has too little
+  room above the keys: nothing moves there, only the field comes into view.
+- Number fields (4.16.1, `numberField`): the number is selected when the field gets the focus, so what is typed takes its
+  place; a second tap sets the cursor. In the weigh-in, the drink and quick calories the keyboard's tick saves, after the range
+  check: a number set to the range's end is shown first, as with the button.
 - `.sheet__actions` is a sticky footer inside the sheet (it never scrolls away): on the paused sheet Resume /
   Reconnect / Connect and Hold to finish stay visible on a 640 px-tall phone and in the 390 px-tall landscape side
   sheet, while the rest of the content scrolls in `.sheet__body`.
@@ -755,7 +761,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 ### 3.10 Toasts (`.toast`)
 - One at a time; a new toast replaces the current one. Placement: **live ride → top**, 8 px under the ride header,
   or under the `.ride__banner` while one is shown (a toast never covers a banner); in landscape at the top of the
-  pages area; everywhere else → bottom, 12 px above the tab bar (or the sticky Done bar).
+  pages area; everywhere else → bottom, 12 px above the tab bar (or the sticky Done bar). 4.16.1: while a sheet is open → top, 8 px from
+  the edge, on every page, so that Undo never lies on the sheet's buttons; a toast that was there already moves along.
 - Durations: info 4 s; lap and cue toasts 6 s; toasts with an action (Undo, Reload) 10 s; errors 6 s.
 - Max width 560 px, `--c-surface-2` at 96 % opacity, border `--c-line-strong`, radius 18, `--e-2`, 14 px text with an
   optional 20 px icon and one `.toast__action` text button (brand-text, 48 px hit).
@@ -6409,8 +6416,9 @@ height in feet and inches) with the decimal sign of the language.
 - **Goal**: none yet → `wgt.goal.none` and **Set a goal**. Set → the goal weight and how (by a date, or a pace), a bar
   from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same) with the
   share done and what is left, the line of what it asks (`wgt.goal.lineLose` / `lineGain`; the date passed →
-  `wgt.goal.late`; there → `wgt.goal.there`), the day the current pace gets there (`wgt.goal.proj`; heading away →
-  `wgt.goal.projAway`), and, when the pace asked is faster than about 1 % of the weight a week, a gentle
+  `wgt.goal.late`; there, or past it as seen from where it started (4.16.1) → `wgt.goal.there`), the day the current pace gets there
+  (`wgt.goal.proj`; the trend there or past it → `wgt.goal.projThere`; heading away → `wgt.goal.projAway`; a day that is over
+  already → `wgt.goal.projWait`), and, when the pace asked is faster than about 1 % of the weight a week, a gentle
   `wgt.goal.tooFast` with that safe pace. The goal sheet: the goal weight, By a date (a date from tomorrow) or At a pace
   (0.25 · 0.5 · 0.75 · 1 kg, or 0.5 · 1 · 1.5 · 2 lb a week), the same live line and note, under 18 `wgt.goal.young`;
   Save, Remove the goal.

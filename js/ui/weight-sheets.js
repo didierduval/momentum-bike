@@ -221,11 +221,11 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
   const guard = rangeGuard();
   const weightField = numberField({ label: t('wgt.sheet.weight', { unit: t(`unit.${massUnit(units)}`) }),
     value: isNum(kgStart) ? Math.round(toMass(kgStart, units) * 10) / 10 : null, limits: mLim, decimals: 1,
-    onMessage: guard.watch('kg') });
+    onMessage: guard.watch('kg'), onEnter: () => save.click() });
   const lastWaist = waistsOf(rec, ctx.health?.measures?.entries()).at(-1);
   const waistField = numberField({ label: t('wgt.sheet.waist', { unit: t(`wgt.unit.${lenUnit(units)}`) }),
     value: isNum(waistStart) ? Math.round((imperial(units) ? waistStart / CM_PER_IN : waistStart) * 10) / 10 : null,
-    limits: lLim, decimals: 1, onMessage: guard.watch('waist'),
+    limits: lLim, decimals: 1, onMessage: guard.watch('waist'), onEnter: () => save.click(),
     placeholder: !editing && lastWaist ? lenText(lastWaist.cm, units) : t('wgt.sheet.optional') });
   const err = fieldError();
   const read = (field, lim) => parseNumberText(field.input.value, { ...lim, decimals: 1 }).value;
