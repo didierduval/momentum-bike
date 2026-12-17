@@ -56,7 +56,7 @@ export function startPhoneExtras(ctx, bridge) {
     if ((pick?.kind !== 'today' && pick?.kind !== 'next') || !pick.item) return null;
     const [y, m, d] = String(pick.key).split('-').map(Number);
     return { text: t('widget.next', { day: un.shortDay(pick.key), name: un.itemName(pick.item) }),
-      ends: new Date(y, m - 1, d + 1).getTime(), name: un.itemName(pick.item), day: pick.key === dayKey(now) ? t('day.today') : un.shortDay(pick.key) };   // 4.16.1: never "Tomorrow", it stays there over midnight
+      ends: new Date(y, m - 1, d + 1).getTime(), name: un.itemName(pick.item), open: un.addressOfItem(pick.item), day: pick.key === dayKey(now) ? t('day.today') : un.shortDay(pick.key) };   // 4.16.1: never "Tomorrow", it stays there over midnight
   };
   const lastLine = async (records) => {
     let last = null;
@@ -94,7 +94,7 @@ export function startPhoneExtras(ctx, bridge) {
     const [{ glancePayload }, { challengeCardModel }] = await Promise.all([import('./glance.js'), import('./challenge.js')]);
     let challenge = null;
     try { challenge = challengeCardModel(records, { now }); } catch (err) { console.warn('[phone] challenge', err); }
-    return glancePayload(ctx, { records, now, challenge, next: next?.name ? { name: next.name, day: next.day, ends: next.ends } : null });
+    return glancePayload(ctx, { records, now, challenge, next: next?.name ? { name: next.name, day: next.day, ends: next.ends, open: next.open } : null });
   };
   /** 4.16: the app's shortcuts follow the rider's choice and the app's language; sent again only when they change. */
   let shortcutsSent = '';

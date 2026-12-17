@@ -8,6 +8,7 @@
 package io.github.didierduval.momentum
 
 import android.annotation.TargetApi
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -151,14 +152,6 @@ object Glance {
         else -> Links.icon(id)
     }
 
-    /** A content's own button before the page said it: a tile's +, the week's start, the next workout. */
-    private fun ownAct(id: String): String = when (id) {
-        "week" -> "ride"
-        "next" -> "workout"
-        "challenge", "streak" -> ""
-        else -> id
-    }
-
     /** The icon of a row's button: play to start, stop to end the running fast, check to take, + to log. */
     private fun buttonIcon(id: String, s: Shown): Int = when {
         id == "fasting" -> if (s.fastAt > 0) R.drawable.ic_btn_stop else R.drawable.ic_btn_play
@@ -171,7 +164,8 @@ object Glance {
 
     /** A content as it is drawn now: after its end a dash (or its value kept), a running fast as a clock. */
     class Shown(val title: String, val value: String, val unit: String, val sub: String, val share: Double?,
-        val act: String, val action: String, val page: String, val fastAt: Long, val fastShare: Double)
+        val act: String, val action: String, val page: String, val fastAt: Long, val fastShare: Double,
+        val goalAt: Long = 0, val open: String? = null)   // goalAt: when the running fast reaches its goal; open: what is planned, its page
 
     private const val DASH = "–"
 
@@ -182,7 +176,7 @@ object Glance {
         val page = GlanceModel.pageOf(o?.optString("href"), id)
         if (o == null) {   // the page has not said it yet (never opened since the update, or turned off there)
             val wait = if (data == null) words.getString(R.string.glance_wait) else ""
-            return Shown(name, DASH, "", wait, null, ownAct(id), "", page, 0, 0.0)
+            return Shown(name, DASH, "", wait, null, GlanceModel.ownAct(id), "", page, 0, 0.0)
         }
         val fast = o.optJSONObject("fast")
         val fastAt = fast?.optLong("at", 0) ?: 0L
@@ -190,19 +184,26 @@ object Glance {
         val share = if (o.isNull("share")) null else o.optDouble("share").takeIf { !it.isNaN() }?.coerceIn(0.0, 1.0)
         val act = o.optString("act")
         val action = o.optString("action")
+        val goalH = fast?.optDouble("goalH", 0.0) ?: 0.0
+        val (nextAct, nextAction) = GlanceModel.nextDayButton(id, act, action)
         return when {
-            fastAt in 1..now -> Shown(name, "", "", o.optString("sub"), null, act, action, page, fastAt,
-                GlanceModel.fastShare(fastAt, fast?.optDouble("goalH", 0.0) ?: 0.0, now))
+            fastAt in 1..now -> Shown(name, "", "", GlanceModel.fastLine(fastAt, goalH, now, o.optString("sub"),
+                fast?.optString("after") ?: ""), null, act, action, page, fastAt, GlanceModel.fastShare(fastAt, goalH, now),
+                if (goalH > 0.0) GlanceModel.fastGoalAt(fastAt, goalH) else 0)
             state == "fresh" -> Shown(name, o.optString("value"), o.optString("unit"), o.optString("sub"), share, act,
-                action, page, 0, 0.0)
+                action, page, 0, 0.0, open = GlanceModel.openable(o.optString("open")))
             state == "kept" -> Shown(name, o.optString("value"), o.optString("unit"), "", null, act, action, page, 0, 0.0)
             id == "week" -> Shown(name, "0", o.optString("unit"), o.optString("sub"), 0.0, act, action, page, 0, 0.0)
-            else -> Shown(name, DASH, "", "", if (share != null) 0.0 else null, act, action, page, 0, 0.0)
+            else -> Shown(name, DASH, "", "", if (share != null) 0.0 else null, nextAct, nextAction, page, 0, 0.0)
         }
     }
 
     private fun open(ctx: Context, page: String): PendingIntent =
         PendingIntent.getActivity(ctx, 0, Links.pageIntent(ctx, page).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), FLAGS)
+
+    /** A content's tap: what is planned itself (1.8.1), else the content's page. */
+    private fun tap(ctx: Context, s: Shown): PendingIntent = if (s.open == null) open(ctx, s.page)
+        else PendingIntent.getActivity(ctx, 0, Links.openIntent(ctx, s.open).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), FLAGS)
 
     fun doIt(ctx: Context, action: String): PendingIntent =
         PendingIntent.getActivity(ctx, 0, Links.doIntent(ctx, action).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), FLAGS)
@@ -269,25 +270,43 @@ object Glance {
         val width = inner
         val unitW = if (s.unit.isNotBlank() && !clock) widthPx(dm, 13f, s.unit, false) + dp(dm, 4f) else 0f
         val left = room - shownParts.filter { it != "value" }.sumOf { parts.getValue(it).toDouble() }.toFloat()
-        val valueSp = GlanceModel.fitSp(26f, 14f, width - unitW) { sp -> widthPx(dm, sp, s.value.ifBlank { "00:00:00" }, true) }
+        val valueSp = GlanceModel.fitSp(26f, 14f, width - unitW) { sp -> widthPx(dm, sp, s.value.ifBlank { GlanceModel.CLOCK_SAMPLE }, true) }
             .let { sp -> GlanceModel.fitSp(sp, 14f, left) { textPx(dm, it) } }
         v.setTextViewTextSize(R.id.tile_value, TypedValue.COMPLEX_UNIT_SP, valueSp)
         v.setTextViewTextSize(R.id.tile_clock, TypedValue.COMPLEX_UNIT_SP, valueSp)
         if (action != null) v.setTextViewTextSize(R.id.tile_button, TypedValue.COMPLEX_UNIT_SP,
             GlanceModel.fitSp(14f, 10f, width - dp(dm, BUTTON_SIDE_DP)) { sp -> widthPx(dm, sp, label, true) })
-        v.setOnClickPendingIntent(R.id.tile_root, open(ctx, s.page))
+        v.setOnClickPendingIntent(R.id.tile_root, tap(ctx, s))
         if (action != null) v.setOnClickPendingIntent(R.id.tile_button, doIt(ctx, action))
+        if (s.goalAt > now) atGoal(ctx, s.goalAt)
         return v
     }
+
+    /**
+     * 1.8.1: redraw the one-thing widgets when the running fast reaches its goal, so that "until 12:10" goes (fastLine).
+     * Inexact and without waking the phone: one that lies still draws it when it wakes. One alarm for all of them; after a
+     * fast that ended earlier it is one redraw too many, no more.
+     */
+    private fun atGoal(ctx: Context, at: Long) {
+        val pi = PendingIntent.getBroadcast(ctx, 35, Intent(ctx, TileWidget::class.java).setAction(TileWidget.ACTION_GOAL), FLAGS)
+        (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).setWindow(AlarmManager.RTC, at, GOAL_WINDOW_MS, pi)
+    }
+
+    private const val GOAL_WINDOW_MS = 10 * 60_000L   // the shortest Android 12+ grants an inexact alarm
 
     // ---- the day at a glance ------------------------------------------------------------------------------------
 
     private val ROW_IDS = listOf(
-        intArrayOf(R.id.today_row0, R.id.today_ic0, R.id.today_name0, R.id.today_val0, R.id.today_bar0, R.id.today_act0),
-        intArrayOf(R.id.today_row1, R.id.today_ic1, R.id.today_name1, R.id.today_val1, R.id.today_bar1, R.id.today_act1),
-        intArrayOf(R.id.today_row2, R.id.today_ic2, R.id.today_name2, R.id.today_val2, R.id.today_bar2, R.id.today_act2),
-        intArrayOf(R.id.today_row3, R.id.today_ic3, R.id.today_name3, R.id.today_val3, R.id.today_bar3, R.id.today_act3),
-        intArrayOf(R.id.today_row4, R.id.today_ic4, R.id.today_name4, R.id.today_val4, R.id.today_bar4, R.id.today_act4),
+        intArrayOf(R.id.today_row0, R.id.today_ic0, R.id.today_name0, R.id.today_val0, R.id.today_bar0, R.id.today_act0,
+            R.id.today_clk0),
+        intArrayOf(R.id.today_row1, R.id.today_ic1, R.id.today_name1, R.id.today_val1, R.id.today_bar1, R.id.today_act1,
+            R.id.today_clk1),
+        intArrayOf(R.id.today_row2, R.id.today_ic2, R.id.today_name2, R.id.today_val2, R.id.today_bar2, R.id.today_act2,
+            R.id.today_clk2),
+        intArrayOf(R.id.today_row3, R.id.today_ic3, R.id.today_name3, R.id.today_val3, R.id.today_bar3, R.id.today_act3,
+            R.id.today_clk3),
+        intArrayOf(R.id.today_row4, R.id.today_ic4, R.id.today_name4, R.id.today_val4, R.id.today_bar4, R.id.today_act4,
+            R.id.today_clk4),
     )
 
     private fun today(ctx: Context, id: Int, size: Size): RemoteViews {
@@ -322,6 +341,18 @@ object Glance {
             look.image(v, ids[1], look.text2)
             v.setTextViewText(ids[2], s.title)
             look.text(v, ids[2], look.text2)
+            val act = s.act.takeIf { it in GlanceModel.ACTIONS }
+            // 1.8.1: a running fast counts by itself (a Chronometer, as the one-thing widget's): drawn once an hour, its
+            // time as text could be an hour behind. Where the row is too narrow for the seconds, text it stays
+            val side = 24f + 18f + 8f + (if (act != null) 40f else 0f)   // the card's padding, the icon, the round button
+            val room1 = if (size.w > 0) dp(dm, size.w - side) else Float.MAX_VALUE
+            val clockSp = if (s.fastAt > 0) GlanceModel.rowClockSp(13f, 10f, room1 - dp(dm, 6f), widthPx(dm, 13f, s.title, false)) { sp ->
+                widthPx(dm, sp, GlanceModel.CLOCK_SAMPLE, true) } else null
+            v.setViewVisibility(ids[3], if (clockSp != null) View.GONE else View.VISIBLE)
+            v.setViewVisibility(ids[6], if (clockSp != null) View.VISIBLE else View.GONE)
+            v.setChronometer(ids[6], SystemClock.elapsedRealtime() - (if (clockSp != null) now - s.fastAt else 0L), null, clockSp != null)
+            if (clockSp != null) v.setTextViewTextSize(ids[6], TypedValue.COMPLEX_UNIT_SP, clockSp)
+            look.text(v, ids[6], look.text)
             val value = if (s.fastAt > 0) clockText(now - s.fastAt) else listOf(s.value, s.unit).filter { it.isNotBlank() }.joinToString(" ")
             v.setTextViewText(ids[3], value)
             look.text(v, ids[3], look.text)
@@ -329,7 +360,6 @@ object Glance {
             v.setViewVisibility(ids[4], if (share != null) View.VISIBLE else View.GONE)
             if (share != null) v.setProgressBar(ids[4], 1000, (share * 1000).toInt(), false)
             look.bar(v, ids[4])
-            val act = s.act.takeIf { it in GlanceModel.ACTIONS }
             v.setViewVisibility(ids[5], if (act != null) View.VISIBLE else View.GONE)
             if (act != null) {
                 v.setImageViewResource(ids[5], buttonIcon(key, s))
@@ -337,13 +367,13 @@ object Glance {
                 v.setContentDescription(ids[5], s.action.ifBlank { words(ctx, act) })
                 v.setOnClickPendingIntent(ids[5], doIt(ctx, act))
             }
-            v.setOnClickPendingIntent(ids[0], open(ctx, s.page))
+            v.setOnClickPendingIntent(ids[0], tap(ctx, s))
         }
         v.setOnClickPendingIntent(R.id.today_root, open(ctx, "today"))
         return v
     }
 
-    /** A running fast's time in a row, as h:mm (the one-thing widget has its live clock). */
+    /** A running fast's time as h:mm, in a row too narrow for the clock. */
     private fun clockText(ms: Long): String {
         val min = (ms / 60_000).coerceAtLeast(0)
         return "%d:%02d".format(min / 60, min % 60)
@@ -523,6 +553,15 @@ class TileWidget : AppWidgetProvider() {
         Glance.draw(context, manager, id, Kind.TILE)
 
     override fun onDeleted(context: Context, ids: IntArray) = Glance.forget(context, ids)
+
+    /** 1.8.1: the running fast has reached its goal (Glance.atGoal): drawn again. */
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_GOAL) Glance.redrawAll(context) else super.onReceive(context, intent)
+    }
+
+    companion object {
+        const val ACTION_GOAL = "io.github.didierduval.momentum.FAST_GOAL"
+    }
 }
 
 /** The day at a glance (4 × 2): a row per tracker the rider chose, each with its +. */

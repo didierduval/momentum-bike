@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 object Links {
-    /** MainActivity's action for a link; its data is `momentum:do/<action>` or `momentum:page/<page>`. */
+    /** MainActivity's action for a link; its data is `momentum:do/<action>`, `momentum:page/<page>` or `momentum:open/<address>`. */
     const val ACTION = "io.github.didierduval.momentum.LINK"
 
     fun doIntent(ctx: Context, action: String): Intent =
@@ -27,6 +27,10 @@ object Links {
 
     fun pageIntent(ctx: Context, page: String): Intent =
         Intent(ACTION, Uri.parse("momentum:page/${if (page in GlanceModel.PAGES) page else "today"}"), ctx, MainActivity::class.java)
+
+    /** 1.8.1: what is planned, its own page (an address GlanceModel.openable takes). */
+    fun openIntent(ctx: Context, address: String): Intent =
+        Intent(ACTION, Uri.fromParts("momentum", GlanceModel.OPEN + address.removePrefix("#/"), null), ctx, MainActivity::class.java)
 
     /**
      * The page's address for a link intent, or null (PhoneExtras.urlFor). Opened again from Recents, Android hands the

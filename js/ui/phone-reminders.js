@@ -16,7 +16,7 @@ import { dayKey, keyStart, ofDay, shiftDay } from '../core/day.js';
 import { FORGOT_HOURS, fastingNow, shiftClock } from '../core/fasting.js';
 import { FAST_DAYS } from '../core/fasting-settings.js';
 import { isMinor } from '../core/health-age.js';
-import { nextRemindAt } from '../core/height.js';
+import { remindMoments } from '../core/height.js';
 import { DAY_PARTS, dosesOn, reminderSlots } from '../core/supplements.js';
 import { dayCodes } from '../core/tracker-calendar.js';
 import { goalReached, remindTimes, totalMl, waterGoal, workoutSecByDay } from '../core/water.js';
@@ -74,14 +74,21 @@ const BUILD = {
       slots: remindTimes(remind).map((time) => everyDay(time, quiet)),
       ...(can.actions && { actions: [{ id: 'water.add', value: ml, label: t('rem.act.glass', { amount: fluidText(ml, settings.units) }) }] }) };
   },
-  /** The list's times, days and last days; a time is quiet until tomorrow when nothing is open at it today. */
+  /**
+   * The list's times, days and last days; a time is quiet until tomorrow when nothing is open at it today. 4.17.1: one that
+   * is open today is quiet until today when nothing was open at it yesterday: quiet hours move last night's to this
+   * morning, and after midnight the app could not know that it was taken.
+   */
   supplements({ health }, { now, can }) {
     const list = health.supplements.entries();
-    const open = new Set(dosesOn(list, health.doses.entries(), dayKey(now)).filter((d) => !d.dose)
+    const openOn = (day) => new Set(dosesOn(list, health.doses.entries(), day).filter((d) => !d.dose)
       .map((d) => d.time || DAY_PARTS[0].time));   // any time of the day: rings with the morning's, as in a calendar
+    const today = dayKey(now);
+    const open = openOn(today);
+    const before = openOn(shiftDay(today, -1));
     return { channel: t('today.feat.supplements'), title: t('supp.remind.event'), hash: '#/supplements',
-      slots: reminderSlots(list, dayKey(now)).map(({ time, days, until }) => ({ time, days: dayCodes(days), until: until ?? null,
-        quiet: open.has(time) ? 0 : nextMidnight(now) })),
+      slots: reminderSlots(list, today).map(({ time, days, until }) => ({ time, days: dayCodes(days), until: until ?? null,
+        quiet: !open.has(time) ? nextMidnight(now) : before.has(time) ? 0 : keyStart(today) })),
       ...(can.actions && { actions: [{ id: 'supp.done', label: t('rem.act.taken') }] }) };
   },
   /**
@@ -133,11 +140,15 @@ const BUILD = {
     return { channel: t('today.feat.weight'), title: t('wgt.remind.alarm'), hash: '#/weight',
       slots: [{ time, days, until: null, quiet: done ? nextMidnight(now) : 0 }] };
   },
-  /** 4.2: every 3 months for everyone who grows, with no name; the page works out the next time after each. */
+  /**
+   * 4.2: every 3 months for everyone who grows, with no name; the page works out the next time after each. 4.17.1: one gone
+   * by with nobody measured stays as a time of its one day, never to ring again: app 1.8.1 then knows it is not done.
+   */
   height({ settings, health }, { now }) {
     if (!settings.health.height.remind) return null;
+    const { next, open } = remindMoments(settings, health.people.entries(), health.heights.entries(), now);
     return { channel: t('today.feat.height'), title: t('height.remind.alarm'), hash: '#/height',
-      at: nextRemindAt(settings, health.people.entries(), health.heights.entries(), now) };
+      at: next, slots: open === null ? [] : [oneDay(dayKey(open), clockOf(open))] };
   },
   /** The week's minutes against the goal, on Sunday at 18:00: this week's, or next week's once this one has rung. */
   week({ settings }, { now, records }) {

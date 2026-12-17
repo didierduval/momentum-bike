@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 4.16: the Today widget (Glance.kt TodayWidget): the day at a glance, a row per tracker the rider chose, each with its
-     value, its bar and the + of its Today tile; as many rows as the size fits. -->
+     value (a running fast's clock, 1.8.1), its bar and the + of its Today tile; as many rows as the size fits. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/today_root"
     android:layout_width="match_parent"
@@ -68,6 +68,17 @@
                     android:textColor="@color/w_text_dark"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <Chronometer
+                    android:id="@+id/today_clk0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:textColor="@color/w_text_dark"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <ProgressBar
@@ -140,6 +151,17 @@
                     android:textColor="@color/w_text_dark"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <Chronometer
+                    android:id="@+id/today_clk1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:textColor="@color/w_text_dark"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <ProgressBar
@@ -212,6 +234,17 @@
                     android:textColor="@color/w_text_dark"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <Chronometer
+                    android:id="@+id/today_clk2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:textColor="@color/w_text_dark"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <ProgressBar
@@ -284,6 +317,17 @@
                     android:textColor="@color/w_text_dark"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <Chronometer
+                    android:id="@+id/today_clk3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:textColor="@color/w_text_dark"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <ProgressBar
@@ -356,6 +400,17 @@
                     android:textColor="@color/w_text_dark"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <Chronometer
+                    android:id="@+id/today_clk4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:textColor="@color/w_text_dark"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <ProgressBar

@@ -12,7 +12,7 @@ import { DATE_LOCALE } from '../core/format.js';
 import { STRENGTH_LIBRARY, strengthWorkoutById } from '../core/strength-library.js';
 import { library as bikeLibraryOf, libraryWorkout, workoutGoal } from '../core/workouts.js';
 import {
-  RIDE_MINUTES, addDays, comingUp, dayNum, itemValue, itemsOn, mondayOf, newPlan, nthOfMonth, putPlan, upNext, weekToPlan,
+  RIDE_MINUTES, addDays, comingUp, dayNum, itemOfValue, itemValue, itemsOn, liveItem, mondayOf, newPlan, nthOfMonth, putPlan, upNext, weekToPlan,
   weekdayOfKey,
 } from '../core/my-plans.js';
 import { dayKeyOf } from '../core/activity.js';
@@ -347,6 +347,40 @@ export function pageOfItem(item) {
 }
 
 /**
+ * 4.17.1: the address a planned thing opens from outside the page (the Android app's Up next widget; GlanceModel.kt takes
+ * no other): its page, for a ride the Bike page that chooses it (chooseRideOf). It never starts anything.
+ * @param {{ type?: string, id?: string|null, sec?: number }|null|undefined} item @returns {string} '' without one
+ */
+export function addressOfItem(item) {
+  const ride = item?.type === 'bike' || item?.type === 'ride' ? itemValue(item) : '';
+  return pageOfItem(item) ?? (ride ? `#/ride?pick=${ride}` : '');
+}
+
+/**
+ * A planned ride becomes the next ride's goal, and says so.
+ * @param {object} ctx @param {object} item a live item @returns {boolean} false: it went wrong, and said so
+ */
+function chooseRide(ctx, item) {
+  const goal = item.type === 'ride' ? { type: 'time', value: item.sec, zone: null } : workoutGoal(item.workout);
+  try {
+    if (typeof ctx.setGoal === 'function') ctx.setGoal(goal);   // the recorder's next ride and goals.ride
+    else Promise.resolve(ctx.saveSettings?.({ goals: { ride: goal } })).catch(() => {});
+  } catch (err) {
+    console.error('[up next] goal', err);
+    ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    return false;
+  }
+  ctx.ui?.toast?.(t('upnext.goalSet', { name: itemName(item) }));
+  return true;
+}
+
+/** 4.17.1: the ride an address names (`#/ride?pick=b:…`), chosen as by a tap on Up next; one that is gone changes nothing. */
+export function chooseRideOf(ctx, value) {
+  const item = liveItem(itemOfValue(value), planLookups(ctx));
+  return item?.type === 'ride' || item?.type === 'bike' ? chooseRide(ctx, item) : false;
+}
+
+/**
  * The Up next card. `el` is a slot that holds the card or nothing (an empty slot takes no room).
  * 3.5 (D51, UX §7.64): Train's is Today — on a day with something planned its name, its line and one big Start (the
  * page's only gradient); a later day's item a quiet line that opens it (4.17.0: itself, no longer its plan); no "Make a
@@ -396,16 +430,7 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
       else ctx.ui?.toast?.(t('err.generic'), { kind: 'warn' });
       return;
     }
-    const goal = item.type === 'ride' ? { type: 'time', value: item.sec, zone: null } : workoutGoal(item.workout);
-    try {
-      if (typeof ctx.setGoal === 'function') ctx.setGoal(goal);   // the recorder's next ride and goals.ride
-      else Promise.resolve(ctx.saveSettings?.({ goals: { ride: goal } })).catch(() => {});
-    } catch (err) {
-      console.error('[up next] goal', err);
-      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
-      return;
-    }
-    ctx.ui?.toast?.(t('upnext.goalSet', { name: itemName(item) }));
+    if (!chooseRide(ctx, item)) return;
     if (where !== 'home') {
       st.started = true;
       ctx.router?.go?.('#/ride');

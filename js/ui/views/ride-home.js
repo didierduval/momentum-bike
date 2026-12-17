@@ -27,6 +27,7 @@ import {
 import { openWorkoutsSheet, workoutChip, workoutOption } from '../workout-picker.js';   // 1.3 guided workouts
 import { buildPlanCard, planCardModel } from '../training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.27, D23)
+import { chooseRideOf } from '../up-next.js';   // 4.17.1 a planned ride the address names
 import { createComboCard } from '../combo-run.js';   // 2.4.2 the running session (UX §7.47)
 import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
 import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
@@ -349,7 +350,8 @@ export default {
    * @param {HTMLElement} root
    * @param {object} ctx view context (js/app.js)
    * @param {{ id?: string|null, query?: object }} [params] query.go = '1' focuses the bike card's main button;
-   *   query.open = 'race' | 'video' opens the sheet of that chip (4.6, the search)
+   *   query.open = 'race' | 'video' opens the sheet of that chip (4.6, the search); query.pick = 'b:<id>' | 'r:<sec>'
+   *   makes that ride the next one (4.17.1, up-next.js addressOfItem)
    */
   mount(root, ctx, params) {
     current?.destroy();
@@ -1154,6 +1156,9 @@ function createHome(root, ctx, params) {
   // 4.6 (D69): the search opens the sheet of the "Race…" or the "Video…" chip, as a tap on it does (the races are the rides)
   const open = queryFlag(params, 'open');
   if (open === 'race' || open === 'video') read.then(() => { if (s.alive) todayEl.querySelector(`[data-fk="chip-${open}"]`)?.click(); });
+  // 4.17.1: the app's Up next widget opens the Bike page with the planned ride chosen, as the row on Today does
+  const pick = queryFlag(params, 'pick');
+  if (pick) chooseRideOf(ctx, pick);
   if (queryFlag(params, 'go') === '1') {
     // After the router's own focus on #view (it runs right after mount): the shortcut lands on Connect / Start ride.
     const focusTimer = setTimeout(() => { if (s.alive) s.card.el.querySelector('[data-primary]')?.focus(); }, 0);

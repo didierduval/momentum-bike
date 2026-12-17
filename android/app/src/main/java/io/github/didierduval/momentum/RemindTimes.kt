@@ -5,6 +5,7 @@ package io.github.didierduval.momentum
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.util.Locale
 
 object RemindTimes {
     /** The weekdays as the page writes them, Monday first (DayOfWeek 1..7). */
@@ -78,7 +79,8 @@ object RemindTimes {
     /**
      * The next ring after `now` once quiet hours have moved each one to their end: (when it was due, when it rings).
      * `next(x)` is the first ring after x without them. One that was due up to a day before `now` and moved past it still
-     * has to come, so those are looked at too.
+     * has to come, so those are looked at too. Several that ring together are one ring: it stands for the earliest of them,
+     * but for the one due at that very minute when there is one.
      */
     fun afterQuiet(now: ZonedDateTime, q: QuietHours?, next: (ZonedDateTime) -> ZonedDateTime?): Pair<ZonedDateTime, ZonedDateTime>? {
         if (q == null) return next(now)?.let { it to it }
@@ -87,11 +89,49 @@ object RemindTimes {
         repeat(3000) {
             val due = next(x) ?: return best
             val rings = outOfQuiet(due, q)
-            if (rings.isAfter(now) && (best == null || rings.isBefore(best!!.second))) best = due to rings
-            if (due.isAfter(now)) return best   // later ones ring later still
+            val first = best
+            if (first != null && due.isAfter(first.second)) return first   // later ones ring later still
+            // 1.8.1: at the very minute quiet hours end, the one due then wins over one of the night moved there
+            if (rings.isAfter(now) && (first == null || rings.isBefore(first.second) || (due.isEqual(rings) && rings.isEqual(first.second)))) {
+                best = due to rings
+            }
             x = due
         }
         return best
+    }
+
+    // ---- done meanwhile (1.8.1): its notification and Later go --------------------------------------------------------
+
+    /** One time of a named reminder, as the page sent it (Reminders.kt): its weekdays, last day and "nothing before". */
+    data class Slot(val time: String, val days: List<String>, val until: LocalDate?, val quiet: Long)
+
+    /**
+     * Whether what a reminder last asked for is done: the glass that reached the goal, the dose, the weigh-in, the fast that
+     * was started or ended in the app. The page says so with the same "nothing before" that keeps the next ring away.
+     * @param at the reminder's one moment (epoch ms; 0: none). Once it has come it stays open: a fast past its goal still
+     *   runs, and ending it takes the moment away
+     * @param shown the moment the notification, or the one put off with Later, stands for (epoch ms; 0: not known)
+     */
+    fun settled(slots: List<Slot>, at: Long, shown: Long, now: ZonedDateTime): Boolean {
+        val nowMs = now.toInstant().toEpochMilli()
+        if (at in 1..nowMs) return false
+        // its own time is still one of the reminder's: quiet beyond the moment it stood for. Also after midnight, for the
+        // evening before, and while another of the day's times is open
+        if (shown > 0) {
+            val then = Instant.ofEpochMilli(shown).atZone(now.zone)
+            val clock = "%02d:%02d".format(Locale.ROOT, then.hour, then.minute)
+            val own = slots.filter { it.time == clock }
+            if (own.isNotEmpty()) return own.all { it.quiet > shown }
+        }
+        // it stood for a moment that is gone, or the times are others now: nothing that has come today may be open
+        return slots.none { cameToday(it, now) && it.quiet <= nowMs }
+    }
+
+    private fun cameToday(slot: Slot, now: ZonedDateTime): Boolean {
+        val today = now.toLocalDate()
+        if (!isTime(slot.time) || DAY_CODES[today.dayOfWeek.value - 1] !in slot.days) return false
+        if (slot.until != null && today.isAfter(slot.until)) return false
+        return slot.time <= "%02d:%02d".format(Locale.ROOT, now.hour, now.minute)
     }
 
     /** When a reminder put off with Later comes again: after `minutes`, out of the quiet hours. */
