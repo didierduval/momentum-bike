@@ -10,7 +10,7 @@ import { LANG, fmtInt } from '../core/format.js';
 import { runningFast } from '../core/fasting.js';
 import { monthStart } from '../core/challenge.js';
 import { streak, weekProgress } from '../ride/insights.js';
-import { GLANCE_TILES, dayStart, glanceItem, linkWords, nextWeekStart } from '../native/phone.js';
+import { GLANCE_TILES, dayStart, glanceItem, linkWords, nextWeekStart, streakEnds } from '../native/phone.js';
 
 /** Today's tile for each widget tile, done safely: one that fails leaves the others. */
 function tileItems(ctx, env) {
@@ -48,9 +48,9 @@ export function glancePayload(ctx, { records, now, next = null, challenge = null
     share: week.minutes / week.goal, done: week.minutes >= week.goal }, { title: t('week.title'), href: '#/progress',
     ends: nextWeekStart(now), act: bike ? 'ride' : 'workout', action: t(bike ? 'link.ride' : 'link.workout') });
   const st = streak(list, now, { weeklyMinutes: week.goal });
-  const days = st?.days > 0 ? st.days : 0;
-  items.streak = glanceItem('streak', { value: t('unit.days', { n: fmtInt(days) }), sub: days ? '' : t('glance.streak.none') },
-    { title: t('glance.streak'), href: '#/progress', ends: days ? dayStart(now, st.todayCounted ? 2 : 1) : dayStart(now, 1) });
+  items.streak = glanceItem('streak', { value: st.weeks ? t('unit.weeks', { n: fmtInt(st.weeks) }) : t('common.dash'),
+    sub: st.weeks ? '' : t('glance.streak.none') },
+  { title: t('glance.streak'), href: '#/progress', ends: streakEnds(st, now) });
   if (challenge) {
     items.challenge = glanceItem('challenge', { value: fmtInt(challenge.value), unit: challenge.unit, sub: challenge.next,
       share: challenge.p, done: challenge.level === 'gold' }, { title: t('chal.title'), href: '#/progress',

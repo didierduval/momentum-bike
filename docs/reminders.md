@@ -13,7 +13,7 @@ The Android app posts its reminders itself, with Momentum closed: the page tells
 is closed (Notification Triggers never shipped, Periodic Background Sync is rare and not on time, and Web Push needs a
 server that sends them, which Momentum does not have). So in Chrome the reminders that follow a fixed plan go to a
 calendar (Google Calendar link or an .ics file), and the calendar rings. What follows the logs as they change (a
-forgotten fast, a streak, the week's minutes, water already drunk) cannot go to a calendar, so Chrome has none of it.
+forgotten fast, the week's minutes, water already drunk) cannot go to a calendar, so Chrome has none of it.
 Buttons in a reminder, Later and quiet hours are the app's (feature `remindActions`); the fast's timer too (`fastTimer`).
 
 ## The list
@@ -30,7 +30,6 @@ Buttons in a reminder, Later and quiet hours are the app's (feature `remindActio
 | `fast-timer` (new) | app with `fastTimer` | — | while a fast runs: a quiet notification that counts from its start | "Fasting · 16:8", "Goal at 12:00" · **End the fast** | the same |
 | `weigh-in` | app 1.5.0+ | calendar | the weight page's days and time; quiet after today's weigh-in | "Time to weigh in" | Weight |
 | `height` | app 1.5.0+ | calendar | every 3 months | "Time to measure the height again" | Height |
-| `streak` (new) | app 1.5.0+ | — | 19:00 on a day the streak needs (today, or tomorrow when today counts already); nothing without a streak | "4-day streak", "Ride or work out today to make it 5" | Settings › General › Reminders |
 | `week` (new) | app 1.5.0+ | — | Sunday 18:00: the week's minutes against the goal | "Your week", "90 of 150 min so far. 60 min to go today." | the same |
 | Ride alerts | channel "Alerts" | a notification from the open page | time, distance, heart-rate alerts | the alert | Settings › Sound & alerts |
 | Live ride or workout | ongoing, Pause/Resume/End | — (the page keeps the screen on) | while something is live | the activity's numbers | Settings › General › Notifications |
@@ -44,7 +43,7 @@ them, and Settings › General › Reminders says that an update brings them.
 
 One sheet (`#/settings?open=reminders`, search "reminders", "quiet hours", "snooze") lists every reminder with what it
 does now, and opens each tracker's own settings, where the times are (water's from–to, each supplement, the fasting plan,
-the weight page, the workout days). It holds the two that belong to no tracker (streak, week) and, in the app, **quiet
+the weight page, the workout days). It holds the one that belongs to no tracker (week) and, in the app, **quiet
 hours** (from–to; a reminder that falls in them comes when they end, once) and **Later** (off, 10, 30 or 60 minutes:
 the button that brings a reminder back). In Chrome it says what the calendar does and that the app does more.
 
@@ -79,6 +78,10 @@ All on the phone's clock (`RemindTimes.kt`, pure java.time, tested on a computer
   if it is less than an hour late.
 
 ## Not built, and why
+
+- **The evening a streak could end** (`streak`, 4.16 only): it spoke of days in a row, which a rest day broke. Since 4.17.0
+  the flame counts weeks with the goal reached and the Sunday reminder says the same. A phone that had it on loses it at the
+  next start (`RETIRED` in phone-reminders.js).
 
 - **Meals to log**: the food log has meals but no times for them; a fixed "lunch" reminder would also ring on fasting
   days and when the meal is logged already. Later, with times the rider chooses.

@@ -545,7 +545,6 @@ const COPY = Object.freeze({
   'backup.nudge.title': 'Back up your activities',
   'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've trained {n} times since.",
   'backup.nudge.oldBody.one': "Your last backup was {days} days ago, and you've trained once since.",
-  'streak.makeIt': 'Ride or work out today to make it {n}',
   'run.update.later': 'The new version is offered again after your workout.',
   'run.recover.failed': "This workout couldn't be resumed. Your saved rides and workouts are safe.",
 });
@@ -555,7 +554,6 @@ test('copy: no longer ride-only — word for word in js/i18n/en.js and in UX_SPE
   const deck = ux.slice(ux.indexOf('\n## 9. Copy deck'), ux.indexOf('\n## 10. Charts'));
   for (const [key, text] of Object.entries(COPY)) assert.equal(STRINGS[key], text, key);
   const row = (k, v) => assert.ok(deck.includes(v), `UX §9 has ${k}: ${v}`);
-  row('streak.makeIt', '| `streak.makeIt` | Ride or work out today to make it {n} |');
   row('explain.streak', `| \`streak\` | Streaks | ${COPY['explain.streak.text']} | Today still counts until midnight. |`);
   row('badge.lead', `| \`badge.title\` / \`badge.lead\` | Badges / ${COPY['badge.lead']} |`);
   row('backup.nudge.title', `| \`backup.nudge.title\` / \`backup.nudge.body\` | ${COPY['backup.nudge.title']} / ${STRINGS['backup.nudge.body']} |`);
@@ -570,7 +568,6 @@ test('copy: no longer ride-only — word for word in js/i18n/en.js and in UX_SPE
   // what the rider reads
   assert.equal(t('backup.nudge.oldBody', { days: 34, n: 9 }), "Your last backup was 34 days ago, and you've trained 9 times since.");
   assert.equal(t('backup.nudge.oldBody', { days: 31, n: 1 }), "Your last backup was 31 days ago, and you've trained once since.");
-  assert.equal(t('streak.makeIt', { n: 4 }), 'Ride or work out today to make it 4');
   for (const k of Object.keys(COPY)) assert.doesNotMatch(STRINGS[k], /your rides are safe|Ride streak|ridden/, k);
 });
 
@@ -602,12 +599,11 @@ test('UX §7.37: "Move on by itself" off waits for Start after a rest only', () 
   assert.doesNotMatch(s737.replace(/\s+/g, ' '), /after a get-ready, rest or switch waits for Start/);
 });
 
-test('check fix: the UX prose says what the code does — the streak line of §5.1.4, the open set and the idle rule of §7.37', () => {
+test('check fix: the UX prose says what the code does — the flame of §5.1.4, the open set and the idle rule of §7.37', () => {
   const ux = read('docs/UX_SPEC.md');
   const flat = (a, b) => ux.slice(ux.indexOf(a), ux.indexOf(b, ux.indexOf(a))).replace(/\s+/g, ' ');
   const week = flat('\n#### 5.1.4 ', '\n- `.daystrip`');
-  assert.ok(week.includes(`"3-day streak" / "${t('streak.makeIt', { n: 4 })}"`), '§5.1.4 quotes streak.makeIt');
-  assert.doesNotMatch(week, /"Ride today to make it 4"/);
+  assert.ok(week.includes(`"${t('streak.weeks', { n: 7 })}"`) && week.includes(`"${t('unit.wk', { n: 7 })}"`), '§5.1.4 quotes both');
   const s737 = flat('\n### 7.37 ', '\n### 7.38 ');
   // finish(): an open set is not logged, but the work seconds it counted are work (the weekly minutes) — also at the
   // 60-minute auto-save after the rep idle rule, which counted 120 s for it

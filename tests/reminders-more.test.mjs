@@ -1,5 +1,5 @@
 // The reminders beside the trackers' own (docs/reminders.md): 30 minutes before a fast starts, the eating window's
-// opening, a forgotten fast, the fast's timer, a streak about to end, the week's summary; the buttons the page does
+// opening, a forgotten fast, the fast's timer, the week's summary; the buttons the page does
 // (reminder-actions.js); the app's quiet hours and Later (cleanPrefs, remind.prefs). Made-up times only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ const ride = (startedAt, min = 30) => ({ id: `r${startedAt}`, startedAt, source:
 const BUTTONS = { actions: true };
 
 test('the new names are there; only the timer needs an app that has it', () => {
-  for (const name of ['fast-soon', 'fast-forgot', 'fast-timer', 'streak', 'week']) assert.ok(PHONE_REMINDERS.includes(name), name);
+  for (const name of ['fast-soon', 'fast-forgot', 'fast-timer', 'week']) assert.ok(PHONE_REMINDERS.includes(name), name);
   assert.deepEqual(NEEDS, { 'fast-timer': 'fastTimer' });
   assert.match(read(`${KOTLIN}Phone.kt`), /"remindActions", "fastTimer"/, 'the app says it has them (hello)');
 });
@@ -58,15 +58,8 @@ test('the fast: the eating window opens, End the fast, a forgotten timer, the ti
   assert.deepEqual([idle.timer, idle.slots, idle.at, idle.actions], [null, [], null, undefined], 'no fast: nothing to show');
 });
 
-test('the streak: at 19:00 on the day it needs, nothing without one; the week on Sunday at 18:00', async () => {
+test('the week on Sunday at 18:00', async () => {
   const ctx = await rider({ goals: { weeklyMinutes: 60 } });
-  assert.deepEqual(phoneReminder('streak', ctx, { now: NOW, records: [] }).slots, [], 'no streak, no reminder');
-  const yesterday = phoneReminder('streak', ctx, { now: NOW, records: [ride(at(13, 18))] });
-  assert.deepEqual(yesterday.slots, [{ time: '19:00', days: ['MO'], until: '2026-12-14', quiet: 0 }], 'today, once');
-  assert.deepEqual([yesterday.title, yesterday.text], ['1-day streak', 'Ride or work out today to make it 2']);
-  const today = phoneReminder('streak', ctx, { now: NOW, records: [ride(at(13, 18)), ride(at(14, 8))] });
-  assert.deepEqual(today.slots, [{ time: '19:00', days: ['TU'], until: '2026-12-15', quiet: 0 }], 'today counts: tomorrow');
-
   const week = phoneReminder('week', ctx, { now: NOW, records: [ride(at(14, 8))] });
   assert.deepEqual(week.slots, [{ time: '18:00', days: ['SU'], until: '2026-12-20', quiet: 0 }]);
   assert.equal(week.text, '30 of 60 min so far. 30 min to go today.');

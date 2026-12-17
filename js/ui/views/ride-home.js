@@ -220,25 +220,8 @@ export function liveParts(stats, power) {
 }
 
 /**
- * The streak line of the week card (UX §5.1.4): "New week, fresh ring." on a Monday with nothing ridden after a
- * missed week; "Ride today to start a streak"; "3-day streak" + "Ride today to make it 4" / "Back tomorrow to make
- * it 5".
- * @param {ReturnType<typeof streak>} st metrics.streak()
- * @param {ReturnType<typeof weekProgress>} week metrics.weekProgress()
- * @returns {{ title: string, sub: string }}
- */
-export function streakLine(st, week) {
-  const monday = week.daysLeft === 7;
-  if (monday && week.minutes === 0 && !st.thisWeekMet && st.weeks === 0) return { title: t('streak.fresh'), sub: '' };
-  // 2.0: "Ride or work out today to start a streak" once a workout keeps the streak (insights.streak().withWorkouts)
-  if (!(st.days > 0)) return { title: t(st.withWorkouts ? 'streak.startBoth' : 'streak.start'), sub: '' };
-  const next = t(st.todayCounted ? 'streak.tomorrow' : 'streak.makeIt', { n: st.days + 1 });
-  return { title: t('streak.days', { n: st.days }), sub: next };
-}
-
-/**
- * Everything the week card shows (UX §5.1.4): ring fill, centre, big line, sub-line, compact line, streak line and
- * the day strip (a day is done at ≥ 10 min, the streak rule). Demo rides never count. 2.0: a day of the strip with
+ * Everything the week card shows (UX §5.1.4): ring fill, centre, big line, sub-line, compact line, the weeks in a
+ * row with the goal reached (4.17.0, Q3) and the day strip (a day is done at ≥ 10 min). Demo rides never count. 2.0: a day of the strip with
  * a counted workout carries `workout` (its drawn mark, PLAN §9). 2.1 (H7, D38): `strength`, the strength-days line
  * ("Strength · 1 of 2 days", met "Strength · 2 of 2 days · done"; UX §9.25.1) once a strength workout exists and the
  * goal is on (js/train/strength-week.js), else null.
@@ -262,8 +245,7 @@ export function weekModel(rides, { weeklyMinutes = 150, strengthDays, now = Date
     big: done ? t('week.done', counts) : t('week.toGo', { n: w.remaining }),
     sub: done ? t('week.doneSub', { n: w.daysLeft }) : t('week.perDay', { n: w.daysLeft, perDay: w.perDay }),
     compact: t(done ? 'week.done' : 'week.compact', counts),
-    streak: streakLine(st, w),
-    streakDays: st.days > 0 ? st.days : 0,   // 3.5 (D51): Train's week card says the streak as a number
+    weeks: st.weeks,   // this week counts once its goal is reached; until then the weeks before it stay
     days: w.days.map((d) => {
       const [y, m, day] = d.date.split('-').map(Number);
       return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today, workout: d.workout === true,

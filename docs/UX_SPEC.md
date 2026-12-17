@@ -1511,7 +1511,7 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 │ ( 65 )   THIS WEEK                                 │  ring 120
 │ (of 150) 85 min to go                              │
 │  min     5 days left · about 17 min a day          │
-│          [flame] 3-day streak · Ride or work out today to make it 4
+│          [flame] 7 wk
 │ [M][T][W][T][F][S][S]                               │  .daystrip
 └────────────────────────────────────────────────────┘
 ┌ .today ── TODAY'S RIDE ─────────────────── Change ┐
@@ -1672,27 +1672,26 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 
 #### 5.1.4 Week card (`.week`)
 4.0.1 (D63): the Bike page draws it no more. The numbers and the words below are `weekModel()`'s, which Train's and
-Today's week cards read (`js/ui/hub-cards.js`: ring, minutes of the goal, strength days, streak, day strip; §7.64).
+Today's week cards read (`js/ui/hub-cards.js`: ring, minutes of the goal, strength days, weeks in a row, day strip; §7.64).
 - `.ring--120`, `--p` = week minutes ÷ goal (non-demo rides' moving time, 2.0: plus workouts' work time, §7.38; ISO
   week Monday–Sunday, local time); centre "65"
   (34 / 700) over "of 150 min" (12 px text-2).
 - Right: overline "THIS WEEK" · `.week__big` "85 min to go" · `.week__sub` "5 days left · about 17 min a day"
   (days left include today; per day = ⌈remaining ÷ daysLeft⌉; on Sunday, daysLeft = 1: "Last day of the week") ·
-  `.streak-line` "3-day streak" / "Ride or work out today to make it 4" (2.0: a workout keeps the streak too, §7.38;
-  no streak: "Ride today to start a streak" — 2.0: "Ride or work out today to start a streak" once a workout keeps the
-  streak, §7.38; today already counted: "4-day streak" / "Back tomorrow to make it 5").
+  4.17.0: the flame and the weeks in a row with the weekly goal reached, "7 wk" (`unit.wk`; read out: "Goal reached 7
+  weeks in a row", `streak.weeks`). This week counts once its goal is reached; until then the weeks before it stay, so a
+  rest day loses nothing. No flame at 0 weeks. Day streaks are under Records and Badges (§5.6, §7.30).
 - 2.1 (D38, §9.25.1): while the strength-days goal shows (a goal above Off and a strength workout saved), a
   `.week__sub` with `week.strength.line` "Strength · 1 of 2 days" (met: `week.strength.done`, "… · done") sits between
-  the sub-line and the streak line, and under the compact card's one line; a long-press on it opens "How workouts
+  the sub-line and the flame, and under the compact card's one line; a long-press on it opens "How workouts
   count".
 - `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time — 2.0: of weekly-goal time, or a
-  counted workout (the day-streak rule, §7.14, §7.38, so the strip and the streak line never disagree); today
+  counted workout (the day-streak rule, §7.14, §7.38); today
   `.is-today`; 2.0 (H10): a day with a counted workout also draws a 5 px square at its foot (`.has-workout`, in the
   day's text colour; the strip's letters then sit 2–3 px higher, all in line, so the square never touches a letter;
   the strip is `aria-hidden`, the ring's label says the minutes).
 - Goal met: `.ring--done`, big "Goal done — 162 of 150 min", sub "{n} days left this week" (n = daysLeft incl.
   today; n = 1 → "Last day of the week").
-- Monday with nothing ridden and last week's goal missed: streak line "New week, fresh ring."
 - Tap anywhere → `#/progress`.
 
 #### 5.1.5 Today's ride card and goal chooser
@@ -2641,7 +2640,7 @@ The Settings tab stays current.
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
 | | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
 | | Notification numbers | order sheet (3.15, §7.72; `display.notify`) | 0–4 of Power, Heart rate, Cadence, Speed, Distance, Calories, in order | Power · Heart rate · Cadence · Distance | The app: "What the notification shows while you ride"; Chrome: "What an alert’s notification adds". Value "{n} numbers" or "None". |
-| | Reminders | sheet (docs/reminders.md) | every reminder, a row each that opens its sheet; in the app the streak and the week, quiet hours, Later | — | "Every reminder in one place, for your calendar"; the app: "Every reminder in one place, quiet hours and Later". Value "{n} on this phone" in the app. |
+| | Reminders | sheet (docs/reminders.md) | every reminder, a row each that opens its sheet; in the app the week, quiet hours, Later | — | "Every reminder in one place, for your calendar"; the app: "Every reminder in one place, quiet hours and Later". Value "{n} on this phone" in the app. |
 | | Home-screen widget | switches sheet, the Android app 1.4.0 on only (3.15, §7.72; `display.widget`) | This week · Strength days · Streak · Up next · Last activity · Start ride, at least one | This week · Start ride | "What Momentum’s widget shows" Value "{n} parts". |
 | | Shortcuts | list sheet, the Android app only (4.16, ARCHITECTURE §11.7; `display.shortcuts`): ticks in order, then a button per action that puts it on the home screen | 0–8 of Start ride, Workout, Walk, Run, Ride outside, Add water, Fasting, Vitamins, Add food, Scan food, Weigh-in, Measure, Height, Search (no Start ride without the bike) | Start ride (Workout without the bike) · Add water · Fasting · Search | "Touch and hold the app icon" Value "{n} shortcuts". |
 | | Health Connect | switch, the Android app only (ARCHITECTURE §11.7); on asks for Health Connect's permissions | | off | "Share with your other health apps: {what}." On: "Shared with Health Connect: {what}." ({what}: the parts, §7.76) |
@@ -5405,9 +5404,8 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
   "1 workout · 30 min · avg 118 bpm"; with any other kind in the week "4 activities · …" (4.0.1).
 - **Demo records** never count anywhere. **A newer app's kind** counts only in time, calories, load and the activity
   count, and is never dropped from a backup (CONTRACT_CHANGES §6.1).
-- **The copy follows** (§9.2, §9.9, §9.6): "Day streak", "Longest streak"; the zero lines stay "Ride today to start a
-  streak" / "Ride today to start one" for a rider without workouts and become "Ride or work out today to start a
-  streak" / "… to start one" once a workout keeps the streak (`streak().withWorkouts`); the weekly goal's explanation
+- **The copy follows** (§9.2, §9.9, §9.6): "Day streak", "Longest streak"; the zero line stays "Ride today to start
+  one" for a rider without workouts and becomes "Ride or work out today to start one" once a workout keeps the streak (`streak().withWorkouts`); the weekly goal's explanation
   says what counts and cites WHO only for what WHO says.
 - **Had R2 been answered otherwise** (kept in code for tests): (a) a workout's whole active time counts in the weekly
   minutes; (b) rides only — no workout in the weekly minutes or the day streak.
@@ -6173,7 +6171,7 @@ Progress · Settings** (§3.5).
     what's new ("New: a Create tab for everything you make", `tr.news`: its words open Create, its ✕ closes it, both
     remember it), else Install (Install, ✕). Last week's recap moved to the top of Progress;
   - the week card in numbers: the ring, "2 / 200 min" (`tr.weekGoal`), the strength days ("0/2", a dumbbell) and the
-    streak (a flame and its days); no sentence — its accessible name says it whole; a tap opens Progress;
+    weeks in a row with the goal reached (a flame, "7 wk"; 4.17.0, until then the day streak); no sentence — its accessible name says it whole; a tap opens Progress;
   - Today (§7.46's Up next): on a day with something planned its name, its line and one big **Start**, the page's only
     gradient button; a later day's item is a quiet line ("Tomorrow", its name and line, ›) that opens its plan; no
     "Make a plan" (Create's);
@@ -6633,9 +6631,9 @@ changes a ride in progress (they apply when the screen is next drawn).
   sending, the words are kept for next time.
 - **Home-screen widget** (Settings › General, the Android app 1.4.0 on; `display.widget`): a switch a part, top to
   bottom — This week (minutes against the goal), Strength days ("Strength · 1 of 2 days", once there are strength
-  workouts and the goal is on), Streak ("5-day streak"), Up next ("Up next · Thu 17 Dec · Leg day", your plans as
+  workouts and the goal is on), Streak ("Goal reached 7 weeks in a row"; until 4.17.0 days), Up next ("Up next · Thu 17 Dec · Leg day", your plans as
   Train's Up next), Last activity ("Last · Tue 15 Dec · Leg day"), Start ride; one stays on. The widget shows the
-  week and Start, then as many lines as its height fits; a line whose time is over goes (the streak after the day it
+  week and Start, then as many lines as its height fits; a line whose time is over goes (the streak after the week it
   would break, Up next after its day, strength days after their week) until the app draws it again — dates in full,
   so they stay true. Android offers the widget's setup when it is placed and on a long press: it opens this sheet.
 
@@ -7313,12 +7311,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `week.doneSub` (`.one`) | {n} days left this week (`.one`: Last day of the week) |
 | `week.ringCentre` | of {goal} min |
 | `week.compact` | {value} of {goal} min this week |
-| `streak.days` | {n}-day streak |
-| `streak.makeIt` | Ride or work out today to make it {n} |
-| `streak.tomorrow` | Back tomorrow to make it {n} |
-| `streak.start` | Ride today to start a streak |
-| `streak.startBoth` | Ride or work out today to start a streak |
-| `streak.fresh` | New week, fresh ring. |
+| `streak.weeks` (`.one`) / `unit.wk` | Goal reached {n} weeks in a row (`.one`: Goal reached 1 week) / {n} wk |
 | `recap.title` / `recap.close` | Last week · {range} / Close last week's recap |
 | `recap.goalMet` / `recap.goal` | Weekly goal met · {value} of {goal} min / {value} of {goal} min |
 | `recap.totals` | {totals} · avg {bpm} bpm |
@@ -10299,7 +10292,7 @@ Keys `scr.*` (§7.72: the ride screen's pages, the floating numbers, the notific
 | `scr.widget.strength` | Strength days |
 | `scr.widget.strength.sub` | Once you do strength workouts and their goal is on |
 | `scr.widget.streak` | Streak |
-| `scr.widget.streak.sub` | The days in a row you moved |
+| `scr.widget.streak.sub` | Weeks in a row with your weekly goal reached |
 | `scr.widget.next` | Up next |
 | `scr.widget.next.sub` | The next workout your plans hold |
 | `scr.widget.last` | Last activity |

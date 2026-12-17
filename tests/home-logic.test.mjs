@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { STRINGS } from '../js/ui/strings.js';
 import {
   bikeKind, isAsleep, dataAgeSec, readyVariant, READY_COPY, connectSteps, offlineModel, unsupportedModel, liveParts,
-  streakLine, weekModel, greetingText, greetDate, lastRideText, installEligible, readUi, writeUi, UI_KEY,
+  weekModel, greetingText, greetDate, lastRideText, installEligible, readUi, writeUi, UI_KEY,
 } from '../js/ui/views/ride-home.js';
 import {
   stepperRange, clampStep, unitMetres, goalTab, initialPicks, goalFromPicks, distanceMinutes, recipeText, zoneOption,
@@ -150,21 +150,6 @@ test('liveParts: "80 rpm" · "92" · "148 W" + est., parts left out without data
 
 // ---- week card --------------------------------------------------------------------------------------------------
 
-test('streakLine wording (UX §5.1.4)', () => {
-  const week = { daysLeft: 4, minutes: 30 };
-  assert.deepEqual(streakLine({ days: 0, todayCounted: false, weeks: 0, thisWeekMet: false }, week),
-    { title: 'Ride today to start a streak', sub: '' });
-  assert.deepEqual(streakLine({ days: 3, todayCounted: false, weeks: 0, thisWeekMet: false }, week),
-    { title: '3-day streak', sub: 'Ride or work out today to make it 4' });
-  assert.deepEqual(streakLine({ days: 4, todayCounted: true, weeks: 0, thisWeekMet: false }, week),
-    { title: '4-day streak', sub: 'Back tomorrow to make it 5' });
-  const monday = { daysLeft: 7, minutes: 0 };
-  assert.deepEqual(streakLine({ days: 0, todayCounted: false, weeks: 0, thisWeekMet: false }, monday),
-    { title: 'New week, fresh ring.', sub: '' });
-  assert.equal(streakLine({ days: 0, todayCounted: false, weeks: 2, thisWeekMet: false }, monday).title,
-    'Ride today to start a streak', 'last week met: no "fresh ring" line');
-});
-
 test('weekModel: ring, lines, day strip; demo rides never count', () => {
   const now = at(2026, 11, 25, 18);                       // Wednesday
   const rides = [
@@ -179,13 +164,14 @@ test('weekModel: ring, lines, day strip; demo rides never count', () => {
   assert.equal(m.big, '85 min to go');
   assert.equal(m.sub, '5 days left · about 17 min a day');
   assert.equal(m.compact, '65 of 150 min this week');
-  assert.deepEqual(m.streak, { title: '3-day streak', sub: 'Back tomorrow to make it 4' });
+  assert.equal(m.weeks, 0);
   assert.deepEqual(m.days.map((d) => d.letter), ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
   assert.deepEqual(m.days.map((d) => d.done), [true, true, true, false, false, false, false]);
   assert.deepEqual(m.days.map((d) => d.today), [false, false, true, false, false, false, false]);
 
   const met = weekModel([...rides, ride(at(2026, 11, 25, 12), 97)], { weeklyMinutes: 150, now, locale: 'en-GB' });
   assert.equal(met.done, true);
+  assert.equal(met.weeks, 1, '4.17.0: this week counts once its goal is reached');
   assert.equal(met.pct, 1, 'the ring never draws a second lap');
   assert.equal(met.big, 'Goal done — 162 of 150 min');
   assert.equal(met.sub, '5 days left this week');
@@ -198,7 +184,6 @@ test('weekModel: ring, lines, day strip; demo rides never count', () => {
   const empty = weekModel([], { weeklyMinutes: 150, now: at(2026, 11, 30, 10) });   // Monday, nothing ridden
   assert.equal(empty.value, 0);
   assert.equal(empty.big, '150 min to go');
-  assert.equal(empty.streak.title, 'New week, fresh ring.');
 });
 
 test('greetingText and greetDate', () => {
@@ -478,7 +463,7 @@ test('every string key used by the home modules exists in js/ui/strings.js', () 
   for (const k of ['err.cancelled', 'err.permission', 'err.permissionLegacy', 'err.btOff', 'err.gatt', 'err.timeout',
     'err.noService', 'unsup.title', 'unsup.body', 'unsup.ios', 'unsup.httpsTitle', 'unsup.httpsBody',
     'unsup.noAdapterTitle', 'unsup.noAdapterBody', 'asleep.title', 'lost.title', 'asleep.line', 'lost.line',
-    'week.done', 'week.compact', 'streak.tomorrow', 'streak.makeIt', 'sr.levelUp', 'sr.levelDown', 'goalSheet.title',
+    'week.done', 'week.compact', 'streak.weeks', 'unit.wk', 'sr.levelUp', 'sr.levelDown', 'goalSheet.title',
     'goalSheet.titlePaused', 'unit.km', 'unit.mi', 'bike.find', 'bike.connect', 'bike.reconnect', 'common.tryAgain']) {
     keys.add(k);
   }
