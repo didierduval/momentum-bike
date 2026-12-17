@@ -187,7 +187,7 @@ export function longDay(day, locale = DATE_LOCALE) {
 
 /**
  * Settings › Goals › Training plan value (UX §5.7): "Off", "Ride 45 min · week 2 of 6" (the week of the next ride),
- * or "Ride 45 min · done" once every ride is done or skipped.
+ * or "Ride 45 min · done" once every ride is done or skipped (4.17.0 "· Plan over": most of them skipped).
  * @param {object|null} state settings.training.plan
  * @param {{ now?: number }} [opts]
  */
