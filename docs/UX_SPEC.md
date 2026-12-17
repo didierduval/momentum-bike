@@ -1514,13 +1514,19 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 │ [Free ride][20 min][30 min][45 min][10 km][300 kcal][Zone…][Custom…] → scrolls
 └────────────────────────────────────────────────────┘
 ┌ .install (only when eligible, §5.10) ─────────────┐
-┌ .bikecard (state-dependent, §5.1.3) ──────────────┐  margin-top:auto → sits above the tab bar
+┌ .bikecard (state-dependent, §5.1.3) ──────────────┐  margin-top:auto → sits above the tab bar; first under the
+                                                       session's card while connecting, connected or asleep (4.16.1)
 └────────────────────────────────────────────────────┘
 [ tab bar ]
 ```
 - 4.0.1 (D63, §7.73): no week card here any more (Today, Train and Progress show the week): the row of machines stands
   under the top bar instead, and the bike card (with the knob-level row and Start ride) stays above the fold once the
   bike is connected. Until 4.0 `.week` shrank to one line on a short screen for the same reason.
+- **The bike card first (4.16.1):** while the bike is connecting, connected or asleep its card stands before Today's
+  ride (after a running session's card), so Start ride and the knob-level row are on the first screen of a 320 × 648
+  phone too; in any other state it is the page's last card again. The move keeps the keyboard focus and the place in the
+  window: after a tap in the card (Connect bike, Disconnect) the card stays in view, else what stood there — at the top
+  of the page nothing scrolls. Landscape keeps the bike card in its right column, the tablet its two columns.
 - Landscape phone: rail + two columns (gap 16): left column scrolls (greeting, week, today, install), right column
   holds the bike card vertically centred (sticky).
 - Greeting: "Good morning" 05:00–11:59, "Good afternoon" 12:00–16:59, "Good evening" 17:00–21:59, "Hello" otherwise;
@@ -1537,8 +1543,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 - While the bike is connecting, connected or asleep — the states that make the week card compact — both cards move
   after the bike card (recap first), so the knob-level row and Start ride stay above the fold; with the bike in any
   other state they sit under the greeting and push the rest of home down (one tap each puts them away). A move keeps
-  the keyboard focus. Landscape: both join the left column (after the greeting, or after today / install while the
-  bike is connected). Neither shows during a ride.
+  the keyboard focus. Landscape: both join the left column (4.16.1: before Today's ride in every state). Neither shows
+  during a ride.
 - **Today's plan** (`.plan-card`, 1.3, §7.26) shows while a training plan is on: the plan's ride due today with "Ride
   this" and "Skip", else the next one ("Next: Thursday · Steady 25 min"), or a finished plan's congratulation. It
   follows the recap and the backup reminder and moves with them by the same rule (under the greeting; after the bike
@@ -5607,8 +5613,12 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   its own record, with every side effect of a ride or a workout once (plans, records, achievements, race), and with
   `combo: { id, index, count, name }`. A bike part has no 5-minute Resume window.
 - **Between parts:** the rider lands on the part's summary, where the session card reads "Part 1 of 2 done — Next:
-  Core 10" with Start (a bike part next: Go to the bike), Skip this part and End session. The same card shows on Ride
-  home and at the top of the Workouts tab until the next part starts. Skip: toast "Part skipped." End session asks
+  Core 10" with Skip this part and End session, and (4.16.1) the fixed button at the foot reads "Next: Core 10"
+  (`combo.nextBtn`, a play icon, two lines at most) instead of Done and starts the part — the ride's, the workout's and
+  the outdoor summary alike; ✕ still leaves. The part takes the summary's place in the history, so Back never meets an
+  earlier part's summary, and the last Done (and ✕) goes back to the page the session began on, after a reload too. The
+  same card shows on Ride home and at the top of the Workouts tab until the next part starts, there with Start (a bike
+  part next: Go to the bike). Skip: toast "Part skipped." End session asks
   "End the session? The parts you finished are saved. The rest is skipped."
 - **Session done:** after the last part (saved or skipped), the card says "Session done — {name} — 2 of 2 parts done —
   42:10 · 310 kcal" (the saved parts' time and kcal), once.
@@ -5637,7 +5647,7 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   strength workouts the same way: Strength workouts · Stretching · Yoga · Pilates.
 - **Outside as a part (2.16.0):** `{ type: 'outdoor', sport, sec }` ("Run outside 30 min"; a session's own part, not
   a My plans What; 5 min–4 h by 5 min). Its card says "Tap Start when you are outside and the GPS is ready." with Go
-  outside (also the Start between parts), which opens #/outdoor with the part's sport picked and the session card on
+  outside (also the Start between parts, on a summary the fixed button), which opens #/outdoor with the part's sport picked and the session card on
   top (Skip this part, End session). The rider taps Start; the live screen shows "Session part 2 of 4 · 30 min
   planned", and once the moving time reaches it, "30 min done · finish when you like" (said and buzzed once; the run
   goes on). The outdoor record saved after it is the part (`combo` tag, any of the three sports), and its summary
@@ -5981,7 +5991,8 @@ start page and the bike is one kind of workout among six.
   workouts count, Paste a link.
 - **The Bike page** (`#/ride` without a ride; Ride home until 2.18): top bar Back · Bike (a demo bike's badge), the
   running session's card, the week card (until 4.0.1, §7.73), the training plan's card and the coach pick (placed as
-  before), Today's ride, a "Bike workouts" row ("1 yours · 11 ready-made" → `?section=bike`) and the bike card at the bottom. The
+  before), Today's ride, a "Bike workouts" row ("1 yours · 11 ready-made" → `?section=bike`) and the bike card at the bottom
+  (4.16.1: first while the bike is connecting, connected or asleep, §5.1.1). The
   bike still connects by itself at launch, whatever page is open.
 - **Progress** (`views/history.js` on `#/progress`): title Progress, ⋯ backup and restore as before; the chips
   All · Bike (4.0.1: Machines, with the treadmill, rower and cross-trainer sessions) · Outside · Workouts (the kinds the
@@ -9095,7 +9106,7 @@ Keys `combo.*`: the SESSIONS section and its empty lines, New session, "My sessi
 "About {n} min", "About {h} h {m} min", Needs the bike, Workout not found), the session page (Name, Parts, Add part,
 What, Add, move / remove labels, Start session, the four reasons it cannot start), the ⋯ menu (Duplicate, Delete
 session, "Session deleted."), the session card (Session, "Part {n} of {count}", "Part {n} of {count} done", "Next:
-{name}", "Then: {name}", Start, Go to the bike, Continue, the pedalling line, "Your session stopped at part {n} of
+{name}", "Then: {name}", Start, Go to the bike, the summary's fixed "Next: {name}", Continue, the pedalling line, "Your session stopped at part {n} of
 {count}.", Skip this part, "Part skipped.", End session and its question) and "Session done" with "{n} of {count}
 parts done"; History's "{clock} · {time} · {n} parts"; 2.4.3 "Session not found" (a plan entry); 2.4.4 `combo.share.*` (the share text, "Add this session?", Add to my
 sessions, the part kinds, the refusals); 2.16.0 Add part by kind (`combo.f.kind`, `combo.k.*`, `combo.f.*`,

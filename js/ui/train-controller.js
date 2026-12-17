@@ -286,7 +286,6 @@ export function createTrainController(ctx, {
   }
 
   function start(def = {}, opts = {}) {
-    void opts;
     const e = engine();
     const workout = def?.workout;
     if (!e || !isObj(workout) || saving || ctl.active || live(e) || otherActivity()) return false;
@@ -327,7 +326,7 @@ export function createTrainController(ctx, {
       return false;
     }
     enterFullscreen();
-    ctx.router?.go?.('#/train');
+    ctx.router?.go?.('#/train', opts?.nav);   // 4.16.1: a session's next part takes its summary's place
     return true;
   }
 

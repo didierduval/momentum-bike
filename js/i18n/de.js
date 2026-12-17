@@ -3471,6 +3471,7 @@ export const STRINGS = Object.freeze({
   'combo.part': 'Teil {n} von {count}',
   'combo.partDone': 'Teil {n} von {count} fertig',
   'combo.next': 'Als Nächstes: {name}',
+  'combo.nextBtn': 'Weiter: {name}',
   'combo.then': 'Danach: {name}',
   'combo.start.bike': 'Aufs Bike',
   'combo.start.strength': 'Starten',
