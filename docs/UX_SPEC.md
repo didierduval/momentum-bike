@@ -2430,11 +2430,18 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   but don't count toward your progress."
 - Landscape: rail + centred 640 px column.
 - Backup: "Back up everything" (2.0) downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
-  "Restore a backup" → file picker → sheet "Restore {n} activities?" with `.seg` "Merge | Replace" (Replace shows the
+  "Restore a backup" → file picker → sheet "Restore this backup?" with what the file holds under it (4.17.1: "12 activities ·
+  1121 health entries", the activities left out when there are none) and `.seg` "Merge | Replace" (Replace shows the
   danger line "This deletes the rides and workouts on this phone first."; 4.16.1: signed in with consent given, "This
   deletes the rides and workouts on all your devices and in your account first.", since the deletions sync) → Replace first
-  saves a backup file of what is here, and deletes nothing when that fails (4.16.1) → toast "Restored: 12 added, 3 already here." Invalid
+  saves a backup file of what is here, and deletes nothing when that fails (4.16.1; 4.17.1: in the Android app also when the file
+  could not be written, which Chrome never tells) → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
+  4.17.1: the profile and settings of the file come with Replace, and with Merge only onto a phone not in use yet: no ride or
+  workout, no entry in a health log, at most the one weigh-in and height the setup writes (one rule for Settings and here,
+  `settingsComeBack()`). What an older file does not know (fields of `settings.health`, the date of birth, the everyday
+  activity) stays as it is on the phone; sharing with friends always stays the phone's, and what the AI does not get is what
+  either says.
 
 **2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
 1.x. Once it holds another kind:
@@ -4001,9 +4008,13 @@ banner):
   days, local time) with at least one non-demo ride started after it. The last backup is `data.lastBackupAt`, the
   date every backup (Settings › Backup & data › Back up everything, History › Back up everything) saves; a restore
   onto a phone without one brings the backup's.
+  4.17.1: who only logs health is reminded too: never backed up and 7 days with a health entry (food, water, fasts, doses,
+  weight, height, measurements; not what came from Health Connect), or one since a backup 30 days old. Nobody is
+  reminded whose account holds everything (signed in, consent given, synced within 7 days, nothing refused).
 - **Words:** never backed up: "Back up your activities" / "They're only stored on this phone. Save a copy in case it's
   lost or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've trained 9 times
-  since." (one ride or workout: "… you've trained once since."; 2.0: rides and workouts count alike, §7.38).
+  since." (one ride or workout: "… you've trained once since."; 2.0: rides and workouts count alike, §7.38). 4.17.1, health entries
+  alone: "Back up your health logs" / "Your last backup was 34 days ago, and you've logged more since."
 - **Buttons:** "Back up now" runs Settings' own backup, `backupAllRides()` — the `momentum-backup-YYYY-MM-DD.json`
   download, `data.lastBackupAt` = now, the toast "Backup saved to Downloads." — busy (spinner, no repeat taps) while
   the file is built, the error toast if it fails. On Ride home it is a `.btn.btn--sm` (the bike card holds the view's
@@ -7773,8 +7784,9 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.empty.title` / `hist.empty.body` / `hist.empty.start` | No rides or workouts yet / They'll show up here and stay on this phone. / Go to Train |
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
-| `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} activities? (`.one`: Restore 1 activity?) / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
+| `restore.title` / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore this backup? / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
 | `restore.replaceWarn.account` / `restore.replaceWarn.account.health` | This deletes the rides and workouts on all your devices and in your account first. / This deletes the rides, workouts and health logs on all your devices and in your account first. |
+| `restore.holds.activities` (`.one`) / `restore.holds.health` (`.one`) | {n} activities (`.one`: 1 activity) / {n} health entries (`.one`: 1 health entry) |
 | `restore.done` / `restore.bad` | Restored: {added} added, {skipped} already here. / This file isn't a Momentum backup. |
 
 ### 9.9 Progress
@@ -7919,6 +7931,7 @@ Its own words are §9.73's (4.9); these five keys stay from the first start of 1
 | `backup.nudge.title` / `backup.nudge.body` | Back up your activities / They're only stored on this phone. Save a copy in case it's lost or reset. |
 | `backup.nudge.oldTitle` / `backup.nudge.go` | Time for a backup / Back up now |
 | `backup.nudge.oldBody` (`.one`) | Your last backup was {days} days ago, and you've trained {n} times since. (`.one`: Your last backup was {days} days ago, and you've trained once since.) |
+| `backup.nudge.title.health` / `backup.nudge.oldBody.health` | Back up your health logs / Your last backup was {days} days ago, and you've logged more since. |
 | `diag.title` / `diag.copy` / `diag.copied` / `diag.back` / `diag.noBike` | Diagnostics / Copy report / Report copied / Back to ride / No bike connected. Connect one to see live data. |
 | `diag.sections` | Connection · What your bike shares · Live values · Power check · Machine status · Log · Bluetooth services · Tools |
 | `diag.caps.declared` / `.seen` / `.used` | Declared / Seen in data / Used as |
@@ -9983,6 +9996,7 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.sync.now` | Sync now |
 | `acc.sync.busy` | Syncing… |
 | `acc.sync.never` | Not synced yet |
+| `acc.sync.refused` (`.one`) | {n} items weren't accepted by your account. They stay on this device. (`.one`: 1 item wasn't accepted by your account. It stays on this device.) |
 | `acc.sync.atTime` | Last synced at {when} |
 | `acc.sync.atDay` | Last synced {when} |
 | `acc.sync.held` | {n} items from your account couldn't be added here: a list is full, or Momentum needs an update. |

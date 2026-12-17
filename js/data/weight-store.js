@@ -12,10 +12,11 @@ import { WEIGHT_KV, WEIGHT_VERSION, cleanEntry, restoredWeights, validateWeights
 /**
  * @param {{ kv: { get: (key: string, fallback: any) => Promise<any>, set: (key: string, value: any) => Promise<any> },
  *   emit?: (type: string, payload: object) => void, now?: () => number }} deps
- * @returns {{ get(): object, load(): Promise<object>, update(fn: (rec: object) => object|void): Promise<object> }}
+ * @returns {{ get(): object, loaded(): boolean, load(): Promise<object>, update(fn: (rec: object) => object|void): Promise<object> }}
  */
 export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) {
   let rec = validateWeights(null);
+  let isRead = false;   // 4.17.1 `rec` is what is stored; false until a read worked
   let chain = Promise.resolve();
   const queue = (job) => {
     const run = chain.then(job);
@@ -24,12 +25,16 @@ export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) 
   };
   const reread = async () => {
     rec = validateWeights(await kv.get(WEIGHT_KV, null));
+    isRead = true;
     return rec;
   };
   return {
     get: () => rec,
+    /** 4.17.1: whether this is the stored log: false before load(), and when it could not be read. */
+    loaded: () => isRead,
     load: () => queue(async () => {
       const prev = rec;
+      isRead = false;
       try {
         await reread();
       } catch (err) {
@@ -117,6 +122,7 @@ export function weightSource(store) {
       return { ...draft, entries: [...byId.values()] };
     }),
     locked: () => store.get()?.readOnly === true,
+    unread: () => store.loaded?.() === false,   // 4.17.1: what could not be read is not gone
     empty: validateWeights(null),
   };
 }

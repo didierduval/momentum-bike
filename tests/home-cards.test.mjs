@@ -188,7 +188,7 @@ test('backupReminder: never backed up — due from the third non-demo ride', () 
     body: "They're only stored on this phone. Save a copy in case it's lost or reset." });
   assert.equal(HC.backupReminder({ now: NOW }), null);
   assert.equal(HC.backupCopy(null), null);
-  assert.deepEqual(HC.BACKUP_RULES, { minRides: 3, maxAgeDays: 30, laterDays: 7 });
+  assert.deepEqual(HC.BACKUP_RULES, { minRides: 3, minHealthDays: 7, maxAgeDays: 30, laterDays: 7, syncedDays: 7 });
 });
 
 test('backupReminder: an old backup with rides since is due; without new rides it is not', () => {

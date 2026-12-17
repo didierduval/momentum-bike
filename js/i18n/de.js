@@ -81,10 +81,12 @@ export const STRINGS = Object.freeze({
   'recap.coach.same': 'Etwa so viel wie in der Woche davor. Beständigkeit zahlt sich aus.',
   'recap.coach.first': 'Deine erste Woche mit Momentum. Guter Start.',
   'backup.nudge.title': 'Sichere deine Aktivitäten',
+  'backup.nudge.title.health': 'Sichere deine Gesundheitsdaten',   // 4.17.1
   'backup.nudge.body': 'Sie sind nur auf diesem Handy gespeichert. Mach eine Kopie, falls es verloren geht oder zurückgesetzt wird.',
   'backup.nudge.oldTitle': 'Zeit für eine Sicherung',
   'backup.nudge.oldBody': 'Deine letzte Sicherung ist {days} Tage her, und du hast seitdem {n}-mal trainiert.',
   'backup.nudge.oldBody.one': 'Deine letzte Sicherung ist {days} Tage her, und du hast seitdem einmal trainiert.',
+  'backup.nudge.oldBody.health': 'Deine letzte Sicherung ist {days} Tage her, und du hast seitdem mehr eingetragen.',   // 4.17.1
   'backup.nudge.go': 'Jetzt sichern',
   'today.title': 'Heutige Fahrt',
   'today.change': 'Ändern',
@@ -916,8 +918,11 @@ export const STRINGS = Object.freeze({
   'hist.demoOnly': 'Demo-Fahrten werden gelistet, zählen aber nicht zu deinem Fortschritt.',
   'backup.saved': 'Sicherung in Downloads gespeichert.',
   'backup.file': 'momentum-sicherung-{date}.json',
-  'restore.title': '{n} Aktivitäten wiederherstellen?',
-  'restore.title.one': '1 Aktivität wiederherstellen?',
+  'restore.title': 'Diese Sicherung wiederherstellen?',   // 4.17.1: what it holds is the line under it
+  'restore.holds.activities': '{n} Aktivitäten',
+  'restore.holds.activities.one': '1 Aktivität',
+  'restore.holds.health': '{n} Gesundheitseinträge',
+  'restore.holds.health.one': '1 Gesundheitseintrag',
   'restore.merge': 'Zusammenführen',
   'restore.replace': 'Ersetzen',
   'restore.replaceWarn': 'Das löscht zuerst die Fahrten und Workouts auf diesem Handy.',
@@ -4714,6 +4719,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.atDay': 'Zuletzt synchronisiert: {when}',
   'acc.sync.held': '{n} Einträge aus deinem Konto konnten hier nicht hinzugefügt werden: Eine Liste ist voll, oder Momentum braucht ein Update.',
   'acc.sync.held.one': '1 Eintrag aus deinem Konto konnte hier nicht hinzugefügt werden: Eine Liste ist voll, oder Momentum braucht ein Update.',
+  'acc.sync.refused': '{n} Einträge wurden von deinem Konto nicht angenommen. Sie bleiben auf diesem Gerät.',   // 4.17.1
+  'acc.sync.refused.one': '1 Eintrag wurde von deinem Konto nicht angenommen. Er bleibt auf diesem Gerät.',
   'acc.sync.offline': 'Offline: Es wird synchronisiert, sobald du wieder online bist.',
   'acc.sync.error': 'Synchronisieren hat nicht geklappt. Gleich neuer Versuch.',
   'acc.sync.asleep': 'Die Cloud antwortet nicht. Gleich neuer Versuch.',

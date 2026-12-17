@@ -81,10 +81,12 @@ export const STRINGS = Object.freeze({
   'recap.coach.same': 'Environ autant que la semaine d’avant. La régularité paie.',
   'recap.coach.first': 'Ta première semaine avec Momentum. Bon début.',
   'backup.nudge.title': 'Sauvegarde tes activités',
+  'backup.nudge.title.health': 'Sauvegarde tes données santé',   // 4.17.1
   'backup.nudge.body': 'Elles ne sont que sur ce téléphone. Fais-en une copie au cas où il serait perdu ou réinitialisé.',
   'backup.nudge.oldTitle': 'C’est l’heure d’une sauvegarde',
   'backup.nudge.oldBody': 'Ta dernière sauvegarde date d’il y a {days} jours, et tu t’es entraîné {n} fois depuis.',
   'backup.nudge.oldBody.one': 'Ta dernière sauvegarde date d’il y a {days} jours, et tu t’es entraîné une fois depuis.',
+  'backup.nudge.oldBody.health': 'Ta dernière sauvegarde date d’il y a {days} jours, et tu as noté d’autres choses depuis.',   // 4.17.1
   'backup.nudge.go': 'Sauvegarder',
   'today.title': 'Sortie du jour',
   'today.change': 'Modifier',
@@ -916,8 +918,11 @@ export const STRINGS = Object.freeze({
   'hist.demoOnly': 'Les sorties démo sont listées mais ne comptent pas dans tes progrès.',
   'backup.saved': 'Sauvegarde enregistrée dans Téléchargements.',
   'backup.file': 'momentum-sauvegarde-{date}.json',
-  'restore.title': 'Restaurer {n} activités ?',
-  'restore.title.one': 'Restaurer {n} activité ?',
+  'restore.title': 'Restaurer cette sauvegarde ?',   // 4.17.1: what it holds is the line under it
+  'restore.holds.activities': '{n} activités',
+  'restore.holds.activities.one': '{n} activité',
+  'restore.holds.health': '{n} entrées santé',
+  'restore.holds.health.one': '{n} entrée santé',
   'restore.merge': 'Fusionner',
   'restore.replace': 'Remplacer',
   'restore.replaceWarn': 'Cela supprime d’abord les sorties et séances de ce téléphone.',
@@ -4714,6 +4719,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.atDay': 'Dernière synchro : {when}',
   'acc.sync.held': '{n} éléments de ton compte n’ont pas pu être ajoutés ici : une liste est pleine, ou Momentum doit être mis à jour.',
   'acc.sync.held.one': '{n} élément de ton compte n’a pas pu être ajouté ici : une liste est pleine, ou Momentum doit être mis à jour.',
+  'acc.sync.refused': '{n} éléments n’ont pas été acceptés par ton compte. Ils restent sur cet appareil.',   // 4.17.1
+  'acc.sync.refused.one': '{n} élément n’a pas été accepté par ton compte. Il reste sur cet appareil.',
   'acc.sync.offline': 'Hors ligne : la synchro reprend quand tu es en ligne.',
   'acc.sync.error': 'La synchro n’a pas marché. Nouvel essai bientôt.',
   'acc.sync.asleep': 'Le cloud ne répond pas. Nouvel essai bientôt.',

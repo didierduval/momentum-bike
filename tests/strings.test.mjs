@@ -86,7 +86,7 @@ const placeholders = (s) => [...s.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m
 
 test('every key of UX_SPEC §9 exists (incl. .one variants, label.*, ins.title.*, explain.*)', () => {
   assert.ok(KEYS9.size > 600, `parsed only ${KEYS9.size} keys from §9`);
-  for (const k of ['home.greet.afternoon', 'pill.reconnecting', 'unit.days.one', 'restore.title.one', 'label.np',
+  for (const k of ['home.greet.afternoon', 'pill.reconnecting', 'unit.days.one', 'restore.holds.health.one', 'label.np',
     'ins.title.good-start', 'explain.maxSpeed.how', 'graph.lane.cadence', 'onb.2.ftpKnowSub', 'cel.week.sub.one']) {
     assert.ok(KEYS9.has(k), `parser missed ${k}`);
   }
@@ -273,8 +273,8 @@ test('t: .one plural when n is 1 (number or string), never for 0 or 2', () => {
   assert.equal(t('unit.days', { n: 2 }), '2 days');
   assert.equal(t('week.perDay', { n: 1, perDay: 30 }), 'Last day of the week');
   assert.equal(t('week.perDay', { n: 5, perDay: 17 }), '5 days left · about 17 min a day');
-  assert.equal(t('restore.title', { n: 1 }), 'Restore 1 activity?');
-  assert.equal(t('restore.title', { n: 12 }), 'Restore 12 activities?');
+  assert.equal(t('restore.holds.activities', { n: 1 }), '1 activity');
+  assert.equal(t('restore.holds.activities', { n: 12 }), '12 activities');
   assert.equal(t('badge.streak', { n: 1 }), '1-day streak');   // no .one variant → base text
 });
 

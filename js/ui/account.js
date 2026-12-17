@@ -39,7 +39,8 @@ export function syncStatusText(st, now = Date.now()) {
   if (st.state === 'offline') return t('acc.sync.offline');
   if (st.state === 'error' && st.error === 'other-account') return t('acc.sync.otherAccount');
   if (st.state === 'error') return t(st.error === 'unavailable' ? 'acc.sync.asleep' : 'acc.sync.error');
-  const held = Number.isInteger(st.held) && st.held > 0 ? ` · ${t('acc.sync.held', { n: st.held })}` : '';
+  const note = (key, n) => (Number.isInteger(n) && n > 0 ? ` · ${t(key, { n })}` : '');
+  const held = note('acc.sync.held', st.held) + note('acc.sync.refused', st.refused);   // 4.17.1 what the server refused, too
   if (!Number.isFinite(st.lastAt)) return t('acc.sync.never') + held;
   const day = new Date(st.lastAt).toDateString() === new Date(now).toDateString();
   const when = day ? new Intl.DateTimeFormat(DATE_LOCALE, { hour: '2-digit', minute: '2-digit' }).format(st.lastAt)

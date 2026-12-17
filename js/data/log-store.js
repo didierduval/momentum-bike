@@ -211,6 +211,7 @@ export function logSource(store, spec) {
       return [...byId.values()];
     }, { synced: true }),
     locked: () => store.get()?.readOnly === true,
+    unread: () => store.loaded() === false,   // 4.17.1: what could not be read is not gone
     empty: readLog(spec, null),
   };
 }

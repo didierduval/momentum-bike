@@ -16,7 +16,7 @@
 import { t } from './strings.js';
 import { fmtInt } from '../core/format.js';
 import {
-  CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
+  CARD_KV, backupCopy, backupReminder, healthForBackup, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from './home-cards.js';
 import { WHATS_NEW_RELEASE, mountWhatsNew, readUiMemory, whatsNewDue } from './whats-new.js';
 import { installEligible, readUi, ringEl, weekModel, writeUi } from './views/ride-home.js';
@@ -154,7 +154,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
   const renderNotice = () => {
     if (!train || !st.memory || !st.records) return;
     const backup = backupCopy(backupReminder({ rides: st.records, lastBackupAt: ctx.settings?.data?.lastBackupAt ?? null,
-      laterAt: st.memory.backupLaterAt, rideActive: live() }));
+      laterAt: st.memory.backupLaterAt, rideActive: live(), ...healthForBackup(ctx) }));
     const news = !backup && whatsNewDue({ ui: readUiMemory(), release: WHATS_NEW_RELEASE, active: live() });
     const setup = backup || news ? '' : setupDue();
     const inst = !backup && !news && !setup && installShown();
@@ -262,7 +262,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     }));
     st.offs.push(ev.on('day', tick));   // 4.16.1
     if (train) {
-      for (const type of ['install-available', 'installed']) st.offs.push(ev.on(type, () => renderNotice()));
+      for (const type of ['install-available', 'installed', 'cloud']) st.offs.push(ev.on(type, () => renderNotice()));
     }
   }
   return {

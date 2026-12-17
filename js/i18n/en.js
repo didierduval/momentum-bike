@@ -83,10 +83,12 @@ export const STRINGS = Object.freeze({
   'recap.coach.same': 'About the same as the week before. Steady does it.',
   'recap.coach.first': 'Your first week with Momentum. Good start.',
   'backup.nudge.title': 'Back up your activities',
+  'backup.nudge.title.health': 'Back up your health logs',   // 4.17.1
   'backup.nudge.body': "They're only stored on this phone. Save a copy in case it's lost or reset.",
   'backup.nudge.oldTitle': 'Time for a backup',
   'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've trained {n} times since.",
   'backup.nudge.oldBody.one': "Your last backup was {days} days ago, and you've trained once since.",
+  'backup.nudge.oldBody.health': "Your last backup was {days} days ago, and you've logged more since.",   // 4.17.1
   'backup.nudge.go': 'Back up now',
   'today.title': "Today's ride",
   'today.change': 'Change',
@@ -918,8 +920,11 @@ export const STRINGS = Object.freeze({
   'hist.demoOnly': "Demo rides are listed but don't count toward your progress.",
   'backup.saved': 'Backup saved to Downloads.',
   'backup.file': 'momentum-backup-{date}.json',
-  'restore.title': 'Restore {n} activities?',
-  'restore.title.one': 'Restore 1 activity?',
+  'restore.title': 'Restore this backup?',   // 4.17.1: what it holds is the line under it
+  'restore.holds.activities': '{n} activities',
+  'restore.holds.activities.one': '1 activity',
+  'restore.holds.health': '{n} health entries',
+  'restore.holds.health.one': '1 health entry',
   'restore.merge': 'Merge',
   'restore.replace': 'Replace',
   'restore.replaceWarn': 'This deletes the rides and workouts on this phone first.',
@@ -4716,6 +4721,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.atDay': 'Last synced {when}',
   'acc.sync.held': "{n} items from your account couldn't be added here: a list is full, or Momentum needs an update.",
   'acc.sync.held.one': "1 item from your account couldn't be added here: a list is full, or Momentum needs an update.",
+  'acc.sync.refused': "{n} items weren't accepted by your account. They stay on this device.",   // 4.17.1
+  'acc.sync.refused.one': "1 item wasn't accepted by your account. It stays on this device.",
   'acc.sync.offline': "Offline: it syncs when you're back online.",
   'acc.sync.error': "Couldn't sync. It tries again soon.",
   'acc.sync.asleep': "The cloud isn't answering. It tries again soon.",

@@ -707,7 +707,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `weekProgress`), the average heart rate weighted by moving time, and `recapTrend()` against the week before —
   `recapVisible()`, `recapCopy()`, `backupReminder({ rides, lastBackupAt, laterAt, now, rideActive })` (never backed up
   and ≥ 3 non-demo rides, or ≥ 30 calendar days old with a non-demo ride since; not for 7 days after "Later"; never
-  during a ride), `backupCopy()` and `readCardMemory(db)`; `ride-home.js` and `settings.js` only build the DOM. The
+  during a ride; 4.17.1: `healthDays`, `synced` from `healthForBackup(ctx)`: 7 days with a health entry count as the 3 rides do,
+  and never while sync works), `backupCopy()` and `readCardMemory(db)`; `ride-home.js` and `settings.js` only build the DOM. The
   dismissals are per-device kv records, not settings, so a backup never carries them: `kv 'recapClosed'` = the recapped
   week's Monday as 'YYYY-MM-DD' (closed for that week only) and `kv 'backupLaterAt'` = the epoch ms of the "Later" tap
   (one snooze for the card and the banner). The last backup date stays `settings.data.lastBackupAt`. "Back up now" runs
@@ -2657,7 +2658,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Bluetooth bikes and straps | Web Bluetooth | bridge | js/native/bluetooth.js over Ble.kt (§11.2) |
 | Bluetooth machines (treadmill, rower, cross-trainer) | Web Bluetooth | bridge | the same path: the bridge passes every service the page asks for, so FTMS and RSC need nothing new (D55) |
 | Reconnect by itself | only with a Chrome flag | yes | Chrome keeps getDevices() and watchAdvertisements() behind chrome://flags; the app remembers the devices picked (§11.2) |
-| Save and open files | downloads | bridge | 768 KB pieces to Downloads; a calendar file opens the calendar (§11.3) |
+| Save and open files | downloads | bridge | 768 KB pieces to Downloads; a calendar file opens the calendar (§11.3). The app says whether the file was written (4.17.1: a failed backup stops Replace); Chrome never tells |
 | Share | share sheet | bridge | app.share, files included |
 | Copy | clipboard | bridge | app.clipboard |
 | Spoken cues | speech | bridge | Android's text-to-speech (tts.*) |
@@ -2940,6 +2941,14 @@ works offline as before and syncs when it can.
   is kept in `held` and fetched again after every pull, until it lands or the account's copy is gone; the cursor goes
   on past it. Settings › Account counts them ("2 items from your account couldn't be added here: a list is full, or
   Momentum needs an update.").
+- **What could not be read** (4.17.1). A log, the weight log or the library whose read failed at this start (`loaded()` is false;
+  a source's `unread`) is not an empty one: nothing of it is sent, least of all as deleted, its notes wait for a start that reads
+  it, and rows that come in for it read it again first or are held.
+- **What the server refuses** (4.17.1). Text goes without what jsonb cannot keep (U+0000, half an emoji: `sendable()`, in one
+  place, js/core's cleaners stay as they are). A request answered with 400 or 422 goes row by row: the rows that pass are
+  settled, a refused one keeps its note and waits in `refused` for its next change or a day (then it goes on its own). Settings ›
+  Account counts them ("2 items weren't accepted by your account. They stay on this device."). The pull goes on. After 20 refusals
+  in one round the push stops and the round counts as failed. 401, 403, 429, 5xx and no network end the round as ever.
 - **A round** (4 s after a change, 2.5 s after the start, back on screen after a minute away, back online, every 10
   minutes on screen, Sync now; never during a live ride, workout, session or outdoor activity; 4.14: only with the
   account's consent, §12.5): push every note — the
@@ -2954,11 +2963,13 @@ works offline as before and syncs when it can.
   of this device's data goes to it and none of its comes here; Sign out and the first account again, or Delete account
   (forgetAccount), lets it join. Only the window holding the one-window lock syncs (onLockLost stops it), and a call
   that hangs gives up after a minute (CALL_TIMEOUT_MS).
-- **Joining an account** (the first sign-in on this device, or after Delete account): the device takes a new
+- **Joining an account** (the first sign-in on this device, after Delete account, or consent given again, §12.5): the device takes a new
   id, and every record and every doc not at its default gets a weak note (time 0), which the server inserts only where
   the account has nothing (`resolution=ignore-duplicates`): the account's copy wins, what only this device has is
   added. Docs at their default (an untouched settings section, no equipment) are not offered, so a fresh laptop signing
-  in first cannot overwrite the phone's weight, FTP and equipment.
+  in first cannot overwrite the phone's weight, FTP and equipment. 4.17.1: the account this device had left (`was`: consent taken
+  back, then given again) is joined the same way, but the notes that carry a time stay: what was deleted or changed here
+  meanwhile holds on every device. A derived change's note is weak like the rest.
 - **Signed out**, changes keep their notes and times: the same account again goes on from there; another account joins
   afresh. After Delete account, `forgetAccount()` makes the next sign-in a join.
 - **Sources.** What syncs as docs comes from a registry: `librarySource` and `settingsSource` are built in, and a
@@ -3005,7 +3016,9 @@ works offline as before and syncs when it can.
   account's goes up (`PUT /auth/v1/user` `{ data: { health_consent } }`); then the account's decision is kept here. 'given':
   the round goes on. Otherwise the state is `paused`: nothing is pushed or pulled and changes keep their notes. Taken back and
   not yet acted on here: `DELETE /rest/v1/items?user_id=eq.<id>`, `forgetAccount()` (no cursor, no base: the next consent
-  joins afresh), then `cleared`. A failed call is an ordinary failed round, tried again.
+  joins afresh), then `cleared`. 4.17.1: given again before this device heard that it had been taken back (`missed`): the account was
+  emptied without it, so it starts afresh, too, and joins in the same round; else it would take for synced what is not there any
+  more. A failed call is an ordinary failed round, tried again.
 - **Asking who was signed in before** (js/app.js): when the status says 'ask', once a start, as soon as nothing else is open
   (no ride, workout, outdoor activity, tour, shared link or sheet), the consent sheet. Closed without an answer: it asks at
   the next start; sync waits meanwhile.
