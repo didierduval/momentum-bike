@@ -43,7 +43,7 @@ export function openDrinkSheet(ctx, { entry = null, at = Date.now(), now = Date.
     onValid: (v) => {
       if (v !== toFluid(exact, units)) exact = fromFluid(v, units);
       amounts.set(exact);
-    }, onMessage: guard.watch('ml') });
+    }, onMessage: guard.watch('ml'), onEnter: () => save.click() });
   const drink = chipPick({ label: t('water.sheet.drink'), fk: 'drink', value: entry?.drink ?? 'water',
     options: DRINKS.map((d) => ({ value: d, label: t(`water.drink.${d}`) })) });
   const when = whenField({ at: entry?.at ?? at, now });

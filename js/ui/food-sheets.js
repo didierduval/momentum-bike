@@ -18,6 +18,7 @@ import { dayName, note, putWithUndo, removeWithUndo, saveFailed, whenField } fro
 import { amountChips, amountText, foodAgain, foodRow, foodSheet, foodToEdit, gramText, kcalText, loadFoodList, macroText, mealName, onlineErrorKey,
   plain, unitName } from './food-words.js';
 import { foodFacts } from './food-online.js';
+import { rangeGuard } from './weight-sheets.js';
 
 /** What an empty log offers first, per meal (ids of js/core/food-list.js). */
 export const STARTERS = Object.freeze({
@@ -263,13 +264,14 @@ export function openQuickSheet(ctx, { entry = null, day = dayKey(Date.now()), me
   const name = h('input', { class: 'input', id: nameId, type: 'text', maxlength: FOOD_LIMITS.name, autocomplete: 'off',
     value: entry?.name ?? '', placeholder: t('food.quick.example'), dataset: { fk: 'quick-name' } });
   const limits = { min: 1, max: FOOD_LIMITS.kcal };
-  const kcal = numberField({ label: t('food.quick.kcal'), value: entry?.n.kcal ?? null, limits });
+  const guard = rangeGuard();
+  const kcal = numberField({ label: t('food.quick.kcal'), value: entry?.n.kcal ?? null, limits, onMessage: guard.watch('kcal'), onEnter: () => save() });
   let busy = false;
   let close = null;
   const save = async () => {
+    if (busy || guard.stop()) return;   // a typo just set to the range's end: shown first (rangeGuard)
     const v = parseNumberText(kcal.input.value, limits).value;
     const at = when.at();
-    if (busy) return;
     if (v === null || at === null || when.future()) {
       err.show(v === null ? 'food.quick.need' : at === null ? 'wgt.sheet.noDate' : 'trk.future');
       return;
@@ -313,6 +315,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   let lastAt = last;     // the time of the food added last: the end of a fast
   let alive = true;
   let adding = false;
+  let wordUsed = false;  // 4.16.1: a food of this search was added, so the next word takes the old one's place
   let close = null;
   const facts = foodFacts(ctx);
   // a sheet opened for today stays on today, also when it is left open past midnight
@@ -408,7 +411,12 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     adding = true;
     const x = await addFood(ctx, food, { ...food.usual, at: moment(), meal: m });
     adding = false;
-    if (x) lastAt = x.at;
+    if (!x) return;
+    lastAt = x.at;
+    wordUsed = true;
+  };
+  const nextWord = () => {
+    if (wordUsed) search.select();
   };
   // calories without a food have no amount to choose: a tap adds them again
   const open = (food) => (food.quick ? add(food) : openAmountSheet(ctx, { food, day: theDay(), meal: m, back }));
@@ -416,7 +424,13 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     const { openMyFoodSheet } = await import('./food-mine.js');
     openMyFoodSheet(ctx, { draft: { name }, back, onSaved: (my) => open(foodOfMine(my)) });
   };
+  search.addEventListener('focus', nextWord);
+  search.addEventListener('click', () => {   // the tap itself sets the cursor after the focus
+    nextWord();
+    wordUsed = false;
+  });
   search.addEventListener('input', () => {
+    wordUsed = false;
     query = search.value;
     stop?.abort();
     stop = null;
