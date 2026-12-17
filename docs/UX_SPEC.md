@@ -5645,7 +5645,7 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
   times (1–999). Save, Cancel, Remove (an existing entry).
 - **Add to my week** (4.17.1, `myplan.addWeek`: "Add to my week"), first in the ⋯ of a workout and of a session: the entry
   sheet with What filled in, on the plan named "My week", else on the first one that is on and has room. Without one a new
-  "My week" is kept with its first Save. Closed without Save it goes back to the workout; after Save, Back does.
+  "My week" is kept with its first Save. Closed without Save it goes back to the workout (not when a link came in over it: that one opens); after Save, Back does.
 - **Up next card:** at the top of the Workouts tab (its Start is the page's primary), and on Ride home between the
   week card and Today's ride (a secondary Start: the bike card keeps the primary). It reads every plan that is on:
   today's first item not done yet ("Today: Core 10", "+1 more today", Start and Open plan); else the next planned day

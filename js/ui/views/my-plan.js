@@ -188,6 +188,7 @@ class MyPlanView {
     const option = (value, label, selected) => h('option', { value, selected: selected || null }, label);
     const field = (id, key, control) => h('div', { class: 'field' },
       h('label', { class: 'field__label', for: id }, t(key)), control);
+    const at = globalThis.location?.hash;
     const what = whatSelect(ctx, entry ? itemValue(entry.what) : add, 'mpe-what');
     const start = h('input', { class: 'input', id: 'mpe-start', type: 'date', value: r0.start,
       min: `${MY_PLAN_LIMITS.years.min}-01-01`, max: `${MY_PLAN_LIMITS.years.max}-12-31` });
@@ -287,15 +288,19 @@ class MyPlanView {
       field('mpe-freq', 'myplan.f.repeat', freq),
       everyField, daysField, monthField, endsField, untilField, countField, err),
     { title: t(entry ? 'myplan.entry.edit' : add ? 'myplan.addWeek' : 'myplan.entry.add'), cls: 'sheet--mpe', actions,
-      onClose: (reason) => { if (add && !['done', 'replaced', 'lock'].includes(reason)) this.leave(); } }));
+      onClose: (reason) => { if (add && !['done', 'replaced', 'lock'].includes(reason)) this.leave(at); } }));
     return close;
   }
 
-  /** 4.17.1: back to the workout the sheet was opened from, after the sheet's own history step. */
-  async leave() {
+  /**
+   * 4.17.1: back to the workout the sheet was opened from, after the sheet's own history step; not when the sheet closed
+   * because another address came in (a widget's link): going back would take the rider away from that one.
+   * @param {string} at the address the sheet stood on
+   */
+  async leave(at) {
     if (!this.alive) return;
     await historySettled();
-    if (this.alive) this.ctx.router.back();
+    if (this.alive && globalThis.location?.hash === at) this.ctx.router.back();
   }
 
   // ---- the ⋯ menu ----

@@ -85,6 +85,7 @@ test('both menus have the row, and a new week is only kept with its first entry'
   const src = read('js/ui/views/my-plan.js');
   assert.ok(src.includes('list.find((x) => x?.id === this.id) ?? fresh'), 'the draft is written by save() alone');
   assert.ok(src.includes("ctx.router.go(`#/myplan/${encodeURIComponent(this.id)}`, { replace: true })"), 'then it has its address');
+  assert.ok(src.includes('if (this.alive && globalThis.location?.hash === at) this.ctx.router.back();'), 'a link that comes in over the sheet is followed, not undone');
 });
 
 test('a workout without a name can be saved: "My workout", with a number if taken', () => {
