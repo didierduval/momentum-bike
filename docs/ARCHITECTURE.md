@@ -2397,7 +2397,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   summaries through one helper (`createDoneButton()`, js/ui/combo-run.js); the part takes the summary's place (`go()` with
   `fromSummary`), and the last Done goes back to where the session began (`ctx.router.place()` and `backTo()`, kept in
   sessionStorage `momentum.sessionFrom`).
-  **A weight goal never turns round**: passed, seen from its start weight, it is reached. `goalStatus()` is the only place of this
+  **A weight goal never turns round**: passed, seen from its start weight, it is reached. A start weight that the weigh-ins around it contradict gives way to them. `goalStatus()` is the only place of this
   rule; `weightGap()` and the setup ask it.
   **Replace is honest**: signed in with consent given, its sheet says that the deletions reach every device and the account, and a
   backup file is saved first. When the file cannot be built, nothing is deleted. *Else*: keeping the deletions on the phone, against
