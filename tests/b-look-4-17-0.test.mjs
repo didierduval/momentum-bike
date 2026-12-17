@@ -8,7 +8,6 @@ import { reviewYears, cardYear, yearReview } from '../js/ride/year-review.js';
 import * as YV from '../js/ui/views/year.js';
 import * as P from '../js/ui/views/progress.js';
 import { tourPage } from '../js/core/tours.js';
-import { t } from '../js/ui/strings.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
@@ -119,7 +118,7 @@ test('the week in one line and the heart\'s sentence: there at once, filled in l
   assert.ok(line && line.disabled, 'its place is kept');
   assert.equal(line.textContent, '');
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
-  assert.equal(line.textContent, 'Same effort, fewer heartbeats: +5\u00a0%');
+  assert.equal(line.textContent, '5\u00a0% fewer heartbeats for the same effort');
   assert.equal(line.disabled, false);
   assert.equal(asked.length, 4);
   line.props.onClick();
@@ -130,13 +129,7 @@ test('the week in one line and the heart\'s sentence: there at once, filled in l
   assert.equal(page(rides.slice(0, 3), () => null).root.find('hrline'), null);
 });
 
-test('the heart\'s sentence: better, worse, the same, in three languages', () => {
-  for (const [dir, fr] of [['better', 'Même effort, moins de battements\u00a0: {signed}\u00a0%'],
-    ['worse', 'Même effort, plus de battements\u00a0: {signed}\u00a0%'], ['same', 'Même effort, autant de battements']]) {
-    assert.equal(FR[`prog.hr.line.${dir}`], fr);
-    for (const d of [EN, DE]) assert.equal(typeof d[`prog.hr.line.${dir}`], 'string');
-  }
-  assert.equal(t('prog.hr.line.worse', { signed: { signed: -5 } }), 'Same effort, more heartbeats: −5\u00a0%');
+test('the heart\'s sentence keeps a place only when there are rides enough for it', () => {
   const now = NOW;
   const r = (d, w = 100) => ride(now - d * 86_400_000, { avgHr: 130, avgPower: w });
   assert.equal(P.hrChangeLikely([r(1), r(2), r(30), r(31)], now), true);

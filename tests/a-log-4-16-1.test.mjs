@@ -111,7 +111,7 @@ test('pageHeights: only a page that gets shorter while one types remembers its f
 
 test('after an added food the next word takes the old one\'s place', () => {
   const src = read('js/ui/food-sheets.js');
-  assert.match(src, /lastAt = x\.at;\n    wordUsed = true;/);
+  assert.match(src, /if \(x\) wordUsed = true;/);
   assert.match(src, /if \(wordUsed\) search\.select\(\);/);
   assert.match(src, /search\.addEventListener\('focus', nextWord\);/);
   assert.match(src, /search\.addEventListener\('input', \(\) => \{\n    wordUsed = false;/, 'typing goes on as it is');

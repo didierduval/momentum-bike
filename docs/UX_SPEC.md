@@ -2292,7 +2292,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
 | 2 Goal | the ride goal was reached (time / distance / kcal, or the zone ride's duration) | target | "GOAL COMPLETE" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 on target"; others: "+2:14 over" |
 | 3 Weekly goal | this ride took the week from below to at/above the weekly goal | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with {n} days to spare" (n = days after today; 1 → "Done with 1 day to spare"; 0 → "Done on the last day of the week") |
 | 3b Challenge (1.4, §7.29) | this ride took the active minutes (4.0.2) of the month it started in past one or more levels of the monthly challenge (the highest one shows) | clock | "DECEMBER CHALLENGE" (`cel.chal.over`) | "Silver reached" | "152 min so far · 48 min to gold" (after gold: "205 min so far · all three medals") |
-| 4 Streak | a milestone reached today: 3, 7, 14, 21, 30, 50, 100 days, or 2, 4, 8, 12, 26, 52 goal weeks | flame | "STREAK" | "7 days in a row" / "4 weeks in a row" | "Best: 9 days" / "Best: 11 weeks" |
+| 4 Streak | a milestone reached today: 2, 4, 8, 12, 26, 52 goal weeks, or 3, 7, 14, 21, 30, 50, 100 days, 4.17.0: the days only when they are the longest streak so far (`streakShown()`) | flame | "STREAK" | "4 weeks in a row" / "7 days in a row" | "Best: 11 weeks" / "Best: 7 days" |
 | 5 Plain | anything else, and every demo ride | none (`.celebrate--plain`) | — | the insight title ("Nice ride.", §9.7) | ride name + date |
 
 - Personal bests compared, in header priority order: best 60-min, 20-min and 5-min power, longest ride (moving time),
@@ -2329,11 +2329,12 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
    paused 2:05".
    3a. **Against your last ride like this** (4.17.0, `.cmp`; also on the ride detail; `js/ride/compare.js`): one button,
    "Against Tue 8 Dec" (the same day: "Tue 8 Dec, 11:32") over two or three cells "+2 min" · "+0.4 km" · "−3 bpm"; a tap opens
-   that ride. The other ride is the newest earlier one of the last 60 days with the same bike workout; for a ride without a
-   workout, the newest whose moving time is within 10 %. A cell without a difference says "same time", "same distance" or "same
+   that ride. The other ride is the newest earlier one of the last 60 days with the same bike workout and a moving time within
+   20 %, so a workout stopped early and a full one are never compared; for a ride without a workout, the newest whose moving
+   time is within 10 %. A cell without a difference says "same time", "same distance" or "same
    heart rate" (up to 3 beats apart). Distance only when both rides took it from the same kind of source (the bike's, or worked
-   out from the watts); heart rate only when both rides have it for at least half the time. "Knob 7, then 6" under them when the
-   average levels are 1 or more apart. No colours and no "better": lower is not always good. No such ride: no card. Demo rides
+   out from the watts); heart rate only when both rides have it for at least half the time. "Knob 7, that day 6" under them when
+   the average levels are 1 or more apart. No colours and no "better": lower is not always good. No such ride: no card. Demo rides
    are never compared and never the other ride.
    3b. **Workout card** (1.3, workout rides only, §7.24; also on the ride detail): `.wo-sum` titled "Workout" — the line
    "Pyramid · completed" (`i-check` in `--c-ok`) or "Pyramid · stopped at step 9 of 15" (`i-workout`; the step the ride
@@ -2349,7 +2350,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
 | Goal | `i-target` | "Goal complete" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 in Zone 3"; others: "+2:14 over" |
 | Weekly goal | `i-ring` | "This week" | "150 of 150 min" | "Weekly goal done" |
 | Challenge (1.4, §7.29; 4.0.2: on every activity's page) | `i-clock` | "December challenge" | "Silver" (the highest level reached, `chal.level.*`) | "152 min so far" |
-| Streak | `i-flame` | "Streak" | "7 days" / "4 weeks" | "Best: 9 days" / "Best: 11 weeks" |
+| Streak (as in the header, §5.4.1: weeks; days only as the longest so far, 4.17.0) | `i-flame` | "Streak" | "4 weeks" / "7 days" | "Best: 11 weeks" / "Best: 7 days" |
 | Badge (1.4, §7.30; one per group the ride earned in, after the stored achievements; also in the ride detail) | `i-medal` | "Badge earned" | "50 rides" (with several in one group, the biggest) | "Next: 100 rides" (none once a later ride has earned it) / "The last badge in this group" |
 5. `.insight` card: title (§9.7; omitted when the header is Plain) + effort sentence + week line.
 6. "How did it feel?" `.rpe`: five chips Easy · Moderate · Hard · Very hard · All out (RPE 2 / 4 / 6 / 8 / 10),
@@ -2442,8 +2443,8 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   when the history holds both rides and records of another kind; "Workouts" lists every kind that is not a ride. Under
   a filter the list, the month card and the calendar show that kind; a week's goal bar and its GOAL badge still read
   the whole week. A tap keeps the chips at their height on the screen (4.17.0).
-- **One order** (4.17.0): last week's recap while it shows · the week in one line (§5.6 item 2) · "Same effort, fewer
-  heartbeats: +5 %" (`.hrline`, §5.6) · the chips · the month card · the weeks, with the health week and the stats links
+- **One order** (4.17.0): last week's recap while it shows · the week in one line (§5.6 item 2) · "5 % fewer heartbeats
+  for the same effort" (`.hrline`, §5.6) · the chips · the month card · the weeks, with the health week and the stats links
   (`.prog-side`) after the first two of them; on a tablet those two stay in the left column, under the month card.
 - **Month card** by filter: All → ACTIVITIES (every counted record; a session once, 2.4) · TIME · KM · KCAL; Rides →
   RIDES · TIME · KM · KCAL (1.x); Workouts → WORKOUTS (counted workouts, ≥ 3 done sets, §7.38) · TIME · REPS · KCAL;
@@ -2487,10 +2488,11 @@ Fitness alone (4.17.0):
    step 10). The calendar below shows the days. For screen readers: "98 of 150 min this week",
    `prog.goal.strength.line` / `.done`, "Goal reached 6 weeks in a row" (`streak.weeks`). Enter or a long-press explains the ring, the strength days
    ("How workouts count") and the weeks.
-   - **The heart's line** (4.17.0, `.hrline`, right under it on the Progress tab): `prog.hr.line.better` "Same effort, fewer
-     heartbeats: +5 %" (`.worse`, `.same`) with a chevron → `#/stats?only=heart`. Only when `hrTrendModel()` has a change
-     (two rides with a heart rate and watts in each of the last two 4-week spans). The rides' streams say it, so it comes a
-     moment later; its place is kept from the start and nothing moves.
+   - **The heart's line** (4.17.0, `.hrline`, right under it on the Progress tab): `prog.hr.line.fewer` "5 % fewer
+     heartbeats for the same effort" (`.more`) with a chevron → `#/stats?only=heart`. The number is the heartbeats' own, worked
+     out from the effort per heartbeat: +5 % of that are 1 − 1 ÷ 1.05 fewer beats (`change.beats`). Only when `hrTrendModel()`
+     has a change (two rides with a heart rate and watts in each of the last two 4-week spans), and no line when it rounds to
+     0 %. The rides' streams say it, so it comes a moment later, in a place kept for it from the start.
    - Right under it (1.4): the **monthly challenge** (`.chal`; rules and layout in §7.29) — "MONTHLY CHALLENGE" ·
      "December: 200 min" · "120 min so far · 5 days left" · the bar with its bronze / silver / gold marks · the legend
      Bronze 100 min · Silver 150 min · Gold 200 min · "Bronze reached · 30 min to silver" · the "Last 6 months" medals.
@@ -3481,7 +3483,7 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
 | 2 Goal | every planned set done (a skipped set, Hold to finish or an early save breaks it) | target | "WORKOUT COMPLETE" | the workout ("Full body circuit") | "All 21 sets" |
 | 3 Weekly goal | this workout took the week to the weekly goal (its work time, R2) | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with 2 days to spare" |
 | 3a Strength goal (2.1) | this workout took the week to the strength-days goal — once a week, on the workout that made it (§9.25.1, D38) | dumbbell | "STRENGTH GOAL" | "2 of 2 days" | "Done with 3 days to spare" |
-| 4 Streak | a day-streak or goal-streak milestone (§7.14) | flame | "STREAK" | "7 days in a row" | "Best: 9 days" |
+| 4 Streak | a goal-streak milestone (§7.14), or a day-streak one that is the longest so far (4.17.0, §5.4.1) | flame | "STREAK" | "4 weeks in a row" | "Best: 11 weeks" |
 | 5 Plain | anything else; every demo record | none | — | the insight title ("Good work.", the first workout "Your first workout. Good start."; demo "Demo workout.") | name + date (demo: "Demo workouts aren't counted in your progress.") |
 
    Under it `.celebrate__sub`: the name and "Wed 25 Nov, 19:00" with the rename pencil.
@@ -3511,7 +3513,7 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
    and streak achievements stay), toast "Sets updated".
 7. `.ach` strip (only with ≥ 1): one card per best ("Push-up" · "15 reps" · "+2 on your best"), the weekly goal ("This
    week" · "150 of 150 min" · "Weekly goal done"), 2.1 the strength goal whatever the header ("This week" · "2 of 2
-   days" · "Strength goal done", §9.25.1), a streak ("Streak" · "7 days" · "Best: 9 days").
+   days" · "Strength goal done", §9.25.1), a streak ("Streak" · "4 weeks" · "Best: 11 weeks").
 8. `.insight`: the title (hidden when the header is plain, which already shows it; 4.17.0: never "Good work." alone, without a
    sentence the card goes) and one sentence from the sets —
    the biggest gain in reps on one exercise against last time with as many sets ("6 more reps on push-ups than last
@@ -7266,13 +7268,13 @@ rider said yes to its five questions (D81). Where each rule stands:
 
 | What | Rule | Where |
 |---|---|---|
-| Progress | Recap, the week in one line, "Same effort, fewer heartbeats: +5 %", the filter, the calendar, the list; health week and stats after two weeks of it | §5.5, §5.6 |
+| Progress | Recap, the week in one line, "5 % fewer heartbeats for the same effort", the filter, the calendar, the list; health week and stats after two weeks of it | §5.5, §5.6 |
 | A ride's page | Time, distance and heart rate first; "Against Tue 8 Dec" instead of the table of best watts, unless the bike measured them | §5.4.2 |
 | Records | Longest, farthest and the longest streak first, unless a bike has measured power | §5.6 |
 | Back | Returns to the place the page was left at; a tab or a link opens it at its top | §3.2 |
 | Two quick taps | The second one after a sheet closed lands on nothing; the water tile counts every glass | §3.8 |
-| The flame | Weeks in a row with the goal reached, "7 wk"; no evening reminder about a streak | §5.1.4, docs/reminders.md |
-| Fasting | A fast that is due offers its planned start; food eaten during a fast asks whether it ended; "until 12:10" on the tile | docs/health/fasting.md |
+| The flame | Weeks in a row with the goal reached, "7 wk", after an activity too; days in a row only as a record; no evening reminder about a streak | §5.1.4, §5.4.1, docs/reminders.md |
+| Fasting | A fast that is due offers its planned start; food eaten during a fast asks, with its time, whether the fast ended then; "until 12:10" on the tile | docs/health/fasting.md |
 | Food | "Yesterday again" at the top of the add sheet too | docs/health/food.md |
 | Weight | Undo after a weigh-in; "2.3 kg to go" on the tile; nothing is worked out from a weight nobody gave | §7.68 |
 | Yoga, stretching, Pilates | Every set ends on its own; a rest under 10 s between two of them shows the next one. Strength keeps every rest as it was | §5.16.3, §5.16.6 |
@@ -7695,7 +7697,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `ach.delta.best` / `ach.delta.zone` / `ach.delta.over` | +{delta} on your best / {time} in Zone {z} / +{amount} over |
 | `ach.week.value` / `ach.week.delta` | {value} of {goal} min / Weekly goal done |
 | `sum.big3.time` / `sum.big3.kcal` / `sum.big3.avgPower` / `sum.big3.avgHr` | Time / kcal / Avg W / Avg bpm (the distance label is the unit word, "km" / "mi") |
-| `sum.cmp.title` / `sum.cmp.knob` | Against {date} / Knob {now}, then {then} |
+| `sum.cmp.title` / `sum.cmp.knob` | Against {date} / Knob {now}, that day {then} |
 | `sum.cmp.same.time` / `sum.cmp.same.distance` / `sum.cmp.same.hr` | same time / same distance / same heart rate |
 | `bests.title` / `bests.col` | Best efforts / Time · W · W/kg · Rank · vs best |
 | `bests.window.5` / `.60` / `.300` / `.1200` / `.3600` | 5 s / 1 min / 5 min / 20 min / 60 min |
@@ -9329,8 +9331,8 @@ Keys `goalSheet.by.*` (Zones by · Power · Heart rate), `goalSheet.hr.*` (no ma
 "Waiting for heart rate"), `cue.hr.*` (the drift toasts in bpm), `set.alerts.hr.*` (Heart-rate alert, "Above {n} bpm",
 the sheet's text, "Alert above", its hint), `alert.hr.*` ("Heart rate {bpm}", "Above your {limit} bpm", spoken "Heart
 rate {bpm}. Ease off.") and `prog.hr.*` (the Progress card: title, "Average, last 4 weeks", "Week of {day}: {bpm} bpm",
-"This week", "Effort per heartbeat: {signed} % vs the 4 weeks before", better · worse · same · not yet, how it counts; 4.17.0 `prog.hr.line.*`, the Progress tab's line: "Same effort, fewer
-heartbeats: {signed} %", "Same effort, more heartbeats: {signed} %", "Same effort, same heartbeats").
+"This week", "Effort per heartbeat: {signed} % vs the 4 weeks before", better · worse · same · not yet, how it counts; 4.17.0 `prog.hr.line.*`, the Progress tab's line: "{n} % fewer
+heartbeats for the same effort", "{n} % more heartbeats for the same effort").
 The words are §7.52's. FR *tu* (« Sortie cardio Léger », « Lève le pied · 4 bpm de trop »), DE *du* („Pulsfahrt
 Leicht“, „Nachlassen · 4 bpm drüber“).
 

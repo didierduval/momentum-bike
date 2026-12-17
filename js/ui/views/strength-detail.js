@@ -15,6 +15,7 @@ import { STRENGTH_LIMITS, workoutTotals } from '../../core/strength.js';
 import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
+import { streakShown } from '../../ride/insights.js';   // 4.17.0 the flame counts weeks (D81)
 import { STRINGS, t } from '../strings.js';
 import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
 import { amrapScores, applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
@@ -418,7 +419,7 @@ export function prDeltaText(a, units = 'metric') {
 const ACH_ICONS = Object.freeze({ pr: 'trophy', goal: 'target', week: 'ring', strength: 'dumbbell', streak: 'flame' });
 const streakUnit = (a, n) => t(a.key === 'weeks' ? 'unit.weeks' : 'unit.days', { n });
 const achOf = (record, type) => (Array.isArray(record?.achievements) ? record.achievements : [])
-  .find((a) => a?.type === type && isNum(a.value)) ?? null;
+  .find((a) => a?.type === type && isNum(a.value) && (type !== 'streak' || streakShown(a))) ?? null;
 
 // 2.1 (H7, D38; UX §9.25.1): the strength-days goal this workout reached (strength-week.reachedStrengthGoal), computed
 // from the history when the page draws — nothing is stored. "2 of 2 days"; the days to spare as the weekly goal's.

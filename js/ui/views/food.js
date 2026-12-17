@@ -124,7 +124,7 @@ export default trackerView({
         view.state.day = key === today ? null : key;
         view.refresh();
       } }),
-      ate !== null && fastingLine(view.ctx, () => ate),
+      ate !== null && fastingLine(view.ctx, ate),
       hero(view, { day, list, goal, now }),
       MEALS.map((meal) => mealCard(view, { meal, day, now, list: list.filter((e) => e.meal === meal) })),
       backCard(view, { day, now }),

@@ -2416,11 +2416,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the walk, not the plan; the year page works for somebody who never rode the bike.
   **Progress has one order** (amends D46, D51, D61): last week's recap, the week in one line, the heart-rate trend as a sentence, the
   filter right above what it filters, the calendar, the list; the health week and the stats tiles after the first two weeks of
-  the list (`WEEKS_FIRST`), on a tablet in the left column. The FTP suggestion is on Fitness only. The sentence keeps its place while
-  the rides are read, so nothing moves.
+  the list (`WEEKS_FIRST`), on a tablet in the left column. The FTP suggestion is on Fitness only. The sentence says how many
+  fewer (or more) heartbeats the same effort takes, none at 0 %; its place is kept while the rides are read.
   **Watts lead only when the bike measured them.** Otherwise a ride's page starts with time, distance and heart rate, Records
   with the longest and the farthest ride, and `js/ride/compare.js` names the differences to the newest similar ride of the last 60
-  days (the same workout, else within 10 % of the time), never a verdict; demo rides are not compared.
+  days (the same workout and within 20 % of the time, so one stopped early never meets a full one; without a workout within 10 %),
+  never a verdict; demo rides are not compared.
   **Any counted activity gives a year its review** (amends D27); the Totals add up every kind's distance.
   **Back and Forward return a page to its place.** The router keeps, per history entry, how far the page was scrolled and the
   control with the focus (`pagePlace()`), and puts both back while the page still fills, 1.5 s at most or until the rider
@@ -2429,11 +2430,13 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **The second tap of a double tap lands on nothing**: after a tap closed a sheet, its scrim takes taps for 350 ms more; after Back,
   Esc or a swipe the page takes them at once. The water tile takes the next glass after 300 ms, the other tiles after 600.
   **The flame counts weeks** in a row with the goal reached, on Today, Train, Progress and the widgets; a rest day loses nothing.
-  This week counts once its goal is met. Streaks of days stay under Records and Badges. The evening reminder about a streak is
-  retired: the page takes one that is on out of the app (`RETIRED`, js/ui/phone-reminders.js).
+  This week counts once its goal is met. The pages after an activity do the same (`streakShown()`): days in a row are
+  celebrated there only as a record, the longest so far; all others stay under Records and Badges. The evening reminder about a
+  streak is retired: the page takes one that is on out of the app (`RETIRED`, js/ui/phone-reminders.js).
   **A fast knows its plan.** One that is due offers its planned start; more than 3 hours late, the tile asks instead of starting one
-  now. Food above 5 kcal from an hour after the start asks on the Food page whether the fast ended. A timer older than 36 hours
-  counts nowhere. The tile and the widget name the hour of the goal without a day. The last meal again is in the add sheet, too.
+  now. Food above 5 kcal from an hour after the start asks on the Food page and in the add sheet whether the fast ended then, and
+  names its time (`fastingLine()`). A timer older than 36 hours counts nowhere. The tile and the widget name the hour of the goal
+  without a day. The last meal again is in the add sheet, too.
   **Nothing is worked out from a weight nobody gave** on the Weight page and in the goal sheet; the calorie goal still says which
   weight it counts with. A weigh-in has Undo. Under 18 the tile says nothing about weight to lose.
   **Stretches, yoga poses and Pilates moves flow** (`repsEndAlone()`, js/core/exercises.js): their rep sets always end on their own,

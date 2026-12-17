@@ -11,6 +11,7 @@ const DAY_MS = 86_400_000;
 export const COMPARE_RULES = Object.freeze({
   days: 60,             // an older ride says nothing about today
   sameTime: 0.1,        // without a workout: a moving time within 10 % of this ride's
+  sameWorkout: 0.2,     // the same workout: within 20 %, so one stopped early is never compared with a full one
   hrCoverage: 0.5,      // the grips lose the heart rate; an average of less than half a ride is another number
   hrSameBpm: 3,         // up to 3 beats apart is the same heart rate
   levelDiff: 1,         // the knob line shows from one whole level on
@@ -20,13 +21,13 @@ const counted = (r) => !!r && isRide(r) && !isDemoRide(r) && isNum(r.startedAt) 
 const workoutId = (r) => (r.goal?.type === 'workout' ? r.goal.workout?.id ?? null : null);
 const hrOf = (s) => (isNum(s.avgHr) && !(s.hrCoverage < COMPARE_RULES.hrCoverage) ? Math.round(s.avgHr) : null);
 
-/** The newest earlier ride of the last 60 days with the same bike workout; without one, with about the same time. */
+/** The newest earlier ride of the last 60 days with about the same time; after a bike workout, of the same workout. */
 export function similarRide(ride, rides) {
   if (!counted(ride)) return null;
   const workout = workoutId(ride);
   const sec = ride.summary.movingSec;
-  const like = (r) => (workout ? workoutId(r) === workout
-    : Math.abs(r.summary.movingSec - sec) <= sec * COMPARE_RULES.sameTime);
+  const apart = sec * (workout ? COMPARE_RULES.sameWorkout : COMPARE_RULES.sameTime);
+  const like = (r) => (!workout || workoutId(r) === workout) && Math.abs(r.summary.movingSec - sec) <= apart;
   let best = null;
   for (const r of Array.isArray(rides) ? rides : []) {
     if (!counted(r) || r.id === ride.id || r.startedAt >= ride.startedAt) continue;

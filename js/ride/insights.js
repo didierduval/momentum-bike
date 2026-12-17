@@ -720,6 +720,12 @@ export function achievements(ride, previousRides, settings, opts = {}) {
 const prRank = (a) => (a.type === 'pr' && PR_KEYS.includes(a.key) ? PR_KEYS.indexOf(a.key) : PR_KEYS.length);
 
 /**
+ * 4.17.0 (D81): whether an activity's page shows a streak of achievements(). The flame counts weeks there as everywhere; days
+ * in a row only when they are the longest so far, a record. @param {{ key: 'days'|'weeks', value: number, best?: number }} a
+ */
+export const streakShown = (a) => a.key === 'weeks' || a.value >= a.best;
+
+/**
  * The single summary header (UX §5.4.1): first match of pr > goal > week > streak; demo rides are plain.
  * @param {object[]} list achievements()
  * @param {{ isDemo?: boolean }} [opts]

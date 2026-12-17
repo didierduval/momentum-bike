@@ -796,7 +796,7 @@ export const STRINGS = Object.freeze({
   'sum.cmp.same.time': 'same time',
   'sum.cmp.same.distance': 'same distance',
   'sum.cmp.same.hr': 'same heart rate',
-  'sum.cmp.knob': 'Knob {now}, then {then}',
+  'sum.cmp.knob': 'Knob {now}, that day {then}',
   'bests.title': 'Best efforts',
   'bests.col': 'Time · W · W/kg · Rank · vs best',
   'bests.window.5': '5 s',
@@ -3949,9 +3949,8 @@ export const STRINGS = Object.freeze({
   'prog.hr.worse': 'Your heart works harder for the same effort. Tiredness, heat or a break can do that.',
   'prog.hr.same': 'About the same as the 4 weeks before.',
   // 4.17.0: the Progress tab's line
-  'prog.hr.line.better': 'Same effort, fewer heartbeats: {signed} %',
-  'prog.hr.line.worse': 'Same effort, more heartbeats: {signed} %',
-  'prog.hr.line.same': 'Same effort, same heartbeats',
+  'prog.hr.line.fewer': '{n} % fewer heartbeats for the same effort',
+  'prog.hr.line.more': '{n} % more heartbeats for the same effort',
   'prog.hr.notYet': 'Ride with your heart rate at least twice in each of the last two 4-week spans to see your fitness change.',
   'prog.hr.how': 'Grips or strap: only the seconds with a heart rate count, in rides with at least 2 minutes of them.',
   // ── end 2.11 · H1 ──
@@ -5253,6 +5252,7 @@ export const STRINGS = Object.freeze({
   'food.ai.label': 'Read a label from a photo',
   'food.ai.setup': 'Set up AI to log a meal from a photo',
   'food.fast.line': 'You are fasting. End the fast now?',
+  'food.fast.at': 'Food[ {day}] at {time}. Did your fast end then?',   // 4.17.0
   'food.fast.end': 'End it',
   'food.fast.ended': 'Fast ended after {h} h',
   'food.goal': 'Calorie goal',

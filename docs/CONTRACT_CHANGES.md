@@ -669,6 +669,7 @@ achievements(ride, previousRides, settings, { now })
 //   a PR needs ≥ 1 earlier non-demo ride covering the window; strictly greater; ties keep the earlier record.
 //   goal: goal reached; week: the week went from < goal to ≥ goal with this ride;
 //   streak milestones: days 3, 7, 14, 21, 30, 50, 100 · weeks 2, 4, 8, 12, 26, 52. Demo rides → [].
+//   4.17.0 streakShown(a): whether the activity's page shows a streak: weeks; days only as the longest so far
 celebration(achievements, { isDemo }) → { level: 'pr'|'goal'|'week'|'streak'|'plain', achievement|null }
 insights(summary, { ftp, isFirst, isDemo, hasPr, week /* weekProgress() */ })
   → { title: 'demo'|'good-start'|'strong'|'easy'|'nice',

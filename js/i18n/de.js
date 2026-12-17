@@ -3947,9 +3947,8 @@ export const STRINGS = Object.freeze({
   'prog.hr.worse': 'Dein Herz arbeitet für die gleiche Leistung mehr. Müdigkeit, Hitze oder eine Pause können das bewirken.',
   'prog.hr.same': 'Etwa wie in den 4 Wochen davor.',
   // 4.17.0: the Progress tab's line
-  'prog.hr.line.better': 'Gleiche Leistung, weniger Herzschläge: {signed} %',
-  'prog.hr.line.worse': 'Gleiche Leistung, mehr Herzschläge: {signed} %',
-  'prog.hr.line.same': 'Gleiche Leistung, gleich viele Herzschläge',
+  'prog.hr.line.fewer': '{n} % weniger Herzschläge bei gleicher Leistung',
+  'prog.hr.line.more': '{n} % mehr Herzschläge bei gleicher Leistung',
   'prog.hr.notYet': 'Fahr in jedem der letzten zwei 4-Wochen-Zeiträume mindestens zweimal mit Puls, um zu sehen, wie sich deine Fitness ändert.',
   'prog.hr.how': 'Griffe oder Brustgurt: Nur Sekunden mit Puls zählen, in Fahrten mit mindestens 2 Minuten davon.',
   // ── end 2.11 · H1 ──
@@ -5250,6 +5249,7 @@ export const STRINGS = Object.freeze({
   'food.ai.label': 'Etikett vom Foto lesen',
   'food.ai.setup': 'KI einrichten: Mahlzeit per Foto eintragen',
   'food.fast.line': 'Du fastest. Fasten jetzt beenden?',
+  'food.fast.at': 'Essen[ {day}] um {time}. War dein Fasten da zu Ende?',   // 4.17.0
   'food.fast.end': 'Beenden',
   'food.fast.ended': 'Fasten nach {h} h beendet',
   'food.goal': 'Kalorienziel',

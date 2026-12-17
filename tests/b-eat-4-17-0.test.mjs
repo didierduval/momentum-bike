@@ -113,7 +113,7 @@ test('eaten during a fast: the first food above 5 kcal, not the dinner logged ju
 
 test('the Food page asks whether the fast ended, and ends it when the food was eaten', async (c) => {
   await onApp(c, { now: at(11, 13), fasts: [fast(at(10, 20), null)], foods: [food('a', at(11, 12, 30), 300)] }, async (app) => {
-    const line = fastingLine(app.ctx, () => ateDuringFast(app.ctx.health.food.entries(), app.ctx.health.fasts.entries(), Date.now()));
+    const line = fastingLine(app.ctx, ateDuringFast(app.ctx.health.food.entries(), app.ctx.health.fasts.entries(), Date.now()));
     line.querySelector('button').click();
     await tick();
     assert.equal(app.ctx.health.fasts.entries()[0].end, at(11, 12, 30));

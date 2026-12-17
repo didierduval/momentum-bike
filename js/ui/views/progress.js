@@ -632,8 +632,8 @@ class ProgressView {
   }
 
   /**
-   * 4.17.0 (UX §5.6): "Same effort, fewer heartbeats: +5 %", a line of the Progress tab that opens Heart. The streams of
-   * eight weeks of rides say it, so its place is kept while they are read, one ride after the other: the page never moves.
+   * 4.17.0 (UX §5.6): "5 % fewer heartbeats for the same effort", a line of the Progress tab that opens Heart; none when that
+   * is 0 %. The streams of eight weeks of rides say it, so its place is kept while they are read, one ride after the other.
    */
   hrLine(rides, now) {
     const { h } = this;
@@ -644,9 +644,9 @@ class ProgressView {
       onClick: () => this.ctx.router.go('#/stats?only=heart') },
     this.icon('heart', 'hrline__ic'), text, this.icon('chevron-right', 'hrline__go'));
     const fill = (points) => {
-      const c = hrTrendModel(points.filter(Boolean), now).change;
-      if (!c) return false;
-      text.textContent = t(`prog.hr.line.${c.dir}`, { signed: { signed: c.pct } });
+      const n = hrTrendModel(points.filter(Boolean), now).change?.beats;
+      if (!n) return false;
+      text.textContent = t(n > 0 ? 'prog.hr.line.fewer' : 'prog.hr.line.more', { n: Math.abs(n) });
       el.disabled = false;
       return true;
     };

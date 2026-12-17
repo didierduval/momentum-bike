@@ -400,7 +400,7 @@ test('summary header priority: PR › goal › weekly goal › challenge › str
   const header = (achievements, extra = {}) => U.challengeHeader(
     D.celebrationModel({ ...r, ...extra, achievements }, { plainTitle: 'Nice ride.' }), { ...r, ...extra }, rides);
   assert.equal(header([]).level, 'challenge');
-  assert.equal(header([{ type: 'streak', key: 'days', value: 7, prev: 6, best: 9 }]).level, 'challenge');
+  assert.equal(header([{ type: 'streak', key: 'weeks', value: 4, prev: 3, best: 9 }]).level, 'challenge');
   assert.equal(header([{ type: 'week', key: 'week', value: 150, prev: 120, goal: 150, spareDays: 3 }]).level, 'week');
   assert.equal(header([{ type: 'goal', key: 'time', value: 1800, delta: 60 }]).level, 'goal');
   assert.equal(header([{ type: 'pr', key: 'power1200', value: 196, prev: 187, delta: 9, rank: 1 }]).level, 'pr');
@@ -418,7 +418,7 @@ test('achievement strip: the challenge card after PR, goal and weekly goal, befo
   assert.deepEqual(card, { type: 'challenge', icon: 'clock', k: 'December challenge', v: 'Silver', est: false,
     d: '152 min so far' });
   const full = { ...r, sources: { power: 'estimate' }, goal: { type: 'time', value: 1800, zone: null }, achievements: [
-    { type: 'streak', key: 'days', value: 3, prev: 2, best: 5 }, { type: 'goal', key: 'time', value: 1800, delta: 60 },
+    { type: 'streak', key: 'weeks', value: 2, prev: 1, best: 5 }, { type: 'goal', key: 'time', value: 1800, delta: 60 },
     { type: 'pr', key: 'longestRide', value: 1930, prev: 1805, delta: 125, rank: 1 },
     { type: 'week', key: 'week', value: 150, prev: 120, goal: 150, spareDays: 2 }] };
   const types = U.withChallengeCard(D.achievementCards(full), full, rides).map((c) => c.type);
@@ -433,7 +433,7 @@ test('4.0.2: a workout\'s strip has the card after the week\'s goals, before its
   const list = [...BASE, ...month(2026, 12, [50, 40])];
   const w = { ...other('strength', at(2026, 12, 10), 62), achievements: [
     { type: 'week', key: 'week', value: 150, prev: 120, goal: 150, spareDays: 2 },
-    { type: 'streak', key: 'days', value: 3, prev: 2, best: 5 }] };
+    { type: 'streak', key: 'weeks', value: 2, prev: 1, best: 5 }] };
   const cards = SD.strengthAchCards(w, 'metric', { strengthGoal: { met: true, days: 2, goal: 2 } });
   assert.deepEqual(cards.map((c) => c.type), ['week', 'strength', 'streak']);
   assert.deepEqual(U.withChallengeCard(cards, w, [...list, w]).map((c) => c.type), ['week', 'strength', 'challenge', 'streak']);

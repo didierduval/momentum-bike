@@ -50,8 +50,9 @@ export function rideHrPoint(ride, streams) {
  * @param {Array<ReturnType<typeof rideHrPoint>>} points
  * @param {number} now epoch ms
  * @returns {{ weeks: { start: number, avgHr: number|null }[], avgHr: number|null, rides: number,
- *   change: { pct: number, dir: 'better'|'worse'|'same' }|null }} avgHr: the last 28 days' (time-weighted);
- *   change: the effort per heartbeat, last 28 days against the 28 before (null without 2 rides in each)
+ *   change: { pct: number, beats: number, dir: 'better'|'worse'|'same' }|null }} avgHr: the last 28 days' (time-weighted);
+ *   change: the effort per heartbeat, last 28 days against the 28 before (null without 2 rides in each); beats (4.17.0): the
+ *   same seen from the heart, how many % fewer heartbeats the same effort takes (negative: more)
  */
 export function hrTrendModel(points, now) {
   const R = HR_TREND_RULES;
@@ -77,7 +78,7 @@ export function hrTrendModel(points, now) {
   let change = null;
   if (a !== null && b !== null && b > 0) {
     const pct = Math.round((a / b - 1) * 100);
-    change = { pct, dir: Math.abs(pct) <= R.samePct ? 'same' : pct > 0 ? 'better' : 'worse' };
+    change = { pct, beats: Math.round((1 - b / a) * 100), dir: Math.abs(pct) <= R.samePct ? 'same' : pct > 0 ? 'better' : 'worse' };
   }
   const avg = weighted(recent);
   return { weeks, avgHr: avg === null ? null : Math.round(avg), rides: recent.length, change };

@@ -14,7 +14,7 @@ import {
 import { effectiveFtp } from '../../core/settings.js';
 import {
   BEST_WINDOWS, PR_KEYS, celebration, effortRanks, eftp, insights, isDemoRide, isoWeekStart, largestRemainder,
-  powerZones, recomputeRide, rpeLoad, suggestFtp, weekProgress,
+  powerZones, recomputeRide, rpeLoad, streakShown, suggestFtp, weekProgress,
 } from '../../ride/metrics.js';
 import { compareRide } from '../../ride/compare.js';   // 4.17.0 against your last ride like this
 import { goalText, insightText, t, tList, tParts, zoneDescriptor, zoneShort } from '../strings.js';
@@ -258,10 +258,10 @@ function goalOver(type, amount, units) {
 
 const streakUnit = (a, n) => t(a.key === 'weeks' ? 'unit.weeks' : 'unit.days', { n });
 
-/** Stored achievements that can be shown: a known type with a value; PRs with a known key. */
+/** Stored achievements that can be shown: a known type with a value; PRs with a known key; 4.17.0: streaks by streakShown(). */
 function validAchievements(list) {
   return (Array.isArray(list) ? list : []).filter((a) => a && Object.hasOwn(ACH_ORDER, a.type) && isNum(a.value)
-    && (a.type !== 'pr' || PR_KEYS.includes(a.key)));
+    && (a.type !== 'pr' || PR_KEYS.includes(a.key)) && (a.type !== 'streak' || streakShown(a)));
 }
 
 /**

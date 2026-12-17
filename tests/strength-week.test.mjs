@@ -341,7 +341,7 @@ test('the summary: STRENGTH GOAL after the weekly goal and before a streak; its 
   assert.equal(SD.strengthCelebration(wed, { strengthGoal: { ...goal, days: 1, goal: 1 } }).title, '1 of 1 day');
   // priorities: a best, the workout complete and the weekly goal come first; a streak after it
   const weekAch = { type: 'week', key: 'week', value: 152, goal: 150, spareDays: 4 };
-  const streakAch = { type: 'streak', key: 'days', value: 7, best: 9 };
+  const streakAch = { type: 'streak', key: 'weeks', value: 4, best: 9 };
   assert.equal(SD.strengthCelebration({ ...wed, achievements: [weekAch] }, { strengthGoal: goal }).level, 'week');
   assert.equal(SD.strengthCelebration({ ...wed, achievements: [streakAch] }, { strengthGoal: goal }).level, 'strength');
   const prAch = { type: 'pr', key: 'ex:push-up:reps', value: 12, prev: 10, delta: 2, rank: 1 };

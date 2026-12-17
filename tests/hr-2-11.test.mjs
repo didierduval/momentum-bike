@@ -168,7 +168,7 @@ test('hrTrendModel: 8 weekly averages, the last 28 days\' average, the effort pe
   assert.equal(m.weeks[7].avgHr, 120);
   assert.equal(m.avgHr, 120);
   assert.equal(m.rides, 2);
-  assert.deepEqual(m.change, { pct: 10, dir: 'better' }, '132 / 120 against 130 / 130: 10 % more per beat');
+  assert.deepEqual(m.change, { pct: 10, beats: 9, dir: 'better' }, '132 / 120 against 130 / 130: 10 % more per beat, 9 % fewer beats');
   assert.deepEqual(hrTrendModel([point(40, 130, 130), point(10, 120, 132), point(3, 120, 132)], NOW).change, null,
     'one ride before: no change yet');
   assert.equal(hrTrendModel([point(40, 120, 120), point(35, 120, 120), point(10, 121, 120), point(3, 121, 120)], NOW)

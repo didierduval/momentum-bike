@@ -10,7 +10,7 @@
 // Progress on one page. Under its chips (All · Machines · Outside · Workouts, the kinds the history holds; 4.0.1, D63:
 // a ride and a session on a treadmill, a rower or a cross-trainer are one kind, "Bike" until then) the top of the
 // old Progress page, links to the detailed stats (#/stats?only=…, #/badges, #/year), the month card and the weeks.
-// 4.17.0 (UX §5.5): one order — last week's recap while it shows, the week in one line, "Same effort, fewer heartbeats"
+// 4.17.0 (UX §5.5): one order — last week's recap while it shows, the week in one line, the heart-rate trend in a sentence
 // (./progress.js mountProgressCards), then the chips right above what they filter: the month card and the weeks. The
 // health week and the stats links stand after the first weeks, on a tablet in the column beside them.
 

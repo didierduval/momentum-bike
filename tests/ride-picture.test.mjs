@@ -124,7 +124,7 @@ test('pictureHighlight: the celebration on the sunset; a demo ride says so; a pl
     spareDays: 2 }] });
   assert.equal(L.pictureHighlight(week).text, 'Weekly goal · 150 of 150 minutes');
   const streak = L.pictureHighlight(rideOf({ achievements: [{ type: 'streak', key: 'days', value: 7, prev: 6,
-    best: 9 }] }));
+    best: 7 }] }));
   assert.deepEqual([streak.icon, streak.text], ['flame', 'Streak · 7 days in a row']);
   assert.equal(L.pictureHighlight(rideOf()), null);
   assert.equal(L.pictureHighlight(null), null);

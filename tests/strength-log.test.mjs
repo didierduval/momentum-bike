@@ -219,9 +219,9 @@ test('strengthCelebration: a new best > the workout complete > weekly goal > str
   const weekOnly = { ...core.rec, achievements: [{ type: 'week', key: 'week', value: 152, goal: 150, spareDays: 2 }] };
   assert.deepEqual(['week', 'Weekly goal', '152 of 150 minutes', 'Done with 2 days to spare'],
     (({ level, over, title, line }) => [level, over, title, line])(SD.strengthCelebration(weekOnly)));
-  const streakOnly = { ...core.rec, achievements: [{ type: 'streak', key: 'days', value: 7, best: 9 }] };
+  const streakOnly = { ...core.rec, achievements: [{ type: 'streak', key: 'days', value: 7, best: 7 }] };
   assert.equal(SD.strengthCelebration(streakOnly).title, '7 days in a row');
-  assert.equal(SD.strengthCelebration(streakOnly).line, 'Best: 9 days');
+  assert.equal(SD.strengthCelebration(streakOnly).line, 'Best: 7 days');
   const plain = SD.strengthCelebration({ ...core.rec, achievements: [] }, { plainTitle: 'Good work.' });
   assert.deepEqual([plain.level, plain.title, plain.icon], ['plain', 'Good work.', null]);
   const d = SD.strengthCelebration(demo7.rec);

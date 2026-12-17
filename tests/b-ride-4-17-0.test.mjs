@@ -35,9 +35,9 @@ test('the other ride: at most 60 days ago', () => {
   assert.equal(similarRide(me, [ride('a', day(61))]), null);
 });
 
-test('a ride with a workout looks for the same workout, whatever its length', () => {
+test('a ride with a workout looks for the same workout', () => {
   const me = ride('me', day(0), {}, workout('pyramid'));
-  const same = ride('same', day(9), { movingSec: 600 }, workout('pyramid'));
+  const same = ride('same', day(9), { movingSec: 1500 }, workout('pyramid'));
   assert.equal(similarRide(me, [ride('free', day(1)), ride('other', day(2), {}, workout('hills')), same]).id, 'same');
   assert.equal(similarRide(me, [ride('free', day(1)), ride('other', day(2), {}, workout('hills'))]), null);
 });
@@ -81,7 +81,7 @@ test('heart rate only when both rides have it for half the time; distance only f
 });
 
 test('the knob line from one level apart; the time of day for a ride of the same day', () => {
-  assert.equal(cells({ avgLevel: 7.1 }, { avgLevel: 6 }).knob, 'Knob 7, then 6');
+  assert.equal(cells({ avgLevel: 7.1 }, { avgLevel: 6 }).knob, 'Knob 7, that day 6');
   assert.equal(cells({ avgLevel: 6.9 }, { avgLevel: 6 }).knob, null);
   assert.match(compareModel(ride('me', day(0)), [ride('a', day(0, -5))], { now: NOW }).title, /^Against Thu 17 Dec, .*\d/);
 });

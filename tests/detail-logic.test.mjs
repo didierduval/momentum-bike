@@ -214,9 +214,9 @@ test('celebration: goal (zone and time), weekly goal, streak', () => {
   assert.equal(week(1).line, 'Done with 1 day to spare');
   assert.equal(week(0).line, 'Done on the last day of the week');
   const streak = D.celebrationModel({ source: 'bike',
-    achievements: [{ type: 'streak', key: 'days', value: 7, prev: 6, best: 9 }] });
+    achievements: [{ type: 'streak', key: 'days', value: 7, prev: 6, best: 7 }] });
   assert.deepEqual([streak.icon, streak.over, streak.title, streak.line],
-    ['flame', 'Streak', '7 days in a row', 'Best: 9 days']);
+    ['flame', 'Streak', '7 days in a row', 'Best: 7 days']);
   const weeks = D.celebrationModel({ source: 'bike',
     achievements: [{ type: 'streak', key: 'weeks', value: 4, prev: 3, best: 11 }] });
   assert.deepEqual([weeks.title, weeks.line], ['4 weeks in a row', 'Best: 11 weeks']);
@@ -233,7 +233,7 @@ test('celebration: plain uses the insight title; demo rides are always plain "De
 
 test('achievementCards: priority order and the UX §5.4.2 texts', () => {
   const ride = { source: 'bike', sources: EST, goal: { type: 'zone', value: 1800, zone: 3 }, achievements: [
-    { type: 'streak', key: 'days', value: 4, prev: 3, best: 9 },
+    { type: 'streak', key: 'weeks', value: 4, prev: 3, best: 9 },
     { type: 'goal', key: 'zone', value: 1800, delta: 30, zone: 3, onTargetSec: 1300 },
     pr('longestRide', 1930, 1805), pr('power1200', 196, 187),
     { type: 'week', key: 'week', value: 150, prev: 140, goal: 150, spareDays: 2 },
@@ -244,7 +244,7 @@ test('achievementCards: priority order and the UX §5.4.2 texts', () => {
     ['trophy', 'Longest ride', '32:10', false, '+2:05 on your best'],
     ['target', 'Goal complete', '30 min · Tempo', false, '21:40 in Zone 3'],
     ['ring', 'This week', '150 of 150 min', false, 'Weekly goal done'],
-    ['flame', 'Streak', '4 days', false, 'Best: 9 days'],
+    ['flame', 'Streak', '4 weeks', false, 'Best: 9 weeks'],
   ]);
   assert.deepEqual(D.achievementCards({ ...ride, source: 'sim' }), []);
   assert.deepEqual(D.achievementCards({ achievements: [{ type: 'pr', key: 'bogus', value: 1 }, null] }), []);

@@ -3947,9 +3947,8 @@ export const STRINGS = Object.freeze({
   'prog.hr.worse': 'Ton cœur travaille plus pour le même effort. La fatigue, la chaleur ou une pause peuvent l’expliquer.',
   'prog.hr.same': 'À peu près comme les 4 semaines d’avant.',
   // 4.17.0: the Progress tab's line
-  'prog.hr.line.better': 'Même effort, moins de battements : {signed} %',
-  'prog.hr.line.worse': 'Même effort, plus de battements : {signed} %',
-  'prog.hr.line.same': 'Même effort, autant de battements',
+  'prog.hr.line.fewer': '{n} % de battements en moins pour le même effort',
+  'prog.hr.line.more': '{n} % de battements en plus pour le même effort',
   'prog.hr.notYet': 'Roule avec ta fréquence cardiaque au moins deux fois dans chacune des deux dernières périodes de 4 semaines pour voir ta forme évoluer.',
   'prog.hr.how': 'Poignées ou ceinture : seules les secondes avec une fréquence cardiaque comptent, dans les sorties qui en ont au moins 2 minutes.',
   // ── end 2.11 · H1 ──
@@ -5250,6 +5249,7 @@ export const STRINGS = Object.freeze({
   'food.ai.label': 'Lire une étiquette en photo',
   'food.ai.setup': 'Configurer l’IA pour noter un repas en photo',
   'food.fast.line': 'Tu es à jeun. Finir le jeûne maintenant ?',
+  'food.fast.at': 'Tu as mangé[ {day}] à {time}. Ton jeûne s’est arrêté là ?',   // 4.17.0
   'food.fast.end': 'Finir',
   'food.fast.ended': 'Jeûne fini après {h} h',
   'food.goal': 'Objectif de calories',

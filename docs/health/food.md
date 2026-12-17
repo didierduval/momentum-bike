@@ -67,10 +67,11 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 13. **The meal follows the clock**: breakfast 4:00–10:30, lunch 11–15, dinner 18–23, else a snack. A food added to another
     meal or day gets that meal's usual hour, never later than now. Both can be changed.
 14. **A copied meal** comes from the last 7 days (the row names the day), keeps its times, and is never later than now.
-15. **While a fast runs**, adding food shows one line, "You are fasting. End the fast now?". It ends the fast at the time of
-    the food and never blocks. A timer over 36 hours old was forgotten: the fasting page then asks when you ate. 4.17: the line
-    also stands at the top of today's page while something above 5 kcal was eaten more than an hour after the fast began (a
-    copied meal too); it ends the fast at the first of it.
+15. **While a fast runs**, adding food shows one line, "You are fasting. End the fast now?", and never blocks. 4.17: once
+    something above 5 kcal was eaten more than an hour after the fast began (a copied meal too), the line names the first of it,
+    "Food at 23:30. Did your fast end then?", and ends the fast at that time; it then also stands at the top of today's page.
+    For another meal of the sheet it names that meal's time. The day is there only when it was longer ago than a day. A timer
+    over 36 hours old was forgotten: the fasting page then asks when you ate.
 16. **Grams, millilitres and kcal for everyone**, also with imperial units: food labels here use them.
     The list of what you eat often does not move while the sheet is open, so a second "+" adds what you see.
 
