@@ -7,6 +7,8 @@
 // longest streak over every kind, rides and distance over rides; the calories' "est." also follows the workouts.
 // 2.7.0 (D27, UX §7.50): a Strength card after the totals when the year has counted workouts — workouts, reps, weight
 // lifted, longest hold (year-review.yearStrength).
+// 4.17.0: a year without a ride has its page too: time, activities, calories, the distance walked, the streak and the
+// Strength card; no distance per month and no ride among the highlights.
 
 import {
   DASH, DATE_LOCALE, EN_DASH, decimal, fmtDuration, fmtInt, fmtLoad, fmtMinutes, isNum, kgToLb, lbToKg, mToMi,
@@ -147,8 +149,8 @@ export function yearEstimates(rides) {
 }
 
 /**
- * The Progress card (UX §7.31): the year cardYear() picks, its title, "1240 km · 52 h", the ride count; null without
- * any non-demo ride (no card).
+ * The Progress card (UX §7.31): the year cardYear() picks, its title, "1240 km · 52 h", the ride count; 4.17.0: without
+ * a ride that year its time and activities, `distance` ''; null without any non-demo record (no card).
  * @param {object[]} rides
  * @param {{ now?: number, units?: 'metric'|'imperial' }} [opts]
  * @returns {{ year: number, final: boolean, title: string, distance: string, time: string, line: string,
@@ -157,9 +159,13 @@ export function yearEstimates(rides) {
 export function yearCardModel(rides, { now = Date.now(), units = 'metric' } = {}) {
   const year = cardYear(rides, { now });
   const r = year === null ? null : yearReview(rides, year, { now });
-  if (!r || r.rides === 0) return null;
-  const distance = distanceText(r.distanceM, units);
+  if (!r) return null;
   const time = cardTime(r.movingSec);
+  if (r.rides === 0) {
+    return { year, final: r.final, title: yearTitle(year, now), distance: '', time, line: time,
+      rides: t('hist.count.activities', { n: r.activities }), est: false };
+  }
+  const distance = distanceText(r.distanceM, units);
   return {
     year, final: r.final, title: yearTitle(year, now), distance, time,
     line: t('year.card.line', { distance, time }),
@@ -236,8 +242,8 @@ function chartModel(r, units) {
 
 /**
  * Everything the #/year page shows (UX §7.31): the year (an unknown one falls back to the card's year), its title,
- * the chips (years with rides, newest first), the totals, the highlights, the chart and the demo note; `empty` when
- * there is no non-demo ride at all.
+ * the chips (years with an activity, newest first), the totals, the highlights, the chart (null without rides) and the
+ * demo note; `empty` when there is no non-demo record at all.
  * @param {object[]} rides
  * @param {number|null} year the year asked for
  * @param {{ now?: number, units?: 'metric'|'imperial' }} [opts]
@@ -249,18 +255,22 @@ export function yearPageModel(rides, year, { now = Date.now(), units = 'metric' 
   const r = yearReview(all, shown, { now });
   const title = yearTitle(shown, now);
   const years = list.length > 1 ? list.map((y) => ({ year: y, label: String(y), pressed: y === shown })) : [];
-  if (!r || r.rides === 0) {
+  if (!r || r.activities === 0) {
     return { year: shown, title, years, empty: true, totals: [], highlights: [], chart: null,
       demoNote: all.some((x) => x && isDemoRide(x)) ? t('year.demo') : null };
   }
   const est = yearEstimates(yearRecords(all, shown));   // 2.0: the calories count workouts too (always est.)
   const dist = yearDistance(r.distanceM, units);
+  const bike = r.rides > 0;
+  const walked = yearDistance(r.distanceAllM, units);   // 4.17.0: a year without rides shows what was walked
   const totals = [
-    statCell('distance', t('prog.totals.distance'), [{ num: dist.value, unit: dist.unit }], est.distance),
+    bike ? statCell('distance', t('prog.totals.distance'), [{ num: dist.value, unit: dist.unit }], est.distance)
+      : r.distanceAllM > 0 && statCell('distance', t('prog.totals.distance'), [{ num: walked.value, unit: walked.unit }], false),
     statCell('time', t('prog.totals.time'), durationParts(r.movingSec), false),
-    statCell('rides', t('prog.totals.rides'), [{ num: groupDigits(fmtInt(r.rides)), unit: '' }], false),
+    bike ? statCell('rides', t('prog.totals.rides'), [{ num: groupDigits(fmtInt(r.rides)), unit: '' }], false)
+      : statCell('activities', t('hist.month.activities'), [{ num: groupDigits(fmtInt(r.activities)), unit: '' }], false),
     statCell('kcal', t('prog.totals.kcal'), [{ num: groupDigits(fmtInt(r.kcal)), unit: t('unit.kcal') }], est.kcal),
-  ];
+  ].filter(Boolean);
   const highlights = [];
   if (r.bestMonth) {
     const b = r.bestMonth;
@@ -282,7 +292,7 @@ export function yearPageModel(rides, year, { now = Date.now(), units = 'metric' 
   }
   return {
     year: shown, title, years, empty: false, totals, highlights, strength: yearStrengthModel(all, shown, units),
-    chart: { title: t('year.chart.title'), est: est.distance, ...chartModel(r, units) },
+    chart: bike ? { title: t('year.chart.title'), est: est.distance, ...chartModel(r, units) } : null,
     demoNote: r.demoRides > 0 ? t('year.demo') : null,
   };
 }
@@ -292,7 +302,7 @@ export function yearPageModel(rides, year, { now = Date.now(), units = 'metric' 
 const estTag = (h) => h('span', { class: 'tag tag--est' }, t('common.est'));
 
 /**
- * The year card for Progress (UX §5.6, §7.31), or null without any non-demo ride. "See your year" opens #/year on the
+ * The year card for Progress (UX §5.6, §7.31), or null without any non-demo record. "See your year" opens #/year on the
  * card's year.
  * @param {object} ctx app context (dom, router, settings)
  * @param {object[]} rides
@@ -304,7 +314,7 @@ export function yearCard(ctx, rides, now = Date.now()) {
   if (!m || typeof ctx?.dom?.h !== 'function') return null;
   const { h, icon } = ctx.dom;
   const id = `year-card-${m.year}`;
-  const line = tParts('year.card.line', { distance: m.distance, time: m.time })
+  const line = !m.distance ? m.line : tParts('year.card.line', { distance: m.distance, time: m.time })
     .map((p) => (p.param === 'distance' && m.est ? [p.text, ' ', estTag(h)] : p.text));
   return h('section', { class: 'card year-card', 'aria-labelledby': id },
     h('span', { class: 'year-card__ic', 'aria-hidden': 'true' }, icon('calendar')),
@@ -427,16 +437,19 @@ class YearView {
       this.page.scrollTop = top;
       return;
     }
-    const canvas = h('canvas', { class: 'chart__canvas' });
-    const fig = h('figure', { class: 'chart', dataset: { chart: 'months' } }, canvas);   // before the chart: it
-    this.chart = monthChart(canvas, m.chart);                                           // finds its .chart box
+    let fig = null;
+    if (m.chart) {
+      const canvas = h('canvas', { class: 'chart__canvas' });
+      fig = h('figure', { class: 'chart', dataset: { chart: 'months' } }, canvas);   // before the chart: it
+      this.chart = monthChart(canvas, m.chart);                                     // finds its .chart box
+    }
     // filtered: Element.append() writes a missing demo note (null) as the text "null"
     this.content.append(...[
       this.card(t('prog.totals'), false, h('div', { class: 'grid year__totals' }, m.totals.map((c) => this.stat(c)))),
       m.strength && this.card(m.strength.title, false,   // 2.7.0 (UX §7.50)
         h('div', { class: 'grid year__totals', dataset: { card: 'strength' } }, m.strength.cells.map((c) => this.stat(c)))),
-      h('section', { class: 'card records' }, this.head(t('year.high')), m.highlights.map((r) => this.row(r))),
-      this.card(m.chart.title, m.chart.est, fig),
+      m.highlights.length > 0 && h('section', { class: 'card records' }, this.head(t('year.high')), m.highlights.map((r) => this.row(r))),
+      fig && this.card(m.chart.title, m.chart.est, fig),
       demo,
     ].filter(Boolean));
     this.page.scrollTop = top;

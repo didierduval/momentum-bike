@@ -74,7 +74,7 @@ test('Progress: its filters, its links to the stats pages, and the cards of each
     assert.equal(statSection({ only: section }), section);
     assert.equal(typeof EN[`stats.title.${section}`], 'string', section);
   }
-  for (const c of SUMMARY_CARDS) assert.ok(ALL_CARDS.includes(c), c);
+  assert.deepEqual(SUMMARY_CARDS.filter((c) => !ALL_CARDS.includes(c)), ['hrLine'], '4.17.0: hrTrend in one line');
   assert.equal(statSection({ only: 'nope' }), null);
   assert.equal(statSection(null), null);
   assert.equal(new Set(ALL_CARDS).size, ALL_CARDS.length);

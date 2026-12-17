@@ -493,7 +493,7 @@ test("the week's Monday, the first week with an entry, and a week in words", () 
 
 test("the week's health: every row is a place of the app, on the Progress page, kept offline", () => {
   for (const id of HEALTH_WEEK_ROWS) assert.ok(featureById(id)?.href, id);
-  assert.match(read('js/ui/views/history.js'), /this\.topCards\(\), this\.healthWeek\.el, this\.statsRow\(\)/);
+  assert.match(read('js/ui/views/history.js'), /class: 'stack prog-side' \}, this\.healthWeek\.el, this\.statsRow\(\)\)/);
   for (const file of ['js/core/health-week.js', 'js/ui/health-week.js']) assert.ok(read('sw.js').includes(`'./${file}'`), file);
 });
 

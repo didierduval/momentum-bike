@@ -245,15 +245,15 @@ test('recordRows: W, W/kg and date; est. on estimated power; NEW within 7 days; 
   assert.deepEqual(P.recordRows(M.records([], { now: NOW }), [], { now: NOW }), []);
 });
 
-test('totalsColumns / totalsTime / twoLines: week, month, year, all time', () => {
+test('totalsColumns / totalsTime / twoLines: month, year, all time (4.17.0: no column for this week)', () => {
   const rides = [ride(at(2026, 11, 24), { min: 30, km: 10, kcal: 300 }), ride(at(2026, 11, 3), { min: 60, km: 20, kcal: 500 }),
     ride(at(2026, 3, 3), { min: 45, km: 15, kcal: 400 }), ride(at(2025, 12, 30), { min: 50, km: 16, kcal: 450 }),
     ride(at(2026, 11, 25), { demo: true })];
   const cols = P.totalsColumns(rides, NOW);
-  assert.deepEqual(cols.map((c) => c.label), ['prog.totals.week', 'prog.totals.month', 'prog.totals.year', 'prog.totals.all']);
-  assert.deepEqual(cols.map((c) => c.rides), [1, 2, 3, 4]);
-  assert.deepEqual(cols.map((c) => c.seconds / 60), [30, 90, 135, 185]);
-  assert.deepEqual(cols.map((c) => c.kcal), [300, 800, 1200, 1650]);
+  assert.deepEqual(cols.map((c) => c.label), ['prog.totals.month', 'prog.totals.year', 'prog.totals.all']);
+  assert.deepEqual(cols.map((c) => c.rides), [2, 3, 4]);
+  assert.deepEqual(cols.map((c) => c.seconds / 60), [90, 135, 185]);
+  assert.deepEqual(cols.map((c) => c.kcal), [800, 1200, 1650]);
   assert.equal(P.totalsTime(7620), '2:07');
   assert.equal(P.totalsTime(94_800), '26:20');
   assert.equal(P.totalsTime(471_600), '131 h');

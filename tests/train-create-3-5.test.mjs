@@ -111,10 +111,9 @@ test('3.5.1 sources: the equipment line and the pill (K1); the goal card\'s penc
   assert.match(w, /title: t\('wt\.menu\.equipment'\), sub: equipmentAnswered\(equipment\) \? equipmentRowValue\(equipment\) : t\('kit\.unset'\),/);
   assert.equal(w.match(/this\.sectionHead\('(?:train\.ready|cr\.models)', 'wt-ready', this\.onlyMinePill\(\)\)/g).length, 2);
   const p = read('js/ui/views/progress.js');
-  assert.match(p, /export const SUMMARY_CARDS = Object\.freeze\(\['ftpSuggest', 'goal'\]\);/);
+  assert.match(p, /export const SUMMARY_CARDS = Object\.freeze\(\['goal', 'hrLine'\]\);/);
   assert.match(p, /records: Object\.freeze\(\['records', 'streaks', 'totals'\]\),/, 'the streak cards, with the bests, on Records');
   assert.match(p, /'aria-label': t\('prog\.goal\.edit'\),\n\s+dataset: \{ fk: 'goal-edit' \}/);
-  assert.match(p, /t\('pg\.streaks', \{ days, weeks: t\('unit\.weeks', \{ n: st\.weeks \}\) \}\)/);
   const hist = read('js/ui/views/history.js');
   assert.match(hist, /const bars = counted && titleKey !== 'hist\.week\.this' && h\('div', \{ class: 'wkbars'/);
   assert.match(hist, /h\('div', \{ class: 'prog-grid' \}, statLinks\(this\.rides\)\.map/);
@@ -138,7 +137,7 @@ test('copy 3.5.1: its group after 3.5\'s, word for word in UX §9.58; §7.64 and
   const from = en.indexOf('  // 3.5.1: the Strength page');
   assert.ok(from > en.indexOf("'cr.newOutdoorSub'"), 'after 3.5\'s group');
   const keys = Object.keys(EN).filter((k) => k === 'kit.unset' || k.startsWith('pg.'));
-  assert.equal(keys.length, 10);
+  assert.equal(keys.length, 9);   // 4.17.0: without the streaks' line
   const ux = read('docs/UX_SPEC.md');
   const deck = ux.slice(ux.indexOf('\n### 9.58 '), ux.indexOf('\n### 9.40 '));
   for (const k of keys) {
@@ -146,7 +145,6 @@ test('copy 3.5.1: its group after 3.5\'s, word for word in UX §9.58; §7.64 and
     for (const d of [FR, DE]) assert.equal(typeof d[k], 'string', k);
     assert.ok(deck.includes(`| \`${k}\` | ${EN[k]} |`), `UX §9.58 has ${k}`);
   }
-  assert.equal(FR['pg.streaks'], 'Séries\u00a0: {days} · {weeks}');
   assert.match(ux, /\n- \*\*3\.5\.1 \(K1, G1\)\.\*\*/);
   assert.match(read('docs/ARCHITECTURE.md'), /3\.5\.1 \(K1, G1\):/);
   assert.deepEqual(RELEASES.find((r) => r.v === '3.5.1'), { v: '3.5.1', day: '2026-12-09', lines: 2 });

@@ -172,8 +172,8 @@ test('a month\'s workouts challenge: whole months only, counted workouts only (n
   assert.equal(m.title, 'December: 5 workouts');
   assert.equal(m.sub, '3 so far · 29 days left');
   assert.equal(m.next, 'Bronze reached · 1 more to silver');
-  assert.deepEqual(m.levels.map((l) => [l.amount, l.reached]), [['3 workouts', true], ['4 workouts', false],
-    ['5 workouts', false]]);
+  assert.deepEqual(m.levels.map((l) => [l.amount, l.reached]), [['3', true], ['4', false], ['5', false]],
+    '4.17.0: the number alone, the title says workouts');
   assert.deepEqual(m.history.map((h) => [h.short, h.level]), [['Aug', null], ['Sept', null], ['Oct', 'gold'],
     ['Nov', null]], 'September: the starter challenge (4 / 8 / 12), 2 workouts');
   assert.equal(m.history[2].sr, 'October 2026: Gold, 8 of 4 workouts');

@@ -65,7 +65,6 @@ export const STRINGS = Object.freeze({
   'week.done': 'Objectif atteint — {value} sur {goal} min',
   'week.doneSub': '{n} jours restants cette semaine',
   'week.doneSub.one': 'Dernier jour de la semaine',
-  'week.ringCentre': 'sur {goal} min',
   'week.compact': '{value} sur {goal} min cette semaine',
   'streak.days': 'Jours d’affilée : {n}',
   'streak.makeIt': 'Roule ou entraîne-toi aujourd’hui pour passer à {n}',
@@ -937,10 +936,6 @@ export const STRINGS = Object.freeze({
 
   // §9.9 Progress
   'prog.title': 'Progrès',
-  'prog.goal.over': 'Objectif de la semaine · {pct} %',
-  'prog.goal.big': 'Encore {value} min',
-  'prog.goal.sub': '{n} jours restants · environ {perDay} min par jour',
-  'prog.goal.sub.one': 'Dernier jour de la semaine',
   'prog.goal.edit': 'Modifier l’objectif',
   'prog.streak.ride': 'Jours d’affilée',
   'prog.streak.goal': 'Semaines d’affilée',
@@ -989,7 +984,6 @@ export const STRINGS = Object.freeze({
   'prog.rec.highestLoad': 'Plus forte charge',
   'prog.rec.longestStreak': 'Plus longue série',
   'prog.totals': 'Totaux',
-  'prog.totals.week': 'Cette semaine',
   'prog.totals.month': 'Ce mois-ci',
   'prog.totals.year': 'Cette année',
   'prog.totals.all': 'Tout',
@@ -3949,6 +3943,10 @@ export const STRINGS = Object.freeze({
   'prog.hr.better': 'Ton cœur travaille moins pour le même effort : tu progresses.',
   'prog.hr.worse': 'Ton cœur travaille plus pour le même effort. La fatigue, la chaleur ou une pause peuvent l’expliquer.',
   'prog.hr.same': 'À peu près comme les 4 semaines d’avant.',
+  // 4.17.0: the Progress tab's line
+  'prog.hr.line.better': 'Même effort, moins de battements : {signed} %',
+  'prog.hr.line.worse': 'Même effort, plus de battements : {signed} %',
+  'prog.hr.line.same': 'Même effort, autant de battements',
   'prog.hr.notYet': 'Roule avec ta fréquence cardiaque au moins deux fois dans chacune des deux dernières périodes de 4 semaines pour voir ta forme évoluer.',
   'prog.hr.how': 'Poignées ou ceinture : seules les secondes avec une fréquence cardiaque comptent, dans les sorties qui en ont au moins 2 minutes.',
   // ── end 2.11 · H1 ──
@@ -4657,7 +4655,6 @@ export const STRINGS = Object.freeze({
   'cr.newOutdoorSub': 'Marche, course ou vélo dehors, par étapes',
   // 3.5.1: the Strength page's equipment line, Progress's goal card and stats grid (UX §7.64, §9.58; D51)
   'kit.unset': 'Dis ce que tu as',
-  'pg.streaks': 'Séries : {days} · {weeks}',
   'pg.records': 'Records',
   'pg.fitness': 'Forme',
   'pg.heart': 'Cœur',

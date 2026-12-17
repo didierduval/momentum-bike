@@ -1,24 +1,23 @@
-// Progress view (#/progress, UX_SPEC §5.6): FTP suggestion (never applied on its own), weekly goal ring with the day
-// strip, ride and goal streaks, fitness & form (90-day chart, plain-language form word and advice), minutes per week
+// Progress view (#/progress, UX_SPEC §5.6): FTP suggestion (never applied on its own), weekly goal in one line, ride
+// and goal streaks, fitness & form (90-day chart, plain-language form word and advice), minutes per week
 // (12 weeks | 1 year, stacked by power zone), power curve (all time vs last 90 days), records (all time | this year |
-// 90 days), totals (week · month · year · all time) and the FTP card with its sheet. Demo rides never count. Pure
+// 90 days), totals (month · year · all time) and the FTP card with its sheet. Demo rides never count. Pure
 // helpers are exported for tests/history-logic.test.mjs; the view reaches the app only through `ctx`.
-// 2.0 (PLAN §4.8, UX §5.6): workouts count as PLAN §3.10 says — the ring, the day strip's drawn workout mark, the
-// streaks' "Ride or work out" line, Minutes per week with its hatched Strength segment (the weekly-minutes rule, so a
+// 2.0 (PLAN §4.8, UX §5.6): workouts count as PLAN §3.10 says — the ring, the streaks' "Ride or work out" line, Minutes per week with its hatched Strength segment (the weekly-minutes rule, so a
 // week's bar is the ring's minutes), Workouts and Reps in Totals, the strength card after it; the "Ride 3 times" gate
 // of the bike cards counts rides only.
-// 2.1 (H7, D38; UX §9.25.1): the goal card's strength-days line once a strength workout exists (strengthGoalLine,
+// 2.1 (H7, D38; UX §9.25.1): the goal card's strength days once a strength workout exists (strengthGoalLine,
 // js/train/strength-week.js); its long-press explains how workouts count.
 // 3.0 (ARCHITECTURE §10 D46, UX §7.59): History and Progress are one page, the Progress tab (views/history.js). This
-// module draws its cards in two places: the top of that page (SUMMARY_CARDS — the FTP suggestion, the weekly goal,
-// the streaks — through mountProgressCards()) and the stats pages, #/stats?only=<section> (STAT_SECTIONS: records,
-// fitness, heart, strength, challenges; no `only`: every card, as the 2.x page).
+// module draws its cards in two places: the top of that page (SUMMARY_CARDS — 4.17.0: the weekly goal in one line,
+// the heart-rate trend in a sentence — through mountProgressCards()) and the stats pages, #/stats?only=<section>
+// (STAT_SECTIONS: records, fitness, heart, strength, challenges; no `only`: every card, as the 2.x page).
 
 import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum, speed } from '../../core/format.js';
 import { countsIn, isRide, isStrength } from '../../core/activity.js';
 import { LIMITS, effectiveFtp } from '../../core/settings.js';
 import {
-  BEST_WINDOWS, dailyLoad, eftp, formLabel, isDemoRide, isoWeekStart, periodTotals, records, rideTotals, streak,
+  BEST_WINDOWS, dailyLoad, eftp, formLabel, isDemoRide, periodTotals, records, rideTotals, streak,
   suggestFtp, trainingLoad, weekProgress,
 } from '../../ride/metrics.js';
 import { t } from '../strings.js';
@@ -26,18 +25,17 @@ import { challengeCard, workoutChallengeCard } from '../challenge.js';   // 1.4 
 import { badgesCard } from '../badges.js';   // 1.4 badges (UX §7.30): the card lives in its own module
 import { clampStep, pressRepeat } from '../sheets.js';
 import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
-import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
+import { addDays, monthStart, shortDistance } from './history.js';
 import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
 import { mountStrengthCards } from '../strength-cards.js';   // 2.0 strength after Totals (UX §5.17, PLAN §4.8)
 import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
 import { HR_TREND_RULES, hrTrendModel, rideHrPoint } from '../../ride/hr-trend.js';   // 2.11.0 heart-rate trend
 import { outdoorRecords } from '../../outdoor/outdoor-records.js';   // 3.1 Outside records (D47)
 import { paceText, paceUnit } from '../outdoor-format.js';
-import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the day strip's planned days
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
-/** 3.0 (D46): the cards at the top of the Progress tab, above the month and the list. */
-export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal']);   // 3.5.1 (G1): the streaks are the goal's line
+/** 3.0 (D46): the cards at the top of the Progress tab. 4.17.0: the week in one line, and whether you get fitter. */
+export const SUMMARY_CARDS = Object.freeze(['goal', 'hrLine']);
 
 /** 3.0 (D46): the stats pages (#/stats?only=<section>) and their cards, in the 2.x page's order. */
 export const STAT_SECTIONS = Object.freeze({
@@ -49,7 +47,7 @@ export const STAT_SECTIONS = Object.freeze({
   outdoor: Object.freeze(['outdoor']),   // 3.1 Outside records
 });
 
-/** Every card of the 2.x Progress page, in its order (#/stats with no section). */
+/** Every card of the 2.x Progress page, in its order (#/stats with no section); `hrLine` is hrTrend in one line. */
 export const ALL_CARDS = Object.freeze(['ftpSuggest', 'goal', 'challenge', 'workoutChallenge', 'streaks', 'badges', 'year',
   'load', 'minutes', 'hrTrend', 'curve', 'records', 'totals', 'strength', 'outdoor', 'ftp']);
 
@@ -157,19 +155,6 @@ export function trendCounts(records) {
 }
 
 /**
- * Whole goal percent as shown: rounded, but never 100 before the goal is met (199.5 of 200 min → 99, not "100%"
- * beside "1 min to go"); the live ride header's ring uses the same rule (stats-4).
- * @param {number|null} pct
- * @param {boolean} met
- * @returns {number}
- */
-export function goalPct(pct, met) {
-  if (!isNum(pct)) return 0;
-  const r = Math.round(Math.max(0, pct));
-  return met ? r : Math.min(99, r);
-}
-
-/**
  * The goal card's strength-days line (2.1 H7, D38; UX §9.25.1): "Strength · 1 of 2 days", met "Strength · 2 of 2 days
  * · done" — once a strength workout exists and settings.goals.strengthDays is above 0 (js/train/strength-week.js, the
  * ride week), else null. `days` and `goal` feed its long-press, "How workouts count".
@@ -251,23 +236,22 @@ export function recordRows(rec, rides, { units = 'metric', now = Date.now() } = 
 }
 
 /**
- * Totals table columns (UX §5.6 item 8): this week, this month, this year, all time (non-demo records). 2.0 (PLAN
- * §3.10): time and calories of every kind, rides and distance of rides, the counted workouts and their reps.
+ * Totals table columns (UX §5.6 item 8): this month, this year, all time (non-demo records). 2.0 (PLAN §3.10): time and
+ * calories of every kind, rides, the counted workouts and their reps. 4.17.0: the distance of every kind, as the time
+ * beside it; no column for this week, which Today, Train and the list show.
  * @param {object[]} rides every saved record, any kind
  * @param {number} [now]
  * @returns {{ label: string, rides: number, seconds: number, distance: number, kcal: number, workouts: number,
  *   reps: number }[]}
  */
 export function totalsColumns(rides, now = Date.now()) {
-  const week = isoWeekStart(now);
   const year = new Date(new Date(now).getFullYear(), 0, 1).getTime();
   const pick = (label, range) => {
     const r = rideTotals(rides, range);
-    return { label, rides: r.rides, seconds: r.seconds, distance: r.distance, kcal: r.kcal, workouts: r.workouts,
+    return { label, rides: r.rides, seconds: r.seconds, distance: r.distanceAll, kcal: r.kcal, workouts: r.workouts,
       reps: r.reps };
   };
   return [
-    pick('prog.totals.week', { from: week, to: addDays(week, 7) }),
     pick('prog.totals.month', { from: monthStart(now), to: monthStart(now, 1) }),
     pick('prog.totals.year', { from: year, to: new Date(new Date(now).getFullYear() + 1, 0, 1).getTime() }),
     pick('prog.totals.all', {}),
@@ -335,14 +319,41 @@ const memory = { range: '12w', scope: 'all' };
 const hrPoints = new Map();
 const hrPointKey = (r) => `${r.id}|${r.endedAt ?? ''}|${r.gripHrClean ?? ''}|${r.summary?.avgHr ?? ''}`;
 
+/** The rides the heart-rate trend reads: those with a heart rate in its weeks. */
+export function hrTrendRides(rides, now = Date.now()) {
+  const from = now - (HR_TREND_RULES.weeks + 1) * 7 * DAY_MS;
+  return rides.filter((r) => isRide(r) && !isDemoRide(r) && isNum(r.summary?.avgHr) && r.startedAt >= from);
+}
+
+/** 4.17.0: whether these rides can say a change (hrTrendModel: 2 rides with effort in each 4-week span), before their streams are read. */
+export function hrChangeLikely(list, now = Date.now()) {
+  const span = HR_TREND_RULES.windowDays * DAY_MS;
+  const rides = list.filter((r) => r.summary.avgPower > 0 && r.startedAt <= now);
+  const recent = rides.filter((r) => r.startedAt > now - span).length;
+  const before = rides.filter((r) => r.startedAt > now - 2 * span).length - recent;
+  return Math.min(recent, before) >= HR_TREND_RULES.minRides;
+}
+
+/** A ride's point: from memory, else from its streams. */
+async function hrPointOf(ctx, r) {
+  const key = hrPointKey(r);
+  if (hrPoints.has(key)) return hrPoints.get(key);
+  let streams = null;
+  try { streams = await ctx.db.streams.get(r.id); } catch (err) { console.warn('[progress] hr streams', err); }
+  const p = rideHrPoint(r, streams);
+  hrPoints.set(key, p);
+  return p;
+}
+
 class ProgressView {
   /**
    * @param {HTMLElement} root
    * @param {object} ctx
-   * @param {{ cards?: readonly string[]|null, embedded?: boolean, section?: string|null }} [opts] 3.0: the cards to
-   *   draw (null: every card), embedded = inside the Progress tab's page (no page of its own), section = a stats page
+   * @param {{ cards?: readonly string[]|null, embedded?: boolean, section?: string|null, records?: object[]|null }} [opts]
+   *   3.0: the cards to draw (null: every card), embedded = inside the Progress tab's page (no page of its own), section = a
+   *   stats page; 4.17.0 records = what that page has read: drawn at once, and drawn anew by that page
    */
-  constructor(root, ctx, { cards = null, embedded = false, section = null } = {}) {
+  constructor(root, ctx, { cards = null, embedded = false, section = null, records = null } = {}) {
     this.root = root;
     this.ctx = ctx;
     this.cardIds = Array.isArray(cards) ? cards : ALL_CARDS;
@@ -355,13 +366,16 @@ class ProgressView {
     this.offs = [];
     this.closers = new Set();
     this.build();
-    const ev = ctx.events;
+    const ev = records ? null : ctx.events;
     if (ev?.on) {
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
       for (const type of ['settings', 'day']) this.offs.push(ev.on(type, () => { if (this.loaded) this.render(); }));   // 4.16.1: 'day'
     }
     this.offs.push(ctx.dom.longPress(this.page, { selector: '[data-metric]', onFire: (el) => this.explain(el) }));
-    this.load();
+    if (records) {
+      this.rides = records;
+      this.render();
+    } else this.load();
   }
 
   get h() { return this.ctx.dom.h; }
@@ -423,6 +437,7 @@ class ProgressView {
       load: () => this.loadCard(rides, now),
       minutes: () => this.minutesCard(rides, settings, now, counts.weekly, counts.withWorkouts),
       hrTrend: () => this.hrTrendCard(rides, now),   // 2.11.0 heart rate (UX §7.52): only with rides that have one
+      hrLine: () => this.hrLine(rides, now),   // 4.17.0: its sentence alone, on the Progress tab
       curve: () => this.curveCard(rides, now, n),
       records: () => this.recordsCard(rides, settings, now, n),
       totals: () => this.totalsCard(rides, settings, now),
@@ -484,42 +499,37 @@ class ProgressView {
         h('button', { class: 'btn btn--text', type: 'button', onClick: () => this.dismissFtp(m.watts) }, t('common.notNow'))));
   }
 
+  /**
+   * 4.17.0 (UX §5.6): the week in one line, as Today's — the ring, the minutes of the goal, the strength days, the weeks in a
+   * row with the goal reached — and the pencil for the goal. The days are the calendar's, right below. A long-press on the
+   * ring, the strength days or the weeks explains them.
+   */
   goalCard(rides, settings, now) {
     const { h } = this;
     const wp = weekProgress(rides, settings.goals?.weeklyMinutes, now);
-    const planned = plannedWeek(this.ctx, now);   // 3.2 (E2)
-    const sl = strengthGoalLine(rides, settings, now);   // 2.1 (D38): the strength-days line, once a workout exists
-    const ring = this.ctx.charts.ringSvg(132, 11);
+    const sl = strengthGoalLine(rides, settings, now);   // 2.1 (D38): once a workout exists
+    const ring = this.ctx.charts.ringSvg(42, 5);
     ring.update(Math.min(1, wp.minutes / wp.goal));
-    const letters = weekdayLetters();
-    const ringEl = h('div', {
-      class: ['ring', 'ring--132', 'goal__ring', wp.met && 'ring--done'], role: 'img', tabindex: 0,
-      'aria-label': t('week.compact', { value: wp.minutes, goal: wp.goal }),
-      dataset: { metric: 'weeklyGoal', value: String(wp.minutes), unit: t('unit.min') },
-    }, ring.el, h('div', { class: 'ring__center' }, h('b', null, String(wp.minutes)),
-      h('span', null, t('week.ringCentre', { goal: wp.goal }))));
-    const st = streak(rides, now, { weeklyMinutes: settings.goals?.weeklyMinutes });   // 3.5.1 (G1)
-    const days = t('unit.days', { n: st.days });
-    return h('section', { class: 'card goal' }, ringEl,
-      h('div', { class: 'goal__text' },
-        // 3.5.1 (G1): "Edit goal" is a pencil at the top line's end
-        h('span', { class: 'goal__top' },
-          h('span', { class: 'overline' }, t('prog.goal.over', { pct: goalPct(wp.pct, wp.met) })),
-          h('button', { class: 'icon-btn goal__edit', type: 'button', 'aria-label': t('prog.goal.edit'),
-            dataset: { fk: 'goal-edit' }, onClick: () => this.openGoalEditor() }, this.icon('edit'))),
-        h('span', { class: 'goal__big' }, wp.met ? t('week.done', { value: wp.minutes, goal: wp.goal })
-          : t('prog.goal.big', { value: wp.remaining })),
-        h('span', { class: 'goal__sub' }, wp.met ? t('week.doneSub', { n: wp.daysLeft })
-          : t('prog.goal.sub', { n: wp.daysLeft, perDay: wp.perDay })),
-        sl && h('span', { class: 'goal__sub', tabindex: 0, dataset: { metric: 'counting', value: fmtInt(sl.days),
-          unit: t('week.strength.unit', { n: fmtInt(sl.goal) }) } }, sl.text),   // a long-press: How workouts count
-        // 3.5.1 (G1): the two streak cards as one line (the cards, with your bests, moved to Records and totals)
-        h('span', { class: 'goal__sub goal__streaks', tabindex: 0, dataset: { metric: 'streak',
-          value: fmtInt(st.days), unit: countParts(days, st.days).unit } },
-        this.icon('flame'), t('pg.streaks', { days, weeks: t('unit.weeks', { n: st.weeks }) }))),
-      h('div', { class: 'daystrip', 'aria-hidden': 'true' }, wp.days.map((d, i) => h('span', {
-        class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout',
-          !d.done && planned.has(d.date) && 'is-planned'] }, letters[i]))));
+    const { weeks } = streak(rides, now, { weeklyMinutes: settings.goals?.weeklyMinutes });
+    const inRow = t('unit.weeks', { n: weeks });
+    return h('section', { class: 'card goal' },
+      h('div', { class: ['ring', 'goal__ring', wp.met && 'ring--done'], role: 'img', tabindex: 0,
+        'aria-label': t(wp.met ? 'week.done' : 'week.compact', { value: wp.minutes, goal: wp.goal }),
+        dataset: { metric: 'weeklyGoal', value: String(wp.minutes), unit: t('unit.min') } },
+      ring.el, h('div', { class: 'ring__center' })),
+      h('div', { class: 'tr-week__nums' },
+        h('span', { class: 'tr-week__big', 'aria-hidden': 'true' }, h('b', { class: 'u-num' }, fmtInt(wp.minutes)),
+          h('span', null, t('tr.weekGoal', { goal: fmtInt(wp.goal) }))),
+        h('span', { class: 'tr-week__stats' },
+          sl && h('span', { class: ['tr-week__stat', sl.met && 'is-met'], role: 'img', tabindex: 0, 'aria-label': sl.text,
+            dataset: { metric: 'counting', value: fmtInt(sl.days), unit: t('week.strength.unit', { n: fmtInt(sl.goal) }) } },
+          this.icon('dumbbell'), h('span', { class: 'u-num' }, `${fmtInt(sl.days)}/${fmtInt(sl.goal)}`)),
+          weeks > 0 && h('span', { class: 'tr-week__stat tr-week__streak', role: 'img', tabindex: 0,
+            'aria-label': `${t('prog.streak.goal')}: ${inRow}`,
+            dataset: { metric: 'streak', value: fmtInt(weeks), unit: countParts(inRow, weeks).unit } },
+          this.icon('flame'), h('span', { class: 'u-num' }, inRow)))),
+      h('button', { class: 'icon-btn goal__edit', type: 'button', 'aria-label': t('prog.goal.edit'),
+        dataset: { fk: 'goal-edit' }, onClick: () => this.openGoalEditor() }, this.icon('edit')));
   }
 
   streaksCard(rides, settings, now) {
@@ -599,8 +609,7 @@ class ProgressView {
    */
   hrTrendCard(rides, now) {
     const { h } = this;
-    const span = (HR_TREND_RULES.weeks + 1) * 7 * DAY_MS;
-    const list = rides.filter((r) => isRide(r) && !isDemoRide(r) && isNum(r.summary?.avgHr) && r.startedAt >= now - span);
+    const list = hrTrendRides(rides, now);
     if (!list.length) return null;
     const est = list.some((r) => rideEstimates(r).power);
     const body = h('div', { class: 'hrtrend__body', 'aria-busy': 'true' });
@@ -614,17 +623,41 @@ class ProgressView {
     const known = list.map((r) => hrPoints.get(hrPointKey(r)));
     if (known.every((p) => p !== undefined)) fill(known);
     else {
-      Promise.all(list.map(async (r) => {
-        const key = hrPointKey(r);
-        if (hrPoints.has(key)) return hrPoints.get(key);
-        let streams = null;
-        try { streams = await this.ctx.db.streams.get(r.id); } catch (err) { console.warn('[progress] hr streams', err); }
-        const p = rideHrPoint(r, streams);
-        hrPoints.set(key, p);
-        return p;
-      })).then(fill, (err) => console.warn('[progress] heart rate', err));
+      Promise.all(list.map((r) => hrPointOf(this.ctx, r))).then(fill, (err) => console.warn('[progress] heart rate', err));
     }
     return section;
+  }
+
+  /**
+   * 4.17.0 (UX §5.6): "Same effort, fewer heartbeats: +5 %", a line of the Progress tab that opens Heart. The streams of
+   * eight weeks of rides say it, so its place is kept while they are read, one ride after the other: the page never moves.
+   */
+  hrLine(rides, now) {
+    const { h } = this;
+    const list = hrTrendRides(rides, now);
+    if (!hrChangeLikely(list, now)) return null;
+    const text = h('span', { class: 'hrline__text' });
+    const el = h('button', { class: 'card hrline', type: 'button', disabled: true, dataset: { fk: 'hr-line' },
+      onClick: () => this.ctx.router.go('#/stats?only=heart') },
+    this.icon('heart', 'hrline__ic'), text, this.icon('chevron-right', 'hrline__go'));
+    const fill = (points) => {
+      const c = hrTrendModel(points.filter(Boolean), now).change;
+      if (!c) return false;
+      text.textContent = t(`prog.hr.line.${c.dir}`, { signed: { signed: c.pct } });
+      el.disabled = false;
+      return true;
+    };
+    const known = list.map((r) => hrPoints.get(hrPointKey(r)));
+    if (known.every((p) => p !== undefined)) return fill(known) ? el : null;
+    (async () => {
+      const points = [];
+      for (const r of list) {
+        points.push(await hrPointOf(this.ctx, r));
+        if (!this.alive) return;
+      }
+      if (!fill(points)) el.remove();
+    })().catch((err) => console.warn('[progress] heart rate', err));
+    return el;
   }
 
   /** The Heart rate card's inside: "118 bpm · average, last 4 weeks", the weekly bars, the effort per heartbeat. */
@@ -742,7 +775,7 @@ class ProgressView {
     // 2.0 (PLAN §4.8): Workouts and Reps once the history holds a workout, and what Time and Calories include
     const strength = trendCounts(rides).withWorkouts;
     const rows = [
-      [label('prog.totals.rides'), (c) => fmtInt(c.rides)],
+      rides.some((r) => isRide(r) && !isDemoRide(r)) && [label('prog.totals.rides'), (c) => fmtInt(c.rides)],
       strength && [label('prog.totals.workouts'), (c) => fmtInt(c.workouts)],
       [label('prog.totals.time'), (c) => totalsTime(c.seconds)],
       [label('prog.totals.distance', unitOf), (c) => shortDistance(c.distance, units).value],
@@ -1026,11 +1059,12 @@ let active = null;
  * 3.0 (D46): draw some of these cards inside another page — the Progress tab's top (SUMMARY_CARDS).
  * @param {HTMLElement} el the slot
  * @param {object} ctx app context
- * @param {readonly string[]} [cards]
+ * @param {{ cards?: readonly string[], records?: object[]|null }} [opts] 4.17.0 records: the page's own list, so the cards
+ *   have their height at once (the page mounts them anew when it changes)
  * @returns {() => void} cleanup
  */
-export function mountProgressCards(el, ctx, cards = SUMMARY_CARDS) {
-  const view = new ProgressView(el, ctx, { cards, embedded: true });
+export function mountProgressCards(el, ctx, { cards = SUMMARY_CARDS, records = null } = {}) {
+  const view = new ProgressView(el, ctx, { cards, embedded: true, records });
   return () => view.destroy();
 }
 

@@ -529,14 +529,13 @@ test('Progress gates and Totals: "Ride 3 times" counts rides; Minutes per week a
   assert.deepEqual(P.trendCounts([R1, R2, RDEMO]), { rides: 2, weekly: 2, withWorkouts: false });
   assert.deepEqual(P.trendCounts([demo7.rec]), { rides: 0, weekly: 0, withWorkouts: false }, 'a demo workout: nothing');
   const cols = P.totalsColumns(HISTORY, NOW);
-  assert.deepEqual(cols.map((c) => c.workouts), [2, 4, 4, 4]);
-  assert.deepEqual(cols.map((c) => c.rides), [2, 2, 2, 2]);
-  assert.equal(cols[3].reps, band.rec.summary.reps + fb1.rec.summary.reps + fb2.rec.summary.reps + core.rec.summary.reps);
+  assert.deepEqual(cols.map((c) => c.workouts), [4, 4, 4], 'month, year, all time (4.17.0)');
+  assert.deepEqual(cols.map((c) => c.rides), [2, 2, 2]);
+  assert.equal(cols[2].reps, band.rec.summary.reps + fb1.rec.summary.reps + fb2.rec.summary.reps + core.rec.summary.reps);
   const src = read('js/ui/views/progress.js');
   assert.match(src, /const counts = trendCounts\(rides\);[^\n]*\n {4}const n = counts\.rides;/);
   assert.match(src, /this\.minutesCard\(rides, settings, now, counts\.weekly, counts\.withWorkouts\),/);
   assert.match(src, /t\(st\.withWorkouts \? 'prog\.streak\.zeroBoth' : 'prog\.streak\.zero'\)/);
-  assert.match(src, /d\.workout && 'has-workout'/, 'the goal card\'s day strip marks workout days');
 });
 
 test('the strength card: this week, the last workout, the newest bests; nothing without a non-demo workout', () => {

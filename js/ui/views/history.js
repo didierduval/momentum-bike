@@ -9,8 +9,10 @@
 // 3.0 (ARCHITECTURE §10 D46, UX §7.59): this is the Progress tab (#/progress; #/history redirects here) — History and
 // Progress on one page. Under its chips (All · Machines · Outside · Workouts, the kinds the history holds; 4.0.1, D63:
 // a ride and a session on a treadmill, a rower or a cross-trainer are one kind, "Bike" until then) the top of the
-// old Progress page (./progress.js mountProgressCards: the FTP suggestion, the weekly goal, the streaks), a row of
-// links to the detailed stats (#/stats?only=…, #/badges, #/year), then the month card and the weeks as before.
+// old Progress page, links to the detailed stats (#/stats?only=…, #/badges, #/year), the month card and the weeks.
+// 4.17.0 (UX §5.5): one order — last week's recap while it shows, the week in one line, "Same effort, fewer heartbeats"
+// (./progress.js mountProgressCards), then the chips right above what they filter: the month card and the weeks. The
+// health week and the stats links stand after the first weeks, on a tablet in the column beside them.
 
 import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
@@ -61,6 +63,9 @@ const FAM_STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch',
  * `rides` is "Machines", the rides and the sessions on a treadmill, a rower or a cross-trainer.
  */
 export const HISTORY_TYPES = Object.freeze(['all', 'rides', 'outdoor', 'workouts']);
+
+/** 4.17.0: so many weeks of the list come before the health week and the stats links. */
+export const WEEKS_FIRST = 2;
 
 /** 4.0.1: a record of the "Machines" filter — a ride or a machine session. */
 const onMachine = (r) => isRide(r) || isMachine(r);
@@ -619,7 +624,7 @@ function nextPaint() {
 
 // ---- the view -----------------------------------------------------------------------------------------------
 
-const memory = { monthMs: null, chunks: 0, scrollTop: 0, at: 0 };
+const memory = { monthMs: null, chunks: 0, scrollTop: 0, at: 0, chipsTop: null };
 
 class HistoryView {
   constructor(root, ctx, params = {}) {
@@ -643,6 +648,8 @@ class HistoryView {
     this.offTop = null;   // 3.0: the Progress cards at the top (./progress.js)
     this.recap = createHubCards(ctx, { place: 'progress' });   // 3.5 (D51): last week's recap, at the top
     this.healthWeek = createHealthWeek(ctx);   // 4.0 (D61): the trackers' week, hidden until something is logged
+    this.chipsTop = memory.chipsTop;   // 4.17.0: a filter was tapped: where its chips stood on the screen
+    memory.chipsTop = null;
     const fresh = Date.now() - memory.at < MEMORY_MS;
     this.thisMonth = monthStart(Date.now());   // 4.16.1: the running one, as last drawn
     this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : this.thisMonth;
@@ -655,6 +662,9 @@ class HistoryView {
       this.offs.push(ev.on('settings', () => { if (this.loaded) this.render(); }));
       this.offs.push(ev.on('day', () => this.newDay()));
     }
+    const place = () => this.placeMore();   // 4.17.0: a tablet turned, a window made wider
+    globalThis.addEventListener?.('resize', place);
+    this.offs.push(() => globalThis.removeEventListener?.('resize', place));
     this.load(true);
   }
 
@@ -699,8 +709,12 @@ class HistoryView {
     this.loaded = true;
     this.recap?.update(this.rides);
     this.healthWeek?.update(this.rides);
+    if (first) await this.recap?.ready;   // 4.17.0: the recap is drawn with the page, not into it
+    if (!this.alive) return;
     this.render();
     if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
+    const chips = first && isNum(this.chipsTop) && this.body.querySelector('.hist-types');
+    if (chips) this.page.scrollTop += chips.getBoundingClientRect().top - this.chipsTop;
   }
 
   /** 4.16.1: a new day while the page is open: the month card goes on with it, unless the rider looks at another month. */
@@ -722,15 +736,16 @@ class HistoryView {
       this.body.append(this.emptyState(t('err.idb'), false));
       return;
     }
-    this.body.append(this.recap.cards);   // 3.5 (D51): last week's recap (an empty slot takes no room)
-    const chips = this.rides.length ? this.typeChips() : null;
-    if (chips) this.body.append(chips);
-    // 3.0: Progress's top cards and the stats links; 4.0 (D61): the week's health between them
-    this.body.append(this.topCards(), this.healthWeek.el, this.statsRow());
+    // 3.5 (D51): last week's recap (an empty slot takes no room); 3.0: Progress's top cards
+    this.body.append(this.recap.cards, this.topCards());
+    // 4.0 (D61): the week's health, and the links to the stats
+    this.more = this.h('div', { class: 'stack prog-side' }, this.healthWeek.el, this.statsRow());
     if (!this.rides.length) {
-      this.body.append(this.emptyState(t('hist.empty.body'), true));
+      this.body.append(this.more, this.emptyState(t('hist.empty.body'), true));
       return;
     }
+    const chips = this.typeChips();
+    if (chips) this.body.append(chips);   // 4.17.0: right above what they filter
     const oldest = Math.min(...this.list.map((r) => r.startedAt));
     this.monthMs = Math.min(monthStart(Date.now()), Math.max(monthStart(oldest), this.monthMs));
     this.monthEl = this.monthCard();
@@ -744,8 +759,23 @@ class HistoryView {
     this.chunks = chunkByMonth(groupByWeek(this.list));
     this.shown = 0;
     this.showMore(want);
+    this.placeMore();
     this.wireList();
     this.page.scrollTop = top;
+  }
+
+  /**
+   * 4.17.0: the health week and the stats links: after the list's first weeks, or under the calendar where the stylesheet
+   * gives the page two columns and the list one of its own (css/tablet.css, which alone knows when).
+   */
+  placeMore() {
+    const { listEl, more } = this;
+    if (!listEl || !more) return;
+    const columns = globalThis.getComputedStyle?.(this.body).display === 'grid';
+    if (more.parentNode === (columns ? this.body : listEl)) return;   // nothing to move: a focus inside stays
+    if (columns) listEl.before(more);
+    else if (listEl.children.length > WEEKS_FIRST) listEl.children[WEEKS_FIRST].before(more);
+    else listEl.append(more);
   }
 
   /**
@@ -758,6 +788,7 @@ class HistoryView {
     const { h } = this;
     const pick = (type) => {
       if (type === this.type) return;
+      memory.chipsTop = this.body.querySelector('.hist-types')?.getBoundingClientRect().top ?? null;
       this.ctx.router.go(type === 'all' ? '#/progress' : `#/progress?type=${type}`, { replace: true });
     };
     return h('div', { class: 'chips hist-types', role: 'group', 'aria-label': t('hist.type.aria') },
@@ -767,13 +798,13 @@ class HistoryView {
       type === 'rides' ? (kinds.machines ? t('mach.title') : machinesTitle(this.ctx.settings)) : t(`hist.type.${type}`))));
   }
 
-  /** 3.0 (D46): the top of the 2.x Progress page — the FTP suggestion, the weekly goal, the streaks — in a slot. */
+  /** 3.0 (D46): the top of the 2.x Progress page in a slot; 4.17.0: the week in one line, the heart's sentence. */
   topCards() {
     try { this.offTop?.(); } catch { /* gone */ }
     this.offTop = null;
     const el = this.h('div', { class: 'prog-top' });
     try {
-      this.offTop = mountProgressCards(el, this.ctx);
+      this.offTop = mountProgressCards(el, this.ctx, { records: this.rides });
     } catch (err) {
       console.error('[progress] top cards', err);
     }
@@ -923,7 +954,7 @@ class HistoryView {
         titleKey ? [t(titleKey), h('span', { class: 'wk__range' }, range)] : range,
         w.met && h('span', { class: 'badge badge--goal' }, t('hist.goal'))),
       counted && h('span', { class: 'wk__totals' }, weekTotalsText(w, units)));
-    // 3.5.1 (G1): this week's bars went — the goal card at the top shows this week's days (past weeks keep theirs)
+    // 3.5.1 (G1): this week's bars went — the calendar right above shows this week's days (past weeks keep theirs)
     const bars = counted && titleKey !== 'hist.week.this' && h('div', { class: 'wkbars', 'aria-hidden': 'true' }, w.days.map((d, i) => h('div', {
       class: ['wkbars__col', d.today && 'is-today', d.future && 'is-future'],
     }, h('i', { class: 'wkbars__bar', style: { '--h': round3(d.h) } }), h('span', null, letters[i]))));

@@ -67,7 +67,6 @@ export const STRINGS = Object.freeze({
   'week.done': 'Goal done — {value} of {goal} min',
   'week.doneSub': '{n} days left this week',
   'week.doneSub.one': 'Last day of the week',
-  'week.ringCentre': 'of {goal} min',
   'week.compact': '{value} of {goal} min this week',
   'streak.days': '{n}-day streak',
   'streak.makeIt': 'Ride or work out today to make it {n}',
@@ -939,10 +938,6 @@ export const STRINGS = Object.freeze({
 
   // §9.9 Progress
   'prog.title': 'Progress',
-  'prog.goal.over': 'Weekly goal · {pct}%',
-  'prog.goal.big': '{value} min to go',
-  'prog.goal.sub': '{n} days left · about {perDay} min a day',
-  'prog.goal.sub.one': 'Last day of the week',
   'prog.goal.edit': 'Edit goal',
   'prog.streak.ride': 'Day streak',
   'prog.streak.goal': 'Goal streak',
@@ -991,7 +986,6 @@ export const STRINGS = Object.freeze({
   'prog.rec.highestLoad': 'Highest training load',
   'prog.rec.longestStreak': 'Longest streak',
   'prog.totals': 'Totals',
-  'prog.totals.week': 'This week',
   'prog.totals.month': 'This month',
   'prog.totals.year': 'This year',
   'prog.totals.all': 'All time',
@@ -3951,6 +3945,10 @@ export const STRINGS = Object.freeze({
   'prog.hr.better': 'Your heart works less for the same effort: you are getting fitter.',
   'prog.hr.worse': 'Your heart works harder for the same effort. Tiredness, heat or a break can do that.',
   'prog.hr.same': 'About the same as the 4 weeks before.',
+  // 4.17.0: the Progress tab's line
+  'prog.hr.line.better': 'Same effort, fewer heartbeats: {signed} %',
+  'prog.hr.line.worse': 'Same effort, more heartbeats: {signed} %',
+  'prog.hr.line.same': 'Same effort, same heartbeats',
   'prog.hr.notYet': 'Ride with your heart rate at least twice in each of the last two 4-week spans to see your fitness change.',
   'prog.hr.how': 'Grips or strap: only the seconds with a heart rate count, in rides with at least 2 minutes of them.',
   // ── end 2.11 · H1 ──
@@ -4659,7 +4657,6 @@ export const STRINGS = Object.freeze({
   'cr.newOutdoorSub': 'A walk, run or ride outside, in steps',
   // 3.5.1: the Strength page's equipment line, Progress's goal card and stats grid (UX §7.64, §9.58; D51)
   'kit.unset': 'Say what you have',
-  'pg.streaks': 'Streaks: {days} · {weeks}',
   'pg.records': 'Records',
   'pg.fitness': 'Fitness',
   'pg.heart': 'Heart',
