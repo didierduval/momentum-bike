@@ -18,7 +18,7 @@ import {
   BLOCK_FORMATS, BLOCK_KINDS, INTENSITIES, ITEM_MODES, STRENGTH_ID_RE, STRENGTH_LIMITS, newStrengthId, resolveLoads,
   validateStrengthWorkout,
 } from './strength.js';
-import { exerciseById, gatherStretches, stretchesAfter, validateOwnExercise } from './exercises.js';
+import { exerciseById, gatherStretches, repsEndAlone, stretchesAfter, validateOwnExercise } from './exercises.js';
 import { LIBRARY_LIMITS } from './library.js';
 import { kgToLb, lbToKg } from './format.js';
 import { OPTIONS } from './settings.js';
@@ -886,9 +886,11 @@ function blockFigures(b, draft, tempoOf) {
   b.items.forEach((it, k) => {
     const sides = it.perSide ? 2 : 1;
     const reps = Array.isArray(it.ladder) ? it.ladder.reduce((a, v) => a + v, 0) : it.reps * it.sets;   // 2.6.0
-    const work = it.mode === 'time' ? it.sec * it.sets : reps * repSec(it.ex, draft, tempoOf);
+    const alone = it.mode === 'reps' && repsEndAlone(exerciseOf(it.ex, draft));   // 4.17.0: 5 s more, and Switch sides
+    const work = it.mode === 'time' ? it.sec * it.sets
+      : reps * repSec(it.ex, draft, tempoOf) + (alone ? it.sets * L.repAutoExtraSec : 0);
     sets += it.sets * sides;
-    round += sides * work + (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
+    round += sides * work + (it.perSide && (it.mode === 'time' || alone) ? it.sets * L.switchSec : 0);
     round += (it.sets - 1) * it.restSec + (k < b.items.length - 1 ? it.restSec : 0);
   });
   // 2.6.0: an EMOM lasts its minutes, an AMRAP its time (its sets are what fits)

@@ -19,7 +19,7 @@ import { STRENGTH_RULES } from '../../train/strength-run.js';
 import { summarizeStrength } from '../../train/strength-summary.js';
 import { createBackGuard } from '../back-guard.js';
 import { ringSvg } from '../charts.js';
-import { figureInfo, mountFigure, stillFigure } from '../figure.js';
+import { figureInfo, isHoldTempo, mountFigure, stillFigure } from '../figure.js';
 import { openExerciseSheet } from '../exercise-sheet.js';
 import { workoutName } from '../train-controller.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
@@ -73,8 +73,8 @@ export function frameLayout({ width, height } = {}) {
 }
 
 /**
- * What the stage's figure does in a frame (PLAN §8.1): 'play' while a set runs (one cycle per rep at the tempo; a
- * hold holds), 'freeze' when paused mid-rep or when a timed set's time is up, 'start' (the start pose, still) for the
+ * What the stage's figure does in a frame (PLAN §8.1): 'play' while a set (4.17.0: or a rest under 10 s) runs (one
+ * cycle per rep at the tempo; a hold holds), 'freeze' when paused mid-rep or when a timed set's time is up, 'start' (the start pose, still) for the
  * get-ready, a lead-in, a switch of sides, a rest and a set waiting for Start — and in the short windows, whose 96 px
  * picture is a still; null when the stage shows no exercise (the end, no workout).
  * @param {object|null} model PlayerModel (strength-live.playerModel)
@@ -85,7 +85,8 @@ export function figureMode(model, layout = 'portrait') {
   const m = isObj(model) ? model : {};
   if (!m.stage?.ex || m.stage.done === true || !m.phase || m.phase === 'done') return null;
   if (m.phase === 'timeUp') return 'freeze';
-  if (m.phase === 'reps' || m.phase === 'auto' || m.phase === 'timed') {
+  // 4.17.0: in a rest under 10 s it already moves, as a rest's next-up picture does
+  if (m.phase === 'reps' || m.phase === 'auto' || m.phase === 'timed' || m.phase === 'soon') {
     if (m.paused === true || m.state === 'paused') return 'freeze';
     return layout === 'compact' || layout === 'popup' ? 'start' : 'play';
   }
@@ -522,7 +523,9 @@ function createPlayer(root, ctx) {
     const key = `${st?.index ?? 0}`;
     if (mode === 'play') {
       if (figApplied !== 'play' || figKey !== key) {
-        if (figKey !== key || figApplied !== 'freeze') {   // a new set (or after its start pose): from the start
+        // 4.17.0: a pose the figure already moved into during the short rest before it goes on (no jump back)
+        if (!(figApplied === 'play' && isHoldTempo(s.tempo)) && (figKey !== key || figApplied !== 'freeze')) {
+          // a new set (or after its start pose): from the start
           altFlip = false;
           call(() => fig.handle.setPhase(0), 'figure phase');
         }

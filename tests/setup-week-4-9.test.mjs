@@ -215,7 +215,7 @@ test('stretching, yoga and Pilates come near the minutes asked for: again and ag
   };
   assert.deepEqual([15, 30, 45, 60].map((m) => Math.round(day('yoga', m).min)), [15, 29, 44, 44]);
   assert.deepEqual([15, 30, 45, 60].map((m) => Math.round(day('stretch', m).min)), [13, 26, 39, 39]);
-  assert.deepEqual([10, 15, 30, 60].map((m) => Math.round(day('pilates', m).min)), [7, 15, 23, 23]);
+  assert.deepEqual([10, 15, 30, 60].map((m) => Math.round(day('pilates', m).min)), [8, 16, 25, 25]);
   assert.deepEqual([day('yoga', 15).key, day('yoga', 30).key, day('yoga', 30).name], ['sw.st-yoga-flow.name', null, 'yoga']);
   for (const o of LIMITS) {
     for (const kind of ['stretch', 'yoga', 'pilates']) {

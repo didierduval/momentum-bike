@@ -1048,7 +1048,8 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
   sets: the item's rest), `next` (the next item: the item's rest), `round` (the round's last item when a round
   follows: the block's round rest), `block` (the block's last set when a block follows: 15 s), none at the end or
   after a left side or for 0 s. Each side: `work L`, `work R`, with a 5 s `switch` (side `'R'`, the set's target) for
-  a timed set and, under `repSets: 'auto'`, for a rep set. Work `sec`: a timed set's seconds; an auto rep set's reps ×
+  a timed set and, under `repSets: 'auto'`, for a rep set (4.17.0: always for a rep set of a stretch, a yoga pose or a
+  Pilates move, `exercises.repsEndAlone`: its work step carries `alone: true` and `auto: true`). Work `sec`: a timed set's seconds; an auto rep set's reps ×
   tempo + 5 (`auto: true`); an open rep set `null`. `leadInSec` 3 on a timed or auto work step unless the step before is
   a `rest` or `prep` of ≥ 5 s. Rest and prep steps carry the place (block, round, item, set) of the set they follow
   (prep: the first set's), no exercise. `target` per `itemTarget`; `prev` = the earlier set with the same place among
@@ -1063,6 +1064,7 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
   plan as run").
 - **Estimate** = get-ready + Σ work (reps × (down + up + hold) of `tempoOf(ex)`, else the catalogue's, else 3 s; or
   seconds; per side) + Σ rests (as expanded) + 5 s per timed side switch, whatever `repSets` says; no lead-ins.
+  4.17.0: a rep set that always ends alone adds its 5 s, and its side switch.
   `workoutTotals` counts each side as one set (each is logged); `estimateSec = prepSec + workSec + restSec + switchSec`.
 
 **The numbers of a done workout — `js/train/strength-summary.js`, `js/train/strength-records.js`** (pure,
@@ -1360,7 +1362,7 @@ new StrengthRecorder({ now = Date.now, expand = strength.expandSteps,
 - **The queue** (`normalizeSteps`, kept in the snapshot): `expandSteps()`'s steps (PLAN §3.4; F2) with invalid steps
   and 0:00 rests dropped; a `prep` step always first (its length is the run's `prepSec`, 0 = passed over); a `switch`
   (5 s) between the `L` and `R` work steps of every per-side set — between rep sides it carries `repPair: true` and plays
-  only while `repSets` is `'auto'`; each work step numbered `item` (its item in the block) and `exNo` (1-based across
+  only while `repSets` is `'auto'` (4.17.0: not when the two sides are `alone`, then it always plays); each work step numbered `item` (its item in the block) and `exNo` (1-based across
   blocks, "Exercise 3 of 8"), the first work step of rounds after the first marked `roundStart`. The engine decides the
   lead-ins itself (a timed or auto-ending set gets 3 s unless a countdown of 5 s or more ran out just before it; Start,
   Resume, Undo and Back always give one), so `leadInSec` from the expansion is not used, and a rep set's `sec` is used as

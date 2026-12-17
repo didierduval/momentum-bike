@@ -2655,7 +2655,7 @@ The Settings tab stays current.
 | | Switch sides | `.seg`: the Workout options sheet's row (3.4, §5.16.10, §7.63; `strength.switchSec`) | 5 s · 10 s · 15 s · 20 s | 5 s | "The pause between the left and the right side of an exercise done on each side." |
 | | − and + buttons | a stepper sheet (Settings); in the Workout options sheet a − · value · + stepper row (3.6, §5.16.10, §7.65; `strength.adjustSec`) | 1–60 s | 15 s | "The seconds they take off or add, in a rest or a timed set." |
 | | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
-| | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Fix the count during the rest." Value: the choice |
+| | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Yoga, Pilates and stretches always do." Value: the choice |
 | | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
 | | Moving pictures | `.seg`, the sheet's row (`display.figures`: the Exercise pictures of §7.39) | Moving · Still | Moving | "Still: the start and end positions side by side." |
 | | My equipment | row → the My equipment sheet (§5.15, the library's equipment, D33) | | body weight only | Its sub-line is the equipment list, as the sheet's openers say it (§5.15) |
@@ -3328,7 +3328,8 @@ once (a timed one after its 3 s lead-in).
 - **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came
   before it); the block reads "Ends on its own · tap to end now" over the numeral, with a thin bar that fills until the
   set ends by itself (reps × tempo + 5 s per side); a tap on the block or the stage ends it now. The rest's "what you
-  did" row fixes the count.
+  did" row fixes the count. **A stretch, a yoga pose and a Pilates move always do so** (4.17.0), whatever the option says:
+  both hands are on the mat.
 - An each-side exercise played as one set (the 7-minute circuit's lunge, Core 10's dead bug and bird dog) has its
   figure mirrored on every other loop.
 
@@ -3364,6 +3365,11 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
 - **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
   · Light band").
 - The right control reads **Skip rest**; `count` beeps at 3, 2, 1 before the next set.
+- **A rest planned under 10 s** (4.17.0, between two yoga poses) has no screen of its own: the next exercise stands there as
+  the get-ready shows it — its figure large (already moving), the overline its set will have, name, side, target and last
+  time — and the block counts "Starts in 5 · 4 · 3 · 2 · 1" (a tap starts it now). No ring, no −15 s / +15 s, no "what you
+  did" row: a count is fixed in the summary. Not an EMOM's rest of the minute, not after a set that ended while he was away
+  (its row is needed), not before a timed set that waits for Start (Move on by itself off).
 
 #### 5.16.7 Waiting for Start: after an away, with Move on by itself off, after a restore
 - **After an away** (the screen went off, another app, a stalled page — §7.37's away rule): nothing new starts while the
@@ -3476,14 +3482,14 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
 
    Under it `.celebrate__sub`: the name and "Wed 25 Nov, 19:00" with the rename pencil.
 3. `.big3`: TIME (active: work, get-ready, side switches and each rest up to its plan + 60 s) · REPS (SETS when no set
-   counts reps — holds and timed sets) · KCAL with `.tag--est`; without calories the average heart rate, else
+   counts reps — holds and timed sets; 4.17.0 EXERCISES for a stretch, yoga or Pilates workout: the poses done) · KCAL with `.tag--est`; without calories the average heart rate, else
    EXERCISES — a tile never shows "--". Caption: "Volume 4200 kg · paused 1:05" (volume only with weights, through
    `fmtLoad`), "Volume 4200 kg", or "Elapsed 26:30 · paused 1:05"; none when nothing was paused and nothing weighed.
 4. "How did it feel?" — the five chips of §5.4.2 item 6, placed here because a workout's training load comes from it:
    a rating stores the session-RPE load, 100 × active hours × (RPE ÷ 10)² (`loadSource` `rpe`); clearing it gives back
    the load estimated from the workout's intensity (RPE 3 / 5 / 7 for easy / steady / hard, `est`), never none. Nothing
    else of the stored summary changes (its heart rate and calories need the streams and the profile).
-5. **Workout card** (`.wo-sum`, the ride's): "Full body circuit · completed" (`i-check`), "Core 10 · stopped at
+5. **Workout card** (`.wo-sum`, the ride's; 4.17.0: on the summary only when a set is missing, the header says the rest): "Full body circuit · completed" (`i-check`), "Core 10 · stopped at
    exercise 3 of 5" (the exercise of the last set logged, numbered as the player's header numbers them) or "Full body
    circuit · 2 sets skipped" (`i-dumbbell`); the bar, one segment per planned set (each side counts, as logged): done
    filled in brand, skipped hollow, not reached dim; "18 of 21 sets · 16:25" (done of planned · active time).
@@ -3502,7 +3508,8 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
 7. `.ach` strip (only with ≥ 1): one card per best ("Push-up" · "15 reps" · "+2 on your best"), the weekly goal ("This
    week" · "150 of 150 min" · "Weekly goal done"), 2.1 the strength goal whatever the header ("This week" · "2 of 2
    days" · "Strength goal done", §9.25.1), a streak ("Streak" · "7 days" · "Best: 9 days").
-8. `.insight`: the title (hidden when the header is plain, which already shows it) and one sentence from the sets —
+8. `.insight`: the title (hidden when the header is plain, which already shows it; 4.17.0: never "Good work." alone, without a
+   sentence the card goes) and one sentence from the sets —
    the biggest gain in reps on one exercise against last time with as many sets ("6 more reps on push-ups than last
    time.", the exercise's spoken form), else a hold best ("Your longest plank yet."), else none.
 9. **Heart rate** (with ≥ 60 s of strap readings): Avg · Max · % of max (avg) · `.dq` "From your strap".
@@ -5193,7 +5200,8 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
      starts at once.
   3. **Each side**: left, then right, each logged as its own set. A timed set switches sides with a 5 s "Switch
      sides"; a rep set goes to the right side at once (with Rep sets "End on their own", a 5 s switch too).
-  4. **A rep set** waits for Done; with "End on their own" it lasts reps × the exercise's tempo (3 s a rep when
+  4. **A rep set** waits for Done; with "End on their own", and always for a stretch, a yoga pose or a Pilates move (4.17.0),
+     it lasts reps × the exercise's tempo (3 s a rep when
      unknown) + 5 s per side and logs the target reps. **A timed set** counts down its time.
   5. **The 3-2-1:** a timed set (or a rep set that ends on its own) right after a rest or a get-ready of 5 s or more
      starts at 0 — that countdown's last 3 s are its 3-2-1; anywhere else (after a rep set, after a side switch, with
@@ -5307,7 +5315,7 @@ the rig `tests/strength-rig.mjs`).
 - **A rep set, Wait for Done** (`strength.repSets` 'tap', the default) opens at once and counts up; Done logs the
   target reps (the "what you did" row fixes the count) and its seconds. Per side: Done on the left goes to the right at
   once ("Switch sides." is said), no switch countdown.
-- **A rep set, End on their own** (`strength.repSets` 'auto') starts like a timed set (a 3-2-1 when no countdown came
+- **A rep set, End on their own** (`strength.repSets` 'auto'; 4.17.0 a stretch's, a yoga pose's and a Pilates move's always) starts like a timed set (a 3-2-1 when no countdown came
   before it) and ends by itself after reps × the exercise's tempo (down + up + hold; 3 s a rep when it has none) + 5 s,
   per side, logging the target reps; a tap on Done ends it there. Per side the two sides have the 5 s switch between them.
 - **Skip** on a work set logs it skipped and drops its own rest (a set's or an exercise's rest; a rest between rounds or
@@ -5706,10 +5714,10 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
 PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Strength per week and an exercise's history
 (2.5.1).
 
-- **Next time** (the strength summary, after Exercises): one row per exercise, in the order done — its name, the dose
-  to try next ("3 × 13", "3 × 0:45") and why ("up from 12", "same again"). An exercise goes up when every one of its
+- **Next time** (the strength summary, after Exercises): one row per exercise that goes up (4.17.0; no card when none
+  does), in the order done — its name, the dose to try next ("3 × 13", "3 × 0:45") and why ("up from 12"). An exercise goes up when every one of its
   sets was done (not partial, skipped or ended away) and reached its target: one more rep a set, a hold 5 s longer
-  (up to 100 reps, 10 min); a stretch never goes up. The lead line says which rule applied. On one of your own
+  (up to 100 reps, 10 min); a stretch never goes up. The lead line says the rule. On one of your own
   workouts, **Use next time** raises the workout in your library (each item of those exercises), then reads "Saved for
   next time"; a built-in workout keeps its dose (the row is a hint). Not on a demo workout.
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
@@ -5719,7 +5727,8 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
   AMRAP's time, the same exercises with as many sets and sides; reps, times, loads and rests may differ, so "Use next
   time" keeps it; an edited workout or a plan's extra round starts afresh), and a step is compared only with the same
   exercise and side. Never the first time, and left out where racing means nothing: a workout of timed sets only
-  (the 7-minute circuit, Core 10, timed intervals: they run to the same clock every time), repSets "auto", and an EMOM
+  (the 7-minute circuit, Core 10, timed intervals: they run to the same clock every time; 4.17.0: a stretch's, a yoga pose's
+  or a Pilates move's reps count as timed), repSets "auto", and an EMOM
   (its minutes fix the clock; the line keeps "Minute 3 of 10"). Sets, Circuit, Superset, Intervals of rep sets and
   ladders race; an AMRAP adds it after its round: "Round 3 · 4:12 left · 0:12 ahead" (ahead or behind only, never in
   the narrow layout). Quiet: no sound, no voice.
@@ -6200,8 +6209,9 @@ Progress · Settings** (§3.5).
   - the week card in numbers: the ring, "2 / 200 min" (`tr.weekGoal`), the strength days ("0/2", a dumbbell) and the
     weeks in a row with the goal reached (a flame, "7 wk"; 4.17.0, until then the day streak); no sentence — its accessible name says it whole; a tap opens Progress;
   - Today (§7.46's Up next): on a day with something planned its name, its line and one big **Start**, the page's only
-    gradient button; a later day's item is a quiet line ("Tomorrow", its name and line, ›) that opens its plan; no
-    "Make a plan" (Create's);
+    gradient button; a later day's item is a quiet line ("Tomorrow", its name and line, ›) that opens it (4.17.0, as
+    Today's row on any day: a workout's or a session's page, Outside with the walk chosen, for a ride the Bike page with it
+    chosen; the plan is under Create); no "Make a plan" (Create's);
   - **Start** (`tr.start`): a tile a kind you do (Settings › General › Activities), one word under its icon in its
     family's colours — Bike (the Bike page), Outside (`#/outdoor`), Strength, Stretch, Yoga, Pilates (that kind's page,
     to start from). A name never breaks inside a word (3.4's "Renforceme / nt"): it hyphenates;
@@ -8829,7 +8839,7 @@ Moving pictures `display.figures` (Moving · Still); a change applies from the n
 | `wopt.prep` / `wopt.prep.help` / `wopt.prep.off` / `wopt.prep.sec` | Get ready / A countdown before the first exercise. / Off / {sec} s |
 | `wopt.autoNext` / `wopt.autoNext.help` | Move on by itself / A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest. |
 | `wopt.repSets` / `wopt.repSets.tap` / `wopt.repSets.auto` | Rep sets / Wait for Done / End on their own |
-| `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Fix the count during the rest. |
+| `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Yoga, Pilates and stretches always do. |
 | `wopt.voice` / `wopt.voice.help` | Spoken updates / A voice names each exercise, the rests and what comes next. Reps are never counted aloud. |
 | `wopt.figures` / `wopt.figures.animated` / `wopt.figures.still` / `wopt.figures.help` | Moving pictures / Moving / Still / Still: the start and end positions side by side. |
 
@@ -9180,8 +9190,8 @@ Go outside, `combo.kind.*` lines) and the plan pickers' `myplan.group.stretch|yo
 DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: §7.47.
 
 ### 9.37 Progress per exercise (2.5.0)
-Keys `sprog.*`: the summary's Next time card (Next time, the two lead lines, "{sets} × {n}", "{sets} × {time}", "up from
-{was}", "same again", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
+Keys `sprog.*`: the summary's Next time card (Next time, its lead line, "{sets} × {n}", "{sets} × {time}", "up from
+{was}", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
 ahead", "{time} behind", "level with last time") and Progress's Strength records; 2.5.1 History (the exercise sheet) and Strength per week (its chips, "This week:
 {value}", "Week of {date}: {value}"). FR *tu* (« La prochaine fois »,
 « d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.
@@ -9269,7 +9279,7 @@ did". Key `sp.now.reps` ("Reps you did"): on a rep set waiting for Done, the "wh
 the screen — − 12 + (one rep each, 0–200; 0 reads "Skipped"), no load chip — and the Done block shows the same number;
 Done (the block, the stage, Enter) logs it (`completeSet({ reps })`). The number belongs to that set only: the next set
 starts from its own target. After a set the row (fixLast: reps, seconds ±5, the load chip) now stays from the moment
-the set is logged until the next set is on the screen: a rest, switch sides, the next get-ready, a set waiting for
+the set is logged until the next set is on the screen: a rest (4.17.0: not one under 10 s, §5.16.6), switch sides, the next get-ready, a set waiting for
 Start — before, only in a rest (not the 3-second "Starts in": too short to use). A set followed at once by the next
 one is fixed in the summary. The pop-up view keeps it behind its
 Fix chip. Key `ssum.hint.edit` ("Tap an exercise to change its reps, time or weight."): under the summary's Exercises
@@ -11068,7 +11078,7 @@ not. `tour.<page>.<step>` and `tour.<page>.<step>.s`; the first tour is `tour.fi
 | Key | English | French | German |
 |---|---|---|---|
 | `tour.today.next` | Up next | À suivre | Als Nächstes |
-| `tour.today.next.s` | ▶ starts it at once. | ▶ démarre tout de suite. | ▶ startet es sofort. |
+| `tour.today.next.s` | One tap, and you can start. | Touche, et tu peux commencer. | Ein Tipp, und du kannst loslegen. |
 | `tour.today.week` | Your week | Ta semaine | Deine Woche |
 | `tour.today.week.s` | A full dot is done, a dashed one is planned. | Point plein : fait. Point en tirets : prévu. | Voller Punkt: geschafft. Gestrichelt: geplant. |
 | `tour.today.eat` | Eat and drink | Manger et boire | Essen und trinken |
@@ -11091,7 +11101,7 @@ not. `tour.<page>.<step>` and `tour.<page>.<step>.s`; the first tour is `tour.fi
 | Key | English | French | German |
 |---|---|---|---|
 | `tour.train.next` | Up next | À suivre | Als Nächstes |
-| `tour.train.next.s` | ▶ starts it at once. | ▶ démarre tout de suite. | ▶ startet es sofort. |
+| `tour.train.next.s` | One tap, and you can start. | Touche, et tu peux commencer. | Ein Tipp, und du kannst loslegen. |
 | `tour.train.kinds` | What do you feel like? | Envie de quoi ? | Worauf hast du Lust? |
 | `tour.train.kinds.s` | Pick a kind, then a workout. | Choisis un type, puis une séance. | Wähl eine Art, dann ein Training. |
 | `tour.train.find` | Know the exercise? | Tu connais l’exercice ? | Du kennst die Übung? |

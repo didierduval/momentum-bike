@@ -1039,7 +1039,8 @@ test('the six of 2.1 expand into the queue the player plays: every set and side,
       assert.ok(steps.at(-1).kind === 'work' && steps.at(-1).last, `${id}: no rest after the last set`);
       for (const s of work) {
         if (s.mode === 'time') assert.ok(s.sec >= STRENGTH_LIMITS.sec.min, `${id}: ${s.ex} is timed`);
-        else assert.equal(s.sec === null, repSets === 'tap', `${id}: ${s.ex} waits for Done (tap) or ends (auto)`);
+        else assert.equal(s.sec === null, repSets === 'tap' && !s.alone,   // 4.17.0: a stretch always ends alone
+           `${id}: ${s.ex} waits for Done (tap) or ends (auto)`);
       }
       // every side of a per-side set, left then right
       const sides = work.filter((s) => s.side).map((s) => s.side).join('');
@@ -1190,7 +1191,8 @@ test('strength.estimateSec gives the same minutes (runs once F2 has written it; 
   const got = STRENGTH_LIBRARY.map((w) => estimateSec(w, opts));
   STRENGTH_LIBRARY.forEach((w, i) => {
     assert.ok(Number.isFinite(got[i]) && got[i] > 0, w.id);
-    assert.equal(Math.round(got[i] / 60), PLAN_3_5[w.id].minutes, `${w.id}: estimateSec ${got[i]} s`);
+    // 4.17.0: Pilates core's rep sets end alone, 5 s and the side switches more than the plan counted: 16 min
+    assert.equal(Math.round(got[i] / 60), w.id === 'st-pilates-core' ? 16 : PLAN_3_5[w.id].minutes, `${w.id}: estimateSec ${got[i]} s`);
     if (got[i] !== ESTIMATE[w.id]) t.diagnostic(`${w.id}: estimateSec ${got[i]} s, PLAN §3.4 ${ESTIMATE[w.id]} s`);
   });
 });

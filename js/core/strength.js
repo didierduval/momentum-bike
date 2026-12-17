@@ -8,7 +8,7 @@
 // imports this module back for validateStrengthWorkout — so neither module uses the other's exports at import time,
 // only inside functions (ES modules resolve such a cycle in either load order).
 
-import { exerciseById } from './exercises.js';
+import { exerciseById, repsEndAlone } from './exercises.js';
 import { nearestBand, nearestWeight } from './library.js';
 
 /**
@@ -54,7 +54,8 @@ import { nearestBand, nearestWeight } from './library.js';
  *   set: number, sets: number, round: number, rounds: number, side: null|'L'|'R',
  *   block: number, blockKind: 'warmup'|'main'|'cooldown', item: number,  // item: its index in the block
  *   restKind: null|'set'|'next'|'round'|'block',
- *   auto: boolean,              // a rep set that ends on its own (repSets 'auto')
+ *   auto: boolean,              // a rep set that ends on its own (repSets 'auto', or `alone`)
+ *   alone?: true,               // 4.17.0 a rep set that always does: a stretch, a yoga pose, a Pilates move
  *   leadInSec: number,          // the 3 s lead-in inside a timed work step not preceded by a rest of ≥ 5 s
  *   prev: object|null,          // "Last time" (strength-records.lastSets)
  *   last: boolean,              // the workout's last work step
@@ -338,7 +339,7 @@ function fitBlocks(blocks, ctx) {
 }
 
 /** Work steps and estimated seconds of one block (rests inside it; no rest after its last set; no switch times
- * for rep sets — the estimate's rule). */
+ * for rep sets that wait for Done — the estimate's rule). */
 function blockFigures(block, ctx) {
   let steps = 0;
   let round = 0;
@@ -346,7 +347,7 @@ function blockFigures(block, ctx) {
     const sides = it.perSide ? 2 : 1;
     steps += it.sets * sides;
     for (let s = 1; s <= it.sets; s += 1) round += sides * workSecOf(it, ctx, s);
-    round += (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
+    round += (it.perSide && (it.mode === 'time' || endsAlone(it, ctx.own)) ? it.sets * L.switchSec : 0);
     round += (it.sets - 1) * it.restSec + (k < block.items.length - 1 ? it.restSec : 0);
   });
   // 2.6.0: an EMOM lasts its minutes; an AMRAP its time
@@ -433,18 +434,20 @@ export function restAfter(workout, { block: b, round: r, item: k, set: s, side =
 }
 
 /** The skeleton of the queue: prep, then per block, round, item, set and side a work step, the switch between two
- * sides (timed sets, and rep sets under repSets 'auto') and the rest after the set. */
+ * sides (timed sets, rep sets under repSets 'auto' and those that always end alone) and the rest after the set. */
 function skeleton(w, { prepSec, repSets, switchSec = L.switchSec }) {
   const out = [];
+  const own = ownMap(w);
   if (prepSec > 0) out.push({ kind: 'prep', sec: prepSec, b: 0, r: 1, k: 0, s: 1 });
   w.blocks.forEach((block, b) => {
     for (let r = 1; r <= block.rounds; r += 1) {
       block.items.forEach((item, k) => {
+        const timed = item.mode === 'time' || endsAlone(item, own);
         for (let s = 1; s <= item.sets; s += 1) {
           const at = { b, r, k, s };
           if (item.perSide) {
             out.push({ kind: 'work', ...at, side: 'L' });
-            if (item.mode === 'time' || repSets === 'auto') {
+            if (timed || repSets === 'auto') {
               out.push({ kind: 'switch', sec: switchSec, ...at, side: 'R' });
             }
             out.push({ kind: 'work', ...at, side: 'R' });
@@ -452,7 +455,7 @@ function skeleton(w, { prepSec, repSets, switchSec = L.switchSec }) {
             out.push({ kind: 'work', ...at, side: null });
           }
           if (block.format === 'emom') {   // 2.6.0: the rest of the minute (its length is decided as it begins)
-            const work = (item.perSide ? 2 : 1) * workSecOf(item, {}, s) + (item.perSide && item.mode === 'time' ? switchSec : 0);
+            const work = (item.perSide ? 2 : 1) * workSecOf(item, { own }, s) + (item.perSide && timed ? switchSec : 0);
             out.push({ kind: 'rest', sec: Math.max(1, L.slotSec - work), restKind: 'minute', fill: L.slotSec, ...at,
               side: null });
             continue;
@@ -472,7 +475,8 @@ function skeleton(w, { prepSec, repSets, switchSec = L.switchSec }) {
  * item of a round is the round rest, the last set of a block is followed by a 15 s `block` rest when another block
  * follows and by nothing at the end; a rest of 0 s is left out. Each side: `work L`, then `work R` — with a 5 s
  * `switch` between them for a timed set (and for a rep set under repSets 'auto'). A rep set under repSets 'auto'
- * lasts reps × tempo + 5 s (`auto: true`). A timed work step (or an auto-ending rep set) gets a 3 s lead-in unless a
+ * lasts reps × tempo + 5 s (`auto: true`); a stretch's, a yoga pose's and a Pilates move's does so whatever repSets
+ * says (`alone: true`, 4.17.0). A timed work step (or an auto-ending rep set) gets a 3 s lead-in unless a
  * rest or a get-ready of ≥ 5 s comes right before it (its last 3 s are the 3-2-1). Loads resolve against My
  * equipment (`itemTarget`); `prev` (strength-records.lastSets) fills "Last time": the earlier set with the same
  * place among that exercise's sets (per side), else the last one. Not a valid workout → [].
@@ -514,14 +518,15 @@ export function expandSteps(workout, { equipment = null, defaults = {}, prev = {
       ? { slot: true, slotNo: (at.r - 1) * block.items.length + at.k + 1, slotCount: minutes }
       : block.format === 'amrap' ? { cap: block.capSec ?? L.capDefaultSec } : {};
     if (x.kind === 'switch') return { ...base, sec: x.sec, ex: item.ex, mode: item.mode, target, ...formatOf };
-    const auto = item.mode === 'reps' && d.repSets === 'auto';
+    const alone = endsAlone(item, ctx.own);
+    const auto = alone || (item.mode === 'reps' && d.repSets === 'auto');
     const timed = item.mode === 'time' || auto;
     const before = raw[i - 1];
     const countdown = before && (before.kind === 'rest' || before.kind === 'prep') && before.sec >= L.leadInAfterSec;
     const n = seen.get(`${item.ex}|${x.side}`) ?? 0;
     seen.set(`${item.ex}|${x.side}`, n + 1);
     return {
-      ...base, ex: item.ex, mode: item.mode, target, auto, ...formatOf,
+      ...base, ex: item.ex, mode: item.mode, target, auto, ...(alone ? { alone } : {}), ...formatOf,
       sec: item.mode === 'time' ? item.sec : auto ? target.reps * repSecOf(item.ex, ctx) + L.repAutoExtraSec : null,
       leadInSec: timed && !countdown ? L.leadInSec : 0,
       prev: lastTimeFor(prev?.[item.ex], x.side, n),
@@ -667,9 +672,16 @@ function repSecOf(ex, { tempoOf, own } = {}) {
   return L.tempoSec;
 }
 
-/** A work set's estimated seconds: reps × seconds per rep (a ladder's of that set), or its seconds (one side). */
+/** A work set's estimated seconds: reps × seconds per rep (a ladder's of that set; 4.17.0 and the 5 s of one that always
+ * ends alone), or its seconds (one side). */
 function workSecOf(item, ctx, set = 1) {
-  return item.mode === 'time' ? item.sec : setReps(item, set) * repSecOf(item.ex, ctx);
+  if (item.mode === 'time') return item.sec;
+  return setReps(item, set) * repSecOf(item.ex, ctx) + (endsAlone(item, ctx.own) ? L.repAutoExtraSec : 0);
+}
+
+/** 4.17.0: whether an item's rep sets end on their own whatever repSets says (exercises.repsEndAlone). */
+function endsAlone(item, own) {
+  return item.mode === 'reps' && repsEndAlone(exerciseById(item.ex) ?? own?.get?.(item.ex));
 }
 
 // ---- estimate and totals ------------------------------------------------------------------------------------------
@@ -699,8 +711,9 @@ function planSums(w, { prepSec, tempoOf }) {
 
 /**
  * The estimate in seconds (PLAN §3.4): get-ready + Σ work (reps × tempo — the catalogue's down + up + hold, 3 s a rep
- * when unknown — or seconds, per side) + Σ rests (as expandSteps places them) + 5 s per timed side switch. The same
- * whatever repSets says. Shown as whole minutes (estimateMinutes). Not a valid workout → 0.
+ * when unknown, 5 s more for a rep set that always ends alone — or seconds, per side) + Σ rests (as expandSteps
+ * places them) + 5 s per timed side switch. The same whatever repSets says. Shown as whole minutes (estimateMinutes).
+ * Not a valid workout → 0.
  * @param {StrengthWorkout} workout
  * @param {{ defaults?: Partial<StepDefaults>,
  *   tempoOf?: (ex: string) => { down: number, up: number, hold: number }|null }} [opts]

@@ -1245,7 +1245,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   is stamped on that grid, so a run's result depends on its seconds and its taps only, never on when ticks arrive. It
   plays its own normalized copy of `expandSteps()`'s queue (a get-ready first; a 5 s switch between the sides of every
   per-side set, between rep sides only while rep sets end on their own) with two live options, `autoNext` (Move on by
-  itself) and `repSets` (a rep set waits for Done, or ends after reps × tempo + 5 s). Rests and timed sets move on by
+  itself) and `repSets` (a rep set waits for Done, or ends after reps × tempo + 5 s, as a stretch, yoga or Pilates one always does: 4.17.0). Rests and timed sets move on by
   themselves (with `autoNext` off a timed set waits at 0:00 for Done, and one after a rest that ran out waits for Start —
   never after the get-ready or a side switch); a timed set
   gets a 3-2-1 lead-in inside it when no countdown of 5 s or more came first; 300 s without a tap on an open rep set

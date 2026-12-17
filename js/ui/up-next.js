@@ -333,9 +333,24 @@ export function moveMyWeek(ctx) {
 // ---- the Up next card ---------------------------------------------------------------------------------------------
 
 /**
+ * 4.17.0 (Q4): the page of what is planned, where it starts: a strength workout's, a session's, Outside with the workout
+ * chosen. A bike workout and a ride have none (null): the Bike page with that goal is theirs.
+ * @param {{ type?: string, id?: string|null }|null|undefined} item
+ * @returns {string|null}
+ */
+export function pageOfItem(item) {
+  const id = typeof item?.id === 'string' && item.id ? encodeURIComponent(item.id) : null;
+  if (!id) return null;
+  if (item.type === 'strength') return `#/workout/${id}`;
+  if (item.type === 'session') return `#/combo/${id}`;
+  return item.type === 'outdoor' ? `#/outdoor?w=${id}` : null;
+}
+
+/**
  * The Up next card. `el` is a slot that holds the card or nothing (an empty slot takes no room).
  * 3.5 (D51, UX §7.64): Train's is Today — on a day with something planned its name, its line and one big Start (the
- * page's only gradient); a later day's item a quiet line that opens its plan; no "Make a plan" (Create's).
+ * page's only gradient); a later day's item a quiet line that opens it (4.17.0: itself, no longer its plan); no "Make a
+ * plan" (Create's).
  * @param {object} ctx
  * @param {{ where: 'workouts'|'home'|'today', now?: () => number, onPick?: ((kind: string|null) => void)|null }} opts
  *   where: Train (Start is the page's primary), Ride home (a secondary Start, "Make a plan" never) or 4.0 (D61) Today
@@ -397,6 +412,13 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     }
   };
 
+  /** 4.17.0: a tap on the row, whatever the day: its own page, or for a ride the Bike page with it chosen. */
+  const open = () => {
+    const page = pageOfItem(st.pick?.item);
+    if (page) ctx.router?.go?.(page);
+    else start();
+  };
+
   const metaOf = (item) => {
     if (item.type === 'session') return comboSub(ctx, item.workout);   // 2.4.3 "About 15 min · 2 parts"
     if (item.type === 'strength') {
@@ -414,18 +436,15 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     return '';
   };
 
-  /** 3.5 (D51): Train's Today — a day ahead as a quiet line (it opens its plan), today's item with one big Start. */
+  /** 3.5 (D51): Train's Today — a day ahead as a quiet line (a tap opens it), today's item with one big Start. */
   const buildToday = (pick, today) => {
     const id = 'upnext-workouts';
     const name = itemName(pick.item);
     const meta = metaOf(pick.item);
-    const planId = pick.plan?.id ?? null;
     if (pick.kind === 'next') {
       const when = dayWord(pick.key, today);
       return h('button', { class: 'card tr-today tr-today--next', type: 'button', dataset: { fk: 'upnext-open-workouts',
-        kind: pick.kind }, 'aria-label': t('upnext.day', { day: when, name }), onClick: () => {
-        if (planId) ctx.router?.go?.(`#/myplan/${encodeURIComponent(planId)}`);
-      } },
+        kind: pick.kind }, 'aria-label': t('upnext.day', { day: when, name }), onClick: open },
       h('span', { class: 'tr-today__text' },
         h('span', { class: 'overline tr-today__when' }, when),
         h('span', { class: 'tr-today__name' }, name),
@@ -445,11 +464,10 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
         'aria-describedby': `${id}-pick`, onClick: start }, icon('play', 'ic--fill'), t('upnext.start')));
   };
 
-  /** 4.0 (D61): Today's row — the kind's icon, what comes next, and a round Start (a later day's opens its plan). */
+  /** 4.0 (D61): Today's row — the kind's icon, what comes next, and a round Start; a tap on the row opens it. */
   const buildRow = (pick, today) => {
     const { item, kind } = pick;
     const name = itemName(item);
-    const planId = pick.plan?.id ?? null;
     const when = kind === 'today' ? t('day.today') : kind === 'next' ? dayWord(pick.key, today) : t('upnext.title');
     const line = [kind === 'today' && pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '',
       kind === 'next' && pick.doneToday ? t('upnext.doneToday') : '', metaOf(item)].filter(Boolean).join(' · ');
@@ -459,7 +477,7 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     return h('section', { class: ['dtile', 'dnext', `fam-${item.type === 'session' ? 'strength' : place?.id ?? 'bike'}`],
       dataset: { kind } },
     h('button', { class: 'dnext__open', type: 'button', dataset: { fk: 'upnext-open-today' },
-      onClick: () => ctx.router?.go?.(planId ? `#/myplan/${encodeURIComponent(planId)}` : '#/workouts') },
+      onClick: open },
     h('span', { class: 'dtile__ic', 'aria-hidden': 'true' }, icon(item.type === 'session' ? 'activity' : place?.icon ?? 'bike')),
     h('span', { class: 'dnext__text' },
       h('span', { class: 'overline dnext__when' }, when),

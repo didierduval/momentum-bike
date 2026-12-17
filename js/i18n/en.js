@@ -2378,7 +2378,7 @@ export const STRINGS = Object.freeze({
   'wopt.repSets': 'Rep sets',
   'wopt.repSets.tap': 'Wait for Done',
   'wopt.repSets.auto': 'End on their own',
-  'wopt.repSets.help': 'End on their own: a set ends after about the time your reps take. Fix the count during the rest.',
+  'wopt.repSets.help': 'End on their own: a set ends after about the time your reps take. Yoga, Pilates and stretches always do.',
   'wopt.voice': 'Spoken updates',
   'wopt.voice.help': 'A voice names each exercise, the rests and what comes next. Reps are never counted aloud.',
   'wopt.figures': 'Moving pictures',
@@ -3549,11 +3549,9 @@ export const STRINGS = Object.freeze({
   // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
   'sprog.next.title': 'Next time',
   'sprog.next.leadUp': 'Every set done at its target: one more rep a set next time (a hold 5 s longer).',
-  'sprog.next.leadSame': 'Same again next time, and aim for every set at its target.',
   'sprog.next.reps': '{sets} × {n}',
   'sprog.next.hold': '{sets} × {time}',
   'sprog.next.up': 'up from {was}',
-  'sprog.next.same': 'same again',
   'sprog.next.use': 'Use next time',
   'sprog.next.used': 'Saved for next time',
   'sprog.next.saved': '{name} goes up next time.',
@@ -6506,7 +6504,7 @@ export const STRINGS = Object.freeze({
   'tour.first.help.s': 'Tap ? on any page. It shows you around.',
   // Today
   'tour.today.next': 'Up next',
-  'tour.today.next.s': '▶ starts it at once.',
+  'tour.today.next.s': 'One tap, and you can start.',
   'tour.today.week': 'Your week',
   'tour.today.week.s': 'A full dot is done, a dashed one is planned.',
   'tour.today.eat': 'Eat and drink',
@@ -6525,7 +6523,7 @@ export const STRINGS = Object.freeze({
   'tour.today.tabs.s': 'A second tap takes you back to the top.',
   // Train and Create
   'tour.train.next': 'Up next',
-  'tour.train.next.s': '▶ starts it at once.',
+  'tour.train.next.s': 'One tap, and you can start.',
   'tour.train.kinds': 'What do you feel like?',
   'tour.train.kinds.s': 'Pick a kind, then a workout.',
   'tour.train.find': 'Know the exercise?',

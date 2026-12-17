@@ -2376,7 +2376,7 @@ export const STRINGS = Object.freeze({
   'wopt.repSets': 'Séries en répétitions',
   'wopt.repSets.tap': 'Attendre Fait',
   'wopt.repSets.auto': 'Finir toutes seules',
-  'wopt.repSets.help': 'Finir toutes seules : une série s’arrête après le temps que prennent environ tes répétitions. Corrige le nombre pendant le repos.',
+  'wopt.repSets.help': 'Finir toutes seules : une série s’arrête après le temps que prennent environ tes répétitions. Yoga, Pilates et étirements finissent toujours ainsi.',
   'wopt.voice': 'Annonces vocales',
   'wopt.voice.help': 'Une voix annonce chaque exercice, les repos et la suite. Les répétitions ne sont jamais comptées à voix haute.',
   'wopt.figures': 'Images animées',
@@ -3547,11 +3547,9 @@ export const STRINGS = Object.freeze({
   // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
   'sprog.next.title': 'La prochaine fois',
   'sprog.next.leadUp': 'Toutes les séries faites à leur objectif : une rép. de plus par série la prochaine fois (un gainage 5 s plus long).',
-  'sprog.next.leadSame': 'Pareil la prochaine fois, en visant chaque série à son objectif.',
   'sprog.next.reps': '{sets} × {n}',
   'sprog.next.hold': '{sets} × {time}',
   'sprog.next.up': 'au lieu de {was}',
-  'sprog.next.same': 'pareil',
   'sprog.next.use': 'Garder pour la prochaine fois',
   'sprog.next.used': 'Gardé pour la prochaine fois',
   'sprog.next.saved': '{name} monte d’un cran la prochaine fois.',
@@ -6503,7 +6501,7 @@ export const STRINGS = Object.freeze({
   'tour.first.help.s': 'Appuie sur ? en haut d’une page : elle te fait visiter.',
   // Today
   'tour.today.next': 'À suivre',
-  'tour.today.next.s': '▶ démarre tout de suite.',
+  'tour.today.next.s': 'Touche, et tu peux commencer.',
   'tour.today.week': 'Ta semaine',
   'tour.today.week.s': 'Point plein : fait. Point en tirets : prévu.',
   'tour.today.eat': 'Manger et boire',
@@ -6522,7 +6520,7 @@ export const STRINGS = Object.freeze({
   'tour.today.tabs.s': 'Un deuxième appui remonte en haut.',
   // Train and Create
   'tour.train.next': 'À suivre',
-  'tour.train.next.s': '▶ démarre tout de suite.',
+  'tour.train.next.s': 'Touche, et tu peux commencer.',
   'tour.train.kinds': 'Envie de quoi ?',
   'tour.train.kinds.s': 'Choisis un type, puis une séance.',
   'tour.train.find': 'Tu connais l’exercice ?',

@@ -13,6 +13,7 @@
 // Pure: no DOM, no storage, no clock (callers pass `now` / `before`), no copy.
 
 import { DONE_STATUSES, counted, isStrength, patternOf } from '../core/activity.js';
+import { exerciseById, repsEndAlone } from '../core/exercises.js';
 import { STRENGTH_LIMITS, validateStrengthWorkout } from '../core/strength.js';
 import { PR_MEASURES } from './strength-records.js';
 import { pairOf } from './strength-summary.js';
@@ -115,6 +116,7 @@ export function paceShape(workout) {
 /**
  * 2.9.1: whether racing last time means something on this workout: the rider sets the pace somewhere — a rep set he
  * ends with Done (not under repSets 'auto', where the app times every set), outside an EMOM (its minutes fix the clock).
+ * 4.17.0: nor does a stretch's, a yoga pose's or a Pilates move's rep set count: they always end on their own.
  * A workout of timed sets only runs to the same clock every time: its gap would measure pauses and skips, not him.
  * @param {object|null} workout
  * @param {{ repSets?: string }} [defaults] settings.strength
@@ -122,8 +124,9 @@ export function paceShape(workout) {
  */
 export function pacedWorkout(workout, { repSets = 'tap' } = {}) {
   if (repSets === 'auto' || !isObj(workout) || !Array.isArray(workout.blocks)) return false;
-  return workout.blocks.some((b) => b?.format !== 'emom'
-    && (Array.isArray(b?.items) ? b.items : []).some((it) => it?.mode === 'reps'));
+  const own = Array.isArray(workout.exercises) ? workout.exercises : [];
+  return workout.blocks.some((b) => b?.format !== 'emom' && (Array.isArray(b?.items) ? b.items : [])
+    .some((it) => it?.mode === 'reps' && !repsEndAlone(exerciseById(it.ex) ?? own.find((x) => x?.id === it.ex))));
 }
 
 /**

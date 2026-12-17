@@ -518,6 +518,16 @@ export function styleOf(x) {
 }
 
 /**
+ * 4.17.0: whether an exercise's rep sets always end on their own, after the time their reps take: a stretch, a yoga pose
+ * or a Pilates move has no hand free for Done (settings.strength.repSets is for strength).
+ * @param {unknown} x an exercise (catalogue or your own)
+ * @returns {boolean}
+ */
+export function repsEndAlone(x) {
+  return styleOf(x) !== 'strength';
+}
+
+/**
  * The kind of a whole workout (2.16.0, a session's Add part and the plan pickers): the kind most of its exercises
  * have (the catalogue's, else the workout's own), a tie going to the first in STYLES; 'strength' for an empty one.
  * "Yoga flow" is 'yoga', "Full stretch after a ride" 'stretch', a circuit with a stretch at the end 'strength'.
