@@ -4716,6 +4716,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.atDay': 'Last synced {when}',
   'acc.sync.held': "{n} items from your account couldn't be added here: a list is full, or Momentum needs an update.",
   'acc.sync.held.one': "1 item from your account couldn't be added here: a list is full, or Momentum needs an update.",
+  'acc.sync.refused': "{n} items weren't accepted by your account. They stay on this device.",   // 4.17.1
+  'acc.sync.refused.one': "1 item wasn't accepted by your account. It stays on this device.",
   'acc.sync.offline': "Offline: it syncs when you're back online.",
   'acc.sync.error': "Couldn't sync. It tries again soon.",
   'acc.sync.asleep': "The cloud isn't answering. It tries again soon.",

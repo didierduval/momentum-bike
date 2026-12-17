@@ -1353,6 +1353,7 @@ const utf8Bytes = (text) => new TextEncoder().encode(text).length;
  */
 export function createLibraryStore({ kv, emit = () => {}, validate = validateLibrary, now = Date.now } = {}) {
   let lib = validate(null);
+  let isRead = false;   // 4.17.1 `lib` is what is stored; false until a read worked
   const set = (next) => {
     lib = next;
     ownMoves(lib?.exercises);   // 4.4: the filmed movements of today, for the copies in workouts and past sessions
@@ -1366,14 +1367,19 @@ export function createLibraryStore({ kv, emit = () => {}, validate = validateLib
   const fail = (code, message) => Object.assign(new Error(message), { code });
   const reread = async () => {
     set(validate(await kv.get(LIBRARY_KV, null)));
+    isRead = true;
     return lib;
   };
   return {
     get: () => lib,
-    load: () => queue(() => reread().catch((err) => {
-      console.warn('[app] library not readable', err);
-      return lib;
-    })),
+    loaded: () => isRead,   // 4.17.1 false: not read (yet), so nothing missing in it is a deletion (js/cloud/sync.js)
+    load: () => queue(() => {
+      isRead = false;
+      return reread().catch((err) => {
+        console.warn('[app] library not readable', err);
+        return lib;
+      });
+    }),
     update: (fn) => queue(async () => {
       await reread().catch((err) => {   // 4.0: what cannot be read is never written over
         throw Object.assign(fail('unread', 'the library is not readable'), { cause: err });

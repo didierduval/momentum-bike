@@ -4714,6 +4714,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.atDay': 'Zuletzt synchronisiert: {when}',
   'acc.sync.held': '{n} Einträge aus deinem Konto konnten hier nicht hinzugefügt werden: Eine Liste ist voll, oder Momentum braucht ein Update.',
   'acc.sync.held.one': '1 Eintrag aus deinem Konto konnte hier nicht hinzugefügt werden: Eine Liste ist voll, oder Momentum braucht ein Update.',
+  'acc.sync.refused': '{n} Einträge wurden von deinem Konto nicht angenommen. Sie bleiben auf diesem Gerät.',   // 4.17.1
+  'acc.sync.refused.one': '1 Eintrag wurde von deinem Konto nicht angenommen. Er bleibt auf diesem Gerät.',
   'acc.sync.offline': 'Offline: Es wird synchronisiert, sobald du wieder online bist.',
   'acc.sync.error': 'Synchronisieren hat nicht geklappt. Gleich neuer Versuch.',
   'acc.sync.asleep': 'Die Cloud antwortet nicht. Gleich neuer Versuch.',

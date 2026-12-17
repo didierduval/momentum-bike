@@ -238,7 +238,7 @@ test('this device\'s copy: kept in kv (strict), for the account signed in only; 
   assert.deepEqual([c.state(), changes], ['given', ['given']]);
   assert.deepEqual(kv.map.get(C.CONSENT_KV), { user: SAM.id, rec: { v: 1, given: iso(T0), withdrawn: null }, sent: false, cleared: null });
   assert.deepEqual(kv.writes.at(-1), [C.CONSENT_KV, { durability: 'strict' }]);
-  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, withdrawn: null });
+  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, missed: false, withdrawn: null });
   assert.deepEqual(asked, ['GET', 'PUT'], 'sent to the account');
   assert.deepEqual(meta.health_consent, c.record());
   assert.equal(kv.map.get(C.CONSENT_KV).sent, true);
@@ -276,22 +276,23 @@ test('the account\'s later decision wins over one made here; one made during a r
   const c = C.createConsent({ auth, kv, now: () => clock });
   await c.give();   // made before this phone heard of the withdrawal
   const a = await c.check(SAM);
-  assert.deepEqual(a, { state: 'withdrawn', clear: true, withdrawn: iso(T0 + 5000) });
+  assert.deepEqual(a, { state: 'withdrawn', clear: true, missed: false, withdrawn: iso(T0 + 5000) });
   assert.equal(meta.health_consent.withdrawn, iso(T0 + 5000), 'the older decision made here is not sent');
   await c.cleared(SAM.id, a.withdrawn);
-  assert.deepEqual(await c.check(SAM), { state: 'withdrawn', clear: false, withdrawn: iso(T0 + 5000) }, 'acted on once');
+  assert.deepEqual(await c.check(SAM), { state: 'withdrawn', clear: false, missed: false, withdrawn: iso(T0 + 5000) }, 'acted on once');
 
   clock = T0 + 9000;
   during = { on: 'GET', run: () => c.give() };   // the person ticks while the round asks the account
-  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, withdrawn: null }, 'read after the answer: sent at once');
+  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, missed: false, withdrawn: null }, 'read after the answer: sent at once');
   assert.equal(meta.health_consent.given, iso(T0 + 9000));
   assert.equal(kv.map.get(C.CONSENT_KV).sent, true);
   await c.withdraw();
   during = { on: 'PUT', run: () => c.give() };   // and changes their mind while it is being sent
-  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, withdrawn: null }, 'what is known here now');
+  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, missed: false, withdrawn: null }, 'what is known here now');
   assert.equal(meta.health_consent.withdrawn, iso(T0 + 9001));
   assert.equal(kv.map.get(C.CONSENT_KV).sent, false, 'not overwritten by the answer to the withdrawal');
-  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, withdrawn: null });
+  assert.deepEqual(await c.check(SAM), { state: 'given', clear: false, missed: true, withdrawn: iso(T0 + 9001) },
+    '4.17.1: taken back and given again in between');
   assert.equal(meta.health_consent.given, iso(T0 + 9002), 'sent by the next round');
   assert.equal(kv.map.get(C.CONSENT_KV).sent, true);
 });

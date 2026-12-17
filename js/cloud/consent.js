@@ -169,14 +169,15 @@ export function createConsent({ auth, kv, now = Date.now, onChange = () => {} })
     /**
      * The start of every sync round: a decision made here goes to the account unless it holds a later one; then the
      * account's decision is the one kept here. `clear`: taken back, and this device has not yet deleted the account's
-     * copy and reset its sync for that withdrawal (then cleared()).
+     * copy and reset its sync for that withdrawal (then cleared()). 4.17.1 `missed`: given again before this device
+     * heard of the withdrawal, so the account was emptied without it: it only resets its sync (then cleared()).
      * @param {{ id: string }} user
-     * @returns {Promise<{ state: 'given'|'withdrawn'|'ask', clear: boolean, withdrawn: string|null }>}
+     * @returns {Promise<{ state: 'given'|'withdrawn'|'ask', clear: boolean, missed: boolean, withdrawn: string|null }>}
      */
     async check(user) {
       await api.load();
       const id = user?.id ?? null;
-      if (!id) return { state: 'ask', clear: false, withdrawn: null };
+      if (!id) return { state: 'ask', clear: false, missed: false, withdrawn: null };
       const before = api.state();
       let rec = consentOfUser(await auth.request('/auth/v1/user', { method: 'GET' }));
       const here = copy?.user === id ? copy : null;   // read after the call: a decision made meanwhile counts
@@ -185,18 +186,19 @@ export function createConsent({ auth, kv, now = Date.now, onChange = () => {} })
         rec = consentOfUser(answer) ?? here.rec;
       }
       if (copy !== here && copy?.user === id && !copy.sent) {   // decided again during the calls: the next round sends it
-        return { state: consentState(copy.rec), clear: false, withdrawn: null };
+        return { state: consentState(copy.rec), clear: false, missed: false, withdrawn: null };
       }
       const cleared = here?.cleared ?? null;
       await keep({ user: id, rec, sent: true, cleared });
       const state = consentState(rec);
       if (state !== before) tell();
-      const withdrawn = state === 'withdrawn' ? rec.withdrawn : null;
-      return { state, clear: withdrawn !== null && withdrawn !== cleared, withdrawn };
+      const missed = state === 'given' && rec.withdrawn !== null && rec.withdrawn !== cleared;
+      const withdrawn = state === 'withdrawn' || missed ? rec.withdrawn : null;
+      return { state, clear: state === 'withdrawn' && withdrawn !== null && withdrawn !== cleared, missed, withdrawn };
     },
 
     /**
-     * The account's copy is deleted and this device's sync reset for the withdrawal of `withdrawn`.
+     * The account's copy is deleted (4.17.1 or was, when missed) and this device's sync reset for the withdrawal of `withdrawn`.
      * @param {string} userId @param {string} withdrawn
      */
     async cleared(userId, withdrawn) {

@@ -13,7 +13,8 @@
 // last backup date, live activities and the per-device memories (other kv records).
 // 4.14 (D78): nothing goes either way without the account's consent to keep health data on the server
 // (js/cloud/consent.js): every round asks it first. Taken back, the account's copy is deleted and this device starts
-// afresh, so that consent given again joins the account like a new device.
+// afresh, so that consent given again joins the account like a new device (4.17.1: the same account again keeps the notes
+// of what was changed and deleted here meanwhile).
 // Pure helpers are exported for the tests; createSync() touches nothing until start().
 
 import { DEFAULT_SETTINGS, mergeSettings } from '../core/settings.js';
@@ -51,6 +52,11 @@ const BATCH_ROWS = 100;
 const BATCH_BYTES = 1_500_000;
 const ID_CHUNK = 40;
 const SELECT = 'kind,id,data,deleted,updated_at,device,changed_at';
+
+/** 4.17.1 What the server refused is tried again after this long (ms), or when it changes. */
+const REFUSED_RETRY = 24 * 60 * 60_000;
+/** 4.17.1 This many refusals in one round are not about a row: the push stops there. */
+const REFUSED_MAX = 20;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -347,6 +353,8 @@ export function changedKeys(before, after) {
  * @property {(row: object, value: unknown) => boolean} [goesBack] 4.4: whether what this device keeps from a row it took
  *   is more than the row says, so that it goes back to the account
  * @property {() => boolean} [locked] while true it syncs neither way (a library saved by a newer Momentum)
+ * @property {() => boolean} [unread] 4.17.1: while true its value is not what is stored (a read failed): nothing of it
+ *   is sent, its notes wait; `apply` reads it again
  * @property {unknown} [empty] the value of a device that never touched it: docs still holding theirs are not offered
  *   when joining an account
  */
@@ -361,6 +369,7 @@ export function librarySource(library) {
     apply: (rows) => library.update((draft) => applyLibraryRows(draft, rows)),
     goesBack: isFilmLost,
     locked: () => library.get()?.readOnly === true,
+    unread: () => library.loaded?.() === false,
     empty: validateLibrary(null),
   };
 }
@@ -381,6 +390,32 @@ export function settingsSource(settings) {
 }
 
 // ---- push batches --------------------------------------------------------------------------------------------------
+
+/** 4.17.1 Text Postgres can keep: no U+0000, no half of an emoji (a name cut in the middle of one). */
+const cleanText = (s) => s.replace(/\u0000|\p{Surrogate}/gu, '');
+const cleanDeep = (v) => {
+  if (typeof v === 'string') return cleanText(v);
+  if (Array.isArray(v)) return v.map(cleanDeep);
+  return isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [cleanText(k), cleanDeep(x)])) : v;
+};
+
+/**
+ * 4.17.1 A doc as it goes to the server: jsonb takes neither U+0000 nor half an emoji, and one such text had its whole
+ * request refused. JSON writes both as \u escapes, so what has none goes as it is. @param {unknown} value
+ */
+export function sendable(value) {
+  return /\\u(?:0000|d[89a-f])/i.test(JSON.stringify(value) ?? '') ? cleanDeep(value) : value;
+}
+
+/** 4.17.1 Whether the server refused what a request says (not who asks, how often, or whether it can be reached). */
+const isRefusal = (err) => err?.status === 400 || err?.status === 422;
+
+/** 4.17.1 The keys whose note the server refused as it is now (`refused[key]` = [the note's time, tried at]). */
+export function refusedKeys(rec) {
+  const dirty = isObj(rec?.dirty) ? rec.dirty : {};
+  const refused = isObj(rec?.refused) ? rec.refused : {};
+  return Object.keys(refused).filter((k) => Object.hasOwn(dirty, k) && dirty[k] === refused[k]?.[0]);
+}
 
 /**
  * Split rows into requests: weak rows (time 0, "insert only where the account has nothing") apart from the others,
@@ -462,20 +497,20 @@ export function createSync({ db, auth, library = null, settings = null, sources 
   const applying = new Set();   // doc keys being written from the cloud: their own change events are not changes here
   let noting = Promise.resolve();   // the notes of doc changes, written in order; a round reads the record after them
   const offs = [];
-  const status = { state: 'off', lastAt: null, error: null, user: null, held: 0 };
+  const status = { state: 'off', lastAt: null, error: null, user: null, held: 0, refused: 0 };
   const docSources = [...(library ? [librarySource(library)] : []), ...(settings ? [settingsSource(settings)] : []),
     ...sources];
   const sourceOf = (key) => {
     const { kind, id } = splitKey(key);
     return docSources.find((src) => src.owns(kind, id)) ?? null;
   };
-  /** A doc whose source syncs neither way for now. */
-  const isLocked = (key) => sourceOf(key)?.locked?.() === true;
+  /** A source nothing goes out of for now: saved by a newer Momentum, or (4.17.1) not read. */
+  const isClosed = (src) => src?.locked?.() === true || src?.unread?.() === true;
   /** Every doc of every open source. */
   const allDocs = () => {
     const out = new Map();
     for (const src of docSources) {
-      if (src.locked?.() === true) continue;
+      if (isClosed(src)) continue;
       for (const [k, v] of src.docs(src.get())) if (sourceOf(k) === src) out.set(k, v);
     }
     return out;
@@ -580,13 +615,22 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       await noteUnseen(rec);
       const changedRides = new Set();
       await learn(user.id, changedRides);
-      await push(user.id, changedRides);
+      const stuck = await push(user.id, changedRides);
       await pull(user.id, changedRides);
       await retryHeld(changedRides);
-      const held = Object.keys((await record()).held ?? {}).length;
-      if (held !== status.held) {
+      const after = await record();
+      const held = Object.keys(after.held ?? {}).length;
+      const refused = refusedKeys(after).length;
+      if (held !== status.held || refused !== status.refused) {
         status.held = held;
+        status.refused = refused;
         emit();
+      }
+      if (stuck) {   // 4.17.1 the server refuses everything: say so and try again later, as for any failed round
+        if (changedRides.size) {
+          events.emit('ride-updated', { ids: [...changedRides], all: true, reason: 'sync', count: changedRides.size });
+        }
+        throw stuck;
       }
       failures = 0;
       status.lastAt = now();
@@ -615,14 +659,22 @@ export function createSync({ db, auth, library = null, settings = null, sources 
    * 4.14 (D78): whether the account's consent lets this round sync (js/cloud/consent.js check()). Taken back: the
    * account's copy on the server is deleted and this device starts afresh, once for each withdrawal (every device that
    * learns of it does it, so a round that was still running elsewhere leaves nothing behind); then sync pauses.
+   * 4.17.1: given again before this device heard of it: the account was emptied meanwhile, so what this device took for
+   * synced is not there any more. It starts afresh, too, and joins in this round.
    */
   async function allowed(user) {
     const answer = await consent.check(user);
-    if (answer?.state === 'given') return true;
+    if (answer?.state === 'given') {
+      if (answer.missed) {
+        if ((await record()).user === user.id) await forget(user.id);
+        await consent.cleared(user.id, answer.withdrawn);
+      }
+      return true;
+    }
     if (answer?.clear) {
       await auth.request(`/rest/v1/items?user_id=eq.${encodeURIComponent(user.id)}`, { method: 'DELETE' });
       const rec = await record();
-      if (!rec.user || rec.user === user.id) await forget();   // another account's data here stays apart (other-account)
+      if (!rec.user || rec.user === user.id) await forget(rec.user ?? rec.was ?? null);   // another account's data here stays apart (other-account)
       await consent.cleared(user.id, answer.withdrawn);
     }
     failures = 0;
@@ -630,22 +682,34 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     return false;
   }
 
-  /** This device starts afresh: the next round with consent joins the account (join()). */
-  async function forget() {
-    await db.sync.update((cur) => ({ ...(cur ?? { v: 1 }), user: null, cursor: null, base: {}, at: null }));
+  /**
+   * This device starts afresh: the next round with consent joins the account (join()). @param {string|null} [was]
+   * 4.17.1 whose data this stays when it comes back (consent taken back; not after Delete account)
+   */
+  async function forget(was = null) {
+    await db.sync.update((cur) => ({ ...(cur ?? { v: 1 }), user: null, was, cursor: null, base: {}, at: null }));
     status.lastAt = null;
   }
 
   /**
    * This device joins an account: every record and doc here gets a weak note, the cursor starts afresh, and the device
    * takes a new id — so what it wrote in this account during an earlier stay comes back like any other device's rows.
+   * 4.17.1: back in the account it had left (`was`), the notes of what was changed or deleted here and not sent yet
+   * keep their time, so a deletion holds on every device; a recalculation's (derived) are weak like the rest.
    */
   async function join(userId) {
     const { rides, streams } = await db.sync.keys();
     const docs = [...allDocs()].filter(([k, v]) => !atDefault(k, v)).map(([k]) => k);
     const keys = [...rides.map(rideKey), ...streams.map(streamsKey), ...docs];
-    return db.sync.update((cur) => ({ ...(cur ?? { v: 1 }), user: userId, cursor: null, base: {}, device: makeId(),
-      dirty: Object.fromEntries(keys.map((k) => [k, 0])), derived: {}, held: {} }));
+    return db.sync.update((cur) => {
+      const { was = null, ...rest } = cur ?? { v: 1 };
+      const made = isObj(rest.derived) ? rest.derived : {};
+      const kept = was === userId && isObj(rest.dirty)
+        ? Object.entries(rest.dirty).filter(([k, at]) => at > 0 && !Object.hasOwn(made, k)) : [];
+      return { ...rest, user: userId, cursor: null, base: {}, device: makeId(),
+        dirty: { ...Object.fromEntries(keys.map((k) => [k, 0])), ...Object.fromEntries(kept) }, derived: {}, held: {},
+        refused: {} };
+    });
   }
 
   /**
@@ -663,7 +727,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       unseen.push(key);
     }
     for (const key of Object.keys(base)) {
-      if (!docs.has(key) && !Object.hasOwn(dirty, key) && !isLocked(key)) unseen.push(key);
+      if (!docs.has(key) && !Object.hasOwn(dirty, key) && !isClosed(sourceOf(key))) unseen.push(key);
     }
     if (!unseen.length) return;
     await db.sync.update((cur) => ({ ...cur, dirty: { ...(cur?.dirty ?? {}),
@@ -676,14 +740,19 @@ export function createSync({ db, auth, library = null, settings = null, sources 
    * made at, and then one step past the account's copy, so a change made elsewhere meanwhile still wins; otherwise the
    * account's copy comes here in its place (a ride and its streams together). Each request's notes are settled as
    * soon as it is answered: a first sync cut off halfway goes on from the next request, not from the start.
+   * 4.17.1: a request refused for what it says goes row by row; a refused row keeps its note and waits a day (or for its
+   * next change). @returns {Promise<Error|undefined>} the server's answer when it refuses row after row
    */
   async function push(userId, changedRides) {
     const rec = await record();
-    const notes = Object.entries(isObj(rec.dirty) ? rec.dirty : {});
-    if (!notes.length) return;
+    const refused = new Set(refusedKeys(rec));
+    const notes = Object.entries(isObj(rec.dirty) ? rec.dirty : {})
+      .filter(([key]) => !refused.has(key) || now() - rec.refused[key][1] >= REFUSED_RETRY || now() < rec.refused[key][1]);
+    if (!notes.length) return undefined;
     const noted = new Map(notes);
     const made = isObj(rec.derived) ? rec.derived : {};
     const docs = allDocs();
+    const closed = new Set(docSources.filter(isClosed));   // at the same moment as `docs`
     const rideIds = [];
     const streamIds = [];
     for (const [key] of notes) {
@@ -693,6 +762,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     }
     const stored = await db.sync.read({ rides: rideIds, streams: streamIds });
     const rows = [];
+    const own = new Map();   // 4.17.1 the values that go cleaned (sendable), as they are here
     const drop = [];   // notes with nothing to send (a weak note of something gone; a key that no longer syncs)
     for (const [key, at] of notes) {
       const { kind, id } = splitKey(key);
@@ -700,7 +770,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       if (kind === 'ride') value = stored.rides.get(id) ?? undefined;
       else if (kind === 'streams') value = stored.streams.get(id) ?? undefined;
       else if (sourceOf(key)) {
-        if (isLocked(key)) continue;
+        if (closed.has(sourceOf(key))) continue;
         value = docs.get(key);
       } else {
         drop.push(key);
@@ -710,7 +780,9 @@ export function createSync({ db, auth, library = null, settings = null, sources 
         drop.push(key);
         continue;
       }
-      rows.push({ user_id: userId, kind, id, data: value === undefined ? null : value, deleted: value === undefined,
+      const data = value === undefined ? null : sendable(value);
+      if (value !== undefined && data !== value) own.set(key, value);
+      rows.push({ user_id: userId, kind, id, data, deleted: value === undefined,
         updated_at: at, device: rec.device });
     }
     const yielded = await checkDerived(rows.filter((r) => r.updated_at > 0 && Object.hasOwn(made, `${r.kind}:${r.id}`)),
@@ -722,24 +794,53 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     }
     // a derived change that yields takes the account's copy (which may be this device's own, never in a pull)
     if (yielded.size) await fetchRows([...yielded].map(splitKey), changedRides);
-    for (const batch of batchesOf(rows.filter((r) => !yielded.has(`${r.kind}:${r.id}`)))) {
-      const weak = batch[0].updated_at === 0;
-      const answer = await auth.request(`/rest/v1/items?on_conflict=user_id,kind,id&select=kind,id`, {
-        body: batch,
-        headers: { Prefer: `resolution=${weak ? 'ignore' : 'merge'}-duplicates,return=representation` },
-      });
+    const post = (batch) => auth.request(`/rest/v1/items?on_conflict=user_id,kind,id&select=kind,id`, {
+      body: batch,
+      headers: { Prefer: `resolution=${batch[0].updated_at === 0 ? 'ignore' : 'merge'}-duplicates,return=representation` },
+    });
+    const landed = async (batch, answer) => {
       const written = new Set((Array.isArray(answer) ? answer : []).map((r) => `${r.kind}:${r.id}`));
       const byKey = new Map(batch.map((r) => [`${r.kind}:${r.id}`, r]));
       await settle([...byKey.keys()], noted, (base, key) => {
         const r = byKey.get(key);
         if (r.kind === 'ride' || r.kind === 'streams' || !written.has(key)) return;
         if (r.deleted) delete base[key];
-        else base[key] = hashOf(r.data);
+        else base[key] = hashOf(own.has(key) ? own.get(key) : r.data);
       });
       // the account's newer copies come at once; a device joining (no cursor yet) gets them in the pull that follows
       const kept = batch.filter((r) => !written.has(`${r.kind}:${r.id}`));
       if (kept.length && rec.cursor) await fetchRows(kept, changedRides);
+    };
+    /** Send a request's rows: null, or the error when the server refuses what it says. */
+    const tried = async (batch) => {
+      let answer;
+      try {
+        answer = await post(batch);
+      } catch (err) {
+        if (isRefusal(err)) return err;
+        throw err;
+      }
+      await landed(batch, answer);
+      return null;
+    };
+    const going = rows.filter((r) => !yielded.has(`${r.kind}:${r.id}`));
+    const alone = going.filter((r) => refused.has(`${r.kind}:${r.id}`));   // refused a day ago: each on its own
+    let no = 0;
+    for (const batch of [...batchesOf(going.filter((r) => !alone.includes(r))), ...alone.map((r) => [r])]) {
+      const err = await tried(batch);
+      if (!err) continue;
+      for (const row of batch) {
+        const why = batch.length === 1 ? err : await tried([row]);
+        if (!why) continue;
+        const key = `${row.kind}:${row.id}`;
+        console.warn('[sync] refused by the server', row.kind, why);
+        await db.sync.update((cur) => ({ ...cur, refused: { ...(isObj(cur?.refused) ? cur.refused : {}),
+          [key]: [noted.get(key), now()] } }));
+        no += 1;
+        if (no >= REFUSED_MAX) return why;
+      }
     }
+    return undefined;
   }
 
   /**
@@ -751,14 +852,16 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       const dirty = { ...(cur?.dirty ?? {}) };
       const base = { ...(cur?.base ?? {}) };
       const made = isObj(cur?.derived) ? { ...cur.derived } : null;
+      const refused = isObj(cur?.refused) ? { ...cur.refused } : null;   // 4.17.1
       for (const key of keys) {
         if (Object.hasOwn(dirty, key) && dirty[key] === noted.get(key)) {
           delete dirty[key];
           if (made) delete made[key];
+          if (refused) delete refused[key];
         }
         alsoBase(base, key);
       }
-      return made ? { ...cur, dirty, base, derived: made } : { ...cur, dirty, base };
+      return { ...cur, dirty, base, ...(made ? { derived: made } : {}), ...(refused ? { refused } : {}) };
     });
   }
 
@@ -921,7 +1024,8 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     const back = new Map();   // 4.4: rows an older app saved without the film: what is stored here goes back, key → changed_at
     for (const src of docSources) {
       if (src.locked?.() === true) continue;
-      const mine = rows.filter((r) => sourceOf(`${r.kind}:${r.id}`) === src && wins(r) && differs(r, src));
+      const unread = src.unread?.() === true;   // 4.17.1 nothing to compare with: apply() reads it again, or the rows wait (held)
+      const mine = rows.filter((r) => sourceOf(`${r.kind}:${r.id}`) === src && wins(r) && (unread || differs(r, src)));
       if (!mine.length) continue;
       const keys = mine.map((r) => `${r.kind}:${r.id}`);
       for (const k of keys) applying.add(k);
@@ -945,14 +1049,16 @@ export function createSync({ db, auth, library = null, settings = null, sources 
         const d = { ...(cur?.dirty ?? {}) };
         const base = { ...(cur?.base ?? {}) };
         const wait = { ...(isObj(cur?.held) ? cur.held : {}) };
+        const refused = { ...(isObj(cur?.refused) ? cur.refused : {}) };
         for (const [k, h] of taken) {
           delete d[k];
           delete wait[k];
+          delete refused[k];
           if (h === null) delete base[k];
           else base[k] = h;
         }
         for (const k of held) wait[k] = true;
-        if (!back.size) return { ...cur, dirty: d, base, held: wait };
+        if (!back.size) return { ...cur, dirty: d, base, held: wait, refused };
         // noted as a repair (js/data/db.js markChanged): one step past the row it repairs, and only while nobody else
         // has changed it since
         const made = { ...(isObj(cur?.derived) ? cur.derived : {}) };
@@ -960,7 +1066,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
           d[k] = now();
           made[k] = at;
         }
-        return { ...cur, dirty: d, base, held: wait, derived: made };
+        return { ...cur, dirty: d, base, held: wait, refused, derived: made };
       });
       if (back.size) schedule(SYNC_TIMING.afterChange);
     }
@@ -976,7 +1082,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
   return {
     /**
      * The state for Settings › Account: { state: 'off'|'idle'|'syncing'|'paused'|'offline'|'error', lastAt, error, user,
-     * held, consent } — 'paused': the account's consent is not given (4.14: `consent` says why, D78).
+     * held, refused, consent } — 'paused': the account's consent is not given (4.14: `consent` says why, D78).
      */
     status: () => ({ ...status, user: auth.user(), consent: consentNow() }),
 
@@ -1003,6 +1109,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
         const rec = await db.sync.get();
         status.lastAt = Number.isFinite(rec?.at) ? rec.at : null;
         status.held = isObj(rec?.held) ? Object.keys(rec.held).length : 0;
+        status.refused = refusedKeys(rec).length;
       } catch {
         status.lastAt = null;
       }
@@ -1038,7 +1145,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     },
 
     /** After the account is deleted: this device keeps its data and its notes, and starts afresh next sign-in. */
-    forgetAccount: forget,
+    forgetAccount: () => forget(),
 
     /** Stop listening (tests; a window that lost the one-window lock). */
     stop() {
