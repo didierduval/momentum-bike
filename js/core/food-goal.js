@@ -39,13 +39,11 @@ export function workoutKcalOn(records, day) {
  * What the weight goal takes off (negative) or adds, kcal a day, and why it is less than asked:
  * 'held' (faster than the safe pace or than GAP_MAX), 'under' (the goal is under a healthy weight), 'late' (its date has
  * passed), null. A goal that was passed — lighter than a weight to lose to, heavier than one to gain — is reached: it
- * never turns round. @param {object} settings @param {object|null} weights the weight log @param {number} now
+ * never turns round (goalStatus). @param {object} settings @param {object|null} weights the weight log @param {number} now
  */
 export function weightGap(settings, weights, now) {
   const st = goalStatus(settings?.goals?.weight, weights, now);
   if (!st || st.dir === 'reached') return { kcal: 0, dir: st?.dir ?? null, why: null };
-  const asked = st.fromKg - st.kg;   // > 0: the goal was set to lose, < 0: to gain
-  if ((asked > 0 && st.dir === 'gain') || (asked < 0 && st.dir === 'lose')) return { kcal: 0, dir: 'reached', why: null };
   if (st.late || st.perWeek === null) return { kcal: 0, dir: st.dir, why: 'late' };
   const low = healthyRange(knownHeight(settings.profile))?.minKg ?? null;
   if (st.dir === 'lose' && low !== null && st.kg < low) return { kcal: 0, dir: st.dir, why: 'under' };

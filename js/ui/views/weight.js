@@ -269,11 +269,11 @@ class WeightView {
       const line = goalLine(st, units);
       if (line) lines.push(h('p', { class: 'wgt-line' }, line));
       if (st.dir !== 'reached') {
-        const proj = projectedDate(pace, goal.kg, m.now);
+        const proj = projectedDate(pace, goal.kg, m.now, st.dir);
         let text = t('wgt.goal.projWait');
         if (proj?.at) text = t('wgt.goal.proj', { date: fmtDate(proj.at), pace: t('wgt.perWeek', { value: massChangeText(pace.perWeek, units) }) });
         else if (proj?.reached) text = t('wgt.goal.projThere');
-        else if (pace) text = t('wgt.goal.projAway');
+        else if (pace && !proj) text = t('wgt.goal.projAway');   // a day that is over already (passed): wait for the next weigh-in
         lines.push(h('p', { class: 'dq' }, icon('activity'), h('span', null, text)));
       }
       if (st.tooFast) {
