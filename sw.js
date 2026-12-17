@@ -629,7 +629,7 @@ async function navigation(request, rel) {
 
 /** Newest first, the shell's copy when the network does not answer in time, with nothing or with an error. Nothing is stored. */
 async function networkFirst(request) {
-  const cached = await caches.match(request, { cacheName: CACHE_NAME, ignoreSearch: true });
+  const cached = await fromShell(request);
   const fresh = fetch(request).then(async (response) => {
     if (!response?.ok || !(await response.clone().arrayBuffer()).byteLength) throw new Error('no file');   // 4.3.1: never an empty one
     return response;
@@ -647,8 +647,17 @@ async function cachedShell() {
   return null;
 }
 
+/**
+ * 4.16.1: a file of the shell by its exact address, a direct lookup; only when that finds nothing (a ?retry= of a module)
+ * without its query. With ignoreSearch Chromium opens every entry of the cache for each file: seconds at a start on a phone.
+ */
+async function fromShell(request) {
+  return await caches.match(request, { cacheName: CACHE_NAME })
+    ?? caches.match(request, { cacheName: CACHE_NAME, ignoreSearch: true });
+}
+
 async function cacheFirst(request, rel) {
-  const cached = await caches.match(request, { cacheName: CACHE_NAME, ignoreSearch: true });
+  const cached = await fromShell(request);
   if (cached) return cached;
   const response = await fetch(request);
   if (response && response.ok && response.type === 'basic' && RUNTIME_DIRS.some((dir) => rel.startsWith(dir))) {

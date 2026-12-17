@@ -3132,6 +3132,7 @@ function syncTabs() {
     if (label && label.textContent !== text) label.textContent = text;
   }
   nav.style.setProperty('--tabs', String(cells));
+  nav.classList.remove('is-waiting');   // 4.16.1: index.html's own English links are not shown before this
   if (current) setRouteAttrs(current);   // 4.15 (D79): Progress's pages light Today or Progress, by the bar
   syncFriendsCount();
 }
