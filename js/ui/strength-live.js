@@ -33,7 +33,7 @@ export const PLAYER_RULES = Object.freeze({
   secMax: 3600,
   restStepSec: 15,           // −15 s / +15 s
   restMaxSec: STRENGTH_RULES.restMaxSec,
-  soonSec: 10,               // 4.17.0: a rest planned shorter than this shows the next exercise, not a ring ('soon')
+  soonSec: 10,               // 4.17.0: a rest between two poses planned shorter than this shows the next one, not a ring ('soon')
 });
 
 /**
@@ -353,8 +353,8 @@ function countParts(n) {
  * "Starts in" of a timed set (or of a rep set that ends on its own) · 'reps' a rep set waiting for Done · 'auto' a rep
  * set that ends on its own · 'timed' a timed set counting down · 'timeUp' a timed set at 0:00 waiting for Done (Move
  * on by itself off) · 'waiting' a set waiting for Start (after an away, with Move on by itself off, after a restore) ·
- * 'switch' the 5 s "Switch sides" · 'rest' · 'soon' a rest planned under 10 s (4.17.0: the next exercise as the
- * get-ready shows it) · 'done' the end ("Workout done"). A pause keeps the phase it froze.
+ * 'switch' the 5 s "Switch sides" · 'rest' · 'soon' a rest under 10 s between two stretches, yoga poses or Pilates
+ * moves (4.17.0: the next one as the get-ready shows it) · 'done' the end ("Workout done"). A pause keeps the phase it froze.
  * @param {object|null} stats StrengthStats
  * @returns {'ready'|'lead'|'reps'|'auto'|'timed'|'timeUp'|'waiting'|'switch'|'rest'|'soon'|'done'|null}
  */
@@ -376,14 +376,15 @@ export function playerPhase(stats) {
 }
 
 /**
- * 4.17.0: whether a rest is too short for a screen of its own (between two yoga poses): its planned length decides, so
- * − and + never swap the screen under the finger. Not an EMOM's rest (another length every minute), and not the rest
+ * 4.17.0: whether a rest is too short for a screen of its own: between two stretches, yoga poses or Pilates moves (the step's
+ * `flow`), never beside a strength exercise, whose "what you did" row stays in every rest (2.10.6, the rider's wish). Its
+ * planned length decides, so − and + never swap the screen under the finger. Not an EMOM's rest (another length every minute), and not the rest
  * after a set that ended while he was away (the toast says "fix it below", and the row is there), nor one before a
  * timed set that waits for Start ("Move on by itself" off).
  */
 function soonRest(s) {
   const st = isObj(s.step) ? s.step : null;
-  return !!st && isNum(st.sec) && st.sec < P.soonSec && st.restKind !== 'minute' && isObj(s.next)
+  return !!st && st.flow === true && isNum(st.sec) && st.sec < P.soonSec && st.restKind !== 'minute' && isObj(s.next)
     && !(isObj(s.away) && s.away.setsEnded > 0 && s.last?.away === true)
     && !(s.autoNext === false && s.next.mode === 'time');
 }
@@ -469,7 +470,7 @@ function restOverline(stats) {
  *   primary: boolean, enabled: boolean, action: PlayerAction|null, aria: string, countdown: Countdown|null,
  * }} DoneBlock  the block under the name (layout.donePx tall): 'startNow' the get-ready's countdown and "Start now"
  *   (a tap ends the get-ready) · 'lead' "Starts in" 3 · 2 · 1 (a tap starts the set now; 4.17.0 also a rest under
- *   10 s: 5 · 4 · 3 · 2 · 1) · 'done' "12 reps" and Done ·
+ *   10 s between two poses: 5 · 4 · 3 · 2 · 1) · 'done' "12 reps" and Done ·
  *   'endNow' a rep set that ends on its own: caption "Ends on its own · tap to end now" and a thin bar (countdown) ·
  *   'doneEarly' the timer "0:24" over its bar and "Done early" (not primary) · 'timeUp' "0:00" and "Time · tap Done" ·
  *   'start' the waiting screen's Start · 'switch' "Switch sides" 5 → 1 (a tap starts the right side now); value: the
@@ -890,7 +891,7 @@ function countRow(step, count, { names, layout, live }) {
 /**
  * "What you did": after a set is logged, until the next set is on the screen (a rest, switch sides, the next get-ready,
  * a set waiting for Start — 2.10.6, before only in a rest; not the 3-second "Starts in", too short to use), and on the
- * waiting screen when a set ended while the rider was away (`back`). 4.17.0: not in a rest under 10 s. On a rep set
+ * waiting screen when a set ended while the rider was away (`back`). 4.17.0: not in a rest under 10 s between two poses. On a rep set
  * waiting for Done, the reps it will log (countRow).
  */
 function didRow(s, phase, { units, names, layout, back, chosen = null }) {

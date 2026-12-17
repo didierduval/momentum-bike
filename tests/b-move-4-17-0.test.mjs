@@ -1,5 +1,5 @@
-// 4.17.0, B8 · B9 · B12: yoga, stretches and Pilates flow without a tap (their rep sets end alone, a rest under 10 s shows
-// the next exercise), the page after a workout says nothing twice, a tap on "Tomorrow: Walk" opens the walk.
+// 4.17.0, B8 · B9 · B12: yoga, stretches and Pilates flow without a tap (their rep sets end alone, a rest under 10 s between
+// two of them shows the next one), the page after a workout says nothing twice, a tap on "Tomorrow: Walk" opens the walk.
 // Invented data only. Run: node --test tests/b-move-4-17-0.test.mjs
 
 import { mock, test } from 'node:test';
@@ -94,7 +94,7 @@ test('B8: racing last time needs a set the rider ends himself', () => {
   assert.equal(pacedWorkout(workout([item('cat-cow-stretch'), item('push-up')])), true);
 });
 
-test('B8: a rest under 10 s shows the next exercise as the get-ready does, with a small countdown', () => {
+test('B8: a rest under 10 s between two poses shows the next exercise as the get-ready does, with a small countdown', () => {
   const r = rig(YOGA);
   r.go(5 + 65 + 1);
   assert.equal(r.run.stats().phase, 'rest');
@@ -120,26 +120,34 @@ test('B8: Skip and Back in a short rest', () => {
   r.run.back();
   assert.equal(r.run.stats().step.ex, 'cat-cow-stretch');
   r.go(70);
-  while (r.phase() !== 'soon') r.go(1);
+  for (let i = 0; i < 90 && r.phase() !== 'soon'; i += 1) r.go(1);
+  assert.equal(r.phase(), 'soon');
   r.run.skip();
   assert.equal(r.run.stats().step.ex, 'childs-pose');
 });
 
 test('B8: when a rest keeps its own screen', () => {
-  const push = [item('push-up', { restSec: 10 }), item('push-up')];
-  const ten = rig(workout(push));
+  const ten = rig(workout([item('cat-cow-stretch', { restSec: 10 }), item('cat-cow-stretch')]));
   ten.go(6); ten.run.completeSet(); ten.go(1);
   assert.equal(ten.phase(), 'rest', '10 s');
   ten.run.addRest(-5);
   assert.equal(ten.phase(), 'rest', 'shortened under the finger: the same screen');
-  const short = rig(workout([item('push-up'), item('push-up')]));
-  short.go(6); short.run.completeSet(); short.go(1);
-  assert.equal(short.phase(), 'soon', 'strength too');
+  // strength: "what you did" is in every rest (the rider's wish of 2.10.6), so a short one keeps the screen that has it
+  for (const [a, b] of [['push-up', 'push-up'], ['push-up', 'cat-cow-stretch'], ['cat-cow-stretch', 'push-up']]) {
+    const short = rig(workout([item(a), item(b)]));
+    short.go(6); short.run.completeSet(); short.go(1);
+    assert.equal(short.phase(), 'rest', `${a} > ${b}`);
+    const m = short.model();
+    assert.ok(m.rest && m.did, 'the ring and the row');
+  }
+  const own = { id: 'cx-mine', name: 'Mine', pattern: 'stretch', mode: 'reps', area: [], equip: ['none'], cues: [] };
+  const mine = expandSteps({ ...workout([item('cat-cow-stretch'), item('cx-mine')]), exercises: [own] });
+  assert.equal(mine.find((s) => s.kind === 'rest')?.flow, true, 'your own stretch is one of them');
   const off = rig(YOGA, { autoNext: false });
   off.go(71);
   assert.equal(off.phase(), 'rest', 'nothing starts on its own: "Starts in" would not be true');
   const s = rig(YOGA).run.stats();
-  const rest = { ...s, phase: 'rest', remainingSec: 4, phaseSec: 5, step: { ...s.step, kind: 'rest', sec: 5, restKind: 'next' } };
+  const rest = { ...s, phase: 'rest', remainingSec: 4, phaseSec: 5, step: { ...s.step, kind: 'rest', sec: 5, restKind: 'next', flow: true } };
   assert.equal(playerPhase(rest), 'soon');
   assert.equal(playerPhase({ ...rest, step: { ...rest.step, restKind: 'minute' } }), 'rest', 'the rest of an EMOM minute');
   assert.equal(playerPhase({ ...rest, away: { setsEnded: 1 }, last: { away: true } }), 'rest', 'the toast says "fix it below"');

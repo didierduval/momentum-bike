@@ -56,6 +56,7 @@ import { nearestBand, nearestWeight } from './library.js';
  *   restKind: null|'set'|'next'|'round'|'block',
  *   auto: boolean,              // a rep set that ends on its own (repSets 'auto', or `alone`)
  *   alone?: true,               // 4.17.0 a rep set that always does: a stretch, a yoga pose, a Pilates move
+ *   flow?: true,                // 4.17.0 a rest between two of those, however each is done (reps or time)
  *   leadInSec: number,          // the 3 s lead-in inside a timed work step not preceded by a rest of ≥ 5 s
  *   prev: object|null,          // "Last time" (strength-records.lastSets)
  *   last: boolean,              // the workout's last work step
@@ -507,7 +508,11 @@ export function expandSteps(workout, { equipment = null, defaults = {}, prev = {
       last: i === lastWork,
     };
     if (x.kind === 'prep') return { ...base, side: null, sec: x.sec };
-    if (x.kind === 'rest') return { ...base, sec: x.sec, restKind: x.restKind, ...(x.fill ? { fill: x.fill } : {}) };
+    if (x.kind === 'rest') {
+      const calm = (y) => !!y && styled(w.blocks[y.b].items[y.k].ex, ctx.own);
+      return { ...base, sec: x.sec, restKind: x.restKind, ...(x.fill ? { fill: x.fill } : {}),
+        ...(calm(x) && calm(raw[i + 1]) ? { flow: true } : {}) };
+    }
     const key = `${at.b}:${at.k}`;
     if (!targets.has(key)) targets.set(key, itemTarget(item, { equipment, workout: w }));
     const target = { ...targets.get(key), band: targets.get(key).band ? { ...targets.get(key).band } : null };
@@ -681,7 +686,12 @@ function workSecOf(item, ctx, set = 1) {
 
 /** 4.17.0: whether an item's rep sets end on their own whatever repSets says (exercises.repsEndAlone). */
 function endsAlone(item, own) {
-  return item.mode === 'reps' && repsEndAlone(exerciseById(item.ex) ?? own?.get?.(item.ex));
+  return item.mode === 'reps' && styled(item.ex, own);
+}
+
+/** 4.17.0: whether an exercise of a workout is a stretch, a yoga pose or a Pilates move (a catalogue one, or its own). */
+function styled(ex, own) {
+  return repsEndAlone(exerciseById(ex) ?? own?.get?.(ex));
 }
 
 // ---- estimate and totals ------------------------------------------------------------------------------------------

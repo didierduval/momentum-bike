@@ -311,8 +311,8 @@ test('Progress: the goal card\'s line says the same; focusable, its long-press e
   assert.match(card, /const sl = strengthGoalLine\(rides, settings, now\);/);
   // 4.17.0: one line — a dumbbell and "1/2", the words as its name; before the weeks in a row and the pencil
   assert.match(card, /sl && h\('span', \{ class: \['tr-week__stat', sl\.met && 'is-met'\], role: 'img', tabindex: 0, 'aria-label': sl\.text,\n\s+dataset: \{ metric: 'counting', value: fmtInt\(sl\.days\),/);
-  assert.ok(card.indexOf('sl && h(') < card.indexOf("t('prog.streak.goal')")
-    && card.indexOf("t('prog.streak.goal')") < card.indexOf("t('prog.goal.edit')"), 'strength days, weeks, pencil');
+  assert.ok(card.indexOf('sl && h(') < card.indexOf("t('streak.weeks'")
+    && card.indexOf("t('streak.weeks'") < card.indexOf("t('prog.goal.edit')"), 'strength days, weeks, pencil');
   assert.match(src, /goal: \(\) => this\.goalCard\(rides, settings, now\),\n {6}challenge: \(\) => challengeCard\(this\.ctx, rides, now\),/, 'its place is kept');
   assert.match(src, /export const SUMMARY_CARDS = Object\.freeze\(\['goal', 'hrLine'\]\);/,
     '3.0: on the Progress tab, at the top (4.17.0: the heart\'s sentence under it, the FTP suggestion on Fitness alone)');

@@ -50,8 +50,9 @@ export const STRENGTH_PHASES = Object.freeze(['prep', 'work', 'rest', 'switch', 
  *   target: { reps: number|null, sec: number|null, kg: number|null, band: object|null }|null,
  *   set: number, sets: number, round: number, rounds: number, side: null|'L'|'R', block: number,
  *   blockKind: string, restKind: string|null, auto: boolean, sec: number|null, prev: object|null, last: boolean,
- *   first: boolean, lastSet: boolean, roundStart: boolean, exNo: number|null,
- * }} StepView  a step as stats() and the events describe it (auto: a rep set that ends on its own)
+ *   first: boolean, lastSet: boolean, roundStart: boolean, exNo: number|null, flow?: true,
+ * }} StepView  a step as stats() and the events describe it (auto: a rep set that ends on its own; flow: a rest between two
+ *   stretches, yoga poses or Pilates moves)
  * @typedef {{
  *   state: 'idle'|'running'|'paused'|'finished', phase: 'prep'|'work'|'rest'|'switch'|'await'|'complete'|null,
  *   reason: string|null, index: number, count: number, workIndex: number, workCount: number, doneSets: number,
@@ -132,6 +133,7 @@ function cleanStep(s) {
       last: false, ...common,
       // 2.6.0: an EMOM's rest lasts what is left of its minute
       ...(s.kind === 'rest' && posInt(s.fill) ? { fill: posInt(s.fill) } : {}),
+      ...(s.kind === 'rest' && s.flow === true ? { flow: true } : {}),   // 4.17.0: between two stretches, yoga poses or Pilates moves
     };
   }
   if (typeof s.ex !== 'string' || !s.ex) return null;
@@ -1346,6 +1348,7 @@ export class StrengthRecorder extends Emitter {
       auto: false, sec: null, prev: s.prev ? json(s.prev) : null, last: s.last === true, first: false,
       lastSet: false, roundStart: s.roundStart === true, exNo: s.exNo ?? null,
       slotNo: s.slotNo ?? null, slotCount: s.slotCount ?? null, cap: s.cap ?? null,   // 2.6.0
+      ...(s.flow ? { flow: true } : {}),   // 4.17.0
     };
     const view = s.kind !== 'work' ? { ...base, sec: this.#countdownSec(s) } : {
       ...base, auto: m === 'auto', sec: m === 'tap' ? null : this.#durationOf(s), first: s.set === 1,

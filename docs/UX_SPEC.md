@@ -3368,10 +3368,11 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
 - **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
   · Light band").
 - The right control reads **Skip rest**; `count` beeps at 3, 2, 1 before the next set.
-- **A rest planned under 10 s** (4.17.0, between two yoga poses) has no screen of its own: the next exercise stands there as
+- **A rest planned under 10 s between two stretches, yoga poses or Pilates moves** (4.17.0) has no screen of its own: the next exercise stands there as
   the get-ready shows it — its figure large (already moving), the overline its set will have, name, side, target and last
   time — and the block counts "Starts in 5 · 4 · 3 · 2 · 1" (a tap starts it now). No ring, no −15 s / +15 s, no "what you
-  did" row: a count is fixed in the summary. Not an EMOM's rest of the minute, not after a set that ended while he was away
+  did" row: a count is fixed in the summary. Beside a strength exercise every rest, however short, keeps its screen and its row
+  (the rider's wish of 2.10.6, §9.45). Not an EMOM's rest of the minute, not after a set that ended while he was away
   (its row is needed), not before a timed set that waits for Start (Move on by itself off).
 
 #### 5.16.7 Waiting for Start: after an away, with Move on by itself off, after a restore
@@ -9287,7 +9288,7 @@ did". Key `sp.now.reps` ("Reps you did"): on a rep set waiting for Done, the "wh
 the screen — − 12 + (one rep each, 0–200; 0 reads "Skipped"), no load chip — and the Done block shows the same number;
 Done (the block, the stage, Enter) logs it (`completeSet({ reps })`). The number belongs to that set only: the next set
 starts from its own target. After a set the row (fixLast: reps, seconds ±5, the load chip) now stays from the moment
-the set is logged until the next set is on the screen: a rest (4.17.0: not one under 10 s, §5.16.6), switch sides, the next get-ready, a set waiting for
+the set is logged until the next set is on the screen: a rest (4.17.0: not one under 10 s between two stretches, yoga poses or Pilates moves, §5.16.6), switch sides, the next get-ready, a set waiting for
 Start — before, only in a rest (not the 3-second "Starts in": too short to use). A set followed at once by the next
 one is fixed in the summary. The pop-up view keeps it behind its
 Fix chip. Key `ssum.hint.edit` ("Tap an exercise to change its reps, time or weight."): under the summary's Exercises

@@ -1049,7 +1049,7 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
   follows: the block's round rest), `block` (the block's last set when a block follows: 15 s), none at the end or
   after a left side or for 0 s. Each side: `work L`, `work R`, with a 5 s `switch` (side `'R'`, the set's target) for
   a timed set and, under `repSets: 'auto'`, for a rep set (4.17.0: always for a rep set of a stretch, a yoga pose or a
-  Pilates move, `exercises.repsEndAlone`: its work step carries `alone: true` and `auto: true`). Work `sec`: a timed set's seconds; an auto rep set's reps ×
+  Pilates move, `exercises.repsEndAlone`: its work step carries `alone: true` and `auto: true`; a rest between two exercises of these kinds carries `flow: true`). Work `sec`: a timed set's seconds; an auto rep set's reps ×
   tempo + 5 (`auto: true`); an open rep set `null`. `leadInSec` 3 on a timed or auto work step unless the step before is
   a `rest` or `prep` of ≥ 5 s. Rest and prep steps carry the place (block, round, item, set) of the set they follow
   (prep: the first set's), no exercise. `target` per `itemTarget`; `prev` = the earlier set with the same place among

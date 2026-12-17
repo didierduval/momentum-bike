@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 /** Files of JavaScript and of CSS, and their size as the server sends it (gzip, in KB of 1000 bytes; a little room for texts). */
-const BUDGET = { modules: 243, styles: 24, kb: 1570 };
+const BUDGET = { modules: 244, styles: 24, kb: 1570 };
 /** Who may read every ride while the app starts, or in a module it starts with: file → places. */
 const READERS = { 'js/app.js': 3, 'js/data/strength-repair.js': 1, 'js/ride/metrics.js': 1, 'js/ui/combo-run.js': 2, 'js/ui/exercise-sheet.js': 1,
   'js/ui/phone-extras.js': 1, 'js/ui/search.js': 1, 'js/ui/social-share.js': 3, 'js/ui/training-plan.js': 1, 'js/ui/up-next.js': 1,
