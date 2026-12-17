@@ -645,7 +645,7 @@ async function precache() {
       await caches.delete(PART_CACHE).catch(() => {});   // room for it
     }
   }
-  await install(null);
+  await install(null, hashes);
 }
 
 /**
@@ -657,9 +657,10 @@ async function precache() {
  * screen). A cache this install created is deleted again when storing fails part-way (never one that was already there).
  * 4.17.1: with `hashes` the files that are here already are not downloaded, and each one that is stands in PART_CACHE until
  * all are there: the next try goes on from it.
- * @param {Map<string, string>|null} hashes path → what is in it; null: download all, look at nothing (a dev host, a fault)
+ * @param {Map<string, string>|null} hashes path → what is in it; null: copy nothing, download all (a dev host, a fault)
+ * @param {Map<string, string>|null} [check] what each download has to be (after a fault still the list)
  */
-async function install(hashes) {
+async function install(hashes, check = hashes) {
   const fetched = hashes ? await filesHere(hashes) : new Map();   // plain URL → its response
   let missing = PRECACHE.filter((path) => !fetched.has(shellUrl(path)));
   const part = hashes && missing.length ? await caches.open(PART_CACHE) : null;
@@ -667,7 +668,7 @@ async function install(hashes) {
     const failed = [];
     await Promise.all(missing.map(async (path) => {
       try {
-        const hash = hashes?.get(path) ?? null;
+        const hash = check?.get(path) ?? null;
         const response = await download(path, again, hash);
         if (part && hash) await part.put(shellUrl(path), response.clone()).catch(() => {});
         fetched.set(shellUrl(path), response);

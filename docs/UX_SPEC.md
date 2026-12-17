@@ -746,7 +746,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   moves up above the keys and is no taller than the room left there (`html[data-keyboard]`, `keyboardRoom` in
   js/ui/dom.js); the field stays in view and the Save button can be tapped without closing the keyboard. The Android app
   shrinks its page itself: there the sheet has nothing to lift, but (4.16.1) gets the same state, so that the food sheet puts
-  its search on top and hides Done. It counts as a keyboard when the page gets 120 px or more shorter at the same width while
+  its search on top and hides Done and (4.17.1) its title. The app's page zoom (the phone's font size) does not count as a zoom
+  by hand (4.17.1, `handZoom`): with it none of this happened there. It counts as a keyboard when the page gets 120 px or more shorter at the same width while
   a text field has the focus (`pageHeights`): a turned phone or a split screen does not. A phone on its side has too little
   room above the keys: nothing moves there, only the field comes into view.
 - Number fields (4.16.1, `numberField`): the number is selected when the field gets the focus, so what is typed takes its

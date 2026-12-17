@@ -539,6 +539,14 @@ export function pageHeights(was, { width, height, typing }) {
   return { width, height, full: anew ? height : was.full };
 }
 
+/**
+ * 4.17.1: how far the page is zoomed by hand. The Android app draws it at the phone's font size (PageZoom.kt), which the view
+ * tells as a zoom too (1.4 on a phone with large text): with that no sheet ever made room for the keyboard there. Nobody
+ * zooms by hand in the app.
+ * @param {number} scale visualViewport.scale @param {string|undefined} shell <html data-shell>
+ */
+export const handZoom = (scale, shell) => (shell === 'android' ? 1 : scale);
+
 /** Whether a keyboard may be open: a text field has the focus, in a window that has it, on a touch screen. */
 function isTyping() {
   return TYPED.has(document.activeElement?.type) && document.hasFocus()
@@ -555,8 +563,9 @@ function onVisibleArea() {
   const view = window.visualViewport;
   const last = heights?.height;
   const { height, full } = readHeights();
-  const { lift, room } = keyboardRoom({ page: height, seen: view.height, top: view.offsetTop, scale: view.scale, before: full });
   const root = document.documentElement;
+  const { lift, room } = keyboardRoom({ page: height, seen: view.height, top: view.offsetTop,
+    scale: handZoom(view.scale, root.dataset.shell), before: full });
   const field = document.activeElement;
   if (room === null) {
     delete root.dataset.keyboard;

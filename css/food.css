@@ -53,7 +53,7 @@
 
 /* The sheets. */
 .food-sheet--tall { min-height: min(86dvh, 640px); }
-html[data-keyboard] .food-sheet--tall .sheet__actions { display: none; }   /* while one types, the room is for what is found */
+html[data-keyboard] .food-sheet--tall :is(.sheet__actions, .sheet__head) { display: none; }   /* while one types, the room is for what is found */
 .food-add, .food-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .food-add { gap: 10px; }
 .food-sheet .seg__btn { padding: 4px 3px; font-size: 13px; }

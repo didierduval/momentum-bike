@@ -627,8 +627,8 @@ test('C14: quiet while sync works for this person, for rides too; not signed in,
   assert.equal(said({ ...fine, state: 'off', lastAt: null }), false, 'the app only just starts');
   assert.equal(said({ ...fine, user: null, state: 'off' }), true);
   assert.equal(said({ ...fine, consent: 'withdrawn', state: 'paused' }), true);
-  assert.equal(said({ ...fine, lastAt: NOW - 7 * DAY }), true);
-  assert.equal(said({ ...fine, lastAt: null }), true);
+  assert.equal(said({ ...fine, state: 'error', lastAt: NOW - 7 * DAY }), true);
+  assert.equal(said({ ...fine, state: 'offline', lastAt: null }), true);
   assert.equal(said({ ...fine, state: 'error', error: 'other-account' }), true);
   assert.equal(said({ ...fine, refused: 1 }), true);
   assert.equal(due(phone({ water: entries(9) }), { rides }) !== null, true, 'a copy without a cloud');

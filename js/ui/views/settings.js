@@ -505,14 +505,16 @@ const DIARY_LOGS = Object.freeze(['water', 'food', 'myfoods', 'fasts', 'doses', 
 
 /**
  * 4.17.1 Whether this phone's health logs are in use: an entry in one of DIARY_LOGS, or more than one weigh-in or
- * height (the setup of a new phone writes one of each by itself). A log that could not be read counts as used.
+ * height (the setup of a new phone writes one of each by itself), not counting what Health Connect brought. A log that
+ * could not be read counts as used.
  * @param {{ health?: object, weights?: object }} ctx
  */
 export function healthInUse(ctx) {
   const unread = (store) => store?.loaded?.() === false;
+  const typed = (entries) => (entries ?? []).filter((e) => !String(e?.id).startsWith('hc-')).length;
   return DIARY_LOGS.some((name) => unread(ctx?.health?.[name]) || (ctx?.health?.[name]?.entries().length ?? 0) > 0)
-    || unread(ctx?.weights) || (ctx?.weights?.get()?.entries?.length ?? 0) > 1
-    || unread(ctx?.health?.heights) || (ctx?.health?.heights?.entries().length ?? 0) > 1;
+    || unread(ctx?.weights) || typed(ctx?.weights?.get()?.entries) > 1
+    || unread(ctx?.health?.heights) || typed(ctx?.health?.heights?.entries()) > 1;
 }
 
 /**

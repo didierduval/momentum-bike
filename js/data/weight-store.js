@@ -87,9 +87,9 @@ export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) 
 export async function writeRestoredWeights(store, incoming, mode) {
   if (typeof store?.get !== 'function' || typeof store?.update !== 'function' || !incoming) return null;
   try {
-    const next = restoredWeights(store.get(), incoming, mode);
-    if (!next) return null;
-    return await store.update(() => next);
+    if (!restoredWeights(store.get(), incoming, mode)) return null;
+    // 4.17.1: merged into what is stored, read again here: the log in memory is empty when it could not be read at the start
+    return await store.update((cur) => restoredWeights(cur, incoming, mode) ?? cur);
   } catch (err) {
     console.warn('[weights] the backup\'s weight log was not restored', err);
     return null;
