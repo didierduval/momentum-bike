@@ -852,6 +852,12 @@ html:has(#overlay-root > .sheet:not(.is-closing, .sheet--find)) .toast-root:not(
 .list-row--danger .list-row__title, .list-row--danger .list-row__ic { color: var(--c-danger-text); }
 .list-row--static { cursor: default; }
 .list-row--stack { flex-direction: column; align-items: stretch; gap: 8px; }
+/* 4.17.0: on a narrow phone a value of several words stands under the help, not in a column beside it. */
+@media (max-width: 420px) {
+  .list-row--long { flex-wrap: wrap; row-gap: 4px; }
+  .list-row--long .list-row__main { flex-basis: calc(100% - 64px); }
+  .list-row--long .list-row__value { order: 1; flex: 1 0 100%; max-width: none; justify-content: flex-start; text-align: left; }
+}
 
 /* Switch: <button class="switch" role="switch" aria-checked>: 52 × 32 track in a 48 px hit area. */
 .switch { position: relative; flex: none; display: inline-block; width: 52px; height: var(--tap-min); border-radius: var(--r-pill); }

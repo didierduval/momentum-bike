@@ -21,6 +21,9 @@
    segment instead of running past the card's edge. */
 .hub-page .list-row__sub { overflow-wrap: break-word; }
 .hub-page .seg__btn { overflow-wrap: anywhere; }   /* a flex item: only "anywhere" lets its min-content shrink */
+@media (max-width: 420px) {
+  .hub-page .seg__btn { padding-inline: 4px; }     /* 4.17.0: "Geschätzt" and "Männlich" on one line at 320 px */
+}
 /* A value with no space in it (a 30-character name, a nickname) wraps inside its 48 % instead of running left over
    the row's help line: the value and its text are flex items, so they need min-width 0 and "anywhere" to shrink. */
 .hub-page .list-row__value { min-width: 0; overflow-wrap: anywhere; }

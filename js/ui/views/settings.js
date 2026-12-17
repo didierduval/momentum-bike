@@ -25,7 +25,7 @@ import { openReleaseLog } from '../release-log.js';   // 2.3.1: Help & info › 
 import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for updates
 import { consentRowText, syncStatusText } from '../account.js';   // 3.10 Settings › Account (the sign-in sheet loads when opened)
 import { consentSyncs } from '../../cloud/consent.js';   // 4.14 (D78)
-import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
+import { DASH, LANG, decimal, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
   ACCENT_KEY, AUTO_START_MODES, LIMITS, OPTIONS, THEME_KEY, autoStartPlan, effectiveFtp, effectiveHrZoneMethod,
@@ -337,7 +337,7 @@ export function formatBytes(bytes) {
   let i = 0;
   for (;;) {
     const shown = v < 100 ? Math.round(v * 10) / 10 : Math.round(v);
-    if (shown < 1000 || i === units.length - 1) return `${String(shown)} ${units[i]}`;
+    if (shown < 1000 || i === units.length - 1) return `${decimal(shown)} ${units[i]}`;
     v /= 1000;
     i += 1;
   }
@@ -377,7 +377,7 @@ export function weightFromView(value, units = 'metric') {
  */
 export function weightText(kg, units = 'metric') {
   const v = weightView(kg, units);
-  return `${stepperText(v.value, v.decimals)} ${v.unit}`;
+  return `${decimal(stepperText(v.value, v.decimals))} ${v.unit}`;   // 4.17.0: 76,3 in French and German
 }
 
 /**
@@ -933,6 +933,7 @@ function createSettings(root, ctx, params, deps) {
       setText(noteEl, r.note);
       noteEl.hidden = !r.note;
       value.set(r.value, !!r.valueIcon);
+      el.classList.toggle('list-row--long', !!r.sub && String(r.value ?? '').length > 14);   // 4.17.0: under the help
       el.disabled = !!r.disabled;
     };
     return addRow({ el, update });

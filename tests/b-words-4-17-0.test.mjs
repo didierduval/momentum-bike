@@ -5,8 +5,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
+import { FEATURES } from '../js/core/feature-map.js';
+import { FEATURE_WORDS } from '../js/core/search-words.js';
+import { STRINGS as de } from '../js/i18n/de.js';
+import { STRINGS as en } from '../js/i18n/en.js';
+import { STRINGS as fr } from '../js/i18n/fr.js';
 import { usedIn } from '../js/core/my-plans.js';
 import { PLANS, defaultDays, newPlanState, sessionKey } from '../js/core/plans.js';
 import * as D from '../js/core/workout-draft.js';
@@ -145,4 +152,50 @@ test('a plan whose rides were mostly skipped is over, not complete, and at 0 rid
   assert.equal(planCardModel({ state, now: NOW }).title, 'Plan over', 'the card says it too');
   const src = read('js/ui/training-plan.js');
   assert.match(src, /st\.done > 0 && h\('button', \{ class: 'btn btn--ghost', type: 'button', dataset: \{ fk: 'plan-done-share' \}/);
+});
+
+// ---- B13 words that fit ------------------------------------------------------------------------------------------
+
+test('one name per page: the tiles of All features and Train\'s door say what the page\'s title says', () => {
+  const label = (id) => FEATURES.find((f) => f.id === id).label;
+  assert.equal(label('create'), 'train.create');
+  assert.equal(label('history'), 'prog.title');
+  assert.match(read('js/ui/views/workouts.js'), /fk: 'create', lead: this\.thumb\(\[\], 'edit'\), title: t\('train\.create'\)/);
+  for (const [l, dict] of [['en', en], ['fr', fr], ['de', de]]) {
+    assert.ok(dict['rplan.none'].includes(`› ${dict['train.create']},`), `${l}: the calendar's hint names the door`);
+    assert.equal(dict['today.create'], undefined);
+  }
+  // the old names are still found
+  const [enC, frC, deC] = FEATURE_WORDS.create;
+  const [enH, frH, deH] = FEATURE_WORDS.history;
+  assert.match(enC, /\bplans\b/);
+  assert.match(frC, /Plans/);
+  assert.match(deC, /Pläne/);
+  assert.match(enH, /\bhistory\b/);
+  assert.match(frH, /Historique/);
+  assert.match(deH, /Verlauf/);
+});
+
+test('French and German: a session is an enchaînement, a Kombi-Training; short words in narrow places', () => {
+  assert.equal(fr['sw.st-yoga-flow.name'], 'Flow de yoga');
+  assert.ok(fr['combo.emptyList'].includes(fr['sw.st-yoga-flow.name']), 'the help names a workout by its name');
+  assert.ok(fr['today.createSub'].includes('enchaînements, séances'));
+  assert.ok(de['today.createSub'].includes('Kombi-Trainings, Workouts'));
+  assert.equal(fr['train.kind.strength'], 'Renfo');
+  assert.equal(de['set.bike.kcal.hr'], 'Puls');
+  assert.equal(de['hist.month.activities'], 'Aktiv');
+  for (const k of ['set.bike.power.help', 'set.bike.power.warn', 'set.power.bikeWarn']) {
+    assert.ok(de[k].includes(`„${de['set.bike.power.estimate']}“`) && !de[k].includes('Schätzung'), k);
+  }
+  assert.equal(de['wopt.repSets'], 'Wiederholungs\u00ADsätze');
+  assert.match(read('js/ui/views/settings.js'), /classList\.toggle\('list-row--long', !!r\.sub && String\(r\.value \?\? ''\)\.length > 14\)/);
+});
+
+test('Settings writes the weight and the storage size with the language\'s decimal sign', () => {
+  const script = 'globalThis.location = { protocol: "http:", search: "?lang=de", href: "http://localhost/?lang=de" }; globalThis.document = {};'
+    + 'Object.defineProperty(globalThis, "navigator", { value: { languages: ["de-DE"], language: "de-DE" }, configurable: true });'
+    + 'const S = await import(\'./js/ui/views/settings.js\');'
+    + 'console.log(JSON.stringify([S.weightText(76.3), S.weightText(76), S.formatBytes(4_900_000), S.formatBytes(640_000)]));';
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(out), ['76,3 kg', '76 kg', '4,9 MB', '640 KB']);
 });

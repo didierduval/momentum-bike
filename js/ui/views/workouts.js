@@ -508,7 +508,7 @@ class WorkoutsView {
 
   /** 4.0 (D61): Create left the tab bar; Train opens it (plans, sessions, workouts, exercises, challenges). */
   createRow() {
-    return this.h('div', { class: 'list' }, this.navRow({ fk: 'create', lead: this.thumb([], 'edit'), title: t('today.create'),
+    return this.h('div', { class: 'list' }, this.navRow({ fk: 'create', lead: this.thumb([], 'edit'), title: t('train.create'),
       sub: t('today.createSub'), onClick: () => this.ctx.router.go('#/create') }));
   }
 
@@ -756,6 +756,9 @@ class WorkoutsView {
         this.sectionHead('train.ready', 'wt-ready', this.onlyMinePill()),
         readyRows.length > 0 ? h('div', { class: 'list' }, readyRows.map((r) => this.strengthItem(r, { withTag: true })))
           : h('p', { class: 'wt-empty' }, t('equipSheet.noneFits'))),
+      // 4.17.0: no dead end for who looks for it here: the same editor as Create's
+      !isFull(this.lib()?.workouts ?? []) && h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button',
+        dataset: { fk: 'new-workout' }, onClick: () => this.newStrength() }, this.icon('plus'), t('sed.newWorkout')),
     ].filter(Boolean));
   }
 

@@ -6194,7 +6194,7 @@ Progress · Settings** (§3.5).
     New plan, New challenge); Sessions (a row to each session's page, New session, Ready-made sessions); Workouts (a
     tile a kind you do, to Create's page of that kind); Exercises (Your own exercises with their count, every exercise).
 - **A kind's page follows its tab.** From Train (`#/workouts?section=<kind>`): ▶ on every row, yours only once there
-  are some, no + and no New workout. From Create (`#/create?section=<kind>`): your workouts open in the editor, + and
+  are some, no +; 4.17.0: the body kinds end with one quiet New workout (Create's editor). From Create (`#/create?section=<kind>`): your workouts open in the editor, + and
   New workout, the ready-made ones as models ("Ready-made, to copy", `cr.models`): a row opens its page (Create stays
   current: `?from=create`), its + (`cr.copyAria`) opens a copy in the editor. The bike's: ▶ only on Train; on Create
   your rows open the bike editor. `#/create?section=outdoor` lists the outdoor workouts: yours (the editor), New
@@ -8962,7 +8962,7 @@ The summary also reuses the ride summary's lines where the words are the same: `
 | `hist.type.all` | All |
 | `hist.type.workouts` | Workouts |
 | `hist.type.outdoor` | Outside |
-| `hist.month.activities` | Activities |
+| `hist.month.activities` (German "Aktiv", 4.17.0) | Activities |
 | `hist.month.workouts` | Workouts |
 | `hist.month.reps` | Reps |
 | `hist.legend.ride` | Ride or outside |
@@ -9624,7 +9624,7 @@ Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60'
 | `ow.copyAria` | Edit a copy of {name} |
 | `ow.copyName` | {name} (copy) |
 | `ow.saved` | {name} saved |
-| `ow.deleted` (4.17.0 with `common.undo`) | Workout deleted |
+| `ow.deleted` | Workout deleted |
 | `ow.f.titleNew` | New outdoor workout |
 | `ow.f.titleEdit` | Edit outdoor workout |
 | `ow.f.name` | Name |
