@@ -396,7 +396,11 @@ test('app.js: never over a ride, a workout or a session that runs, nor on what i
   const src = read('js/app.js');
   assert.match(src, /const NO_FIND = new Set\(\['train', 'edit', 'summary'\]\);/);
   assert.match(src, /const canFind = \(\) => routerOn && !dead && shareReady && !livePin\(\) && !NO_FIND\.has\(current\?\.route\);/);
-  assert.match(src, /function openFind\(opts\) \{\n {2}if \(!canFind\(\)\) return \(\) => \{\};/);
+  const find = src.slice(src.indexOf('function openFind(opts)'), src.indexOf('function wireFind()'));
+  assert.match(find, /^function openFind\(opts\) \{\n {2}if \(!canFind\(\)\) \{\n[^\n]*\n {4}return \(\) => \{\};\n {2}\}\n/);
+  // 4.17.1: only a tap before the start was done is remembered, and asks canFind() again when it is
+  assert.match(find, /if \(routerOn && !dead && !shareReady\) findWaits = /);
+  assert.match(find, /asked\.hash === location\.hash && !shareWaiting && !pendingLink && !document\.querySelector\('#overlay-root > \*'\)\) openFind\(asked\.opts\);/);
   assert.match(src, /if \(!isFindKey\(e\) \|\| !canFind\(\) \|\| document\.querySelector\('#overlay-root > \*'\)\) return;/);
   const wire = src.slice(src.indexOf('function wireFind()'), src.indexOf('// ---- connections and the demo bike'));
   for (const on of ["recorder.on('state', yieldToLive);", "strength.on('state', yieldToLive);", 'onOutdoor(yieldToLive);', 'onMachine(yieldToLive);']) {

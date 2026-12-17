@@ -1868,6 +1868,7 @@ async function start() {
     await useHello({ early: true });   // 2.10.2: a phone without a language takes the link's before the welcome
     const setup = await runFirstStart();
     shareReady = true;
+    openFindNow();
     useHello();   // 2.10.2: one with another language is asked
     openPendingShare();   // 2.3: a link that opened the app (also on a phone that has just been through welcome)
     runPendingLink();   // 4.16: a shortcut's or a widget's action
@@ -3476,10 +3477,23 @@ let closeFind = null;
 /** Whether the search may open: never over anything that runs, nor before the welcome pages are done. */
 const canFind = () => routerOn && !dead && shareReady && !livePin() && !NO_FIND.has(current?.route);
 
+/** 4.17.1: the search was asked for before the start was done (a tap right after the first page): { opts, hash }. */
+let findWaits = null;
+
 function openFind(opts) {
-  if (!canFind()) return () => {};
+  if (!canFind()) {
+    if (routerOn && !dead && !shareReady) findWaits = { opts, hash: location.hash };   // openFindNow() at the end of start()
+    return () => {};
+  }
   closeFind = lazyOverlay('search', (m) => m.openSearch(ctx, opts));
   return closeFind;
+}
+
+/** 4.17.1: the search tapped a moment too early opens now, when the rider is still there and nothing else is on its way. */
+function openFindNow() {
+  const asked = findWaits;
+  findWaits = null;
+  if (asked && asked.hash === location.hash && !shareWaiting && !pendingLink && !document.querySelector('#overlay-root > *')) openFind(asked.opts);
 }
 
 /** "/" and Ctrl+K open it on a computer (not from a sheet: that may hold something not saved), and whatever starts by

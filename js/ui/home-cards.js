@@ -169,7 +169,8 @@ const DAY_LOGS = Object.freeze(['water', 'food', 'fasts', 'doses', 'heights', 'm
 /**
  * 4.17.1 What the backup reminder needs to know of the health logs and of sync: the days with an entry after the last
  * backup (counting stops at BACKUP_RULES.minHealthDays; what came from Health Connect is there, too), and whether this
- * person's account holds everything: signed in, consent given, nothing refused, synced within 7 days.
+ * person's account holds everything: signed in, consent given, nothing refused, synced within 7 days (or this start's first
+ * round still runs: after a holiday the card came up for those seconds and went again).
  * @param {object} ctx @param {number} [now] @returns {{ healthDays: number, synced: boolean }}
  */
 export function healthForBackup(ctx, now = Date.now()) {
@@ -182,7 +183,7 @@ export function healthForBackup(ctx, now = Date.now()) {
   }
   const st = ctx?.cloud?.sync?.status?.() ?? null;
   const synced = !!st?.user && st.consent === 'given' && st.error !== 'other-account' && !(st.refused > 0)
-    && (st.state === 'off' || (isNum(st.lastAt) && now - st.lastAt < BACKUP_RULES.syncedDays * DAY_MS));   // off: it only just starts
+    && (['off', 'idle', 'syncing'].includes(st.state) || (isNum(st.lastAt) && now - st.lastAt < BACKUP_RULES.syncedDays * DAY_MS));
   return { healthDays: days.size, synced };
 }
 

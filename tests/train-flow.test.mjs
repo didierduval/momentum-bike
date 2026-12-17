@@ -319,6 +319,17 @@ test('the end of the last step: "Workout done" for 1.2 s, then saved once; a ste
   assert.equal(b.train.active, true);
 });
 
+test('4.17.1: every set skipped: "Workout done" has nothing to save and no button that ends it, so it goes by itself', async () => {
+  const r = rig();
+  r.train.start({ workout: WORKOUT });
+  r.engine.complete();
+  r.timers.run();
+  await flush();
+  assert.equal(r.persisted.length, 0);
+  assert.equal(r.train.active, false);
+  assert.ok(r.engine.calls.some(([name]) => name === 'discard'));
+});
+
 test('Hold to finish: one save however often it is asked; nothing done yet → null and the workout goes on', async () => {
   const r = rig();
   r.train.start({ workout: WORKOUT });

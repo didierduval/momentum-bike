@@ -48,6 +48,24 @@ test('C3: a run with the phone locked for 7 minutes over a kilometre mark: each 
   assert.equal(record.outdoor.gaps[0].moving, true);
 });
 
+test('C3: a page that wakes with the position it was locked with: that one says nothing of the gap', () => {
+  for (const late of [0, 2000]) {
+    const x = trip('run').go(200, 3);
+    const locked = { t: x.now + late, lat: 47 + x.m / 111_195 };   // where and when the page was frozen
+    x.go(420, 3, { page: false });
+    assert.equal(x.fix(locked), 'stale');
+    x.go(380, 3);
+    const { record } = x.r.finish(x.now);
+    near(record.summary.movingSec, 1000, 12, 'moving time');
+    for (const s of record.outdoor.splits.slice(0, 2)) near(s.sec, 333, 8, `kilometre ${s.n}`);
+    near(record.summary.maxSpeedKmh, 10.8, 0.6, 'fastest');
+  }
+  // a phone whose positions carry no true time is heard all the same
+  const x = trip('run').go(200, 3).go(420, 3, { page: false });
+  assert.deepEqual([1, 2, 3].map(() => x.fix({ t: 5 })), ['stale', 'stale', 'stale']);
+  assert.notEqual(x.fix({ t: 5 }), 'stale');
+});
+
 test('C3: 90 seconds in a tunnel on a ride, the page running: the time counts, no wild top speed', () => {
   const { r, now } = trip('ride').go(300, 6).go(90, 6, { gps: false }).go(300, 6);
   const { record, streams } = r.finish(now);

@@ -428,13 +428,18 @@ export function createTrainController(ctx, {
     return finish({ autoFinished: true });
   }
 
-  /** "Workout done" shows for 1.2 s, then the workout is saved (unless it left its last step meanwhile: Back). */
+  /**
+   * "Workout done" shows for 1.2 s, then the workout is saved (unless it left its last step meanwhile: Back). 4.17.1: with
+   * every set skipped there is nothing to save, and no button there ends it: it is discarded, with Undo.
+   */
   function holdThenSave() {
     stopDoneTimer();
     doneTimer = later(() => {
       doneTimer = 0;
       const e = engine();
-      if (live(e) && !saving && guard(() => e.stats?.()?.phase, null) === 'complete') finish();
+      if (!live(e) || saving || guard(() => e.stats?.()?.phase, null) !== 'complete') return;
+      if (guard(() => e.stats().doneSets, null) === 0) discard();
+      else finish();
     }, TRAIN_RULES.doneHoldMs);
   }
 

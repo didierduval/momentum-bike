@@ -346,6 +346,12 @@ test('whatever breaks in the new part, the update ends with the plain download o
     assert.ok(w.asked.length >= FILES.length, `${name}: ${w.asked.length} asked`);
     assert.equal(w.stores.get(CACHE).size, FILES.length, name);
   }
+  // that plain download is checked, too: a storing fault and a server that still sends an old file, both at once
+  let sent = 0;
+  const both = worker({ old: before(CHANGED), break: { put: once((name) => name === CACHE) }, net: (f) => (f === './js/app.js' && (sent += 1) === 2 ? 'old ./js/app.js' : undefined) });
+  assert.equal(await both.install(), 'ok');
+  assert.deepEqual(both.asked.filter((x) => x.startsWith('./js/app.js')), ['./js/app.js', './js/app.js', './js/app.js again 1']);
+  assert.equal(await both.text('./js/app.js'), 'new ./js/app.js');
   const full = worker({ old: before(CHANGED), break: { put: (name) => { if (name === PART) throw new Error('full'); } } });
   assert.equal(await full.install(), 'ok', 'no room to keep the downloads: no harm');
   assert.equal(full.asked.length, CHANGED.length + 1);

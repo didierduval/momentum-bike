@@ -127,7 +127,7 @@ html:has(.od--live) .toast-root { bottom: calc(var(--safe-bottom) + 92px); }   /
 .od-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .od-table th, .od-table td { padding: 8px 6px; text-align: right; white-space: nowrap; }
 .od-table th:first-child, .od-table td:first-child { text-align: left; }
-.od-table th { color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 500; }
+.od-table th { color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 500; white-space: normal; vertical-align: bottom; }   /* 4.17.1: "Fréq. cardiaque" was wider than the card at 320 px */
 .od-table tbody tr + tr td { border-top: 1px solid var(--c-line); }
 .od-best td { color: var(--c-brand-text); font-weight: 600; }
 .od-best__note { margin: var(--sp-2) 0 0; color: var(--c-text-2); font-size: var(--fs-sm); }

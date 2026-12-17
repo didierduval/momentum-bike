@@ -244,9 +244,13 @@ export async function writeRestoredLibrary(store, incoming, mode) {
     return null;
   }
   try {
-    const next = restoredLibrary(store.get(), incoming, mode);
+    let next = restoredLibrary(store.get(), incoming, mode);
     if (!next || typeof next !== 'object') return null;
-    const written = await store.update(() => next);
+    // 4.17.1: merged into what is stored, read again here: the one in memory is empty when it could not be read at the start
+    const written = await store.update((cur) => {
+      next = restoredLibrary(cur, incoming, mode) ?? next;
+      return next;
+    });
     return written && typeof written === 'object' ? written : next;
   } catch (err) {
     console.warn('[db] the backup\'s library was not restored', err);
