@@ -24,6 +24,8 @@ export const GOAL_MAX_HOURS = 24;
 export const MINOR_PLAN = '12:12';
 /** Plans of more than this many hours say one thing more. */
 export const LONG_PLAN_HOURS = 18;
+/** 4.17.0: what is logged this soon after a fast began is the meal before it, written down late (hours). */
+const LATE_LOG_HOURS = 1;
 /** Two fasts may touch; less than this much in common is the minutes of a time field. */
 const TOUCH = MIN;
 
@@ -105,6 +107,17 @@ export function lastMealAt(food, fasts, now) {
     && (e.n?.kcal ?? Infinity) > 5);
   const at = meals.reduce((m, e) => Math.max(m, e.at), 0);
   return at > 0 && !overlapOf(fasts, { at, end: null }) ? at : null;
+}
+
+/**
+ * 4.17.0: when the rider ate although a fast runs: its first food entry above 5 kcal, or null.
+ * @param {{ at: number, n?: { kcal: number } }[]} food @param {object[]} fasts @param {number} now
+ */
+export function ateDuringFast(food, fasts, now) {
+  const run = runningFast(fasts);
+  const times = !run ? [] : (Array.isArray(food) ? food : []).filter((e) => e.at >= run.at + LATE_LOG_HOURS * HOUR && e.at <= now
+    && (e.n?.kcal ?? Infinity) > 5).map((e) => e.at);
+  return times.length ? times.reduce((a, b) => Math.min(a, b)) : null;
 }
 
 // ---- the plan and its eating window -------------------------------------------------------------------------------
@@ -224,7 +237,7 @@ export function stagesFor(goalH, hours = null) {
 // ---- the history --------------------------------------------------------------------------------------------------
 
 /**
- * The fasts by the day they ended on (the running one: today, from the day its goal is on): key → { hours, goalH, met } of its longest fast; a day is
+ * The fasts by the day they ended on (the running one: today, from the day its goal is on, 4.17.0 until it was forgotten): key → { hours, goalH, met } of its longest fast; a day is
  * met when one of its fasts reached its own goal. @param {object[]} entries @param {number} now
  */
 export function fastsByDay(entries, now) {
@@ -232,7 +245,7 @@ export function fastsByDay(entries, now) {
   const run = runningFast(entries);
   for (const e of entries) {
     // a second timer without an end (another phone's) counts once it ends; tonight's fast once its day has come
-    if (e.end === null && (e !== run || dayKey(e.at + e.goalH * HOUR) > dayKey(now))) continue;
+    if (e.end === null && (e !== run || dayKey(e.at + e.goalH * HOUR) > dayKey(now) || fastHours(e, now) > FORGOT_HOURS)) continue;
     const key = dayKey(e.end ?? now);
     const hours = fastHours(e, now);
     const d = out.get(key) ?? { hours: -1, goalH: e.goalH, met: false };

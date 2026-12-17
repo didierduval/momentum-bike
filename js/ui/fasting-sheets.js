@@ -270,12 +270,15 @@ const spentLine = (a, b, goalH) => (a !== null && b !== null && b > a
 const untilLine = (at, goalH, now) => (at === null ? ''
   : t('fast.start.line', { goal: hoursText(goalH), until: momentText(at + goalH * HOUR, now) }));
 
-/** Start a fast at a time: now, since the last meal, or any time of the last 36 hours. @param {object} ctx */
+/**
+ * Start a fast at a time: now, since the last meal, or any time of the last 36 hours. 4.17.0: one that is due is filled in
+ * with its planned start, or the last meal when that was later. @param {object} ctx
+ */
 export function openStartSheet(ctx) {
   const now = Date.now();
-  const plan = fastPlan(S(ctx), isMinor(ctx.settings, now));
+  const { kind, plan, start: due } = fastingNow(fasts(ctx), S(ctx), { now, minor: isMinor(ctx.settings, now) });
   const meal = lastMealAt(ctx.health.food.entries(), fasts(ctx), now);
-  const start = momentField(t('fast.start'), now, now);
+  const start = momentField(t('fast.start'), kind === 'due' ? Math.max(due, meal ?? 0) : now, now);
   const err = fieldError();
   const line = h('p', { class: 'fast-line', 'aria-live': 'polite' });
   const update = () => {

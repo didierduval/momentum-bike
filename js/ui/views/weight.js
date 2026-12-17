@@ -13,6 +13,7 @@ import { EN_DASH, decimal, fmtClock, fmtDate, fmtDayLabel, fmtInt, fmtPct, isNum
 import { knownHeight } from '../../core/settings.js';
 import { BMI_HEALTHY, PACE_STALE_DAYS, WEIGHT_RANGES, adultBmi, bmiCategory, bmiOf, energyEstimate, goalStatus,
   graphData, healthyRange, latestWeighIn, projectedDate, trendSeries, weekWorkoutKcal, weightPace } from '../../core/weight.js';
+import { currentWeight } from '../../core/body-fat.js';
 import { waistsOf } from '../../core/measures.js';
 import { LIFESTYLES, goalLine, heightWords, isoDayText, lenText, massChangeText, massText, massUnit, openWeighInSheet,
   openWeightGoalSheet, paceText, signedMass, toMass } from '../weight-sheets.js';
@@ -159,7 +160,7 @@ class WeightView {
     const rec = this.ctx.weights?.get?.() ?? { entries: [] };
     const units = this.units;
     const last = latestWeighIn(rec);
-    const kg = last?.kg ?? (isNum(p.weightKg) ? p.weightKg : null);
+    const kg = currentWeight(rec, p)?.kg ?? null;   // 4.17.0: the app's 75 kg is nobody's weight
     const m = { now, s, p, rec, units, last, kg, adult: adultBmi(p, now), pace: freshPace(rec, now),
       st: goalStatus(s.goals?.weight, rec, now), heightCm: knownHeight(p), fat: fatOfRider(this.ctx, now) };
     this.chart?.destroy();
@@ -336,10 +337,12 @@ class WeightView {
     const week = weekWorkoutKcal(this.records, m.now);
     const est = isNum(kg) ? energyEstimate({ profile: p, kg, now: m.now, weekKcal: week.kcal }) : null;
     if (!est) {
+      const noKg = !isNum(kg);
       return h('section', { class: 'card wgt-energy', 'aria-labelledby': 'wgt-energy-title' }, head,
         h('p', { class: 'wgt-lead' }, t('wgt.energy.need')),
         h('div', { class: 'row--wrap' }, h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'energy-profile' },
-          onClick: () => this.ctx.router.go('#/settings?section=profile') }, icon('user'), t('wgt.energy.profile'))));
+          onClick: () => (noKg ? this.addWeighIn() : this.ctx.router.go('#/settings?section=profile')) },
+        icon(noKg ? 'plus' : 'user'), t(noKg ? 'wgt.add' : 'wgt.energy.profile'))));
     }
     const row = (label, value, sub = null) => h('div', { class: 'wgt-kv' },
       h('span', { class: 'wgt-kv__k' }, label, sub && h('span', { class: 'wgt-kv__sub' }, sub)),

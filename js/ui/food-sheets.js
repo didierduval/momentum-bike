@@ -7,7 +7,7 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { LANG, fmtClock } from '../core/format.js';
 import { dayKey, ofDay } from '../core/day.js';
-import { FOOD_LIMITS, MEALS, NUTRIENTS, copyEntries, foodOfMine, frequentFoods, kcalPer100, mealAsFood, mealAt, mealMoment,
+import { FOOD_LIMITS, MEALS, NUTRIENTS, copyEntries, foodOfMine, frequentFoods, kcalPer100, lastMeal, mealAsFood, mealAt, mealMoment,
   mealOf, nutritionOf, scaleNutrition, sumFood, unitsOfFood } from '../core/food.js';
 import { searchFoods } from '../core/food-search.js';
 import { FORGOT_HOURS, endFastAt, fastHours, runningFast } from '../core/fasting.js';
@@ -60,6 +60,18 @@ export async function copyMeal(ctx, list, { day }) {
   }
 }
 
+/**
+ * "Yesterday again, 610 kcal" over the meal's foods: a tap copies them to `day`; null when the 7 days before have none.
+ * @param {object} ctx @param {{ day: string, meal: string, fk: string, onCopied?: () => void }} o
+ */
+export function againRow(ctx, { day, meal, fk, onCopied = () => {} }) {
+  const before = lastMeal(ctx.health.food.entries(), { day, meal });
+  return before && h('button', { class: 'food-again', type: 'button', dataset: { fk }, onClick: async () => {
+    if (await copyMeal(ctx, before.list, { day })) onCopied();
+  } }, icon('copy'), h('span', null, t('food.again', { day: dayName(before.key, Date.now()), kcal: kcalText(sumFood(before.list).kcal) }),
+    h('small', null, before.list.map((e) => e.name).join(', '))));
+}
+
 const entryOf = (food, { amount, unit, at, meal }) => ({ at, meal, name: food.name, amount: food.quick ? null : amount, unit,
   n: nutritionOf(food, amount, unit), src: food.src, ref: food.ref });
 
@@ -99,7 +111,7 @@ function mealTime({ meal, at, now }) {
  * "You are fasting": ends the running fast with the food's time; a timer that was forgotten (over FORGOT_HOURS) is asked
  * about on the fasting page instead. Null when no fast runs then. @param {object} ctx @param {() => number} at
  */
-function fastingLine(ctx, at) {
+export function fastingLine(ctx, at) {
   const run = runningFast(ctx.health.fasts.entries());
   if (!endFastAt(run, at())) return null;
   const el = h('div', { class: 'food-fast fam-fasting' }, icon('fasting'), h('span', null, t('food.fast.line')),
@@ -315,6 +327,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   let lastAt = last;     // the time of the food added last: the end of a fast
   let alive = true;
   let adding = false;
+  let quietTill = 0;     // 4.17.0: a copied meal's row just went: the second half of a double tap adds no food under it
   let wordUsed = false;  // 4.16.1: a food of this search was added, so the next word takes the old one's place
   let close = null;
   const facts = foodFacts(ctx);
@@ -352,7 +365,8 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
 
   const draw = () => {
     if (!alive) return;
-    const sum = sumFood(mealOf(ctx.health.food.entries(), theDay(), m));
+    const eaten = mealOf(ctx.health.food.entries(), theDay(), m);
+    const sum = sumFood(eaten);
     doneText.textContent = sum.kcal ? t('food.doneSum', { meal: mealName(m), kcal: kcalText(sum.kcal) }) : t('common.done');
     const { often, all } = pool();
     const q = query.trim();
@@ -362,7 +376,12 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
       const known = new Set(often.map((f) => f.ref));
       const starters = often.length >= STARTERS[m].length ? []
         : STARTERS[m].filter((id) => !known.has(id)).map((id) => list.find((f) => f.ref === id)).filter(Boolean);
-      results.replaceChildren(...[
+      // 4.17.0: an empty meal offers its last one first
+      const again = !eaten.length && againRow(ctx, { day: theDay(), meal: m, fk: 'food-again', onCopied: () => {
+        quietTill = Date.now() + 500;
+        lastAt = mealOf(ctx.health.food.entries(), theDay(), m)[0]?.at ?? lastAt;
+      } });
+      results.replaceChildren(...[again,
         often.length > 0 && h('h3', { class: 'overline' }, t('food.often')), often.length > 0 && rows(often.slice(0, 20), 'often'),
         starters.length > 0 && h('h3', { class: 'overline' }, t('food.start')), starters.length > 0 && rows(starters, 'start'),
         setUpAi].filter(Boolean));
@@ -407,7 +426,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   const back = (added = null) => openAddSheet(ctx, added ? { day: theDay(), meal: dayKey(added.at) === theDay() ? added.meal : m, lastAt: added.at }
     : { day: theDay(), meal: m, query, online: online?.state === 'busy' ? null : online, lastAt });
   const add = async (food) => {
-    if (adding) return;
+    if (adding || Date.now() < quietTill) return;
     adding = true;
     const x = await addFood(ctx, food, { ...food.usual, at: moment(), meal: m });
     adding = false;
@@ -419,7 +438,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     if (wordUsed) search.select();
   };
   // calories without a food have no amount to choose: a tap adds them again
-  const open = (food) => (food.quick ? add(food) : openAmountSheet(ctx, { food, day: theDay(), meal: m, back }));
+  const open = (food) => (Date.now() < quietTill ? null : food.quick ? add(food) : openAmountSheet(ctx, { food, day: theDay(), meal: m, back }));
   const createOwn = async (name) => {
     const { openMyFoodSheet } = await import('./food-mine.js');
     openMyFoodSheet(ctx, { draft: { name }, back, onSaved: (my) => open(foodOfMine(my)) });

@@ -6,7 +6,8 @@ You log what you eat; Momentum shows the day's calories against your goal, with 
 
 - **The day page**: what you ate, what is left, the three macros, then Breakfast, Lunch, Dinner and Snacks. Each meal has
   its sum, its foods and a "+". Tap a food to change its amount, meal or time, or to delete it (with Undo). Tap a meal's
-  sum for its nutrients. An empty meal offers the last one in one tap ("Yesterday again, 336 kcal").
+  sum for its nutrients. An empty meal offers the last one in one tap ("Yesterday again, 336 kcal"), here and
+  at the top of the add sheet (4.17).
 - **Add food**: what you eat often comes first. Type to search your own foods, the foods you logged before and 336
   everyday foods that are in the app. The "+" adds the usual amount at once; a tap on the name lets you set it.
 - **Packaged food**: by its barcode, or with "Search packaged food" (Open Food Facts). Chrome on Android reads the barcode with
@@ -23,7 +24,7 @@ You log what you eat; Momentum shows the day's calories against your goal, with 
 | --- | --- |
 | Open the food page | Today › the Food tile: **1** (from anywhere: Nutrition: **1**) |
 | Add a food you eat often | Today › the tile's "+" › "+" on the food: **2** |
-| Repeat yesterday's breakfast | Nutrition › "Yesterday again": **2** |
+| Repeat yesterday's breakfast | Nutrition › "Yesterday again", or Today › the tile's "+" › "Yesterday again": **2** |
 | Scan or type a barcode | Today › "+" › the barcode button: **2** |
 | Change the goal | Nutrition › the goal (or the target at the top): **2** |
 
@@ -65,9 +66,11 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
     (the goal that still needs your height or date of birth).
 13. **The meal follows the clock**: breakfast 4:00–10:30, lunch 11–15, dinner 18–23, else a snack. A food added to another
     meal or day gets that meal's usual hour, never later than now. Both can be changed.
-14. **A copied meal** comes from the last 7 days, keeps its times, and is never later than now.
+14. **A copied meal** comes from the last 7 days (the row names the day), keeps its times, and is never later than now.
 15. **While a fast runs**, adding food shows one line, "You are fasting. End the fast now?". It ends the fast at the time of
-    the food and never blocks. A timer over 36 hours old was forgotten: the fasting page then asks when you ate.
+    the food and never blocks. A timer over 36 hours old was forgotten: the fasting page then asks when you ate. 4.17: the line
+    also stands at the top of today's page while something above 5 kcal was eaten more than an hour after the fast began (a
+    copied meal too); it ends the fast at the first of it.
 16. **Grams, millilitres and kcal for everyone**, also with imperial units: food labels here use them.
     The list of what you eat often does not move while the sheet is open, so a second "+" adds what you see.
 

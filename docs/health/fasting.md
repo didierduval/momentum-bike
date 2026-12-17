@@ -9,7 +9,8 @@ you eat again; Momentum shows the time, the goal and what you did before.
   the hours without food, the hours to eat, who it suits and the clock times. One tap takes it, with Undo.
 - **The ring**: while you fast, the time so far, the goal and when it ends; then "Goal reached, +0:42". While you eat, the
   time left until the next fast. On a day without a planned fast it says so, and you can start one anyway.
-- **Start**: now, since your last meal (when Meals knows it), or at a time you pick. **End**: now, or earlier. The start
+- **Start**: now, since your last meal (when Meals knows it), or at a time you pick: "Started earlier" is filled in with the
+  planned start when that is over, or with your last meal if that was later (4.17). **End**: now, or earlier. The start
   can be changed while the fast runs. Start and end both have Undo.
 - **History**: the last 7 or 30 days as bars against the goal, days in a row, how often the goal was reached, the average
   and the longest. Every fast can be changed or deleted; a past one can be added.
@@ -24,6 +25,7 @@ you eat again; Momentum shows the time, the goal and what you did before.
 | --- | --- |
 | The page | Today › the Fasting tile (1), or Nutrition › Fasting (2) |
 | Start a fast now | Today › ▶ on the tile (1) |
+| Start the one you forgot | more than 3 hours after its planned start, ▶ on the tile opens the start sheet with that time, then Start (2) |
 | End it | Today › ■ on the tile, then End (2) |
 | Another plan, the times, the days, the reminders | Fasting › the plan's line above the ring (2) |
 
@@ -64,7 +66,7 @@ reminds: `js/ui/phone-reminders.js`.
 8. **No goal above 24 hours**, own plans end at 23. A log may be up to 72 hours long, so that a real long fast can be
    written down; Momentum never proposes it.
 9. **A timer older than 36 hours is taken as forgotten**: it asks when you ate, with the goal's time filled in. Nothing is
-   ended by itself.
+   ended by itself. Until then it counts neither in the bars nor in the days in a row (4.17).
 10. **Less than 5 minutes is not kept** (a wrong tap), with Undo.
 11. **Another plan while you fast moves the running goal** with it; Undo restores both.
 12. **Two fasts never overlap**; the message names the other one. One minute is tolerated for the goal and the overlap,
@@ -84,6 +86,12 @@ reminds: `js/ui/phone-reminders.js`.
 19. **One quiet message at the goal**, only while the Fasting page is open. No sound, no vibration. With the page closed the
     app's reminder says it, if it is on.
 20. **The big button takes one tap**: a double tap does not start a fast and end it again.
+21. **The tile and the widget say when the goal comes** ("until 12:10"), and once it is reached "of 16 h". The hour alone: a
+    goal is less than a day away, and a widget drawn in the evening would still say "tomorrow" the next morning.
+22. **▶ on the tile starts now, up to 3 hours after the planned start** (4.17): a late dinner means now. Later, a start was
+    forgotten, and the sheet asks instead of guessing.
+23. **What was eaten while a fast runs asks on the Food page whether it ended** (`food.md` 15), from an hour after the start:
+    food logged before that is the meal it began after.
 
 ## Sources
 
