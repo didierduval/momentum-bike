@@ -10,11 +10,15 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // 4.3.1: an empty file is a failed download, also with "200 OK": GitHub Pages sent some on 13 Dec 2026 (see precache).
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
+// 4.17.1: an update downloads only what changed. HASHES says what is in each file: one that is the same in the old cache is
+// copied from there, and one that came empty, cut or from the old version is known by it and asked for again (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
 const VERSION = '4.17.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
+/** 4.17.1: good downloads of an update that is not complete yet, for the next try. Goes with the older caches. */
+const PART_CACHE = `${CACHE_PREFIX}part`;
 
 /** The page, its stylesheet and the entry module (listed first in an install failure). Every PRECACHE file counts. */
 const CORE_FILES = ['./', './index.html', './css/app.css', './js/app.js', './manifest.webmanifest'];
@@ -448,6 +452,71 @@ const PRECACHE = [
   './js/ui/views/plan.js',
 ];
 
+/**
+ * 4.17.1: what is in each PRECACHE file, in that order: the start of its SHA-256 (hashOf), '-' for one that may change without
+ * a release (FRESH_DIR). It stands in this file and not in one of its own, of which a browser may keep an old copy for
+ * minutes. Written by `node tools/release/hashes.mjs`, never by hand; npm test says when it has to run again.
+ */
+// hashes: begin
+const HASHES = `
+OFcqC28HKQJF OFcqC28HKQJF +WUN9XoJI3A2 Wy5FQURp2mTC VYBNN81qG0vm QIaXiBn7SZ69 tE8EiqRhaUrr APagc44ncTzp
+KAtfA157cRkw YU8AdD9jr9EF ySFFeKn1FTY2 eeU6aPolPotU G6JPdxedeFCo lxYGVrpYfvPZ fBDralLL9AQ2 6E1KocUrYq05
+5jljjhoMENlZ gl3reK37a9uZ krKw/fZdofA5 UKAqYP1uoCUy FxnHtgUCTznw OYlz4U7NT1dl oNUO8TQmKgr1 6GoAvG9Tcu/7
+XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO jpO1yJnioABc 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
+vLY2lzJBXQFR GD5FqV7bVU3x FssrQWjuqW+b dLZLhTLWT/xS xwCuJy9kHCkS tJ4lty1lvbeZ kqjsbYCkEIKS pM8v9TQwB4Rc
+pc/l3pEbLBnP AmmmqobEMmIL +iIhte5z2MUJ sHJQIghMTyjL fpu13xl96sox YGIFGay+HQ9W omZ2NblqrhKH RUYwxWX+JSKu
+uvVcimcKMZiI 0eFKhg5hcHT2 ZIdebsC36nrv l7SQEmp7bX+D 52c4JCMS2sVB HYJ7RQAJnduy Zmli5vx+AEi6 EAXHOEvZms3z
+nKXWajo/e7Ek fZ60/AAp6eGb wUJrF6/9F3fN it1dbk4hMaX+ ASZ+aN5qWOv6 5akfFGgWzQkD WM/EZLU8CVWE zPIsEc8d/Uyx
+gwPuz20x4aug vjGvl4FnbEL8 vHNsC31L67m7 9OS9wEx372rV AIBGttpCuh0n V/HfNs8h1EaE Kt+8pV9SiPvo 4J+gDFyWcbHq
++6NNGBHkIZC9 eVk6Np0XmWtt efYBZCvlXEEF Rb3ihOEHpC51 /OC5NFtvW820 vK91X+boreM6 RUPRkyEKCLIO eHq+HDsdR4HV
+SJUgH6CjUZA7 Scym+xg9Tkcx 0JqSkWi9Ej/6 1hELa2n5AbqO GrJ/lWf1FmHc 9M+EPQIIlIT8 LqHhZCzqS/d2 qaWBTIDG1Z+s
+j7E2TauYxDUv zob0LQP5+GLf GFC+/JHy58IH Ytm663fKVRUM RP0qq8NhxC3e gYWVSIcqsfhy 3+LNQi77IxXN Lv+G3bqbZR+R
+WnuqdSOSzXel xlFugCWk/ffo 2e+Cti4BzXdb Qm/mgQkjHN6d Vtc2NguGY4pf 62N+zkAqlPBU Wn/k+lE3uNA/ NzICUjbcakgZ
+NzyT3FEPbMGu M/OcK2n/hJww qplVT5RtvUSq M3yvtknqy7Tw XJkktS9LGSEM UZ8FES6BjDw6 ZUdkUPc4R+fx tHs6qdYDvE1h
+ELemLHXSzdVN Tu9+LWQtRi66 ubAGruenuPRc 1mlE7V0mmABJ oyWi5W9ej4b0 kUeXR5vfW6QW ir669qWgKp56 8acV+P6kmFus
+PP+ENgJISeAe hE8p1gAFq5yE GPZeU6ImIcwF cond932F0ntw s48CYbVBtlgq 6rFmMyxq2xi2 olQAGEbnR9Vr wdvE5C4ykZEZ
+XoukbeMuJmIx /bfjBZN50p8X wFksPFk3cybV 88CSLSC+ML8M 19ar1z87nb96 8T1ZB6wgZXbK dkK8MvvjEtuc qmAyvC+zH9Lx
+7gjOIo9SgoHe gYguAw677wrQ l9T/wogj++3J dQZeBepDXsKA hODUcByzS6sI gTHLCYPoQa18 inKvxHzjDS86 lTacrBpuiQoo
+JK409n5qiVgX MHD6+DLlGtI6 pYQQHaJlq3py 4TvA8wBKBPjG NK1sBqjX2h9N SFpNLeGmz1nb zLJeX6PkiBxt OiG1aHdmCYfL
+a7cjdCAu3R37 xEn3vUKFxsuM V5B/g9jPOVPs ftxHGTzHfM4M v40Zc5t8i/7K XcuAIJ9pIzM0 Ex24dzOtn4L9 81TgtPIuOaJg
+9b1qkQUry4hp xCJkT+JIMx01 NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod 2pTctIMjMv7H
+NBAkzJMgNK5+ d4zg2NTXUIoj aZfOJKyWtU0x A6lXHv//b+im T81pw44HWbBd bfky+iOJo550 xdjNLU5ic0qR l95AWwATYnx4
+xAjMwENCz8oG ozAU5nDCiF6o mGrQFm8sa1i5 BoCn+pDRdoxx I+H6MYERq69G lTtQAHRZcSW4 hl/ybIicjy2B M87hJWF5zFmI
+mHPY/IW3CRXL 7eIPgNmq26Ob mJrV1HcA6OTb eKQ1ZdHQqkKS 7CY/dGL9OdbP VpM0DIV04cwD //6fi53HJZk7 ZquYOjuhwe4Y
+IG8oOIggesAz E9ztLC1uDPjP jMN25/Q9+KaQ pVn06HnheYuZ YZZTXytH/YLC /uo4L1VQi3Dm 1v94Bu2CyCTi /8QVOI4D3hm4
+jbPwaLKSXWPZ kZXjT8dGtffF bUWfhhkUSqS9 7Mr1SjNqjLea QuLpfcEFVoYG Iy4FNc5nFFML 4yODt5P7p5Lw fsarEEbG0AhA
+etBuHvPpMkSI 84dkOufcphsh n2Qv2pGTL5k4 94yZA1agPuMl Uluy3bt1J05u fZEeHVJR3FHr ry+3F1zNuG6P A1Hnl3s9Jhp9
+LYYdHLztUnXk jj39AXuuAoPX w/L1nHthr6G8 vQIsZUVbxoqd oNIXusVcFxnu tAYuqXADvZVi aaqjco3hbVWg 23Qf/Y/2S758
+Gc7emSZfciXY iEVfwK42+sAN rIWmtg8H+2fG ZqTYlQgNDRjV pvMY7/LCJfrS tWL8zOCIrIdU 5Psjwsq3+PeO vKYkwQ030cYH
+4xOO7sYFEIIg ++/eABixMchE ZHlZCQG3X8AF 8TQzXEoB+F1+ dKqwbkM7j1wX 2Bd1sWfQV6ku 4NDMSyammDxv 3NqowclBy+1f
+zlkFPndt+Jne pws3fY7U6U3Y N7GXZd6ISpoh n2xvip6e7VSi Tt+4UoKuzYu9 kp1bMA3KuhAb Jv/g61D7g6N9 ul2d4hk2+Mkz
+2BtAKOoLdwdI J0I3MFd5o25w +O7ktvuOC4DW iZDg7J/Ne9rd SF8XMneSIi7C WuIdHaoVdckY wB6cHKu5oUGb 5zez1WWhfyjs
+nxMpv+f92zA5 22AR1ALSGIt3 IMx5Gn5pb7E0 nRbh1fc4IEBO dxLKFfGfob8z j9PVrVr1JalW stQj3RVa+HyH k6MEpvUzxLiG
+DrlNVt5+4ql3 Zh5tcTS9qiMU OHbSJqvCbahs +IAidTZFjwHF KBgi5m4nd7Ux 11JXBPgu1fVE unt3oE8oO5ox kCrqeJrPhnzs
+5giQ5VLtRrwu tS82OGM0/SV0 Yx3nF1IzXSsp TSbXHeOo8vkx E60VHGvEKJGl uJx7axlWrknY oiIcA5YnZNgo lS0dB4sB0op6
+b45xFoRLEhaY et5xoYF8sy5y YxAsOK8Ps3cz grmmyV2Yc90T 4yBLhLoN6DoF DGhG5fepUyqm fHCd5+39qIRv HhrHV1tSY5qT
+zpv4Io8GexXc xIyk3dJIsmMi vO2FnAf4onFP aGhh4wihzG50 Dp6rcoGvQSq3 DekFIAtJM671 BFWO9D6F1K15 rIptWtOchxte
+W4q6pCnklEO0 TkiK9oJ4kzQK b+YztOiem7BZ PACM+dZUHfgy CFwfJVAj94Mj VEQJafm6jasV OrxiTRfsFWen acS0NR6t1Y/z
+PkLJRWXG4/aU kLqSqZIMVsV9 rsvaqh1KgIGe AowH5J0pCTk5 X4IlU7yYWtaZ SjM5yOwNr54b Lpen6nyOCarn u27pyuin+X99
+ZSxvOX4Q5qBK jDCdTpxOLOYW 2vK5NlhJlm+s IlKKcusrWJ3/ PdXn0QkALGwN tHioaibwTFcY nOnLqwe48yPe FTSWbSodaBm1
+7N9R89BeFNNx ORgi/36odr7L mAYd5KONOix7 ImKjwggemsnE IKECUGytURJJ h0hkTt/LYU3B pOIxtLBuNfX8 bvNySDoAItbF
+bve4mjGaKc5R +0HX/g9F1Ey3 tNgTBPdWI2Te hD+D/uyw3a0o xMqLmK78Yj4q 6TITFS6xQC8Q gIWii7zg4W63 +ZbEsKKo9tEv
+l11MfQobxYda dL22CSUUlVgB 3ZDcXlRaKVgY esuI62amn6Z2 cnmFP/laLnOo NcmMUhV0v2sk fc69zRCHcWI1 lAI1vJU3ekP6
+nbL6i6/RtraU sD5tpjc9tPq1 F0zWR7w3Ie9r 5YvcvR9TWzqw 6a2WmsNGCeWI Dju8izsvxcRi g+C2wEDL6sdj TcesZJkLN5nd
+1DQf0fFt8+oG vuCd8TcREZ83 dj71TK9f9ywV ckgCTQRPt28S EQS0x6o0mgD/ O8GFgWI1kcaU vViSDr54PaKA BvRAsnNG5+h8
+js0ho/CTFxAF f/fOWVd2ioAz 6TJp4hqaAxDF SvBAw+Os7xI0 tO04jqGJD569 Zqq79Lqf+1/T 8/PhQxOqAT+U ytwoEO4o46MK
+taX8vbOXGLWW eJHdG1IjdY0f W+VrrhIq2zdG 4CvsT6GjAfSa q/cc3/0uJd8S 9du8xNYlMkot FF2TbdfNVIDU l2wOjTVGAyib
+UAwh1+Z1CQXW YTgAquB49kl2 CXCBUvuQnLcs CKjy1seAjvth FexoiiyqVsLp A9vtZiV4GleX 6rAemPgx8LPv KPPmkj4jLi5F
+rmTP94iXDWMp +jPnjl7Piyw9 SnYtEmq6CpKP gCE13JiupeDu Fd4p6dXyACAF Sru8ht++Yr2X j11MoPYsyRKh OFPdu/ADqyvY
+o376iavSm8Wo XGo6zfHvUvOy rIV90dCGxh9w B40qSL7wv78D eYQuauDgqwxJ xCuP6Vz1Elnm SkhBhVjaeN8f +czoHCOHZ6By
+jEvfatrrSdej tKfSrgMXC09Y - CLaKBALto6Z5 9abPMxc4Y6no d7ArBZc5fHir EaBtkztBnXfI Ud0q/XDlPQGd
+xA/XxwqBw4gf BGXjQYDlsnBM PdLRuQsRYjsZ
+`.trim().split(/\s+/);
+// hashes: end
+
+/** On this computer files change without a new list: there every install downloads everything, as before 4.17.1. */
+const LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/;
+
 /** The waits before the install asks again for the files that did not arrive whole (4.3.2); after the last it gives up. */
 const ASK_AGAIN_MS = [1000, 4000, 10_000];
 
@@ -504,12 +573,50 @@ self.addEventListener('install', (event) => {
   event.waitUntil(precache());
 });
 
+/** The start of a file's SHA-256, as tools/release/hashes.mjs writes it. @param {ArrayBuffer} body */
+async function hashOf(body) {
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', body)).subarray(0, 9)));
+}
+
+/** Path → hash of every file that has one; null where the list is of no use. Throws when this browser cannot make a hash. */
+async function listedHashes() {
+  if (LOCAL.test(self.location.hostname) || HASHES.length !== PRECACHE.length) return null;
+  await hashOf(new ArrayBuffer(0));
+  return new Map(PRECACHE.map((path, i) => [path, HASHES[i]]).filter(([, hash]) => hash !== '-'));
+}
+
+/**
+ * The files that are here already, in the cache of the old version or among the downloads of a try that was not finished.
+ * @param {Map<string, string>} hashes @returns {Promise<Map<string, Response>>} plain URL → its response
+ */
+async function filesHere(hashes) {
+  const names = (await caches.keys()).filter((name) => name.startsWith(CACHE_PREFIX));
+  const stores = await Promise.all(names.map((name) => caches.open(name)));
+  const found = new Map();
+  await Promise.all([...hashes].map(async ([path, hash]) => {
+    const url = shellUrl(path);
+    for (const store of stores) {
+      try {
+        const hit = await store.match(url);
+        if (hit && await hashOf(await hit.clone().arrayBuffer()) === hash) {
+          found.set(url, hit);
+          return;
+        }
+      } catch {
+        // not readable: downloaded then
+      }
+    }
+  }));
+  return found;
+}
+
 /**
  * One shell file, whole. Throws when nobody answers, on an error status, when the body breaks off and when there is
  * nothing in it (4.3.1): no shell file is empty, and a stored empty index.html is a blank page until the next version,
- * with no boot watchdog in it to repair anything.
+ * with no boot watchdog in it to repair anything. 4.17.1: and when it is not the file of this version (`hash`): half of
+ * it, or the old one from a server that has not changed yet.
  */
-async function download(path, again) {
+async function download(path, again, hash = null) {
   const response = await fetch(new Request(versionedUrl(path, VERSION, again), { cache: 'reload' }));
   if (!response || !response.ok) throw new Error(`HTTP ${response ? response.status : 'error'}`);
   // 1.2: read a copy of the body to the end now (the response keeps it buffered for cache.put), so each download
@@ -517,25 +624,53 @@ async function download(path, again) {
   // per host) the other downloads then never started and the install hung.
   const body = await response.clone().arrayBuffer();
   if (!body.byteLength) throw new Error('empty');
+  if (hash && await hashOf(body).catch(() => hash) !== hash) throw new Error('not the file of this version');
   return response;
 }
 
 /**
- * Install: download every shell file (<path>?v=<VERSION>, cache: 'reload' so the browser's HTTP cache is skipped
+ * Install: the shell of this version, whole, or nothing. 4.17.1: with the list of hashes only the files that are not here
+ * yet are downloaded. Whatever goes wrong in that, but a file that does not come, ends in the plain download of everything,
+ * as before 4.17.1: never an app that cannot update.
+ */
+async function precache() {
+  const hashes = await listedHashes().catch(() => null);
+  if (hashes) {
+    try {
+      await install(hashes);
+      return;
+    } catch (err) {
+      if (err?.incomplete) throw err;
+      console.warn('[sw] everything is downloaded instead', err);
+      await caches.delete(PART_CACHE).catch(() => {});   // room for it
+    }
+  }
+  await install(null);
+}
+
+/**
+ * Download every shell file (<path>?v=<VERSION>, cache: 'reload' so the browser's HTTP cache is skipped
  * too), then cache them under their plain URLs. Files that did not arrive whole are asked for again, those alone
  * (4.3.2: one connection lost among the hundreds of downloads used to throw all of them away). One still missing after
  * the last try fails the install, so the old, complete worker and cache stay; the next update check starts over. A
  * partial cache would activate later and leave an offline launch with a module graph that cannot load (a blank
  * screen). A cache this install created is deleted again when storing fails part-way (never one that was already there).
+ * 4.17.1: with `hashes` the files that are here already are not downloaded, and each one that is stands in PART_CACHE until
+ * all are there: the next try goes on from it.
+ * @param {Map<string, string>|null} hashes path → what is in it; null: download all, look at nothing (a dev host, a fault)
  */
-async function precache() {
-  const fetched = new Map();   // plain URL → its response
-  let missing = PRECACHE;
+async function install(hashes) {
+  const fetched = hashes ? await filesHere(hashes) : new Map();   // plain URL → its response
+  let missing = PRECACHE.filter((path) => !fetched.has(shellUrl(path)));
+  const part = hashes && missing.length ? await caches.open(PART_CACHE) : null;
   for (let again = 0; ; again += 1) {
     const failed = [];
     await Promise.all(missing.map(async (path) => {
       try {
-        fetched.set(shellUrl(path), await download(path, again));
+        const hash = hashes?.get(path) ?? null;
+        const response = await download(path, again, hash);
+        if (part && hash) await part.put(shellUrl(path), response.clone()).catch(() => {});
+        fetched.set(shellUrl(path), response);
       } catch (err) {
         failed.push(path);
         console.warn(`[sw] could not precache ${path}`, err);
@@ -548,7 +683,7 @@ async function precache() {
   if (missing.length) {
     const core = missing.filter((path) => CORE_FILES.includes(path));
     const rest = missing.filter((path) => !CORE_FILES.includes(path));
-    throw new Error(`[sw] app shell incomplete: ${[...core, ...rest].join(', ')}`);
+    throw Object.assign(new Error(`[sw] app shell incomplete: ${[...core, ...rest].join(', ')}`), { incomplete: true });
   }
   const existed = (await caches.keys()).includes(CACHE_NAME);
   const cache = await caches.open(CACHE_NAME);
@@ -558,6 +693,7 @@ async function precache() {
     if (!existed) await caches.delete(CACHE_NAME).catch(() => {});
     throw err;
   }
+  await caches.delete(PART_CACHE).catch(() => {});
 }
 
 self.addEventListener('activate', (event) => {

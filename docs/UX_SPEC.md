@@ -2846,7 +2846,8 @@ nudge (§5.4.2 item 8) while the age is missing.
   waits until the ride is saved; over a form with changes (an own exercise, a supplement, an own bike or outdoor workout,
   a training plan) until the form is closed (4.17.0). Reload = `postMessage('SKIP_WAITING')` → page reloads once. The new version
   downloads as `<file>?v=<version>` and is stored under the plain URL. Files that did not arrive whole are asked for
-  again after 1, 4 and 10 s (4.3.2); one still missing then, and the version that is there stays until the next check.
+  again after 1, 4 and 10 s (4.3.2); one still missing then, and the version that is there stays until the next check, which
+  goes on from the files that did arrive (4.17.1: an update downloads only what changed).
 
 ### 5.11 Crash-recovery dialog (on launch with `kv 'activeRide'`)
 Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):

@@ -2073,7 +2073,11 @@ to the end as it arrives (a `clone()` drained with `arrayBuffer()`), because unr
 and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2 hid it); an empty body is a failed
 download, also with "200 OK" (4.3.1), and a file that did not arrive whole is asked for again, that file alone, after 1,
 4 and 10 s as `<file>?v=<VERSION>&again=<n>` (4.3.2; a CDN keeps a bad answer per URL) before the install fails and the
-version that is there stays; the `activate` step deletes
+version that is there stays; since 4.17.1 `sw.js` carries a hash of every file (`HASHES`, written by
+`node tools/release/hashes.mjs`, checked by `npm test`): a file whose content is the same in an older `momentum-shell-*` cache is
+copied from there and only the others are downloaded, a file that is not the one of this version counts as not arrived, and
+good downloads wait in `momentum-shell-part` for the next try (deleted once the version is complete, and by `activate`). Files
+under `config/` have no hash and are always downloaded; on `localhost`, and when anything in this fails, everything is; the `activate` step deletes
 **only** caches whose name starts with `momentum-shell-` and is not the current version (on a shared origin such as
 `<user>.github.io` other apps' caches live next to ours).
 

@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 /** Ends with a slash. MOMENTUM_SITE: another copy, e.g. http://localhost:5173/ to try these scripts. */
 export const SITE = process.env.MOMENTUM_SITE || 'https://didierduval.github.io/momentum-bike/';
-/** What the browser opens: on localhost the app works offline only when asked to. */
-export const PAGE = SITE + (/^http:\/\/localhost[:/]/.test(SITE) ? '?sw=1' : '');
+/**
+ * What the browser opens. On this computer the app works offline only when asked to, and by the bare name `localhost` an
+ * update downloads everything (sw.js LOCAL); by this one, the same server, it updates as on the site (4.17.1).
+ */
+export const PAGE = SITE.replace(/^http:\/\/localhost(?=[:/])/, 'http://momentum.localhost') + (/^http:\/\/localhost[:/]/.test(SITE) ? '?sw=1' : '');
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
