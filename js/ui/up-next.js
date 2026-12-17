@@ -8,7 +8,7 @@
 
 import { h as domH, icon as domIcon } from './dom.js';
 import { t } from './strings.js';
-import { DATE_LOCALE } from '../core/format.js';
+import { DATE_LOCALE, dateFormat } from '../core/format.js';
 import { STRENGTH_LIBRARY, strengthWorkoutById } from '../core/strength-library.js';
 import { library as bikeLibraryOf, libraryWorkout, workoutGoal } from '../core/workouts.js';
 import {
@@ -102,7 +102,7 @@ const dateOf = (key) => {
   const [y, m, d] = String(key).split('-').map(Number);
   return new Date(y, m - 1, d, 12);
 };
-const fmt = (key, opts) => new Intl.DateTimeFormat(DATE_LOCALE, opts).format(dateOf(key));
+const fmt = (key, opts) => dateFormat(DATE_LOCALE, opts).format(dateOf(key));
 
 /** "Thu 3 Dec". */
 export const shortDay = (key) => fmt(key, { weekday: 'short', day: 'numeric', month: 'short' });

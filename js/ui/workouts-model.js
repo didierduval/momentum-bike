@@ -16,7 +16,7 @@ import {
 import { STRENGTH_LIBRARY } from '../core/strength-library.js';
 import { figureOf } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { workoutRange, workoutSec } from '../core/workouts.js';
-import { DATE_LOCALE, EN_DASH, fmtDuration, fmtLoad, isNum } from '../core/format.js';
+import { DATE_LOCALE, EN_DASH, dateFormat, fmtDuration, fmtLoad, isNum } from '../core/format.js';
 import { DONE_STATUSES, counted, isStrength } from '../core/activity.js';
 import { lastSets } from '../train/strength-records.js';
 import { pairOf } from '../train/strength-summary.js';
@@ -683,7 +683,7 @@ export function dayValue(ms, now) {
   if (diff === 1) return { key: 'wp.day.yesterday' };
   const opts = { weekday: 'short', day: 'numeric', month: 'short' };
   if (isNum(now) && new Date(ms).getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
-  return new Intl.DateTimeFormat(DATE_LOCALE, opts).format(new Date(ms));
+  return dateFormat(DATE_LOCALE, opts).format(new Date(ms));
 }
 
 /**

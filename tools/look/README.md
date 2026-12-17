@@ -16,7 +16,8 @@ a push. It ends with 1 and says what and where when
 - Pause or Finish is not in view during a walk, a ride or a workout;
 - a text is cut off or ends in "…";
 - a text is wider than its button, card, tile or column;
-- the page reports an error, or the start reads every ride more often than now.
+- the page reports an error, or the start reads every ride more often than now. The rides come frozen here: they are shared by
+  the whole app (4.17.1), so a page that changes one reports an error.
 
 `--pics <folder>` keeps a picture of each screen with a fault. `--lang de`, `--only walk,ride,food` (also `reps`, `timed`,
 `wait` for the workout, `sheet` for all sheets) and `--theme light` make it shorter. `--root <folder>` looks at another

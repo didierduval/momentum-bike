@@ -5,7 +5,7 @@
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
-import { DATE_LOCALE, decimal, fmtClock } from '../core/format.js';
+import { DATE_LOCALE, dateFormat, decimal, fmtClock } from '../core/format.js';
 import { dayKey, keyStart, shiftDay } from '../core/day.js';
 import { maybeAdult } from '../core/health-age.js';
 import { uid } from './controls.js';
@@ -19,7 +19,7 @@ export function dayName(key, now) {
   if (key === today) return t('day.today');
   if (key === shiftDay(today, -1)) return t('day.yesterday');
   const other = key.slice(0, 4) !== today.slice(0, 4);
-  return new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short',
+  return dateFormat(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short',
     ...(other ? { year: 'numeric' } : {}) }).format(noon(key));
 }
 

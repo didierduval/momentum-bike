@@ -462,12 +462,15 @@ avgHr, kcal }, prevLap: same | null }`.
   summary: Summary, laps: [{ index, startIdx, endIdx, summary: Summary }],
   schema: 1 }
 ```
-Streams live in a separate `streams` store (key = ride id) so the history list never loads them.
+Streams live in a separate `streams` store (key = ride id) so the history list never loads them. Since 4.17.1 a finished ride
+stores power to 0.1 W and the running calories to 0.01 kcal; its summaries are worked out before that.
 
 ### `js/data/db.js`
 ```js
 openDb()                                   // DB 'momentum-bike' (§10 D3), version 1, stores: rides, streams, kv
 rides.put(ride), rides.get(id), rides.list() /* newest first, no streams */, rides.delete(id) /* + streams */
+                                           // 4.17.1: list() reads once for everybody, until something writes to `rides`:
+                                           // the array is the caller's own, its records are shared and never changed
 streams.put(id, streams), streams.get(id)
 kv.get(key, fallback), kv.set(key, value)  // 'settings', 'activeRide' (recorder snapshot)
 exportBackup() → { app: 'bike', schema: 1, exportedAt, settings, rides, streams }

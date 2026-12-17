@@ -9,7 +9,7 @@
 
 import {
   DASH, EN_DASH, PRECISION, distance, fmtClock, fmtCountdown, fmtDec, fmtDuration, fmtInt, fmtSigned, fmtWkg,
-  DATE_LOCALE, LANG, isNum, rideName, speed, weight,
+  DATE_LOCALE, LANG, dateFormat, isNum, rideName, speed, weight,
 } from '../../core/format.js';
 import { effectiveFtp } from '../../core/settings.js';
 import {
@@ -74,8 +74,8 @@ export function dayLabel(ms, now = Date.now()) {
   if (Number.isNaN(d.getTime())) return DASH;
   const withYear = !isNum(now) || d.getFullYear() !== new Date(now).getFullYear();
   const opts = withYear ? { ...GB_DAY, year: 'numeric' } : GB_DAY;
-  if (LANG !== 'en') return new Intl.DateTimeFormat(DATE_LOCALE, opts).format(d);   // 2.2: "jeu. 3 déc.", "Do., 3. Dez."
-  const parts = new Intl.DateTimeFormat('en-GB', opts).formatToParts(d);
+  if (LANG !== 'en') return dateFormat(DATE_LOCALE, opts).format(d);   // 2.2: "jeu. 3 déc.", "Do., 3. Dez."
+  const parts = dateFormat('en-GB', opts).formatToParts(d);
   const pick = (type) => parts.find((p) => p.type === type)?.value;
   return [pick('weekday'), pick('day'), pick('month'), withYear ? pick('year') : null].filter(Boolean).join(' ');
 }

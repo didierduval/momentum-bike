@@ -632,7 +632,7 @@ test('recalculateAll: new calibration and FTP reach every ride, streams rewritte
   }
   const before = a.streams.power.find((v) => v > 0);
   const after = ctx.streams.get(a.ride.id).power.find((v) => v > 0);
-  assert.ok(Math.abs(after / before - 1.2) < 1e-9, `${before} → ${after}`);
+  assert.ok(Math.abs(after - before * 1.2) < 0.07, `${before} → ${after}`);   // 4.17.1: `before` is saved to 0.1 W
   assert.deepEqual(ctx.toasts.map((x) => x.msg), ['Updated 2 rides.']);
   assert.deepEqual(ctx.emitted.map((e) => [e.type, e.p.all]), [['ride-updated', true]]);
 });

@@ -244,7 +244,7 @@ test('manual lap: closes at the current sample count, never empty, not while pau
 
 // ---- finish, discard, snapshots ---------------------------------------------------------------------------
 
-test('finish(): a schema-2 ride whose summary is metrics.summarize of the returned streams', () => {
+test('finish(): a schema-2 ride whose summary is metrics.summarize of its streams, saved without useless decimals', () => {
   const r = rig({ settings: { profile: { birthYear: 1980 } } });
   r.run(120, (i) => ({ cadence: 80 + (i % 10), speed: 20 + (i % 3), heartRate: 130 + (i % 5) }));
   r.run(10, { cadence: 0 });   // auto-paused at 120 s
@@ -256,13 +256,16 @@ test('finish(): a schema-2 ride whose summary is metrics.summarize of the return
   assert.equal(streams.t.length, 120);
   const profile = { ftp: 150, ftpProvisional: true, weightKg: 75, maxHr: 176, restHr: null, hrZoneMethod: 'max',
     maxHrSource: 'age' };
-  const expected = m.summarize(streams, profile, { elapsedSec: 120, pausedSec: 0, onTargetSec: null, rpe: null });
+  // 4.17.1: worked out from the exact values; saved are power to 0.1 W and calories to 0.01 kcal
+  const exact = r.rec.streams;
+  assert.deepEqual(streams, { ...exact, power: exact.power.map((w) => Math.round(w * 10) / 10), kcal: exact.kcal.map((c) => Math.round(c * 100) / 100) });
+  const expected = m.summarize(exact, profile, { elapsedSec: 120, pausedSec: 0, onTargetSec: null, rpe: null });
   assert.deepEqual(ride.summary, expected);
   assert.deepEqual([ride.summary.elapsedSec, ride.summary.movingSec, ride.summary.pausedSec], [120, 120, 0],
     'the trailing pause is not part of the ride');
   assert.equal(ride.summary.profileMaxHr, 176, 'Tanaka 208 − 0.7 × 46');
   assert.deepEqual(ride.laps, [{ index: 1, startIdx: 0, endIdx: 120, startT: 0,
-    summary: m.summarize(streams, profile, { elapsedSec: 120 }) }]);
+    summary: m.summarize(exact, profile, { elapsedSec: 120 }) }]);
   assert.deepEqual(
     { ...ride, summary: null, laps: null },
     {
