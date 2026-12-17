@@ -35,9 +35,10 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-start { margin-top: var(--sp-2); }
 
 /* Live screen: a column that fills the window — chips, the distance hero with the moving time, a 2-column tile grid
-   (the split spans both), the gap line, Pause and Finish side by side, Pocket screen under them. */
+   (the split spans both), the gap line, then the bar: Pause, Finish and the lock of the Pocket screen. 4.16.1: the
+   bar sticks to the bottom of the window, whatever stands above it scrolls under it. */
 .od--live { min-height: 100%; display: flex; flex-direction: column; gap: var(--sp-3);
-  padding: calc(var(--safe-top) + var(--sp-3)) var(--sp-4) calc(var(--safe-bottom) + var(--sp-4)); }
+  padding: calc(var(--safe-top) + var(--sp-3)) var(--sp-4) 0; }
 .od-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 .od-top__sport { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: auto; font-weight: 600; }
 .od-top__sport .ic { width: 24px; height: 24px; }
@@ -55,7 +56,7 @@ html[data-route="outdoor"] .tabbar { display: none; }
   background: var(--c-surface-1); }
 .od-tile[data-tile="split"] { grid-column: 1 / -1; }
 .od-tile__k { color: var(--c-text-2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
-.od-tile__vu { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.od-tile__vu { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .od-tile__v { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .od-tile__u { color: var(--c-text-2); font-size: var(--fs-sm); }
 .od-gap { margin: 0; color: var(--c-warn); text-align: center; }
@@ -68,12 +69,30 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-mapview { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column; gap: var(--sp-2); }
 .od-mapview[hidden], .od-numbers[hidden] { display: none; }
 .od-mini { display: flex; justify-content: space-between; gap: var(--sp-2); margin: 0; font-size: 26px; font-weight: 700;
-  font-variant-numeric: tabular-nums; }
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
 .od-mini span:last-child { color: var(--c-text-2); font-weight: 600; }
 .od-mapview .rmap { flex: 1 1 auto; min-height: 220px; }
-.od-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin-top: auto; }
-.od-actions .btn { min-height: 64px; }
-.od-pocketbtn { align-self: center; }
+.od-actions { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column; grid-auto-columns: 56px; gap: var(--sp-2); margin: auto calc(-1 * var(--sp-4)) 0;
+  padding: var(--sp-2) var(--sp-4) calc(var(--safe-bottom) + var(--sp-3)); background: var(--c-bg); }
+.od-actions .btn { min-height: 64px; padding-inline: 12px; }
+.od-pocketbtn { height: 100%; width: 100%; border-radius: 18px; background: var(--c-surface-2); }
+html:has(.od--live) .toast-root { bottom: calc(var(--safe-bottom) + 92px); }   /* above the bar */
+/* a page under 360 px (a phone with large text): "12:34 /km" on one line, the buttons' words under their icons */
+@media (max-width: 359.98px) {
+  .od-tile__vu { gap: 4px; }
+  .od-tile__v { font-size: 30px; }
+  .od-mini { font-size: 20px; }
+  .od-actions .btn { flex-direction: column; gap: 3px; padding-inline: 4px; }
+}
+/* a turned phone: a lower bar and a lower hero, so distance and time stand above it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .od-hero { gap: 0; padding: 0; }
+  .od-hero__v { font-size: 72px; }
+  .od-actions { padding-block: 6px calc(var(--safe-bottom) + 8px); }
+  .od-actions .btn { min-height: 52px; }
+  html:has(.od--live) .toast-root { bottom: calc(var(--safe-bottom) + 72px); }
+}
 
 /* Pocket screen: black over everything, three numbers, touches do nothing but the 1 s hold to unlock. */
 .od-pocket { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center;
