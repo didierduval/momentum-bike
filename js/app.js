@@ -587,6 +587,60 @@ export function stepsBackTo(state, depth, at) {
 }
 
 /**
+ * 4.17.0: where the rider is on the page in `root`: how far it is scrolled, and what finds the control with the focus
+ * again (its data-fk, a link's address). Null without a page.
+ * @param {HTMLElement|null} root the view's outlet
+ * @returns {{ top: number, sel: string|null }|null}
+ */
+export function pagePlace(root) {
+  const page = root?.querySelector('.page');
+  if (!page) return null;
+  const el = document.activeElement;
+  const inside = el && el !== page && page.contains(el);
+  const fk = inside ? el.dataset?.fk : null;
+  const href = inside && !fk && el.tagName === 'A' ? el.getAttribute('href') : null;
+  return { top: page.scrollTop,
+    sel: fk ? `[data-fk="${CSS.escape(fk)}"]` : href ? `a[href="${CSS.escape(href)}"]` : null };
+}
+
+const PLACE_WAIT_MS = 1500;   // a page that reads its lists first has all its cards within this
+
+/**
+ * 4.17.0: puts a page drawn anew back to its pagePlace(): at once, and again at each redraw while its lists and cards
+ * come in, until the rider touches it. The focus only moves from the page itself.
+ * @param {HTMLElement} root the view's outlet
+ * @param {{ top: number, sel: string|null }} at
+ * @returns {() => void} stop
+ */
+export function putBack(root, at) {
+  let held = null;
+  const put = () => {
+    const page = root.querySelector('.page');
+    if (!page) return;
+    if (page !== held) {   // a card that comes in above must not move the page on: the place already counts it
+      held = page;
+      page.style.overflowAnchor = 'none';
+    }
+    if (Math.abs(page.scrollTop - at.top) > 1) page.scrollTop = at.top;
+    const el = document.activeElement;
+    if (at.sel && (!el || el === root || el === document.body)) page.querySelector(at.sel)?.focus({ preventScroll: true });
+  };
+  const hands = ['pointerdown', 'wheel', 'keydown'];
+  const seen = new MutationObserver(put);
+  const stop = () => {
+    seen.disconnect();
+    clearTimeout(timer);
+    for (const type of hands) window.removeEventListener(type, stop, true);
+    if (held) held.style.overflowAnchor = '';
+  };
+  const timer = setTimeout(stop, PLACE_WAIT_MS);
+  for (const type of hands) window.addEventListener(type, stop, true);
+  seen.observe(root, { childList: true, subtree: true });
+  put();
+  return stop;
+}
+
+/**
  * 1.3 (ARCHITECTURE §10 D20, D21): whether a settings patch sets the ride goal (`goals.ride`), so that
  * saveSettings() hands it to the idle recorder too. Starting a workout from Settings, a plan or the coach pick saves
  * the goal there; without this, a Today chip tapped earlier (ctx.setGoal → the recorder's own idle goal) would win.
@@ -2913,7 +2967,7 @@ function syncUnloadGuard(on) {
 // ---- router (CONTRACT_CHANGES §8.1, UX §3.2) ----------------------------------------------------------------------
 
 let current = null;           // parsed route being shown
-let mounted = null;           // { view, r, failed? }
+let mounted = null;           // { view, r, depth, failed? }
 let pendingSwap = null;       // { r } of a swap waiting for its view-transition callback (not mounted yet)
 let swapSeq = 0;
 let routerOn = false;
@@ -2921,6 +2975,10 @@ let renderSeq = 0;
 let goSeq = 0;
 let leaving = null;           // 4.16.1: the step back from a ride's summary, until it has landed (go, fromSummary)
 let depth = 0;                // in-app history entries below the current one
+// 4.17.0: the place on each page (pagePlace() and its address) by its entry's depth, for Back and Forward
+const places = new Map();
+let returning = null;         // 'entry': Back or Forward led to this page; 'same': the same page, another filter
+let stopPutBack = null;
 const moduleCache = new Map();    // key → import promise (resolves to the module or null)
 const loadedModules = new Map();  // key → module, once loaded (synchronous openers)
 const retryNext = new Set();      // keys whose next import bypasses the failed module-map entry
@@ -2955,6 +3013,7 @@ function onHashChange() {
     return;
   }
   depth = nextDepth(st, depth);
+  returning = isNum(st?.mDepth) ? 'entry' : null;
   if (st === null || st === undefined) history.replaceState({ mDepth: depth }, '');
   render();
 }
@@ -3018,6 +3077,7 @@ function navigate(hash, replace, overGuard = false) {
   if (!routerOn || dead) return;
   const target = routeHash(parseRoute(hash));
   if (routeHash(parseRoute(location.hash)) !== target) {
+    returning = replace && staysOnPage(parseRoute(target)) ? 'same' : null;
     if (replace || opensHere(parseRoute(target))) {   // 4.16.1: a sheet of the page shown is no step of its own
       history.replaceState(routerState(history.state, depth, { overGuard }), '', target);
     } else {
@@ -3026,6 +3086,12 @@ function navigate(hash, replace, overGuard = false) {
     }
   }
   render();
+}
+
+/** 4.17.0: whether a route is the page shown with another filter: it stays where it is scrolled to. */
+function staysOnPage(r) {
+  const shown = mounted?.r;
+  return !!shown && r.route === shown.route && (r.id ?? null) === (shown.id ?? null) && withoutOpening(r) === r;
 }
 
 function waitForHistory(observed) {
@@ -3101,6 +3167,7 @@ async function render() {
   const shown = pendingSwap?.r ?? mounted?.r ?? null;
   if (shown && sameRoute(shown, r)) {
     renderSeq += 1;                   // and drop a render for another route still loading its module
+    if (!pendingSwap) mounted.depth = depth;
     return;
   }
   closeFind?.('done');                // 4.6: the search, and what it opened, go with the page they stand on
@@ -3151,9 +3218,12 @@ function swapView(mod, r) {
     ran = true;
     if (seq !== swapSeq || dead) return;   // a newer swap replaced this one before it ran (or the window lock went)
     pendingSwap = null;
+    const root = viewEl();
+    stopPutBack?.();
+    const left = mounted && !mounted.failed ? pagePlace(root) : null;
+    if (left) places.set(mounted.depth, { ...left, hash: routeHash(mounted.r) });
     if (mounted) safe(() => mounted.view.unmount?.(), 'view unmount');
     mounted = null;
-    const root = viewEl();
     dom.clear(root);
     setRouteAttrs(r);
     const view = mod?.default;
@@ -3166,7 +3236,7 @@ function swapView(mod, r) {
     if (view) {
       try {
         view.mount(root, ctx, { id: r.id, query: { ...r.query } });
-        mounted = { view, r: stays };
+        mounted = { view, r: stays, depth };
       } catch (err) {
         console.error(`[app] the ${r.view} view failed to mount`, err);
         safe(() => view.unmount?.(), 'view unmount');
@@ -3175,9 +3245,13 @@ function swapView(mod, r) {
     }
     if (!mounted) {
       renderViewError(root, r);
-      mounted = { view: { unmount() {} }, r: stays, failed: true };
+      mounted = { view: { unmount() {} }, r: stays, depth, failed: true };
     }
     root.focus({ preventScroll: true });
+    const before = places.get(depth);
+    const at = returning === 'same' ? left : returning && before?.hash === routeHash(stays) ? before : null;
+    returning = null;
+    stopPutBack = at && (at.top > 0 || at.sel) ? putBack(root, at) : null;
   };
   const animate = typeof document.startViewTransition === 'function' && mounted && !mounted.failed
     && !reducedMotion() && document.visibilityState === 'visible';

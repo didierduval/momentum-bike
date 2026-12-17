@@ -141,7 +141,7 @@ test('the router cleans the address before the page opens its sheet, and compare
   const clean = swap.indexOf("history.replaceState(history.state, '', routeHash(stays))");
   assert.ok(clean > 0 && clean < swap.indexOf('view.mount('), 'the sheet puts its own history entry on top');
   assert.match(swap, /current = stays;/);
-  assert.match(swap, /view\.mount\(root, ctx, \{ id: r\.id, query: \{ \.\.\.r\.query \} \}\);\s+mounted = \{ view, r: stays \};/);
+  assert.match(swap, /view\.mount\(root, ctx, \{ id: r\.id, query: \{ \.\.\.r\.query \} \}\);\s+mounted = \{ view, r: stays, depth \};/);
 });
 
 // ---- A16: a new day --------------------------------------------------------------------------------------------------------

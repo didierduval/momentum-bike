@@ -48,7 +48,7 @@ export { DATE_LOCALE };
 export const keepTogether = (text) => String(text ?? '').replace(/ /g, ' ');
 const HIGHLIGHT_MS = 1000;          // calendar tap → the ride row is highlighted for 1 s (UX §5.5)
 const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight starts counting
-const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
+const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month and rows (4.17.0: the place is the router's)
 const BADGE = { pr: ['badge--pr', 'cel.pr.over', 'trophy'], goal: ['badge--goal', 'ach.goal', 'target'],
   demo: ['badge--demo', 'hist.demo'] };   // 4.16.1: a third one is the row's icon for it, the words are for screen readers
 
@@ -619,7 +619,7 @@ function nextPaint() {
 
 // ---- the view -----------------------------------------------------------------------------------------------
 
-const memory = { monthMs: null, chunks: 0, scrollTop: 0, at: 0 };
+const memory = { monthMs: null, chunks: 0, at: 0 };
 
 class HistoryView {
   constructor(root, ctx, params = {}) {
@@ -647,7 +647,6 @@ class HistoryView {
     this.thisMonth = monthStart(Date.now());   // 4.16.1: the running one, as last drawn
     this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : this.thisMonth;
     this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
-    this.restoreTop = fresh ? memory.scrollTop : 0;
     this.build();
     const ev = ctx.events;
     if (ev?.on) {
@@ -655,7 +654,7 @@ class HistoryView {
       this.offs.push(ev.on('settings', () => { if (this.loaded) this.render(); }));
       this.offs.push(ev.on('day', () => this.newDay()));
     }
-    this.load(true);
+    this.load();
   }
 
   get h() { return this.ctx.dom.h; }
@@ -682,7 +681,7 @@ class HistoryView {
     this.root.append(this.page);
   }
 
-  async load(first = false) {
+  async load() {
     let rides;
     try {
       rides = await this.ctx.db.rides.list();
@@ -700,7 +699,6 @@ class HistoryView {
     this.recap?.update(this.rides);
     this.healthWeek?.update(this.rides);
     this.render();
-    if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
   }
 
   /** 4.16.1: a new day while the page is open: the month card goes on with it, unless the rider looks at another month. */
@@ -1418,7 +1416,6 @@ class HistoryView {
     if (!this.alive) return;
     memory.monthMs = this.monthMs;
     memory.chunks = this.shown;
-    memory.scrollTop = this.page.scrollTop;
     memory.at = Date.now();
     this.alive = false;
     this.teardownList();

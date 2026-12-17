@@ -817,7 +817,7 @@ test('view: the aliases show their page; ?open= opens its sheet over it; ?open=w
   }
 });
 
-test('view: Back from a page goes back; the hub then focuses that page\'s row', async () => {
+test('view: Back from a page goes back; each row of the hub can take the focus again (the router, 4.17.0)', async () => {
   const keep = globalThis.document;
   try {
     const page = await mount({ section: 'sound' });
@@ -825,27 +825,9 @@ test('view: Back from a page goes back; the hub then focuses that page\'s row', 
     assert.deepEqual(page.gone.at(-1), ['back', null]);
     page.unmount();
     const hub = await mount({});
-    assert.equal(globalThis.document.activeElement?.dataset?.page, 'sound');
+    for (const row of hub.root.querySelectorAll('.hub-row')) assert.equal(row.dataset.fk, `hub-${row.dataset.page}`);
     hub.unmount();
   } finally {
-    globalThis.document = keep;
-  }
-});
-
-test('view (2.1 check): the row that takes the focus back is scrolled into sight (a short window, landscape)', async () => {
-  const keep = globalThis.document;
-  const proto = FakeEl.prototype.scrollIntoView;
-  const scrolled = [];
-  FakeEl.prototype.scrollIntoView = function scrollIntoView(opts) { scrolled.push([this.dataset.page, opts]); };
-  try {
-    const page = await mount({ section: 'about' });
-    page.unmount();
-    const hub = await mount({});
-    assert.equal(globalThis.document.activeElement?.dataset?.page, 'about');
-    assert.deepEqual(scrolled, [['about', { block: 'nearest' }]], 'only as far as needed: a row on screen stays put');
-    hub.unmount();
-  } finally {
-    FakeEl.prototype.scrollIntoView = proto;
     globalThis.document = keep;
   }
 });

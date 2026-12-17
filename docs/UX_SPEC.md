@@ -697,6 +697,9 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   Progress where Friends would be. Progress's pages light Today then.
 - Tapping the active tab scrolls its page to the top; 2.0: on a sub-page or a query of that tab (a Workouts sub-list,
   `#/workout/<id>`, `#/badges`; 2.1 a Settings page) it returns to the tab's root (`app.js` `tabTap()`).
+- 4.17.0: Back and Forward bring a page back as it was left: scrolled to the same place, the focus on the control that had
+  it (`pagePlace()`, `putBack()`). A page opened by a tab or a link starts at its top; another filter of the same page
+  keeps the place.
 
 ### 3.6 Page scaffold
 - Normal views: `.page` (vertical scroll container, `scroll-padding-top: 64px`) → `.page__head` (64 px,
@@ -2538,8 +2541,7 @@ the title centred. The tab bar stays, with Progress current; while a ride is act
    (`badge.group.*`) — headed by its title and its count ("2 of 7", `badge.group.count`):
    - the badges earned, smallest first, in a three-column grid of `.badges-tile` buttons: the sunset medal with the
      group's icon, the badge ("25 rides") and the date of the ride that earned it ("Fri 6 Nov"); a tap opens that ride
-     (`#/ride/<id>`, whose Back returns here, to the same place on the page — within 10 minutes, as History does; the
-     visit after that starts at the top again); its accessible name is "25 rides, earned Fri 6 Nov" (`badge.tile`);
+     (`#/ride/<id>`, whose Back returns here, to the same place on the page, §3.5); its accessible name is "25 rides, earned Fri 6 Nov" (`badge.tile`);
    - then the next badge (`.badges-next`): the dashed medal, the overline "Next" (`badge.next`), the badge ("50 rides"),
      a goal bar (`--p` = progress, gradient on surface-3) and the progress line ("37 of 50 rides",
      `badge.progress.*`); or, with every badge of the group earned, the line "You've earned every badge in this
@@ -2560,9 +2562,8 @@ aliases (§7.40).
 **The hub** (`#/settings`): `.page__head` "Settings", the update banner (§3.11) at the top of its body while an update
 waits, then one `.list` of ten `.hub-row`s (72 px: the page's 24 px icon · its title 16/500 · a 13 px summary line,
 which wraps · a chevron), one screen at 390 × 844 (with ten rows since 3.7, the last one's foot slips 5 px under
-the tab bar). A row opens its page; Back from a page (its `.topbar` back, the
-system Back, or a tap on the Settings tab) returns here, and the page's row takes the focus again, scrolled into sight
-when it sits below the fold (412 × 430, landscape).
+the tab bar). A row opens its page; Back from a page (its `.topbar` back or the
+system Back) returns here, to the same place, and the page's row takes the focus again (§3.5).
 ```
 Settings                                                       .page__head (set.title)
 [i  Update ready                                  Reload]      the §3.11 banner, only while an update waits

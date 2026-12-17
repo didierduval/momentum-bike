@@ -78,7 +78,6 @@ const LAP_KM = Object.freeze({
 });
 const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM']);
 const CM_PER_IN = 2.54;
-const RETURN_FOCUS_MS = 1500;     // a page left this recently hands the focus back to its hub row
 
 /** Auto-lap choices of the list sheet, in order (UX §5.7). */
 export const AUTO_LAP_OPTIONS = Object.freeze(['off', '5min', '10min', '5km', '10km']);
@@ -787,7 +786,6 @@ export function withZoneStrip(row) {
 // ---- the view ---------------------------------------------------------------------------------------------------
 
 let active = null;
-let leftPage = null;   // { page, at }: the page just left, whose hub row takes the focus back
 /** 4.6: what was typed on the hub when one of its results was opened, for the way back to it (this history entry). */
 let leftFind = null;   // { text, id, depth }
 const entryDepth = () => globalThis.history?.state?.mDepth ?? null;
@@ -824,7 +822,6 @@ function createSettings(root, ctx, params, deps) {
   const timers = new Set();
   const closers = new Set();
   const groups = {};
-  const hubRows = {};
   const pageRowEls = {};
   let wanted = wantedRow(params?.query, page);   // 4.6: in sight and marked as soon as it shows
   const state = {
@@ -2682,19 +2679,18 @@ function createSettings(root, ctx, params, deps) {
     const sumText = h('span', null);
     const warnIc = icon('warning', 'hub-row__warn');
     const sumEl = h('span', { class: 'list-row__sub hub-row__sum' }, sumText);
-    const el = h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: key } },
+    const el = h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: key, fk: `hub-${key}` } },
       icon(ic, 'list-row__ic'),
       h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(`set.group.${key}`)), sumEl),
       icon('chevron-right', 'list-row__chev'));
     el.addEventListener('click', () => ctx.router.go(pageHash(key)));
-    hubRows[key] = el;
     return { el, sumEl, sumText, warnIc };
   };
   /** 4.11 (D75): the plan, right under the account: its page is #/plan, not one of Settings' own. */
   const planRow = () => {
     const sub = h('span', { class: 'list-row__sub hub-row__sum' });
     updaters.push(() => setText(sub, ctx.levels?.on ? t('lvl.test') : t('lvl.open')));
-    return h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: 'plan' }, onClick: () => ctx.router.go('#/plan') },
+    return h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: 'plan', fk: 'hub-plan' }, onClick: () => ctx.router.go('#/plan') },
       icon('crown', 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('lvl.title')), sub),
       icon('chevron-right', 'list-row__chev'));
   };
@@ -2867,17 +2863,6 @@ function createSettings(root, ctx, params, deps) {
     reminders: openAllReminders,
     shortcuts: ctx.phone ? openShortcuts : null }[route.open];   // 4.16
   if (opener) later(opener, 0);
-  // Back from a page: its row on the hub takes the focus again (after app.js focuses the view), scrolled into sight
-  // when it sits below the fold (a short window such as 412 × 430, landscape)
-  const back = leftPage;
-  leftPage = null;
-  if (page === null && back && Date.now() - back.at < RETURN_FOCUS_MS && hubRows[back.page]) {
-    later(() => {
-      const row = hubRows[back.page];
-      row?.focus({ preventScroll: true });
-      row?.scrollIntoView?.({ block: 'nearest' });
-    }, 0);
-  }
 
   return {
     destroy() {
@@ -2895,7 +2880,6 @@ function createSettings(root, ctx, params, deps) {
       removeBanner?.();
       reminder.remove?.();
       content.remove();
-      if (page) leftPage = { page, at: Date.now() };
     },
   };
 }

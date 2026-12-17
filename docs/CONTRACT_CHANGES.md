@@ -1861,7 +1861,7 @@ hidden; drops speech queued > 5 s).
 | `views/detail.js` | summary (`?new=1`) and ride detail | §5.3–5.4 |
 | `views/history.js` | month card, week groups, rows, backup / restore | §5.5 |
 | `views/progress.js` | all Progress cards | §5.6 |
-| `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride within `BADGES_RETURN_MS` (10 min) returns to the same place (`badgesStartTop(memory, now)`) | §5.6.1, §7.30 |
+| `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride returns to the same place (4.17.0: the router's, `pagePlace()` / `putBack()` in app.js) | §5.6.1, §7.30 |
 | `ui/badges.js` (1.4) | badge copy and models, the Progress Badges card, the summary's Badge header and cards | §5.4.1, §5.6, §7.30 |
 | `views/year.js` (1.4) | the Progress year card (`yearCard()`), the `#/year` page, their pure models | §7.31 |
 | `views/settings.js` | 2.1 (D39): the hub `#/settings` (nine rows, `hubSummaries()`) and its nine pages `?section=<key>` (`PAGE_LISTS`, the 1.x `section` / `open` aliases of `settingsRoute()`), their rows and value sheets (the rest sheet's typed time: `parseRestText()`); re-exports 13 of `ui/controls.js`'s exports under their 1.x names | §5.7, §7.40 |
@@ -2125,8 +2125,8 @@ version that is there stays; the `activate` step deletes
   distance metric and imperial, time, longest ride with several badges at once, streak days with rides summed and the
   DST change); the streak runs against `metrics.streak()` / `records()` on random histories; demo rides, no rides and
   junk input; the next badge (the current streak's grace) and the latest; the names, progress lines, numbers and dates;
-  the page, Progress-card and summary models; Back from a badge's ride returning to the same place on the page (once,
-  for 10 minutes); the route, the Progress and summary hooks, the precache, the icons, the CSS block (tokens only) and
+  the page, Progress-card and summary models; Back from a badge's ride returning to the same place on the page
+  (4.17.0: the router's, `tests/b-shell-4-17-0.test.mjs`); the route, the Progress and summary hooks, the precache, the icons, the CSS block (tokens only) and
   the §9.9.1 copy.
 - Year in review (D27, `tests/year-review.test.mjs`): year boundaries in local time (DST, 31 Dec 23:59 / 1 Jan
   00:00), months, totals = rideTotals, an empty year, demo rides, imperial, ties (best month, longest ride, streak),
