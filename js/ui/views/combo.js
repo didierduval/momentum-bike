@@ -27,7 +27,7 @@ import { numStepper, segControl } from '../controls.js';
 import { newStrengthId } from '../../core/strength.js';
 import { isFull, putWorkout, uniqueName } from '../../core/strength-draft.js';
 import { itemOfValue, itemValue } from '../../core/my-plans.js';
-import { bikeChoices, bikeOn, strengthChoices } from '../up-next.js';
+import { addToWeek, bikeChoices, bikeOn, strengthChoices } from '../up-next.js';
 import { combosOf, estimateText, partIcon, partKind, partMeta, partName, statusOf } from '../combo-run.js';
 import { outdoorWorkoutList, outdoorWorkoutTotals } from '../../core/outdoor-workouts.js';   // 3.1 outdoor workouts
 import { activityOn } from '../../core/settings.js';   // 3.2 (E8) the activities you do
@@ -528,6 +528,7 @@ class ComboView {
       .then((m) => this.track(m.shareCombo(ctx, combo, { qr, file })))
       .catch((err) => console.warn('[session] share not loaded', err));
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('combo-week', 'calendar', t('myplan.addWeek'), () => addToWeek(ctx, { type: 'session', id: combo.id })),   // 4.17.1
       row('combo-share', 'share', t('share.action'), () => share(false)),   // 2.4.4
       row('combo-qr', 'qr', t('myplan.qr'), () => share(true)),
       row('combo-file', 'download', t('share.file.save'), () => share(false, true)),   // 2.9.2

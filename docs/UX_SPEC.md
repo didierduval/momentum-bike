@@ -3123,7 +3123,8 @@ and has no current tab; Back without history goes to its workout page, a new wor
 
 **Ways in.** The Workouts tab's [+] (`sed.new.title`) opens a sheet: Strength workout (`sed.new.strength`, "Exercises
 with sets, reps or seconds.") → `#/edit/new?kind=strength`; Bike workout (`sed.new.bike`) → the D21 sheet (§7.25). "+ New
-workout" (`sed.newWorkout`) under My workouts opens the same sheet. The workout page's ⋯ (top bar): for your own
+workout" (`sed.newWorkout`) under My workouts opens the same sheet. The workout page's ⋯ (top bar): first Add to my week
+(4.17.1, `myplan.addWeek`, §7.46); for your own
 workout Edit (`#/edit/<id>`) · Duplicate (`sed.duplicate`) · Delete (`wo.my.deleteOk`; asked first, then gone with
 `wo.my.deleted` + Undo, 10 s, and the page goes back); for a library workout Copy to my workouts (`sed.copy`).
 Duplicate and Copy open the editor on a copy named "Copy of {name}" (`wo.my.copyName`, made unique: "Copy of Core 10 2")
@@ -3198,8 +3199,8 @@ whose primary Add to workout, `picker.add`, adds the exercise shown) — and las
 sheet above; saved, it is added). A tap adds the exercise with its default dose for the block's format (§7.36.1), closes
 the picker, focuses the new row and `#sr-live` says `sed.added` ("Added Push-up.").
 
-**Save** (the sticky Save): the checks of §7.36.1 in order — the name's line under the name (`sed.err.name`, the focus
-moves there), an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
+**Save** (the sticky Save): without a name the workout is called `sed.untitled` ("My workout", with a number if taken;
+an edited one keeps the name it had), as the empty field already says (4.17.1). Then the checks of §7.36.1 in order: an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
 (`sed.err.tooMany`, `sed.err.tooManySets`, `sed.err.tooLong`, `sed.full`; the page scrolls it into view and the focus
 moves to Save); the rider's words are kept. From then on the lines follow every change: a block's line moves with its
 block and goes once it has an exercise or is deleted, the workout's own line goes once it is fixed. Saved: a new
@@ -5289,7 +5290,7 @@ applies it — the workout it saves is always one the rules above accept as it i
   workout page) goes back to its place in My workouts unless the list is full.
 - **The estimate** in the footer is §7.36's sum with the rider's get-ready — the same number as the workout page and the
   player's "about … left" — but never cut short: a draft past 3 hours says how long it is.
-- **Save checks**, in focus order: a name (`sed.err.name`); at least one exercise (`sed.err.none`); no empty block
+- **Save checks**, in focus order: at least one exercise (`sed.err.none`); no empty block
   (`sed.err.emptyBlock`, `sed.err.emptyWarmup`, `sed.err.emptyCooldown`); ≤ 40 exercises (`sed.err.tooMany`); ≤ 300 sets as
   played, each side counted (`sed.err.tooManySets`); about 3 hours at most (`sed.err.tooLong`, with the estimate); for a
   new workout, room in the list (`sed.full`). A new workout's id is `sw-` + base-36 time, unique; an own exercise used in
@@ -5621,6 +5622,9 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
   years · Repeat on (weekly: weekday chips, at least one) · In the month (monthly: "On day 5" or "On the first Friday",
   from the start day; a month without that day is skipped) · Ends: Never · On a date (Last day) · After a number of
   times (1–999). Save, Cancel, Remove (an existing entry).
+- **Add to my week** (4.17.1, `myplan.addWeek`: "Add to my week"), first in the ⋯ of a workout and of a session: the entry
+  sheet with What filled in, on the plan named "My week", else on the first one that is on and has room. Without one a new
+  "My week" is kept with its first Save. Closed without Save it goes back to the workout; after Save, Back does.
 - **Up next card:** at the top of the Workouts tab (its Start is the page's primary), and on Ride home between the
   week card and Today's ride (a secondary Start: the bike card keeps the primary). It reads every plan that is on:
   today's first item not done yet ("Today: Core 10", "+1 more today", Start and Open plan); else the next planned day
@@ -8639,6 +8643,7 @@ band; {names}, {a}, {b} names joined two by two; {n} a count (with its `.one` tw
 | `sed.format.supersetSub` | Two exercises back to back, then a rest. |
 | `sed.name` | Name |
 | `sed.nameHint` | Up to 40 characters. |
+| `sed.untitled` | My workout |
 | `sed.note` | Note |
 | `sed.noteHint` | Optional. |
 | `sed.addWarmup` | Add warm-up |
@@ -8670,7 +8675,6 @@ band; {names}, {a}, {b} names joined two by two; {n} a count (with its `.one` tw
 | `sed.blockRemoved` | Block deleted |
 | `sed.totalNone` | No exercises yet |
 | `sed.saved` | Workout saved |
-| `sed.err.name` | Give your workout a name. |
 | `sed.err.none` | Add at least one exercise. |
 | `sed.err.emptyBlock` | Block {block} has no exercises. Add one, or delete the block. |
 | `sed.err.emptyWarmup` | The warm-up has no exercises. Add one, or delete it. |

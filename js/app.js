@@ -387,12 +387,13 @@ const OPENS_ONCE = Object.freeze(['add', 'scan', 'meal', 'end', 'start', 'open',
 /**
  * 4.16.1: the route that stays once its page has been told to open something: without those words. Kept in the address
  * they opened the sheet again on Back and on a reload, and the same reminder or shortcut tapped again was no new address.
- * The trackers, the coach, Friends and the Bike page (its race and video sheets); any other route comes back as it is.
+ * The trackers, the coach, Friends, the Bike page (its race and video sheets) and 4.17.1 a plan of your own (its entry
+ * sheet); any other route comes back as it is.
  * @param {{ route: string, query?: Record<string, string> }} r
  */
 export function withoutOpening(r) {
   const query = r?.query ?? {};
-  if (!(HEALTH_PAGES.has(r?.route) || r?.route === 'ride') || !OPENS_ONCE.some((k) => Object.hasOwn(query, k))) return r;
+  if (!(HEALTH_PAGES.has(r?.route) || r?.route === 'ride' || r?.route === 'myplan') || !OPENS_ONCE.some((k) => Object.hasOwn(query, k))) return r;
   return { ...r, query: Object.fromEntries(Object.entries(query).filter(([k]) => !OPENS_ONCE.includes(k))) };
 }
 

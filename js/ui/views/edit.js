@@ -393,15 +393,12 @@ class EditView {
   renderEditor() {
     const { h } = this;
     if (!this.nameInput) {
-      this.nameErr = h('p', { class: 'field__error', id: 'sed-name-err', hidden: true }, this.icon('warning'),
-        h('span', null, ''));
       this.nameInput = h('input', { class: 'input', id: 'sed-name', type: 'text', maxlength: String(L.nameLength),
         autocomplete: 'off', enterkeyhint: 'done', dataset: { fk: 'name' },
-        'aria-describedby': 'sed-name-hint sed-name-err' });
+        placeholder: this.nameIfEmpty(), 'aria-describedby': 'sed-name-hint' });
       this.nameInput.addEventListener('input', () => {
         this.draft = { ...this.draft, name: this.nameInput.value };
         this.keep();
-        if (D.cleanName(this.nameInput.value)) this.showNameError(null);
       });
       this.nameInput.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
@@ -422,7 +419,7 @@ class EditView {
         'aria-describedby': 'sed-list-err', onClick: () => this.save() }, this.icon('check'), t('common.save'));
       this.body.replaceChildren(
         h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'sed-name' }, t('sed.name')), this.nameInput,
-          h('p', { class: 'field__hint', id: 'sed-name-hint' }, t('sed.nameHint')), this.nameErr),
+          h('p', { class: 'field__hint', id: 'sed-name-hint' }, t('sed.nameHint'))),
         h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'sed-note' }, t('sed.note')), this.noteInput,
           h('p', { class: 'field__hint', id: 'sed-note-hint' }, t('sed.noteHint'))),
         this.blocksEl, this.listErr);
@@ -841,11 +838,10 @@ class EditView {
 
   // ---- save ----
 
-  showNameError(key) {
-    if (!this.nameErr) return;
-    this.nameErr.hidden = !key;
-    this.nameErr.lastElementChild.textContent = key ? t(key) : '';
-    this.nameInput.setAttribute('aria-invalid', String(!!key));
+  /** 4.17.1: the name Save gives without one: the one it had, else "My workout", with a number if taken. */
+  nameIfEmpty() {
+    return D.cleanName(this.start?.name)
+      || D.uniqueName(t('sed.untitled'), list(this.library()?.workouts).map((w) => w?.name).filter(Boolean));
   }
 
   problemText(p) {
@@ -876,21 +872,20 @@ class EditView {
     const errs = D.saveErrors(draft, { isNew: !draft.id, count: mine.length, defaults: this.defaults });
     this.problems = errs.problems;
     this.checked = !errs.ok;   // from now on the checks follow every change (recheck)
-    this.showNameError(errs.problems.find((p) => p.focus === 'name')?.key ?? null);
     const listProblem = errs.problems.find((p) => p.focus === 'list' || p.focus === 'save');
     this.listErr.hidden = !listProblem;
     this.listErr.lastElementChild.textContent = listProblem ? this.problemText(listProblem) : '';
     const first = errs.problems[0];
     this.renderBlocks(first && isObj(first.focus) ? `add-ex-${draft.blocks[first.focus.block]?.key}` : null);
     if (!errs.ok) {
-      if (first.focus === 'name') this.nameInput.focus();
-      else if (!isObj(first.focus)) {
+      if (!isObj(first.focus)) {
         // the workout's own line sits at the end of the page, under the sticky footer: brought into view above it
         this.saveBtn.focus();
         this.listErr.scrollIntoView?.({ block: 'center' });
       }
       return;
     }
+    if (!D.cleanName(draft.name)) draft = { ...draft, name: this.nameIfEmpty() };   // 4.17.1
     const id = D.idFor(draft, mine, Date.now());
     const w = D.toWorkout(draft, { id, lang: uiLang(ctx) });
     if (!w) {

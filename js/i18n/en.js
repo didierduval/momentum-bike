@@ -2765,6 +2765,7 @@ export const STRINGS = Object.freeze({
   'sed.format.supersetSub': 'Two exercises back to back, then a rest.',
   'sed.name': 'Name',
   'sed.nameHint': 'Up to 40 characters.',
+  'sed.untitled': 'My workout',   // 4.17.1 saved without a name
   'sed.note': 'Note',
   'sed.noteHint': 'Optional.',
   'sed.addWarmup': 'Add warm-up',
@@ -2796,7 +2797,6 @@ export const STRINGS = Object.freeze({
   'sed.blockRemoved': 'Block deleted',
   'sed.totalNone': 'No exercises yet',
   'sed.saved': 'Workout saved',
-  'sed.err.name': 'Give your workout a name.',
   'sed.err.none': 'Add at least one exercise.',
   'sed.err.emptyBlock': 'Block {block} has no exercises. Add one, or delete the block.',
   'sed.err.emptyWarmup': 'The warm-up has no exercises. Add one, or delete it.',
@@ -3361,6 +3361,7 @@ export const STRINGS = Object.freeze({
   'myplan.noEntriesNoBike': 'Nothing in this plan yet. Add a workout.',
   'myplan.noComing': 'Nothing planned in the next 12 months.',
   'myplan.entry.add': 'Add to plan',
+  'myplan.addWeek': 'Add to my week',   // 4.17.1 a workout's and a session's menu
   'myplan.entry.edit': 'Change entry',
   'myplan.entry.remove': 'Remove',
   'myplan.entry.needWhat': 'Pick a workout or a ride first.',

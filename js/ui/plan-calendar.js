@@ -10,6 +10,7 @@ import { dayKeyOf } from '../core/activity.js';
 import { estimateSec } from '../core/strength.js';
 import { workoutSec } from '../core/workouts.js';
 import { comboStatus } from '../core/combo.js';
+import { outdoorWorkoutTotals } from '../core/outdoor-workouts.js';
 import { liveItem, validatePlan } from '../core/my-plans.js';
 import { reminderTime } from '../core/settings.js';
 import { ICS_MIME, entryEvent, googleEventUrl, icsEvents } from '../core/calendar.js';
@@ -34,7 +35,7 @@ export function eventMinutes(sec) {
 
 /**
  * How long a live item takes, in seconds: a ride its goal, a bike workout its steps, a strength workout its estimate,
- * a session its parts.
+ * a session its parts, an outdoor workout its estimate (4.17.1).
  * @param {object} item liveItem()
  * @param {object} lookups planLookups()
  * @param {object} [defaults] settings.strength
@@ -45,6 +46,7 @@ export function itemSec(item, lookups = {}, defaults = {}) {
   if (item.type === 'bike') return workoutSec(item.workout);
   if (item.type === 'strength') return estimateSec(item.workout, { defaults });
   if (item.type === 'session') return comboStatus(item.workout, lookups, { defaults }).sec;
+  if (item.type === 'outdoor') return outdoorWorkoutTotals(item.workout).estSec;
   return null;
 }
 

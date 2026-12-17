@@ -12,7 +12,7 @@ import { DATE_LOCALE } from '../core/format.js';
 import { STRENGTH_LIBRARY, strengthWorkoutById } from '../core/strength-library.js';
 import { library as bikeLibraryOf, libraryWorkout, workoutGoal } from '../core/workouts.js';
 import {
-  RIDE_MINUTES, addDays, comingUp, dayNum, itemValue, itemsOn, mondayOf, newPlan, nthOfMonth, putPlan, upNext, weekToPlan,
+  MY_PLAN_LIMITS, RIDE_MINUTES, addDays, comingUp, dayNum, itemValue, itemsOn, mondayOf, newPlan, nthOfMonth, putPlan, upNext, weekToPlan,
   weekdayOfKey,
 } from '../core/my-plans.js';
 import { dayKeyOf } from '../core/activity.js';
@@ -294,6 +294,24 @@ export async function createPlan(ctx) {
   }
   if (id) ctx.router?.go?.(`#/myplan/${encodeURIComponent(id)}`);
   return id;
+}
+
+/**
+ * 4.17.1 "Add to my week" of a workout's and a session's ⋯ menu: the entry sheet of your week with it filled in. Your
+ * week: the plan of that name, else the first one, of those that are on and have room. None: a new one that is kept
+ * with its first entry (views/my-plan.js).
+ * @param {object} ctx
+ * @param {{ type: string, id: string }} what
+ */
+export function addToWeek(ctx, what) {
+  const plans = plansOf(ctx);
+  const open = plans.filter((p) => p?.id && !p.paused && p.entries.length < MY_PLAN_LIMITS.entries);
+  const plan = open.find((p) => p.name === t('myplan.weekName')) ?? open[0] ?? null;
+  if (!plan && plans.length >= MY_PLAN_LIMITS.plans) {
+    ctx.ui?.toast?.(t('myplan.full'), { kind: 'warn' });
+    return;
+  }
+  ctx.router?.go?.(`#/myplan/${plan ? encodeURIComponent(plan.id) : 'new'}?add=${encodeURIComponent(itemValue(what))}`);
 }
 
 let moving = null;

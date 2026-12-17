@@ -2763,6 +2763,7 @@ export const STRINGS = Object.freeze({
   'sed.format.supersetSub': 'Deux exercices enchaînés, puis un repos.',
   'sed.name': 'Nom',
   'sed.nameHint': 'Jusqu’à 40 caractères.',
+  'sed.untitled': 'Ma séance',   // 4.17.1 saved without a name
   'sed.note': 'Note',
   'sed.noteHint': 'Facultatif.',
   'sed.addWarmup': 'Ajouter un échauffement',
@@ -2794,7 +2795,6 @@ export const STRINGS = Object.freeze({
   'sed.blockRemoved': 'Bloc supprimé',
   'sed.totalNone': 'Pas encore d’exercice',
   'sed.saved': 'Séance enregistrée',
-  'sed.err.name': 'Donne un nom à ta séance.',
   'sed.err.none': 'Ajoute au moins un exercice.',
   'sed.err.emptyBlock': 'Le bloc {block} n’a pas d’exercice. Ajoutes-en un, ou supprime le bloc.',
   'sed.err.emptyWarmup': 'L’échauffement n’a pas d’exercice. Ajoutes-en un, ou supprime-le.',
@@ -3359,6 +3359,7 @@ export const STRINGS = Object.freeze({
   'myplan.noEntriesNoBike': 'Rien dans ce plan pour l’instant. Ajoute une séance.',
   'myplan.noComing': 'Rien de prévu dans les 12 prochains mois.',
   'myplan.entry.add': 'Ajouter au plan',
+  'myplan.addWeek': 'Ajouter à ma semaine',   // 4.17.1 a workout's and a session's menu
   'myplan.entry.edit': 'Modifier l’entrée',
   'myplan.entry.remove': 'Retirer',
   'myplan.entry.needWhat': 'Choisis d’abord une séance ou une sortie.',

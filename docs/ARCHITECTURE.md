@@ -2382,7 +2382,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the rider's in. The bar's place never moves.
   **An address asks its page once.** The router mounts the page with the whole query, and just before that takes `add`, `scan`,
   `meal`, `end`, `start`, `open` and `again` out of the address, `current` and the mounted route (`withoutOpening()` in js/app.js;
-  the trackers, the coach, Friends, the Bike page). *Why before*: the sheet puts a history entry of its own on top, and cleaning
+  the trackers, the coach, Friends, the Bike page, from 4.17.1 a plan of your own). *Why before*: the sheet puts a history entry of its own on top, and cleaning
   afterwards would change that one. So the same reminder or shortcut is always a new address, and Back and a reload open
   nothing. One for the page already shown replaces its history entry (`openHere()`). Settings' links are as they were.
   **A new day is an event.** app.js sends `day` `{ day }` once when the local day changes, looked at in the tick and when the page

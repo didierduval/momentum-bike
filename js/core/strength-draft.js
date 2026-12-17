@@ -959,7 +959,7 @@ export function blockNumber(draft, block) {
 }
 
 /**
- * The checks Save runs, in focus order (PLAN §4.6): a name; at least one exercise; no empty block; ≤ 40 exercises;
+ * The checks Save runs, in focus order (PLAN §4.6): at least one exercise; no empty block; ≤ 40 exercises;
  * ≤ 300 sets once played; ≤ 3 hours (params.sec: the estimate, for "This one takes about {time}"); a full list (50)
  * for a new workout.
  * @param {StrengthDraft} draft
@@ -968,7 +968,6 @@ export function blockNumber(draft, block) {
  */
 export function saveErrors(draft, { isNew = false, count = 0, defaults = {} } = {}) {
   const problems = [];
-  if (!cleanName(draft?.name)) problems.push({ key: 'sed.err.name', focus: 'name' });
   const blocks = list(draft?.blocks);
   const items = itemCount(draft);
   if (!items) {
