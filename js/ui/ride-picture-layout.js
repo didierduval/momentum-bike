@@ -267,12 +267,13 @@ export function powerColumns(power, { count = POWER_COLUMNS, zones = null } = {}
  * dropped (as the zone-mix strip, UX §10.5), and a legend of the zones holding ≥ 10 %, the three largest, in zone
  * order: "Z2 Endurance · 45 %" (largest-remainder percentages). Null without zone data.
  * @param {object} summary
+ * @param {{ hr?: boolean }} [opts] hr false (4.17.1): no heart-rate zones either
  * @returns {{ zoneKind: 'power'|'hr', segments: { zone: number, share: number }[],
  *   legend: { zone: number, text: string }[] } | null}
  */
-export function zoneSegments(summary) {
+export function zoneSegments(summary, { hr = true } = {}) {
   for (const [zoneKind, key] of [['power', 'powerZoneSecs'], ['hr', 'hrZoneSecs']]) {
-    const secs = summary?.[key];
+    const secs = zoneKind === 'hr' && !hr ? null : summary?.[key];
     if (!Array.isArray(secs) || !secs.length) continue;
     const vals = secs.map((v) => (isNum(v) && v > 0 ? v : 0));
     const total = vals.reduce((a, b) => a + b, 0);
@@ -299,9 +300,9 @@ export function zoneSegments(summary) {
  *   fallback: { kind: 'zones', zoneKind: string, segments: object[], legend: object[] } | null }
  *   | { kind: 'zones', zoneKind: string, segments: object[], legend: object[] } | null}
  */
-export function pictureChart(ride, streams) {
+export function pictureChart(ride, streams, { hr = true } = {}) {
   const zoneBar = () => {
-    const zones = zoneSegments(ride?.summary);
+    const zones = zoneSegments(ride?.summary, { hr });
     return zones ? { kind: 'zones', ...zones } : null;
   };
   const power = Array.isArray(streams?.power) ? streams.power : [];
@@ -332,7 +333,7 @@ export function pictureModel(ride, streams, { units = 'metric', now = Date.now()
     when: pictureWhen(ride?.startedAt),
     stats: pictureStats(ride, u, { hr }),   // 2.10.3 Share what you did: the heart rate only when ticked
     highlight: pictureHighlight(ride, u),
-    chart: pictureChart(ride, streams),
+    chart: pictureChart(ride, streams, { hr }),
     demo: isDemoRide(ride),
     title: name,
     fileName: pictureFileName(ride?.startedAt, now),

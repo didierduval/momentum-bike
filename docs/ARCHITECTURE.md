@@ -1048,7 +1048,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   with and draws on a 1080 × 1350 canvas, encodes it with `toBlob('image/png')` and hands it over with
   `deliverPicture()`. Both are precached. **Entry points:** `detail.js` adds "Share picture" (`i-image`, new in the
   sprite) as the first row of the summary's share sheet and after Rename in the ride ⋯ menu, and loads
-  `ride-picture.js` with `import()` on that tap: no static import, so no import cycle with the layout module and no cost
+  `ride-picture.js` with `import()` on that tap (4.17.1: on Share in a sheet with a heart-rate switch, off, when the ride has
+  one; until then the heart rate was always on the picture): no static import, so no import cycle with the layout module and no cost
   before the first picture. **New browser APIs:** Canvas 2D drawing and PNG encoding (`toBlob`; `createConicGradient`
   for the logo's ring and `letterSpacing` where Chrome has them, plain fallbacks elsewhere; `Path2D` for the sprite
   icons, read from `index.html`'s `<symbol>`s), and Web Share with a file: `navigator.canShare({ files })`, then
@@ -2384,7 +2385,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `meal`, `end`, `start`, `open` and `again` out of the address, `current` and the mounted route (`withoutOpening()` in js/app.js;
   the trackers, the coach, Friends, the Bike page). *Why before*: the sheet puts a history entry of its own on top, and cleaning
   afterwards would change that one. So the same reminder or shortcut is always a new address, and Back and a reload open
-  nothing. One for the page already shown replaces its history entry (`openHere()`). Settings' links are as they were.
+  nothing. One for the page already shown replaces its history entry (`openHere()`). 4.17.1: Settings' `open` too: the page
+  its sheet stands on stays in the address (`SETTINGS_OPENS`, the same as settings.js `OPEN_PAGES`).
   **A new day is an event.** app.js sends `day` `{ day }` once when the local day changes, looked at in the tick and when the page
   becomes visible; a page that shows today draws itself anew on it, as on `settings`. What a tap writes works out its day at
   the tap. *Else*: a `settings` event in disguise (sync and the reminders listen to that one), or mounting the page again, which
@@ -2669,7 +2671,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Vibration for cues and alerts | the page's own | the app's own (app.vibrate, 1.4.0) | Android takes a page's vibration for touch feedback, dropped when the phone has that off: the rider's Pixel drops every one, alerts and workout cues included. The app's counts as a notification's, so cues, alerts and events buzz as the phone's notifications do; a tap's buzz stays the page's on both sides (feedback.js `tapBuzz`; a tapped connect's, a manual pause's or resume's cue included: `TAP_CUES`). Chrome cannot choose (3.15) |
 | Recording with the screen off, live notification | no | yes | Chrome cannot keep a page running with the screen off; it keeps the screen on instead (§11.5) |
 | Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
-| Shortcuts on the app icon | yes, fixed | yes | 4.16: Chrome's are the manifest's six (Start ride `#/ride?go=1`, then water, the fast, weight, scan, search by their action links `#/do/<action>`, §11.7): in English, as a manifest has one language, in its order, as many as the phone shows; a web app can neither change them nor put one on the home screen by itself. The app's are the rider's choice (Settings › General › Shortcuts, the row only in the app), in the app's language (shortcuts.set), and any of them goes on the home screen from there (shortcuts.pin); the same links. With Momentum already open, Chrome takes them from the launch queue (launchRide, linkInUrl) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor). App 1.2.0's manifest Start ride (res/xml/shortcuts.xml) is off: its label followed the phone's language |
+| Shortcuts on the app icon | yes, fixed | yes | 4.16: Chrome's are the manifest's six (Start ride `#/ride?go=1`, then water, the fast, weight, scan, search by their action links `#/do/<action>`, §11.7; 4.17.1 the fast's opens its page, where one more tap starts or ends it): in English, as a manifest has one language, in its order, as many as the phone shows; a web app can neither change them nor put one on the home screen by itself. The app's are the rider's choice (Settings › General › Shortcuts, the row only in the app), in the app's language (shortcuts.set), and any of them goes on the home screen from there (shortcuts.pin); the same links. With Momentum already open, Chrome takes them from the launch queue (launchRide, linkInUrl) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor). App 1.2.0's manifest Start ride (res/xml/shortcuts.xml) is off: its label followed the phone's language |
 | Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
 | The keyboard under a sheet (4.0, 4.16.1) | it lies over the page: the sheet moves up | the page gets shorter: nothing to lift | one state for both, `data-keyboard` (`keyboardRoom`, `pageHeights` in js/ui/dom.js, D80) |
 | Friends in the bar, Progress on Today (4.15) | yes | same | the page's own on both sides (D79) |
@@ -2796,8 +2798,10 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   Recents, an old tap is not done twice). The page (js/core/app-links.js, js/ui/app-links-run.js) goes to the
   action's page and does what that page's own button does: a tile's + through the tile's own stores, with Undo, so
   Today, sync and Health Connect stay right; nothing else writes the rider's data. A link older than 10 minutes, seen
-  before, or before the first setup only opens the app; during a live ride or workout only water is done and the live
-  screen stays. The app icon's shortcuts are the rider's choice (`display.shortcuts`, Settings › General ›
+  before, or before the first setup only opens the app; during a live ride, workout or activity outside only water is
+  done and the live screen stays, with nothing over it (4.17.1: a `popstate` without a state is a new address, no Back).
+  In a browser `fasting` and `supplements` only open their page (4.17.1, `PAGE_ONLY`): any web page can hold a link, and
+  one tap on it must not start a fast or tick a medicine. Water stays one tap there: harmless, and with Undo. The app icon's shortcuts are the rider's choice (`display.shortcuts`, Settings › General ›
   Shortcuts, at most 8; launchers show about 4): `shortcuts.set { items, words }` publishes them in the app's language
   (ids `do_<action>`) and relabels copies on the home screen; `shortcuts.pin` asks Android to add one there. App
   1.2.0's manifest shortcut is off (`android:enabled="false"`): its label followed the phone's language, and Android

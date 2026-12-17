@@ -139,7 +139,8 @@ const BODY = {
   privacy: ({ t, link }) => {
     const line = (icon, key) => `<p class="line">${ic(icon)}<span>${t(key)}</span></p>`;
     const mail = SITE.owner.email ? `<a href="mailto:${esc(SITE.owner.email)}">${esc(SITE.owner.email)}</a>` : blank(t, 'contact.blank');
-    const uses = [['sparkle', t('pv.ai'), t('pv.ai.w')], ['barcode', t('pv.food'), 'Open Food Facts'], ['map', t('pv.map'), 'OpenStreetMap'],
+    const uses = [['sparkle', t('pv.ai'), t('pv.ai.w')], ['barcode', t('pv.food'), 'Open Food Facts'], ['barcode', t('pv.scan'), 'Google'],
+      ['calendar', t('pv.cal'), 'Google'], ['map', t('pv.map'), 'OpenStreetMap'],
       ['play-circle', t('pv.video'), 'YouTube'], ['heart', t('pv.health'), t('pv.health.w')], ['share', t('pv.link'), t('pv.link.w')]];
     return `
 <section class="text page">
@@ -165,6 +166,7 @@ const BODY = {
   ${line('user', 'pv.fr.who')}
   ${line('calendar', 'pv.fr.young')}
   ${line('share', 'pv.fr.share')}
+  ${line('trophy', 'pv.fr.ch')}
   ${line('close', 'pv.fr.never')}
   ${line('clock', 'pv.fr.live')}
   ${line('shield', 'pv.fr.rules')}

@@ -11,6 +11,12 @@ export const LINK_ACTIONS = Object.freeze(['ride', 'workout', 'walk', 'run', 'ou
 /** The actions that are a tile's + on Today (js/ui/tiles/): they land on Today and run there. */
 export const TILE_ACTIONS = Object.freeze(['water', 'fasting', 'supplements', 'food', 'weight', 'measures', 'height']);
 
+/**
+ * 4.17.1: what a link may log by itself only from the Android app's own shortcuts and widgets: any web page can hold a link,
+ * and a tap on it is no word about a medicine or a fast. In a browser these two open their page, where the button is.
+ */
+export const PAGE_ONLY = Object.freeze(['fasting', 'supplements']);
+
 /** The app's icon for each action (index.html's sprite; the Android app draws the same ones). */
 export const LINK_ICONS = Object.freeze({ ride: 'bike', workout: 'dumbbell', walk: 'walk', run: 'run', outride: 'cycle',
   water: 'drop', fasting: 'fasting', supplements: 'pill', food: 'food', scan: 'barcode', weight: 'weight', measures: 'tape',

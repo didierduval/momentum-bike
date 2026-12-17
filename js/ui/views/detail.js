@@ -1760,15 +1760,26 @@ class DetailView {
     return canShareRideResult(this.ride, this.ctx?.library?.get?.() ?? null);
   }
 
+  /** Whether the ride has an average heart rate to show. */
+  hasHr() {
+    const s = this.ride?.summary ?? {};
+    return isNum(s.avgHr) && s.avgHr > 0 && hrSeconds(s) >= HR_CARD_MIN_SEC;
+  }
+
   /**
    * 2.10.3 Share what you did: the ride's picture and a link to add the workout it followed (or its session). The
    * average heart rate goes out only when ticked (the switch shows when the ride has one).
    */
   shareDone() {
-    const { h, ctx, ride } = this;
+    const { ctx, ride } = this;
     if (!ride) return;
-    const s = ride.summary ?? {};
-    const hasHr = isNum(s.avgHr) && s.avgHr > 0 && hrSeconds(s) >= HR_CARD_MIN_SEC;
+    this.openHrSheet(t('done.action'), t('done.lead'), (hr) => import('../share.js').then((m) => m.shareDoneRide(ctx, ride, this.streams, { hr })));
+  }
+
+  /** The sheet before a share: its heart-rate switch, off, when the ride has one. share(hr) runs inside the tap on Share. */
+  openHrSheet(title, lead, share) {
+    const { h } = this;
+    const hasHr = this.hasHr();
     const state = { hr: false };
     const sw = hasHr ? h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': 'false',
       'aria-label': t('done.hr'), dataset: { fk: 'done-hr' }, onClick: () => {
@@ -1779,20 +1790,22 @@ class DetailView {
     const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'done-share' },
       onClick: () => {
         close('done');
-        import('../share.js').then((m) => m.shareDoneRide(ctx, ride, this.streams, { hr: state.hr }))
-          .catch((err) => this.fail(err));
+        share(state.hr).catch((err) => this.fail(err));
       } }, t('share.action'));
     close = this.openSheet([
-      h('p', { class: 'sheet__lead' }, t('done.lead')),
+      lead && h('p', { class: 'sheet__lead' }, lead),
       sw && h('div', { class: 'list' }, h('div', { class: 'list-row list-row--static' },
         h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('done.hr'))), sw)),
-    ].filter(Boolean), { title: t('done.action'), cls: 'sheet--done', actions: go });
+    ].filter(Boolean), { title, cls: 'sheet--done', actions: go });
   }
 
+  /** 1.4; 4.17.1: a ride with a heart rate asks first whether it goes along (off), any other is shared at once. */
   sharePicture() {
     const { ctx, ride, streams } = this;
     if (!ride) return;
-    import('../ride-picture.js').then((m) => m.shareRidePicture(ctx, ride, streams)).catch((err) => this.fail(err));
+    const share = (hr) => import('../ride-picture.js').then((m) => m.shareRidePicture(ctx, ride, streams, { hr }));
+    if (this.hasHr()) this.openHrSheet(t('picture.share'), null, share);
+    else share(false).catch((err) => this.fail(err));
   }
 
   copySummary() {

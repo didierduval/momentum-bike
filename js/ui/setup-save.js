@@ -12,6 +12,7 @@ import { SETUP_KV, intoLibrary, personFrom, setupChanges } from '../core/setup.j
 import { slotEvent } from '../core/tracker-calendar.js';
 import { remindTimes } from '../core/water.js';
 import { withEntry } from '../core/weight.js';
+import { FAST_REMINDERS } from './fasting-sheets.js';
 import { downloadFile, reminderTexts, weighInTexts } from './reminders.js';
 import { saveFailed } from './tracker-parts.js';
 import { trackerUrl } from './tracker-reminders.js';
@@ -30,8 +31,8 @@ const libraryFailed = (ctx, err) => {
 
 /**
  * Save a plan. @param {object} ctx @param {ReturnType<typeof import('../core/setup.js').makePlan>} plan @param {{ now?: number }} [o]
- * @returns {Promise<{ calendar: object[], blocked: boolean }|null>} calendar: the reminders this phone does not post
- *   itself, for a calendar file; blocked: Android has notifications off; null: nothing was saved (a toast said why)
+ * @returns {Promise<{ calendar: object[], without: object, blocked: boolean }|null>} calendar: the reminders this phone does
+ *   not post itself, for a calendar file; without (4.17.1): the settings to go back to when the file is not taken; blocked: Android has notifications off; null: nothing was saved (a toast said why)
  */
 export async function saveSetup(ctx, plan, { now = Date.now() } = {}) {
   const { health, weights, library } = ctx;
@@ -69,7 +70,16 @@ export async function saveSetup(ctx, plan, { now = Date.now() } = {}) {
   for (const x of c.labs) await put(() => health.labs.put(x));
   if (failed) saveFailed(ctx, failed);
   await ctx.db.kv.delete(SETUP_KV).catch((err) => console.warn('[setup] draft not removed', err));
+  await quietFasting(ctx, plan);
   return remind(ctx, c.reminders, before);
+}
+
+/** 4.17.1: no fasting in the plan (pregnant, ill, not wanted): the phone stops telling them to fast. One that runs is left alone. */
+async function quietFasting(ctx, plan) {
+  const row = plan.rows.find((r) => r.id === 'fasting');
+  const phone = ctx.phone?.reminders;
+  if (!phone || !(row ? row.on && row.next === null : plan.person.doctor)) return;   // no row: it is off Today already
+  for (const name of FAST_REMINDERS) if (phone.on(name)) await phone.set(name, false);
 }
 
 /** Hand the reminders on. Android's question about notifications comes once, with the first of them. */
@@ -78,6 +88,7 @@ async function remind(ctx, items, before) {
   const g = before.goals;
   const same = (a, b) => a.time === b.time && a.days.join() === b.days.join();
   const calendar = [];
+  const without = {};
   let ask = true;
   let blocked = false;
   for (const x of items) {
@@ -91,10 +102,16 @@ async function remind(ctx, items, before) {
     } else if (x.on) {   // in a calendar already, and unchanged: not once more
       const there = x.id === 'train' ? same(g.reminders, x) : x.id === 'weigh' ? same(g.weighIn, x)
         : x.id === 'water' ? x.was && JSON.stringify(before.health.water.remind) === JSON.stringify({ from: x.from, to: x.to, every: x.every }) : x.was;
-      if (!there) calendar.push(x);
+      if (!there) {
+        calendar.push(x);
+        // what the calendar holds without the file: the reminder of before, or none
+        if (x.id === 'train') without.goals = { ...without.goals, reminders: g.reminders };
+        else if (x.id === 'weigh') without.goals = { ...without.goals, weighIn: g.weighIn };
+        else if (x.id === 'water') without.health = { water: { remind: before.health.water.remind } };
+      }
     }
   }
-  return { calendar, blocked };
+  return { calendar, without, blocked };
 }
 
 /** The reminders as one calendar file. @param {object[]} items saveSetup().calendar @param {object} settings @param {Date} now @returns {string|null} */
@@ -113,10 +130,12 @@ export function remindersFile(items, settings, now = new Date()) {
 
 /**
  * The plan is saved: a short message, or a sheet when something is left to do — the calendar file for the reminders,
- * Momentum on the home screen. @param {object} ctx @param {{ calendar: object[], blocked: boolean }} done saveSetup()
+ * Momentum on the home screen. 4.17.1: in a browser, reminders whose file was not taken are off again, as nothing would
+ * remind (Set up my goals offers the file anew). @param {object} ctx
+ * @param {{ calendar: object[], without?: object, blocked: boolean }} done saveSetup()
  * @param {{ again: boolean }} o @returns {Promise<void>} once the sheet has gone, at once without one
  */
-export function openAllSet(ctx, { calendar, blocked }, { again }) {
+export function openAllSet(ctx, { calendar, without = {}, blocked }, { again }) {
   const { install } = ctx;
   const canInstall = !again && install?.canPrompt === true && !install.installed;
   const said = t(again ? 'setup.saved' : 'setup.ready');
@@ -125,10 +144,18 @@ export function openAllSet(ctx, { calendar, blocked }, { again }) {
     return Promise.resolve();
   }
   const line = (ic, text) => h('p', { class: 'dq' }, icon(ic), h('span', null, text));
+  let taken = false;
+  const closed = async () => {
+    if (taken || ctx.phone || !Object.keys(without).length) return;
+    const { water } = ctx.settings.health;
+    await ctx.saveSettings({ ...without, ...(without.health ? { health: { water: { ...water, ...without.health.water } } } : {}) })
+      .catch((err) => console.error('[setup] reminders not put back', err));
+  };
   const file = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'set-calendar' }, onClick: () => {
     const text = remindersFile(calendar, ctx.settings);
     if (!text) return;
     downloadFile(text, t('remind.file'), ICS_MIME);
+    taken = true;
     file.className = 'btn btn--ghost';
     ctx.ui.toast(t('remind.saved'));
   } }, icon('calendar'), t('setup.done.calendar'));
@@ -140,7 +167,7 @@ export function openAllSet(ctx, { calendar, blocked }, { again }) {
     const done = h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'set-done' }, onClick: () => close() }, t('common.done'));
     const close = ctx.ui.sheet(h('div', { class: 'stack' },
       calendar.length > 0 && line('calendar', t('setup.done.calendar.why')), blocked && line('warning', t('remind.here.blocked')), canInstall && line('install', t('onb.3.install'))),
-    { title: said, actions: [calendar.length > 0 && file, canInstall && add, done].filter(Boolean), onClose: () => resolve() });
+    { title: said, actions: [calendar.length > 0 && file, canInstall && add, done].filter(Boolean), onClose: () => closed().then(resolve) });
   });
 }
 
