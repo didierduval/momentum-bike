@@ -370,17 +370,18 @@ export function draftOf(workout, { defaults = {} } = {}) {
  * id, named `name` (the view's "Copy of {name}", made unique against the list's names). A library or plan workout's
  * loads become the ones its page showed the rider (strength.resolveLoads against My equipment: a weight hint his
  * nearest weight, a band level his nearest band), since a copy is his own and plays its loads as they are; with no
- * weight or band of that kind listed (or that kind switched off in My equipment), the hint stays. One of yours keeps
- * its loads.
+ * weight or band of that kind listed (or that kind switched off in My equipment), the hint stays; `used` (4.18.0), what
+ * he used in it last time, takes the hint's place there as on the page. One of yours keeps its loads.
  * @param {StrengthWorkout} workout
- * @param {{ name: string, taken?: Iterable<string>, defaults?: EditorDefaults, equipment?: object|null }} opts
- *   taken: names already in the list; equipment: kv 'library'.equipment
+ * @param {{ name: string, taken?: Iterable<string>, defaults?: EditorDefaults, equipment?: object|null,
+ *   used?: object|null }} opts
+ *   taken: names already in the list; equipment: kv 'library'.equipment; used: ctx.train.lastLoads(id)
  * @returns {StrengthDraft}
  */
-export function copyOf(workout, { name, taken = [], defaults = {}, equipment = null } = {}) {
+export function copyOf(workout, { name, taken = [], defaults = {}, equipment = null, used = null } = {}) {
   const w = validateStrengthWorkout(workout);
   const ready = w?.source === 'library' || w?.source === 'plan';
-  const d = draftOf(ready ? resolveLoads(w, { equipment }) ?? w : workout, { defaults });
+  const d = draftOf(ready ? resolveLoads(w, { equipment, used }) ?? w : workout, { defaults });
   return { ...d, id: null, from: typeof workout?.id === 'string' ? workout.id : null, name: uniqueName(name, taken) };
 }
 

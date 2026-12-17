@@ -1214,7 +1214,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   end; a rest of 0 s is none; each side is two work steps (left, right) with a 5 s switch for a timed set (and for a
   rep set that ends on its own, which lasts reps × tempo + 5 s); a timed work step gets a 3 s lead-in unless a rest
   or a get-ready of ≥ 5 s comes right before it. Loads resolve there (`itemTarget`, `resolveLoads`: a library or plan
-  weight hint snaps to the rider's nearest weight; his own and shared workouts keep theirs; a band id or level becomes
+  weight hint, or from 4.18.0 what he used in that workout last time (`lastLoads()`), snaps to the rider's nearest
+  weight; his own and shared workouts keep theirs; a band id or level becomes
   his band, or the level alone when he lists none) and `prev` (`lastSets()`, D38) fills "Last time". `estimateSec()` =
   get-ready + Σ work (reps × tempo — 3 s a rep when unknown — or seconds, per side) + Σ rests + 5 s per timed side
   switch, shown in whole minutes (UX §5.2's example: 508 s → "About 8 min"); `workoutTotals()` counts each side as a set,
@@ -1311,7 +1312,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `activity.goalSec()`. **New module boundary:** one `TrainController` (`js/ui/train-controller.js`, `ctx.train`)
   starts every strength workout as a one-part run — `start({ workout, from })` inside the Start tap: refused during
   any activity, audio unlocked, full screen when set, the engine loaded with My equipment, `settings.strength`,
-  `lastSets()` and the rider's profile (a strap's live zone) — and saves it 1.2 s after its last step (the player's
+  `lastSets()`, `lastLoads()` (4.18.0; the workout page and a copy read it as `ctx.train.lastLoads(id)`) and the
+  rider's profile (a strap's live zone) — and saves it 1.2 s after its last step (the player's
   "Workout done"; the same when a workout put back on its "Workout done" by crash recovery or a failed save is
   resumed, since the engine says `'complete'` once), on `finish()` (Hold to finish, Finish and save) and after 60 min
   paused (a workout with no done set is then discarded with a word), discards it

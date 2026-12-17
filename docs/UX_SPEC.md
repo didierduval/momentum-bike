@@ -3025,7 +3025,8 @@ CIRCUIT · 1 ROUND                                            h2.overline per bl
   `wp.block.sets`, `wp.block.intervals` ("Intervals · 10 rounds · rest 0:40 between rounds": an interval exercise's
   rest is the round rest, which no row says; 2.1), `wp.block.superset`, and for a warm-up or cool-down
   `wp.block.warmup` / `wp.block.cooldown` ("Warm-up · about 3 min", the block's own estimate).
-- **Rows**: the dose from `itemTarget()` — `wp.dose.reps` "12 reps", `wp.dose.time` "0:30", with "each side"; more
+- **Rows**: the dose from `itemTarget()` (4.18.0: a ready-made workout's with the weights and bands you used in it last
+  time, the same ones Start plays; they follow when a workout is saved, synced or deleted) — `wp.dose.reps` "12 reps", `wp.dose.time` "0:30", with "each side"; more
   than one set `wp.dose.setsReps` / `wp.dose.setsTime` "3 × 12 reps · Medium band · rest 1:00" (the rest after each
   set); a weight through `format.fmtLoad` ("2 × 8 kg", "17.6 lb"); a band by colour and level, "Red · Medium"
   (`wp.band`), or "Medium band" (`wp.bandLevel`) for a level with no band of the rider's listed yet. The dose sits
@@ -5240,7 +5241,8 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
   5. **The 3-2-1:** a timed set (or a rep set that ends on its own) right after a rest or a get-ready of 5 s or more
      starts at 0 — that countdown's last 3 s are its 3-2-1; anywhere else (after a rep set, after a side switch, with
      get-ready Off, after a rest under 5 s) it gets a 3 s "Starts in" first.
-- **Loads:** a ready-made workout's weight is a suggestion: the rider's nearest dumbbell (or kettlebell) when My
+- **Loads:** a ready-made workout's weight is a suggestion until you have done it: from then on it starts with the weight
+  you used in it last time (4.18.0, §7.48). Either way it is the rider's nearest dumbbell (or kettlebell) when My
   equipment lists any, the lighter one on a tie, else the suggestion itself; an exercise that takes either (2.1: the
   goblet squat) tries first the kind the workout's other exercises use, so Kettlebell 15's squat takes a kettlebell
   and Dumbbell full body's a dumbbell. His own and shared workouts keep the
@@ -5299,7 +5301,8 @@ applies it — the workout it saves is always one the rules above accept as it i
 - **A new exercise** takes its usual dose for the block (its measure, reps or time and each side; the block's rest),
   no load (the rider picks his band or weight in the dose sheet: one weight, a pair by default only for an exercise
   done with a dumbbell in each hand, §5.15). **Copy to my workouts** takes the loads the library page showed the rider
-  (strength.resolveLoads against My equipment): his nearest weight and band, the hint itself while he lists none of
+  (strength.resolveLoads against My equipment): what he used in it last time (4.18.0), else his nearest weight and band,
+  the hint itself while he lists none of
   its kind (or has that kind switched off); a copy is his own workout, which plays its loads as they are.
 - **Ranges and steps**: rounds 1–20; sets 1–10 (Sets blocks; elsewhere 1); reps 1–100; a timed set 0:05–10:00 and every
   rest 0:00–10:00 on one grid — 5 s steps below 1:00, 15 s to 5:00, 30 s above (typed: "1:30" or seconds); a weight
@@ -5756,10 +5759,35 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
 - **Next time** (the strength summary, after Exercises): one row per exercise that goes up (4.17.0; no card when none
   does), in the order done — its name, the dose to try next ("3 × 13", "3 × 0:45") and why ("up from 12"). An exercise goes up when every one of its
   sets was done (not partial, skipped or ended away) and reached its target: one more rep a set, a hold 5 s longer
-  (up to 100 reps, 10 min); a stretch never goes up. The lead line says the rule. On one of your own
+  (up to 100 reps, 10 min); a stretch never goes up. 4.18.0: both sides of a one-sided exercise count, and no set may be
+  missing (a workout ended early) or done with less weight than planned. The lead line: "Every set done at its target: a
+  little more next time." On one of your own
   workouts, **Use next time** raises the workout in your library (4.17.1: each of those exercises goes to the dose shown, also
   after a run with another dose; its other items and each step of a ladder rise by as much), then reads "Saved for
-  next time"; a built-in workout keeps its dose (the row is a hint). Not on a demo workout.
+  next time"; a built-in workout keeps its repetitions (a row without a weight is a hint there, without a button), but not
+  its weights: see the next two points. Not on a demo workout.
+- **The weights stay** (4.18.0): a ready-made workout starts with the weight you used in it last time, per exercise: from
+  its newest run with a done set of the exercise, the weight most of those sets were done with (a tie: the later one), so
+  one tired last set changes nothing; snapped to your nearest one as a hint is (a weight sold since gives the nearest you
+  own). Never from another workout, a demo, or a set ended away. Bands the same (level and colour). The page, get ready,
+  the sets, the rests, the voice, the record and "Copy to my workouts" all take it from one place
+  (`ctx.train.lastLoads`). A shared link or picture, an AI's preview and a friend's workout show the built-in weights;
+  your own workouts keep the weight typed in them.
+- **When to go heavier** (4.18.0): the row keeps the dose on the right and says the weight below: "3 × 8 · with 10 kg, up
+  from 8 kg" (a pair "with 2 × 10 kg, up from 2 × 8 kg"; pounds too).
+  - Every set done at its target and most of them heavier than planned: the same dose with that weight. A ready-made
+    workout starts with it by itself; your own gets it with Use next time.
+  - Your own workout: one more repetition until every set reached the top of the exercise's usual range; then the next
+    heavier weight you own, back at the bottom of the range. Use next time stores both. No heavier one, or one more than
+    half as heavy again: one more repetition.
+  - A ready-made workout: the next heavier weight you own (the same limit) after two good runs in a row with the same
+    weight in every set, or at once when every set reached the top of the range. At most two exercises at a time, the
+    smallest steps first. It waits for your yes: **Use next time** keeps it in this workout's record, where the next start
+    finds it; whatever you then lift takes its place. When the card has rows with a weight, it shows only those.
+  - Never offered for stretches, timed sets, bands, ladders, EMOM, AMRAP, an exercise that stands twice with different
+    doses or has no usual range, under 16, or after a workout rated Very hard or All out (the card follows a tap on the
+    rating, and such a rating takes back a weight accepted just before). Changing the sets takes it back, too: the card
+    asks afresh.
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
   set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
   time" (within 3 s) in place of "about 11 min left": the clock second the set ended, against the same step last time.
@@ -9303,7 +9331,7 @@ DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: �
 
 ### 9.37 Progress per exercise (2.5.0)
 Keys `sprog.*`: the summary's Next time card (Next time, its lead line, "{sets} × {n}", "{sets} × {time}", "up from
-{was}", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
+{was}", 4.18.0 "with {weight}, up from {was}", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
 ahead", "{time} behind", "level with last time") and Progress's Strength records; 2.5.1 History (the exercise sheet) and Strength per week (its chips, "This week:
 {value}", "Week of {date}: {value}"). FR *tu* (« La prochaine fois »,
 « d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.

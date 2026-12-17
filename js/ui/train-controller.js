@@ -14,7 +14,7 @@ import { resolveLoads } from '../core/strength.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { beginPart, partDone, startRun } from '../train/run-cursor.js';
 import { lastSets } from '../train/strength-records.js';
-import { paceOf } from '../train/strength-progress.js';   // 2.5.0 "0:12 ahead of last time" (UX §7.48)
+import { lastLoads, paceOf } from '../train/strength-progress.js';   // 2.5.0 "0:12 ahead of last time" (UX §7.48); 4.18.0 its weights
 import { STRINGS, t } from './strings.js';
 import { trackHistoryGestures } from './back-guard.js';
 
@@ -195,6 +195,8 @@ export function openStrengthRecovery(ctx, snap, { now = Date.now() } = {}) {
 
 /**
  * The controller app.js puts on ctx.train.
+ * - lastLoads(id) — 4.18.0: what the rider used in this workout last time (strength-progress.lastLoads); start() plays
+ *   a ready-made workout with it, and its page and a copy of it show the same.
  * - start({ workout, from }) — inside the Start tap: refused while any activity runs; unlocks audio; loads the engine
  *   with the workout as it will be run (strength.resolveLoads against My equipment, so record.strength.workout holds
  *   the rider's own bands and weights), My equipment, settings.strength, "Last time" (lastSets before now) and the
@@ -285,6 +287,11 @@ export function createTrainController(ctx, {
     leaveFullscreen();
   }
 
+  /** 4.18.0: the weights and bands used last time in this workout, per exercise ({} without an earlier one). */
+  function usedIn(id, before = now()) {
+    return guard(() => lastLoads(records?.() ?? [], id, { before }), {}) ?? {};
+  }
+
   function start(def = {}, opts = {}) {
     const e = engine();
     const workout = def?.workout;
@@ -298,8 +305,9 @@ export function createTrainController(ctx, {
       null);
     const equipment = guard(() => ctx.library?.get?.()?.equipment ?? null, null);
     // the plan as run (PLAN §3.1, record.strength.workout): its loads resolved against My equipment — a band level
-    // turned into the rider's own band, a weight hint into his nearest dumbbell — else the workout as it is
-    const planned = guard(() => resolveLoads(workout, { equipment }), null) ?? workout;
+    // turned into the rider's own band, a weight hint into his nearest dumbbell — else the workout as it is; 4.18.0: a
+    // ready-made one starts with what he used in it last time
+    const planned = guard(() => resolveLoads(workout, { equipment, used: usedIn(workout.id, t0) }), null) ?? workout;
     begin(workout, t0, typeof def?.from === 'string' ? def.from : null);
     let ok = false;
     starting = true;
@@ -475,6 +483,7 @@ export function createTrainController(ctx, {
     /** 2.5.0: last time's pace of the workout running (the player's "0:12 ahead"), or null. */
     get pace() { return run && run.phase !== 'done' ? pace : null; },
     get saving() { return saving !== null; },
+    lastLoads: (id) => usedIn(id),
     start,
     finish,
     discard,

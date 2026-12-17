@@ -19,7 +19,7 @@ import {
   adjustCount, adjustKind, adjustStep, adjustWorkout, copyOf, idFor, isFull, putWorkout, removeWorkout, restoreWorkout,
   toWorkout,
 } from '../../core/strength-draft.js';
-import { validateStrengthWorkout } from '../../core/strength.js';
+import { isReadyMade, resolveLoads, validateStrengthWorkout } from '../../core/strength.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dayValue, lastDone, workoutPage } from '../workouts-model.js';
@@ -86,6 +86,8 @@ class WorkoutView {
         if (!patch || patch.strength || patch.units || patch.display) this.redraw();
       }));
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
+      // 4.18.0: a workout saved, synced or deleted can change the weight it starts with
+      this.offs.push(ev.on('records', () => { if (JSON.stringify(this.used()) !== this.shownLoads) this.redraw(); }));
     }
     this.load();
   }
@@ -148,11 +150,19 @@ class WorkoutView {
     return w ? adjustWorkout(w, this.adj) : null;
   }
 
+  /** 4.18.0: what you used in it last time, which a ready-made workout starts with (ctx.train.start reads the same). */
+  used() {
+    return isReadyMade(this.base()) ? this.ctx.train?.lastLoads?.(this.id) ?? null : null;
+  }
+
   render() {
     const { h } = this;
     const ctx = this.ctx;
     const workout = this.workout();
-    const m = workout ? workoutPage(workout, { equipment: ctx.library?.get?.()?.equipment ?? null,
+    const equipment = ctx.library?.get?.()?.equipment ?? null;
+    const used = this.used();
+    this.shownLoads = JSON.stringify(used);
+    const m = workout ? workoutPage(resolveLoads(workout, { equipment, used }) ?? workout, { equipment,
       defaults: ctx.settings?.strength ?? {}, units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric' }) : null;
     this.menuBtn.hidden = !m;
     if (!m) {
@@ -291,7 +301,7 @@ class WorkoutView {
       }
       const draft = copyOf(w, { name: t('wo.my.copyName', { name: t(`sw.${base.id}.name`) }),
         taken: mine.map((x) => x?.name).filter(Boolean), defaults: ctx.settings?.strength ?? {},
-        equipment: lib?.equipment ?? null });
+        equipment: lib?.equipment ?? null, used: this.used() });
       const tag = ctx.lang?.locale;
       saved = toWorkout(draft, { id: idFor(draft, mine, Date.now()),
         lang: typeof tag === 'string' && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(tag) ? tag : 'en' });

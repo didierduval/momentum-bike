@@ -1031,7 +1031,10 @@ validateItem(raw) → StrengthItem | null          validateBlock(raw) → Streng
 validateStrengthWorkout(raw, { exerciseKnown = null, tempoOf = null }) → StrengthWorkout | null
 expandSteps(workout, { equipment, defaults: settings.strength, prev: lastSets(…), tempoOf }) → StrengthStep[]
 restAfter(workout, { block, round, item, set, side }) → { kind, sec } | null
-itemTarget(item, { equipment, workout }) → SetTarget          resolveLoads(workout, { equipment }) → StrengthWorkout | null
+itemTarget(item, { equipment, workout }) → SetTarget
+resolveLoads(workout, { equipment, used /* 4.18.0 */ }) → StrengthWorkout | null
+isReadyMade(workout) · weightKinds(ex, workout) → kinds, in the order tried · resolveKg(item, kg, equipment, workout)   // 4.18.0
+heavierWeight(ex, kg, { equipment, workout }) → kg | null      // 4.18.0: the next one he owns, at most 1.5 times as heavy
 estimateSec(workout, { defaults, tempoOf }) → s     estimateMinutes(sec) → whole minutes (nearest; 0 = "under 1 min")
 workoutTotals(workout, { tempoOf }) → { exercises, sets, workSec, restSec, switchSec }
 newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
@@ -1061,7 +1064,9 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
   workout's other exercises use, so Kettlebell 15's goblet squat takes a kettlebell) when he lists any, the lighter on
   a tie, else stays; an own or shared workout's weight is kept; a band: his band of that id, else his nearest to
   `bandLevel` (mini-bands for an `m…` id or a mini-band exercise), else `{ level, colour: null }`; nothing known → body
-  weight. `resolveLoads` writes the result back as loads (`{ band: id, bandLevel }`) — the workout a record keeps ("the
+  weight. 4.18.0: `used` (`strength-progress.lastLoads(records, workoutId, { before })`: per exercise `{ kg }` or
+  `{ band: { level, colour } }`) takes the place of a library or plan workout's hint and snaps the same way;
+  `ctx.train.lastLoads(id)` gives it. `resolveLoads` writes the result back as loads (`{ band: id, bandLevel }`) — the workout a record keeps ("the
   plan as run").
 - **Estimate** = get-ready + Σ work (reps × (down + up + hold) of `tempoOf(ex)`, else the catalogue's, else 3 s; or
   seconds; per side) + Σ rests (as expanded) + 5 s per timed side switch, whatever `repSets` says; no lead-ins.
@@ -1557,7 +1562,7 @@ EASY_BLOCK_PRESET = { rounds: 1, restSec: 10, roundRestSec: 0 }            // NE
 EDITOR_LIMITS = { workouts: 50, defaultRestSec: 60, defaultWorkSec: 30, timeGrid }   // NEW
 cleanName(v) · uniqueName(name, taken)                                      // NEW: Save's cleaning; " 2", " 3" …
 newDraft(format, { defaults }) · draftOf(workout, { defaults /* NEW */ })
-copyOf(workout, { name, taken, defaults /* NEW */ })                        // id null, `from` its id, a unique name
+copyOf(workout, { name, taken, defaults /* NEW */, equipment, used /* 4.18.0 */ })   // id null, `from` its id, a unique name
 newItem(exercise, { format, defaults, block /* NEW: its rest and work time */ }) → StrengthItem
 canAddBlock(draft, kind) · canAddItem(draft, block)                         // NEW
 addBlock(draft, { kind, format, defaults }) · setBlock(draft, block, patch, { defaults /* NEW */ })
@@ -1678,7 +1683,10 @@ and counted in the all-kinds numbers only (§5.10). No version bump anywhere (DB
     sets: [{ i, ex, item, block, round, set, sets, side, mode, target: { reps, sec, kg, band }, reps, sec, kg, band,
       status: 'done' | 'skipped' | 'partial', away, t0, t1, rest, restPlan, restBefore?, restBeforePlan? }],
     totals: { elapsedSec, clockSec, pausedSec, activeSec, workSec, restSec, prepSec, switchSec, openWorkSec }
-      /* 2.0 I1: the clock's, the summary rebuilt from them (§5.11) */ },
+      /* 2.0 I1: the clock's, the summary rebuilt from them (§5.11) */,
+    next? /* 4.18.0: { [ex]: kg }, heavier weights accepted for the next start ("Use next time" on a ready-made workout).
+      Only finite numbers above 0 are read; dropped when the sets are edited or the workout is rated Very hard; never in a
+      shared link; an older app ignores it */ },
   goal: null /* never a bike workout goal */, combo: null /* 2.4 */, plan: null /* 2.4 */,
   laps: [], achievements: [ /* { type: 'pr', key: 'ex:<id>:reps|hold|kg|band', value, prev }, week, streak */ ],
   autoFinished: false }

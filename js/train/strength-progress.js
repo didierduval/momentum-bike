@@ -3,6 +3,8 @@
 // - "Next time" (the summary): for each exercise of a workout just done, the dose to try next — every set done and at
 //   its target: one more rep a set (a hold 5 s longer); else the same again. Stretches never go up. applyNext() raises
 //   an own workout's items the same way ("Use next time").
+// - 4.18.0: the weights. lastLoads(): what was used last time in a workout, which a ready-made one starts with;
+//   nextRows(): the summary's card with the weights (used already, or the next heavier one the rider owns).
 // - The pace (the player's "0:12 ahead"): the newest earlier counted workout of the same workout id gives each set's
 //   end on its clock (`sets[].i`, `t1`); a set ended now compares with the same step of last time.
 // - 2.6.1: an AMRAP's score (the summary): the rounds finished and the exercises done of the next, against last time.
@@ -14,7 +16,7 @@
 
 import { DONE_STATUSES, counted, isStrength, patternOf } from '../core/activity.js';
 import { exerciseById, repsEndAlone } from '../core/exercises.js';
-import { STRENGTH_LIMITS, validateStrengthWorkout } from '../core/strength.js';
+import { STRENGTH_LIMITS, heavierWeight, isReadyMade, resolveKg, validateStrengthWorkout } from '../core/strength.js';
 import { PR_MEASURES } from './strength-records.js';
 import { pairOf } from './strength-summary.js';
 
@@ -26,47 +28,192 @@ export const PROGRESS_RULES = Object.freeze({
   records: 30,          // Progress lists at most this many exercises
   history: 5,           // an exercise's sheet lists its last 5 workouts (2.5.1)
   weeks: 8,             // Strength per week shows 8 weeks (2.5.1)
+  heavier: 2,           // 4.18.0: at most this many exercises of a ready-made workout get heavier at once
+  hardRpe: 8,           // 4.18.0: rated Very hard or All out: nothing gets heavier
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/** Two weights that are the same one (pounds are kept to 0.01 kg). */
+const sameKg = (a, b) => isNum(a) && isNum(b) && Math.abs(a - b) < 0.01;
+/** A set's weight, else its target's when the set says nothing about it (null: lifted without). */
+const kgOf = (s) => (s.kg !== undefined ? s.kg : s.target?.kg);
+/** Done in full, with the rider there. */
+const isDone = (s) => s?.status === 'done' && s.away !== true;
+/** The items of an exercise in a workout, each with its block's format. */
+const itemsOf = (workout, ex) => (Array.isArray(workout?.blocks) ? workout.blocks : [])
+  .flatMap((b) => (Array.isArray(b?.items) ? b.items : []).filter((it) => it?.ex === ex).map((it) => ({ it, b })));
+
+/** The load most of these sets were done with, the later one on a tie: { kg } or { band: { level, colour } }, or null. */
+function mostUsed(sets) {
+  const seen = new Map();
+  sets.forEach((s, at) => {
+    const kg = kgOf(s);
+    const band = s.band !== undefined ? s.band : s.target?.band;
+    const load = isNum(kg) && kg > 0 ? { kg }
+      : isObj(band) && isNum(band.level) ? { band: { level: band.level, colour: band.colour ?? null } } : null;
+    if (!load) return;
+    const key = JSON.stringify(load);
+    seen.set(key, { load, n: (seen.get(key)?.n ?? 0) + 1, at });
+  });
+  return [...seen.values()].sort((a, b) => b.n - a.n || b.at - a.at)[0]?.load ?? null;
+}
+
+/** The earlier counted runs of a workout, newest first. */
+const runsOf = (records, workoutId, before) => (typeof workoutId !== 'string' || !workoutId ? []
+  : (Array.isArray(records) ? records : []).filter((r) => usable(r) && r.startedAt < before && r.strength.workout?.id === workoutId)
+    .sort((a, b) => b.startedAt - a.startedAt));
+
 /**
- * @typedef {{ ex: string, mode: 'reps'|'time', sets: number, value: number, next: number, up: boolean }} NextDose
- *   value: last target (reps or seconds, the most of its sets); next: what to try next time
+ * 4.18.0 (UX §7.48): what the rider used last time in a workout, per exercise: from its newest earlier run with a done
+ * set of the exercise with a load, the load of most of those sets (on a tie the later one); a heavier weight accepted
+ * there ("Use next time", record.strength.next) goes first. Never from another workout.
+ * @param {readonly object[]} records
+ * @param {string} workoutId
+ * @param {{ before?: number }} [opts]
+ * @returns {Record<string, { kg: number }|{ band: { level: number, colour: string|null } }>}
+ */
+export function lastLoads(records, workoutId, { before = Infinity } = {}) {
+  const out = {};
+  for (const r of runsOf(records, workoutId, before)) {
+    const done = r.strength.sets.filter((s) => isObj(s) && typeof s.ex === 'string' && isDone(s));
+    for (const ex of new Set(done.map((s) => s.ex))) {
+      if (Object.hasOwn(out, ex)) continue;
+      const load = mostUsed(done.filter((s) => s.ex === ex));
+      const kg = r.strength.next?.[ex];
+      if (load) out[ex] = load.kg && isNum(kg) && kg > 0 ? { kg } : load;
+    }
+  }
+  return out;
+}
+
+/**
+ * @typedef {{ ex: string, mode: 'reps'|'time', sets: number, value: number, next: number, up: boolean,
+ *   kg?: number, wasKg?: number, pair?: boolean }} NextDose
+ *   value: last target (reps or seconds, the most of its sets); next: what to try next time; 4.18.0 kg: the weight to do
+ *   it with, when it is heavier than the workout's (wasKg), per dumbbell of a pair
  */
 
 /**
  * "Next time" for each exercise of a strength record, in the order first done. An exercise goes up when every one of
  * its sets was done (not partial, skipped or away) and reached its target; a stretch never does. A set done on both
- * sides counts once. Exercises without any set are left out.
+ * sides counts once. Exercises without any set are left out. 4.18.0: both sides must reach it, none of its sets may be
+ * missing (a workout ended early) or be done with less weight than planned.
  * @param {object|null} record a strength record (record.strength.sets)
  * @returns {NextDose[]}
  */
 export function nextTimes(record) {
+  return dosesOf(record).map(({ good, all, ...dose }) => dose);
+}
+
+/** nextTimes() with what the weights need: `good` (every set at its target, as planned or heavier) and all its sets. */
+function dosesOf(record) {
+  const workout = record?.strength?.workout;
   const sets = Array.isArray(record?.strength?.sets) ? record.strength.sets : [];
   const byEx = new Map();
   for (const s of sets) {
-    if (!isObj(s) || typeof s.ex !== 'string' || s.side === 'R') continue;
+    if (!isObj(s) || typeof s.ex !== 'string') continue;
     if (!byEx.has(s.ex)) byEx.set(s.ex, []);
     byEx.get(s.ex).push(s);
   }
   const out = [];
-  for (const [ex, list] of byEx) {
+  for (const [ex, all] of byEx) {
+    const list = all.filter((s) => s.side !== 'R');
+    const items = itemsOf(workout, ex);
     const mode = list.some((s) => s.mode === 'time') ? 'time' : 'reps';
     const goal = (s) => (mode === 'time' ? s.target?.sec : s.target?.reps);
     const goals = list.map(goal).filter((v) => isNum(v) && v > 0);
     if (!goals.length) continue;
     const value = Math.max(...goals);
-    const met = list.every((s) => s.status === 'done' && s.away !== true
+    const planned = (s) => (items.find((x) => x.b === workout.blocks[s.block] && x.b.items[s.item] === x.it) ?? items[0])?.it.load?.kg;
+    const light = (s) => isNum(planned(s)) && !sameKg(kgOf(s), planned(s)) && !(kgOf(s) > planned(s));
+    const count = items.reduce((n, { it, b }) => n + (b.format === 'amrap' ? 0
+      : (it.sets ?? 1) * (b.rounds ?? 1) * (it.perSide === true ? 2 : 1)), 0);
+    const met = all.length >= count && all.every((s) => isDone(s) && !light(s)
       && (mode === 'time' ? (s.sec ?? 0) >= (s.target?.sec ?? Infinity) : (s.reps ?? s.target?.reps ?? 0) >= (s.target?.reps ?? Infinity)));
     const stretch = patternOf(ex, record) === 'stretch';
     const lim = mode === 'time' ? STRENGTH_LIMITS.sec : STRENGTH_LIMITS.reps;
     const step = mode === 'time' ? PROGRESS_RULES.holdStep : PROGRESS_RULES.repsStep;
     const next = met && !stretch ? Math.min(lim.max, value + step) : value;
-    out.push({ ex, mode, sets: list.length, value, next, up: next > value });
+    out.push({ ex, mode, sets: list.length, value, next, up: next > value, good: met && !stretch, all });
   }
   return out;
+}
+
+/**
+ * 4.18.0 (UX §7.48): the rows of the summary's "Next time", with the weights. Only an exercise whose sets were all good.
+ * - Done heavier than planned: the same dose with that weight. A ready-made workout starts with it by itself.
+ * - Your own workout with its own weight: one more rep, until every set reached the top of the exercise's usual range;
+ *   then the next heavier weight you own, back at the bottom of the range.
+ * - A ready-made workout with its weight: the next heavier one after two good runs in a row with the same weight, or
+ *   when every set reached the top; at most two exercises at once, the smallest steps first. Rows with a weight stand
+ *   alone, so that all the card says will be so; `ask`: the weights that need the rider's yes ("Use next time").
+ * Nothing heavier for a ladder, EMOM, AMRAP, an exercise twice with different doses or without a usual range, a timed
+ * one, bands, after a workout rated Very hard, or for `young`. What was lifted already in a ready-made one is still said.
+ * @param {object|null} record
+ * @param {{ records?: readonly object[], equipment?: object|null, base?: object|null, young?: boolean }} [opts]
+ *   records: every record (the run before); base: the ready-made workout as it is built in (its repetitions come back,
+ *   whatever this run changed); young: under 16
+ * @returns {{ rows: NextDose[], ask: Record<string, number>|null }}
+ */
+export function nextRows(record, { records = [], equipment = null, base = null, young = false } = {}) {
+  const workout = record?.strength?.workout ?? null;
+  const ready = isReadyMade(workout);
+  const calm = young || record?.rpe >= PROGRESS_RULES.hardRpe;
+  const before = runsOf(records, workout?.id, record?.startedAt);
+  const rows = [];
+  const offers = [];
+  for (const { good, all, ...dose } of dosesOf(record)) {
+    const items = good ? itemsOf(workout, dose.ex) : [];
+    const first = items[0]?.it;
+    const plan = first?.load?.kg;
+    const used = mostUsed(all)?.kg;
+    const range = exerciseById(dose.ex)?.dose?.range;
+    const one = isNum(plan) && items.every(({ it }) => sameKg(it.load?.kg, plan) && topDose(it) === topDose(first));
+    const plain = one && !calm && Array.isArray(range)
+      && items.every(({ it, b }) => !it.ladder && b.format !== 'emom' && b.format !== 'amrap');
+    const heavier = (kg, next) => ({ ...dose, next, up: true, kg, wasKg: plan, pair: first.load.pair === true });
+    const topped = plain && dose.mode === 'reps' && all.every((s) => (s.reps ?? s.target?.reps) >= range[1]);
+    if (!ready) {
+      const kg = !plain ? null : !sameKg(used, plan) ? used : topped ? heavierWeight(dose.ex, plan, { equipment, workout }) : null;
+      if (kg) rows.push(heavier(kg, sameKg(used, plan) ? range[0] : dose.value));
+      else if (dose.up) rows.push(dose);
+      continue;
+    }
+    if (dose.up) rows.push(dose);
+    if (!one) continue;
+    const usual = topDose(itemsOf(base, dose.ex)[0]?.it) ?? dose.value;
+    if (!sameKg(used, plan)) {
+      const kg = resolveKg(first, used, equipment, workout);   // what the next start makes of it
+      if (kg > plan && !sameKg(kg, plan)) rows.push(heavier(kg, usual));
+      continue;
+    }
+    if (!plain || dose.mode !== 'reps' || dose.value < usual) continue;
+    const last = before.find((r) => r.strength.sets.some((s) => s?.ex === dose.ex && isDone(s)));
+    const twice = [record, last].every((r) => {
+      const d = dosesOf(r).find((x) => x.ex === dose.ex);
+      return d?.good && d.all.every((s) => sameKg(kgOf(s), plan));
+    });
+    const kg = topped || twice ? heavierWeight(dose.ex, plan, { equipment, workout }) : null;
+    if (kg && sameKg(resolveKg(first, kg, equipment, workout), kg)) offers.push(heavier(kg, usual));
+  }
+  if (!ready) return { rows, ask: null };
+  offers.sort((a, b) => a.kg / a.wasKg - b.kg / b.wasKg).splice(PROGRESS_RULES.heavier);
+  const loaded = [...rows.filter((d) => d.kg), ...offers];
+  return { rows: loaded.length ? loaded : rows,
+    ask: offers.length ? Object.fromEntries(offers.map((d) => [d.ex, d.kg])) : null };
+}
+
+/** 4.18.0: whether an own workout holds what the card shows already (the summary opened again after "Use next time"). */
+export function holdsNext(workout, doses) {
+  return doses.length > 0 && doses.every((d) => {
+    const mine = itemsOf(workout, d.ex).map(({ it }) => it).filter((it) => (it.mode === 'time') === (d.mode === 'time'));
+    if (!mine.length) return false;
+    const top = Math.max(...mine.map(topDose));   // 4.17.1: a ladder's top
+    if (!d.kg) return top >= d.next;
+    return mine.every((it) => it.load?.kg > d.kg - 0.01) && (mine.some((it) => !sameKg(it.load.kg, d.kg)) || top >= d.next);
+  });
 }
 
 /** An item's highest dose: a hold's seconds, a set's reps, the top of a ladder (4.17.1). */
@@ -76,7 +223,8 @@ export const topDose = (item) => (item?.mode === 'time' ? item.sec
 /**
  * An own workout with "Next time" applied: an exercise that goes up goes to the dose shown (4.17.1: also after a run
  * with another dose than the workout's, and for a ladder): its item with the highest dose gets there, its other items
- * and each step of a ladder rise by as much. Null when nothing goes up or the result is no valid workout.
+ * and each step of a ladder rise by as much. 4.18.0: one with a heavier weight gets that weight and the dose shown with it.
+ * Null when nothing goes up or the result is no valid workout.
  * @param {object} workout a StrengthWorkout of kv 'library'.workouts
  * @param {NextDose[]} doses nextTimes()
  * @returns {object|null}
@@ -94,6 +242,13 @@ export function applyNext(workout, doses) {
     const dose = up.get(item?.ex);
     const time = item?.mode === 'time';
     if (!dose || !isNum(topDose(item)) || (dose.mode && (dose.mode === 'time') !== time)) continue;
+    if (dose.kg) {
+      item.load = { kg: dose.kg, pair: isNum(item.load?.kg) ? item.load.pair === true : dose.pair === true };
+      if (time) item.sec = dose.next;
+      else if (!item.ladder) item.reps = dose.next;   // a ladder made of it since keeps its steps
+      changed = true;
+      continue;
+    }
     const add = isNum(dose.next) ? dose.next - tops.get(keyOf(item)) : time ? PROGRESS_RULES.holdStep : PROGRESS_RULES.repsStep;
     if (add <= 0) continue;
     const raise = (v) => Math.min((time ? STRENGTH_LIMITS.sec : STRENGTH_LIMITS.reps).max, v + add);

@@ -590,38 +590,66 @@ export function itemTarget(item, { equipment = null, workout = null } = {}) {
   return out;
 }
 
+/** Whether a workout is ready-made: its weights and bands are hints, and it starts with what was used last (4.18.0). */
+export const isReadyMade = (workout) => workout?.source === 'library' || workout?.source === 'plan';
+
 /**
- * A weight: a library or plan hint snapped to the rider's nearest of the exercise's kind, else as it is. An exercise
- * that takes either kind tries first the one the workout's other exercises use (2.1: Kettlebell 15's goblet squat
- * holds the kettlebell of its swings), then its own order.
+ * The kinds of weight an exercise takes, in the order they are tried: one that takes either tries first the one the
+ * workout's other exercises use (2.1: Kettlebell 15's goblet squat holds the kettlebell of its swings), then its own
+ * order. Never empty.
+ * @param {string} ex
+ * @param {object|null} workout
+ * @returns {('dumbbell'|'kettlebell')[]}
  */
-function resolveKg(item, kg, equipment, workout) {
-  if (workout?.source !== 'library' && workout?.source !== 'plan') return kg;
-  const info = exerciseInfo(item.ex, workout);
+export function weightKinds(ex, workout) {
+  const info = exerciseInfo(ex, workout);
   const own = [info.equip, ...info.equipAlt].filter((k) => k === 'dumbbell' || k === 'kettlebell');
-  const others = new Set((Array.isArray(workout.blocks) ? workout.blocks : [])
+  const others = new Set((Array.isArray(workout?.blocks) ? workout.blocks : [])
     .flatMap((b) => (Array.isArray(b?.items) ? b.items : []))
-    .filter((it) => isObj(it) && it.ex !== item.ex).map((it) => exerciseInfo(it.ex, workout).equip));
+    .filter((it) => isObj(it) && it.ex !== ex).map((it) => exerciseInfo(it.ex, workout).equip));
   const kinds = [...own.filter((k) => others.has(k)), ...own.filter((k) => !others.has(k))];
-  for (const kind of kinds.length ? kinds : ['dumbbell']) {
+  return kinds.length ? kinds : ['dumbbell'];
+}
+
+/** A weight: a library or plan hint snapped to the rider's nearest of the exercise's kind, else as it is. */
+export function resolveKg(item, kg, equipment, workout) {
+  if (!isReadyMade(workout)) return kg;
+  for (const kind of weightKinds(item.ex, workout)) {
     const mine = kindOn(equipment, kind) ? nearestWeight(equipment, kg, { kind }) : null;
     if (mine !== null) return mine;
   }
   return kg;
 }
 
+/**
+ * 4.18.0: the rider's next heavier weight for an exercise, from the list that holds `kg` (else the first kind he lists
+ * any of); null without one, and when it would be more than half as heavy again.
+ * @param {string} ex
+ * @param {number} kg
+ * @param {{ equipment?: object|null, workout?: object|null }} [opts]
+ * @returns {number|null}
+ */
+export function heavierWeight(ex, kg, { equipment = null, workout = null } = {}) {
+  const lists = weightKinds(ex, workout).filter((k) => kindOn(equipment, k))
+    .map((k) => equipment?.[k === 'kettlebell' ? 'kettlebells' : 'dumbbells'])
+    .map((l) => (Array.isArray(l) ? l.filter((v) => isNum(v) && v > 0) : [])).filter((l) => l.length);
+  const list = lists.find((l) => l.some((v) => Math.abs(v - kg) < 0.01)) ?? lists[0] ?? [];
+  const next = Math.min(...list.filter((v) => v > kg + 0.01));   // pounds are kept to 0.01 kg
+  return next <= kg * 1.5 + 0.01 ? next : null;
+}
+
 /** A band: the rider's band of that id, else his nearest to the level hint, else the level alone (id null, colour
  * null); null when nothing is known. Mini-bands for an 'm…' id or a mini-band exercise; none while that kind is
- * switched off in My equipment (kindOn). */
-function resolveBand(item, load, equipment, workout) {
+ * switched off in My equipment (kindOn). `was` (4.18.0): the band used last time, { level, colour }, in place of the hint. */
+function resolveBand(item, load, equipment, workout, was = null) {
   const mini = typeof load.band === 'string' ? load.band.startsWith('m')
     : exerciseInfo(item.ex, workout).equip === 'miniband';
   const on = kindOn(equipment, mini ? 'miniband' : 'band');
   const key = mini ? 'minibands' : 'bands';
   const list = on && Array.isArray(equipment?.[key]) ? equipment[key] : [];
-  const mine = typeof load.band === 'string'
-    ? list.find((b) => isObj(b) && b.id === load.band && isNum(b.level)) : null;
-  const level = isNum(load.bandLevel) ? load.bandLevel : null;
+  const mine = was ? list.find((b) => isObj(b) && b.level === was.level && (b.colour ?? null) === (was.colour ?? null))
+    : typeof load.band === 'string' ? list.find((b) => isObj(b) && b.id === load.band && isNum(b.level)) : null;
+  const level = was ? was.level : isNum(load.bandLevel) ? load.bandLevel : null;
   const band = mine ?? (level !== null && on ? nearestBand(equipment, level, { mini }) : null);
   if (band) return { id: band.id, level: band.level, colour: typeof band.colour === 'string' ? band.colour : null };
   return level !== null ? { id: null, level, colour: null } : null;
@@ -632,18 +660,21 @@ function resolveBand(item, load, equipment, workout) {
  * the rider uses — a library or plan weight hint snapped as itemTarget() does, a band level (or a band that is gone)
  * turned into his nearest band `{ band: id, bandLevel: its level }`; a level with no band listed stays a level, a band
  * that is gone without a level becomes body weight. Not a valid workout → null.
+ * 4.18.0: in a library or plan workout `used` (strength-progress.lastLoads: what the rider used in it last time, per
+ * exercise) takes the hint's place, and is snapped the same way; his own and shared workouts keep their weights.
  * @param {StrengthWorkout} workout
- * @param {{ equipment?: object|null }} [opts]
+ * @param {{ equipment?: object|null, used?: Record<string, { kg?: number, band?: object }>|null }} [opts]
  * @returns {StrengthWorkout|null}
  */
-export function resolveLoads(workout, { equipment = null } = {}) {
+export function resolveLoads(workout, { equipment = null, used = null } = {}) {
   const w = validateStrengthWorkout(workout);
   if (!w) return null;
   const loadOf = (it) => {
     const load = it.load;
     if (!load) return null;
-    if (isNum(load.kg)) return { kg: resolveKg(it, load.kg, equipment, w), pair: load.pair === true };
-    const band = resolveBand(it, load, equipment, w);
+    const was = isReadyMade(w) ? used?.[it.ex] : null;
+    if (isNum(load.kg)) return { kg: resolveKg(it, was?.kg ?? load.kg, equipment, w), pair: load.pair === true };
+    const band = resolveBand(it, load, equipment, w, was?.band ?? null);
     if (!band) return null;
     return band.id ? { band: band.id, bandLevel: band.level } : { bandLevel: band.level };
   };
