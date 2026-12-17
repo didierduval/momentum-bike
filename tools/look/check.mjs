@@ -124,6 +124,21 @@ async function player(app, see, { name, id, phases, options = null }) {
   await see(`${name}-done`);
 }
 
+/** 4.18.0: a workout with weights done whole, and the card that offers a heavier one: before and after the tap. */
+async function next(app, see) {
+  await app.run(`window.__momentum.library.update((l) => { l.equipment = { ...l.equipment, kinds: ['dumbbell'], dumbbells: [4, 6, 8, 10, 12, 16], pairs: true }; })`);
+  await app.show('#/workout/st-dumbbell');
+  await app.tap('.btn--xl', { wait: 600 });
+  const phase = () => app.run('window.__momentum.strength.stats().phase');
+  for (let p, i = 0; i < 150 && (p = await phase()) !== 'complete'; i += 1) await app.run(`window.__momentum.strength.${p === 'work' ? 'completeSet' : 'skip'}()`);
+  for (let i = 0; i < 40 && !await app.run('!!document.querySelector(".ssum-next")'); i += 1) await sleep(200);
+  await sleep(700);
+  const card = 'document.querySelector(".ssum-next").scrollIntoView({ block: "center" });';
+  await see('next-time', ['[data-fk=next-use]'], card);
+  await app.tap('[data-fk=next-use]', { wait: 500 });
+  await see('next-time-saved', [], card);
+}
+
 /** A walk by simulated GPS: the numbers, the map, paused. */
 async function walk(app, see) {
   const bar = ['.od-pause', '.od-finish'];
@@ -147,6 +162,7 @@ const PARTS = [
   ['reps', (app, see) => player(app, see, { name: 'reps', id: 'st-dumbbell', phases: ['ready', 'reps', 'reps-side', 'rest'] })],
   ['timed', (app, see) => player(app, see, { name: 'timed', id: 'st-core-10', phases: ['lead', 'timed', 'timed-side', 'switch'] })],
   ['wait', (app, see) => player(app, see, { name: 'wait', id: 'st-full-body', phases: ['auto', 'timeUp', 'waiting'], options: { autoNext: false, repSets: 'auto' } })],
+  ['next', next],
   ['walk', walk],
 ].filter(([name]) => !only.length || (name in { pages, sheets } ? Object.keys(name === 'pages' ? PAGES : SHEETS).some(wanted) : wanted(name) || only.some((x) => x.startsWith(`${name}-`))));
 
