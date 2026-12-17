@@ -319,7 +319,7 @@ export function hrDot({ heartRate, hrmState = 'idle' }) {
 }
 
 /**
- * Why the heart-rate tile shows "--" (UX §5.2.4, §5.2.8, §7.22): "Reconnecting strap…", "Measuring…" (1.2: hands
+ * Why the heart-rate tile shows "--" (UX §5.2.4, §5.2.8, §7.22): "Reconnecting strap…", "Reading…" (1.2: hands
  * on the grips, the console still counting up from its default), "Hold the grips" (grips; after 120 s of riding
  * without a single reading "No reading from the grips — try a strap") or "No heart rate".
  * @param {{ hrSource: string|null, hrmState?: string, hrSeen?: boolean, movingSec?: number, measuring?: boolean }} s
@@ -1051,6 +1051,9 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       h('div', { class: 'tile__val', 'aria-hidden': 'true' }, num, unit, aux), foot);
     if (avg) el.dataset.avg = '1';
     let chipState = null;
+    // 4.16.1: only the unit stands beside the number. The average wraps to its own line and took the number's room
+    // all the same (French at 320 px: a 9 px cadence beside a 16 px "tr/min").
+    const fitOpts = { unitWidth: () => (unit.offsetParent ? unit.getBoundingClientRect().width + 4 : 0) };
 
     const value = (st, e) => tileValue(metric, avg ? avg.stats(st) : st, { units: e.units, levels: e.levels, big });
 
@@ -1062,9 +1065,9 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         show(estEl, est);
       }
       const v = value(st, e);
-      if (setText(num, v.num)) fit(num);
-      setText(unit, v.unit);
+      setText(unit, v.unit);   // before the fit, which measures it
       show(unit, !!v.unit);
+      if (setText(num, v.num)) fit(num, fitOpts);
       avg?.show(el);
       const missing = metric === 'heartRate' && avg?.isNow() !== false && !isNum(st.heartRate);
       el.classList.toggle('is-missing', missing);

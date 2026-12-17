@@ -165,7 +165,7 @@ test('3.5.2 P2: a timed set counting down says its target and last time on one l
   assert.equal(m.timerLine, `${m.target} · ${t('pl.last', { value: '0:30' })}`);
   assert.equal(m.timerLine, '0:30 · last time 0:30');
   const v = read('js/ui/views/train.js');
-  assert.match(v, /show\(targetEl, !!str\(m\.target\) && !\['reps', 'auto', 'timed'\]\.includes\(phase\)\);/);
+  assert.match(v, /phase === 'timed' \? '' : str\(m\.target\);/);
   assert.match(v, /show\(lastEl, !!str\(m\.last\) && phase !== 'timed'\);/);
   assert.match(v, /setText\(timerLine, str\(m\.timerLine\)\);/);
   assert.match(read('css/player.css'), /\.sp-timer__line \{/);

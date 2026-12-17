@@ -788,12 +788,15 @@ html:has(#overlay-root > .sheet:not(.is-closing)) .toast-root:not(:has(> .alert-
        white-space: nowrap; background: rgb(var(--c-tint-rgb) / .07); color: var(--c-text-2); }
 .tag--est { background: var(--c-est-soft); color: var(--c-est); }
 
-.zone-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 28px; padding: 0 10px; border-radius: var(--r-pill);
+.zone-pill { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: 28px; padding: 0 10px; border-radius: var(--r-pill);
              background: var(--zone, var(--c-surface-3)); color: var(--zone-on, var(--c-text-2)); font-size: var(--fs-xs);
              font-weight: var(--fw-heavy); line-height: 1; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
 .zone-pill:has(> .zone-pill__n) { padding-left: 4px; }
 .zone-pill__n { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--r-pill);
                 background: rgb(255 255 255 / .25); letter-spacing: .02em; }
+/* 4.16.1: a zone name longer than its room ends in "…" inside the pill, it no longer runs out of the hero */
+.zone-pill__n { flex: none; }
+.zone-pill__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 .tgt-chip { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 24px; padding: 0 8px 0 6px; border-radius: var(--r-pill);
             background: var(--c-surface-2); color: var(--c-text-1); font-size: var(--fs-xs); font-weight: var(--fw-bold);
             line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1046,6 +1049,14 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
   .zone-pill:has(> .zone-pill__n) { padding-right: 4px; }
   .zone-pill:has(> .zone-pill__n) > .zone-pill__name { display: none; }
 }
+/* 4.16.1: "PUISSANCE est." and "Z1 RÉCUPÉRATION" on a 288 px hero (320 px page, a turned phone), "LEISTUNG ca." and
+   "Z1 ERHOLUNG": the words need the room of the icon */
+@container (max-width: 310px) {
+  :root:is(:lang(fr), :lang(de)) .hero__label > .ic { display: none; }
+  :root:is(:lang(fr), :lang(de)) .hero__label { gap: 5px; letter-spacing: .02em; }
+  :root:is(:lang(fr), :lang(de)) .zone-pill { gap: 4px; padding-right: 7px; font-size: 11.5px; letter-spacing: 0; }
+}
+@container (max-width: 259px) { .zone-pill { flex: none; } }   /* "Z4" alone is never squeezed */
 .hero__value { flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center;
                justify-content: center; column-gap: 6px; }
 .hero__num { font-size: calc(var(--fs-hero-p) * var(--num-scale)); font-weight: var(--fw-bold); line-height: var(--lh-num);
@@ -1084,6 +1095,8 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 .tile__unit { font-size: 16px; font-weight: var(--fw-medium); line-height: 1; color: var(--c-text-2); white-space: nowrap; }
 .tile__aux { margin-left: auto; font-size: 12.5px; line-height: 1.3; color: var(--c-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tile__aux b { font-weight: var(--fw-bold); color: var(--c-text-1); }
+/* 4.16.1: on a phone the average has its own line under the number (beside it, it left the number no room) */
+@container (max-width: 259px) { .tile--big .tile__aux { flex: 0 0 100%; margin: 1px 0 0; } }
 .tile__foot { margin-top: 4px; font-size: var(--fs-xs); line-height: 1.3; color: var(--c-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile--sm .tile__foot { display: none; }                                   /* portrait: only the missing reason shows */
 .tile--sm.is-missing .tile__foot { display: block; }
@@ -1181,6 +1194,10 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 @container (max-width: 130px) and (max-height: 139px) {
   .tile.tile--sm .tile__top:has(> .tgt-chip:not([hidden])) > .tile__label { display: none; }
 }
+/* 4.16.1: the same on a 320 px page's cadence tile (139 px), where "CADENCE" ran into "80–90" */
+@container (max-width: 150px) and (max-height: 139px) {
+  .tile.tile--big .tile__top:has(> .tgt-chip:not([hidden])) > .tile__label { display: none; }
+}
 @container (max-width: 110px) {
   .tile__label > .ic { display: none; }
 }
@@ -1268,6 +1285,10 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 .lapcard__stats[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* 3.15: numbers the rider hid */
 .lapcard__stats[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lapcard__stats[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+/* 4.16.1: two beside each other on a page under 360 px: a quarter of it cut "Distance" in two */
+@media (max-width: 359.98px) {
+  .lapcard__stats:not([data-n="1"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .delta { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: var(--fs-xs); font-weight: var(--fw-medium);
          color: var(--c-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .delta .ic { width: 12px; height: 12px; stroke-width: 2.6; }
@@ -1700,7 +1721,7 @@ textarea.input.wo-ed__note { min-height: 72px; }
 .big3__item { min-width: 0; padding: 2px 8px; text-align: center; }
 .big3__item + .big3__item { border-left: 1px solid var(--c-line); }
 .big3__val { font-size: var(--fs-big3); font-weight: var(--fw-bold); line-height: 1.1; letter-spacing: var(--ls-num); white-space: nowrap; }
-.big3__label { margin-top: 4px; font-size: var(--fs-2xs); font-weight: var(--fw-bold); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--c-text-2); }
+.big3__label { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 4px; margin-top: 4px; font-size: var(--fs-2xs); font-weight: var(--fw-bold); letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--c-text-2); }
 .big3__caption { grid-column: 1 / -1; margin-top: 10px; font-size: 13px; color: var(--c-text-2); text-align: center; font-variant-numeric: tabular-nums; }
 .big3 + .big3__caption { margin-top: -4px; }
 
@@ -2905,7 +2926,7 @@ html[data-lock="on"] .scenic__frame { pointer-events: none; }        /* the touc
 @container scenic-hud (max-height: 69px) {        /* under one: the tiles stay on the Main page only */
   .scenic__tiles { display: none; }
 }
-@container (max-width: 139px) {                   /* a narrow tile keeps its number big: no "avg 82" beside it */
+@container (max-width: 139px) or (max-height: 110px) {   /* a narrow or (4.16.1) low tile keeps its number big: no "avg 82" */
   .scenic__tiles .tile__aux { display: none; }
 }
 @container scenic (min-aspect-ratio: 2) {         /* 640 × 360, 600 × 412: the bar and the tiles beside the screen */

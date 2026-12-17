@@ -136,8 +136,12 @@
 /* ---- rest: overline, the 200 px ring (180 under 700 px) with −15 s / +15 s (56 px round) ----------------------- */
 .sp[data-screen="rest"] .sp-card { align-items: center; text-align: center; }
 /* portrait: the ring takes the room left, up to its size (long words or a short phone shrink it, never the controls) */
-.sp-rest { flex: 1 1 0px; min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 16px; }
-.sp-rest__ring.ring { --ring-sw: 6; width: auto; height: min(var(--sp-ring), 100%); aspect-ratio: 1; container-type: size; }
+.sp-rest { flex: 1 1 0px; min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+/* 4.16.1: never wider than the page less its two buttons (2 × 56 px) and gaps (2 × 12 px): at 320 px −15 s and +15 s
+   stood half outside the window */
+.sp-rest__ring.ring { --ring-sw: 6; width: auto;
+  height: min(var(--sp-ring), 100%, 100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right) - 136px);
+  aspect-ratio: 1; container-type: size; }
 /* two classes: app.css's `.ring__center b` (34px, 700) beat one, and the time stayed 34 px in every ring */
 .sp-rest__ring .sp-rest__num { font-size: calc(28cqh * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1;
                                letter-spacing: var(--ls-num); }
@@ -204,6 +208,17 @@ button.sp-next__fig:active { transform: scale(.96); }
 .sp-ctl__btn--pause { flex-direction: row; gap: 10px; background: var(--c-text-1); color: var(--c-on-light); font-size: 17px; }
 .sp-ctl__btn--pause:active { background-color: var(--c-text-1); filter: brightness(.94); }
 .sp-ctl__btn--pause .ic { width: 26px; height: 26px; }
+
+/* 4.16.1: a page under 360 px (a phone with large text). Pause puts its word under the icon like its neighbours
+   ("Pausieren" beside the icon is wider than the button); the get-ready's button is a smaller ring and its words. */
+@media (max-width: 359.98px) {
+  .sp-ctl__btn--pause { flex-direction: column; gap: 3px; }
+  .sp-ctl__btn--pause .ic { width: 22px; height: 22px; }
+  .sp-done:is([data-kind="start"], [data-kind="startNow"]) { gap: 12px; }
+  .sp-done[data-kind="startNow"] .sp-done__ic { display: none; }
+  .sp-done__ring.ring { width: 72px; height: 72px; }
+  .sp-done__ring .ring__center b { font-size: 34px; }
+}
 
 /* ---- the paused sheet (base, not dismissible): head, TIME · SETS · REPS · KCAL, Still there?, the actions ---- */
 .sheet--sp-paused .sheet__body { container-type: inline-size; }
@@ -286,7 +301,8 @@ html[data-route="train"] .toast-root { top: calc(var(--safe-top) + 64px); bottom
 .sp[data-layout="landscape"] .sp-timer { min-height: 76px; padding-block: 6px 10px; }
 .sp[data-layout="landscape"] .sp-done__ring.ring { width: 72px; height: 72px; }
 .sp[data-layout="landscape"] .sp-done__ring .ring__center b { font-size: 32px; }
-.sp[data-layout="landscape"] .sp-ctl__btn { flex-direction: row; gap: 8px; }
+.sp[data-layout="landscape"] .sp-ctl { grid-template-columns: minmax(80px, 1.4fr) minmax(0, 1.8fr) minmax(80px, 1.4fr); }   /* 4.16.1: "Überspringen" beside its icon */
+.sp[data-layout="landscape"] .sp-ctl__btn { flex-direction: row; gap: 6px; }
 .sp[data-layout="landscape"] .sp-ctl__btn .ic { width: 22px; height: 22px; }
 .sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-did { flex-direction: row; flex-wrap: wrap;
   align-items: center; padding-block: 4px; }

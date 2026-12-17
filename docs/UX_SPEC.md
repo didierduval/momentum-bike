@@ -957,7 +957,7 @@ label shows "Hold · 50 %" in 25 % steps (0 · 25 · 50 · 75 · 100) instead of
 | `.badge` | 10.5 px / 800 / uppercase, radius 6, padding 3 × 6 | `--pr` gradient + on-brand text ("PR"); `--goal` ok-soft + ok ("GOAL"); `--demo` surface-3 + text-2 ("DEMO"); `--new` brand-soft + brand-text ("NEW") |
 | `.tag` / `.tag--est` | 11 px / 700, radius 6, padding 2 × 6, **not** uppercased | `--est`: `--c-est-soft` + `--c-est`, text "est."; `.tag` plain: rgb(255 255 255 / .07) + text-2 |
 | `.ztag` | like `.badge`, `background: var(--zone)`, `color: var(--zone-on)` | "Z3" on HR tile, zone tables; needs `data-zone` |
-| `.zone-pill` | 28 px pill, `background: var(--zone)`, `color: var(--zone-on)`, 12 / 800 uppercase `.07em`; `.zone-pill__n` lighter inner pill (`rgb(255 255 255 / .25)`, radius pill, padding 0 6 px) holding "Z3" | hero: "Z3 TEMPO"; `data-zone="none"` + text "PAUSED" (text-2 on surface-3, no inner pill) while frozen |
+| `.zone-pill` | 28 px pill, `background: var(--zone)`, `color: var(--zone-on)`, 12 / 800 uppercase `.07em`; `.zone-pill__n` lighter inner pill (`rgb(255 255 255 / .25)`, radius pill, padding 0 6 px) holding "Z3"; a name longer than its room ends in "…" | hero: "Z3 TEMPO"; `data-zone="none"` + text "PAUSED" (text-2 on surface-3, no inner pill) while frozen |
 | `.tgt-chip` | 24 px pill, 12 / 700, icon 13 px | `--met`: brand-soft + brand-text + check icon; default (not met): surface-2 + text-1 + ▲/▼ icon |
 | `.on-target` | 30 px pill, 13 / 700 | `--in`: brand-soft + inset brand ring 35 % + brand-text, check icon, "On target · 14:52"; `--above` / `--below`: surface-2 + text-1, arrow icon, "Ease off · 12 W over" / "Push · 9 W to go" |
 
@@ -1087,7 +1087,8 @@ border. Children:
 space-between. Children: `.tile__top` (row-between: `.tile__label` — 15 px icon + 11 / 700 uppercase `.09em`
 text-2, optional `.tag--est` / `.ztag` — and, on the right, an optional `.tgt-chip`), `.tile__val` (baseline row:
 `.tile__num` + `.tile__unit` 16 / 600 text-2 + optional `.tile__aux`, 12.5 px text-2 with `<b>` in text-1, e.g.
-"avg **82**"), optional `.tile__foot` (12 px text-2, one line, ellipsis). Sizes: `.tile--big`
+"avg **82**"; under 260 px of width it has its own line under the number, which is fitted beside its unit alone, 4.16.1),
+optional `.tile__foot` (12 px text-2, one line, ellipsis). Sizes: `.tile--big`
 (`--fs-tile-big`), `.tile--sm` (`--fs-tile-sm`; unit sits in the label, e.g. label "BPM"). States: `.is-stale`
 (numerals text-3), `.is-missing` (numerals "--" in text-3 and `.tile__foot` shows the reason, e.g. "Hold the grips"),
 `.is-frozen` (numerals text-2). Every tile has `data-metric` (§6 keys), `role="group"`, `tabindex="0"` and an
@@ -1160,7 +1161,7 @@ Lap 52 px. Short windows (§3.14): both 56 px tall in a 64 px row.
 Time · km · W · rpm · bpm).
 
 **Laps page**: `.lapcard` (a `.card`: `.lapcard__head` "Lap 3", `.lapcard__time` 40 / 700, `.lapcard__stats` row of
-`.stat`) and `.table.table--laps` (sticky header row 11 / 700 uppercase text-2; rows 44 px, 15 px tabular; current
+`.stat`, two a row on a page under 360 px) and `.table.table--laps` (sticky header row 11 / 700 uppercase text-2; rows 44 px, 15 px tabular; current
 lap row `.is-current` with brand-soft background). `.delta` (`--up` ▲ / `--down` ▼) is always text-2 — deltas are
 neutral, never green/red.
 
@@ -1945,7 +1946,7 @@ ARCHITECTURE §10 D14):
 | Hero foot right | "avg **168** · **86%** FTP" (no FTP: "avg **168**") | |
 | Cadence tile | rpm now; aux "avg 82"; zone rides: `.tgt-chip` with the cadence range for the current level | integer |
 | Level tile | "8 /16"; zone rides: "target 9" (met) or "turn to 9" ▲/▼ | integer |
-| HR tile (label "BPM") | bpm now; `.ztag` HR zone when max HR is known; missing → `--` + foot "Measuring…" (grips held, the console still counting up, §7.22) / "Hold the grips" (grips) / "No reading from the grips — try a strap" (grips, once 120 s of riding have passed without a single valid reading since the bike connected — some consoles never send grip heart rate) / "Reconnecting strap…" / "No heart rate" (no source) | integer |
+| HR tile (label "BPM") | bpm now; `.ztag` HR zone when max HR is known; missing → `--` + foot "Reading…" (grips held, the console still counting up, §7.22) / "Hold the grips" (grips) / "No reading from the grips — try a strap" (grips, once 120 s of riding have passed without a single valid reading since the bike connected — some consoles never send grip heart rate) / "Reconnecting strap…" / "No heart rate" (no source) | integer |
 | Distance tile (label "KM"/"MI") | ride distance | 1 decimal |
 | Kcal tile (label "KCAL" + est. when from estimated power) | ride calories | integer |
 | Trend | power, last 10 min, 5-s zone-coloured bars, FTP line, target band (§10.1) | |
@@ -2100,7 +2101,7 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   slot, `i-warning`, the pause timer stays; auto-pause has already stopped the clock); after 10 s paused the sheet's
   Auto variant carries the same line. With auto-pause off the banner shows over a running clock.
 - Heart rate silent > 5 s (grips: at once when the console says they were let go, §7.22): HR tile `.is-missing` with
-  foot "Hold the grips" (grips; "Measuring…" — at once — while the console counts up after the hands take the grips,
+  foot "Hold the grips" (grips; "Reading…" — at once — while the console counts up after the hands take the grips,
   §7.22; "No reading from the grips — try a strap" after 120 s of riding without any reading) or "Reconnecting strap…" (strap lost; the bike's grip HR is used
   meanwhile if it sends one; toast "Heart-rate strap lost — reconnecting" once; never pauses the ride; "Heart-rate
   strap back" toast when it returns). Heart-rate values of 0 or outside 30–240 bpm count as "no reading" (the TEB6
@@ -2228,7 +2229,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
   no repeats). TEB6 automatic: power, cadence, heart rate, distance. They are medium tiles (`.tile--big`) made and
   updated by the live view exactly like Main's — est. tags, the missing heart-rate reason, stale styling, the fit rule,
   long-press explanations, accessible names — in two rows of two; under 150 px of room one row of two, under 70 px none
-  (Main has them all); a tile narrower than 140 px drops its "avg 82".
+  (Main has them all); a tile narrower than 140 px or lower than 112 px drops its "avg 82".
 - **Windows** (container queries on the page; no layout media query): 390 × 844 → screen 358 × 202, tiles 174 × 197 ·
   360 × 640 → 328 × 202 (letterboxed), tiles 159 × 95 · 412 × 915 → 380 × 214, tiles 185 × 227 · 844 × 390 → 476 × 268, no
   tiles · 412 × 430 → 380 × 214, no tiles · 360 × 400 → 328 × 202 · 455 × 412 → 388 × 218 · 640 × 360 → 353 × 202 with
@@ -2849,7 +2850,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Connect | bike paired (bonded) in Android settings: not listed, or every app fails to connect | help sheet item 4 (the gear next to the bike in Android Bluetooth settings → "Forget" / "Unpair"; Momentum doesn't need pairing) |
 | Live ride | console asleep during a long pause | signal variant "Bike asleep" + the 120-s hint on the auto / manual sheet (§5.2.8) |
 | Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
-| Live ride | grips not held / console still counting up (§7.22) / grips never send heart rate | HR tile `--` + "Hold the grips" / "Measuring…" / "No reading from the grips — try a strap" |
+| Live ride | grips not held / console still counting up (§7.22) / grips never send heart rate | HR tile `--` + "Hold the grips" / "Reading…" / "No reading from the grips — try a strap" |
 | Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
 | Race sheet (1.4) | no earlier non-demo ride with a distance | the `.dq` line "Ride once, then race your past self here. Demo rides don't count." (§5.1.5) |
 | Any | the app can't start (a file didn't download, two versions mixed, no start signal 10 s after load while visible, or the stylesheet failed twice) | "Momentum couldn't start" + "Reload" (unregisters this app's service worker and deletes its `momentum-shell-*` caches, never the rides; offline it only reloads) |
@@ -3273,7 +3274,7 @@ the controls: under the header in portrait, over the stage in landscape, over th
 #### 5.16.2 Get ready
 The stage shows the first exercise in its start pose (still: PLAN §8.1, "rests and get-ready show the next exercise's
 start pose"); overline "Get ready", the name, the first set's target and its "Usual" or "Last time" line. The Done block
-holds the countdown ring (88 px, numerals 40) and "Start now" (a tap ends the get-ready). Under the card: "Keep this
+holds the countdown ring (88 px, numerals 40; 72 px without the icon under 360 px) and "Start now" (a tap ends the get-ready). Under the card: "Keep this
 screen on. If it goes off, the next exercise waits for you." for the rider's first three workouts and whenever the wake
 lock was refused, "Start light. Stop if anything hurts." before his first workout, and two links — Workout options
 (§5.16.10) and Spoken updates with its value (one tap turns the voice on or off). Get ready Off: the first set starts at
@@ -3289,6 +3290,8 @@ once (a timed one after its 3 s lead-in).
   its left forearm, mirrored for Right. **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
   not a second button in the tab order, behind the same 600 ms debounce: a double tap that lands once on each logs one
   set) — logs the target reps and moves on: to the right side at once, else to the rest, else to the next exercise.
+  The line under the name says what to lift while the set runs ("2 × 8 kg", the band; 4.16.1), in the place of the
+  usual dose; "Last time" stays under it.
 - **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came
   before it); the block reads "Ends on its own · tap to end now" over the numeral, with a thin bar that fills until the
   set ends by itself (reps × tempo + 5 s per side); a tap on the block or the stage ends it now. The rest's "what you
@@ -3313,7 +3316,8 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
 - The stage gives way (portrait) to the overline — "Rest", "Rest · next exercise", "Round 2 of 3 next", "Next:
   cool-down" — and the 200 px ring (180 under 700 px tall) with the time left (56/800: 28 % of the ring, in every
   layout); the ring empties as the rest runs. Where the room is short (a "what you did" row that wraps, a small window)
-  the ring shrinks to the room left, never over the overline or that row.
+  the ring shrinks to the room left, never over the overline or that row; on a narrow page it leaves its two buttons
+  inside the margins (152 px at 320 px, 4.16.1).
   **−15 s / +15 s** sit beside it (56 px round buttons, 300 ms debounce): the rest stays within 0:00–10:00, and −15 s with
   15 s or less left ends it.
 - **What you did:** the set just done, fixable — "Push-up · set 2 of 3", [−] 12 reps [+] (0–200; 0 marks it skipped), or
@@ -3321,7 +3325,8 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
   (`loadChoices` in `js/ui/strength-live.js`): your bands — your mini-bands for a mini-band exercise — then the five
   levels, a pick logged as the band's level and colour (records copy them, never the band's id); or your dumbbells —
   your kettlebells for a kettlebell exercise, and for one that takes either when its workout holds the kettlebell
-  (Kettlebell 15's goblet squat) — and a stepper in the weight step. A changed load carries to the later sets of that
+  (Kettlebell 15's goblet squat) — and a stepper in the weight step, kept also when the sheet closes by Back, a swipe
+  or a tap outside (4.16.1). A changed load carries to the later sets of that
   exercise.
 - **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
   · Light band").
@@ -4018,7 +4023,7 @@ about 10 bpm.
   held 8 s (never 72). A fall of more than two steps at once, at any level, is a re-grip. Saved grip rides are cleaned
   once more with these rules (mark 2), in the background as before; a 1-bpm-change start can cost a real pulse a few
   seconds at the start of a contact.
-- **While measuring:** the HR tile shows `--` with the foot `tile.hrMeasuring` "Measuring…" (text-2, as "Hold the
+- **While measuring:** the HR tile shows `--` with the foot `tile.hrMeasuring` "Reading…" (text-2, as "Hold the
   grips"); nothing is recorded for those seconds (no value, like released grips), so averages, zones, best efforts,
   alerts and spoken updates leave the count-up out. A strap is never filtered.
 - **Letting go:** the first 0x2A37 "no contact" (0 bpm) after a value ends the grip value at once (it no longer
@@ -4029,7 +4034,7 @@ about 10 bpm.
   stays as saved, and an edit made meanwhile is kept. Rides recorded since 1.2 never need it; a ride interrupted
   under 1.1 and saved from crash recovery is cleaned by the next run.
 - **Demo bike:** its teb6 grips behave the same (start at 72, +3 every 2 s until the modelled pulse, then follow it;
-  letting go sends 0), so "Measuring…" shows in the demo too.
+  letting go sends 0), so "Reading…" shows in the demo too.
 
 ### 7.23 Theme (1.2, ARCHITECTURE §10 D18; Settings › General › Theme, §5.7)
 - **Setting:** `settings.display.theme` = `'dark'` (default: existing riders see no change) · `'light'` · `'system'`
@@ -5861,7 +5866,8 @@ the route line, drawn by Momentum itself (no map library).
   zoom (16; 15 on a ride): your route so far in the brand colour from a green start dot, where you are as a blue dot
   with the GPS accuracy as a pale circle. Drag to look around: following stops and **Back to where you are** appears
   at the bottom left. Pinch, the mouse wheel or **+ / −** zoom. "Looking for GPS…" until the first fix. Pause, Finish
-  and Pocket screen stay under the map.
+  and Pocket screen stay under the map (4.16.1: one bar at the bottom of the window in Numbers and Map, upright and
+  turned, Pocket screen as a lock; a machine's Pause and Finish the same way).
 - **After.** The activity page's route card is the map, fitted to the whole route, with a green start and a white end
   dot. A tap (or the open button) opens it big in a sheet titled with the activity's name: drag, pinch, wheel, + and
   −; Back or a swipe down on the title closes it. The note: "Tap the map to open it big. The map pictures come from
@@ -7361,7 +7367,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `tile.cadence` / `tile.level` / `tile.resistance` / `tile.bpm` / `tile.km` / `tile.mi` / `tile.kcal` / `tile.speed` / `tile.avgPower` | Cadence / Level / Resistance / BPM / KM / MI / KCAL / Speed / Avg power |
 | `tile.time` / `tile.avgSpeed` / `tile.avgBpm` | Time / Avg speed / Avg BPM |
 | `tile.avg` | avg {n} |
-| `tile.hrMeasuring` / `tile.hrGrips` / `tile.hrGripsNone` / `tile.hrStrap` / `tile.hrNone` | Measuring… / Hold the grips / No reading from the grips — try a strap / Reconnecting strap… / No heart rate |
+| `tile.hrMeasuring` / `tile.hrGrips` / `tile.hrGripsNone` / `tile.hrStrap` / `tile.hrNone` | Reading… / Hold the grips / No reading from the grips — try a strap / Reconnecting strap… / No heart rate |
 | `tile.hrMax` / `tile.kj` | {n}% max / {n} kJ |
 | `zone.full` | Zone {n} · {name} — {descriptor} |
 | `zone.short` | Z{n} {name} |
@@ -8734,6 +8740,7 @@ the idle pause and done (js/ui/strength-audio.js), never a countdown. The player
 | `sp.sr.rest` | Rest, {time} left.[ Next: {name}[, {target}].] |
 | `sp.sr.back` / `sp.sr.backRest` / `sp.sr.restart` / `sp.sr.skipSet` / `sp.sr.skipRest` | Back to the previous set / Back to the set you just did / Restart this set / Skip this set / Skip the rest |
 | `sp.sr.fewer` / `sp.sr.more` / `sp.sr.lessSec` / `sp.sr.moreSec` | One rep fewer / One rep more / 5 seconds less / 5 seconds more |
+| `sp.sr.lessLoad` / `sp.sr.moreLoad` | Less weight / More weight |
 | `sp.sr.hr` / `sp.sr.clock` / `sp.sr.progress` / `sp.sr.menu` | Heart rate, {bpm} bpm[, zone {zone}] / Workout time, {time} / {pct} % of the planned work done / More options |
 
 **Workout options** (the sheet of §5.16: the get-ready screen's link, the player's ⋯, the Workouts tab's ⋯; the same

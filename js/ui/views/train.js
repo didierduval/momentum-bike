@@ -44,6 +44,9 @@ export const PLAYER_VIEW_RULES = Object.freeze({
 export const PLAYER_ACTIONS = Object.freeze(['completeSet', 'go', 'skip', 'back', 'pause', 'resume', 'addRest',
   'undoSkip', 'skipExercise', 'keepRest', 'addWork', 'keepWork']);   // 3.6 a timed set's − / + and its Keep it
 
+/** 4.16.1: how the rider closes the weight sheet without Done (dom.js' reasons): the changed weight is kept. */
+const LOAD_KEEPS = ['close', 'scrim', 'escape', 'back', 'drag'];
+
 const V = PLAYER_VIEW_RULES;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isLive = (state) => state === 'running' || state === 'paused';
@@ -784,10 +787,12 @@ function createPlayer(root, ctx) {
     setText(sideTagEl, str(tag?.text));
     setData(sideTagEl, 'side', str(tag?.kind) || 'none');
     show(sideTagEl, !!str(tag?.text));
-    setText(targetEl, str(m.target));
-    // the Done block says the reps itself; the get-ready and a set waiting for Start say it here; 3.5.2 (P2): a timed
-    // set counting down says it under its countdown, with its last time (the timer's line)
-    show(targetEl, !!str(m.target) && !['reps', 'auto', 'timed'].includes(phase));
+    // the Done block says the reps itself, so a rep set says its load alone here (4.16.1); the get-ready and a set
+    // waiting for Start say both; 3.5.2 (P2): a timed set counting down says it under its countdown, with its last
+    // time (the timer's line)
+    const target = ['reps', 'auto'].includes(phase) ? str(m.load) : phase === 'timed' ? '' : str(m.target);
+    setText(targetEl, target);
+    show(targetEl, !!target);
     setText(lastEl, str(m.last));
     show(lastEl, !!str(m.last) && phase !== 'timed');
     const r = isObj(m.ready) ? m.ready : null;
@@ -1282,8 +1287,14 @@ function createPlayer(root, ctx) {
       'load choices') ?? null;
     if (!isObj(offer)) return;
     let close = () => {};
-    const pick = (what) => {
+    let changed = null;   // 4.16.1: the weight − / + made and nothing picked yet
+    const logged = call(() => engine.sets?.length, 'sets');
+    const fix = (what) => {
+      changed = null;
       call(() => engine.fixLast(what), 'fix load');
+    };
+    const pick = (what) => {
+      fix(what);
       close('pick');
       render();
     };
@@ -1304,21 +1315,30 @@ function createPlayer(root, ctx) {
       let kg = isNum(offer.kg) ? offer.kg : 0;
       const pair = offer.pair === true;
       const val = h('b', { class: 'num-stepper__value u-num' });
+      const change = (to) => { kg = Math.min(200, Math.max(0, Math.round(to * 100) / 100)); changed = { kg }; paint(); };
       const paint = () => setText(val, live.targetText({ reps: null, sec: null, kg, band: null, pair },
         { units: units() }));
-      const minus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': str(d.less?.aria) },
+      const minus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('sp.sr.lessLoad') },
         icon('minus'));
-      const plus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': str(d.more?.aria) },
+      const plus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('sp.sr.moreLoad') },
         icon('plus'));
-      minus.addEventListener('click', () => { kg = Math.max(0, Math.round((kg - step) * 100) / 100); paint(); });
-      plus.addEventListener('click', () => { kg = Math.min(200, Math.round((kg + step) * 100) / 100); paint(); });
+      minus.addEventListener('click', () => change(kg - step));
+      plus.addEventListener('click', () => change(kg + step));
       paint();
       const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('common.done'));
       save.addEventListener('click', () => pick({ kg }));
       body = h('div', { class: 'stack sp-load' }, chips(offer.own),
         h('div', { class: 'num-stepper' }, minus, val, plus), save);
     }
-    close = sheet(body, { title: str(d.line), cls: 'sheet--sp-load', onClose: () => untrack('load', close) });
+    close = sheet(body, { title: str(d.line), cls: 'sheet--sp-load', onClose: (reason) => {
+      untrack('load', close);
+      // 4.16.1: Back, a swipe and a tap outside keep the changed weight, as the reps' − / + do at once; not when the
+      // page closed the sheet, nor when another set was logged behind it
+      if (changed === null || dead || !LOAD_KEEPS.includes(reason)) return;
+      if (call(() => engine.sets?.length, 'sets') !== logged) return;
+      fix(changed);
+      render();
+    } });
     track('load', close);
   }
 

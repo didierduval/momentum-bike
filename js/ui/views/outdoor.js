@@ -289,8 +289,9 @@ class OutdoorView {
       dataset: { fk: 'finish' } }, this.icon('stop', 'ic--fill'), h('span', { class: 'btn__label' }, t('out.finish')));
     this.disposers.push(this.ctx.ui?.holdButton?.(finish, { onDone: () => this.finish(),
       confirm: { title: t('out.finishAsk'), okText: t('out.finish') } }));
-    const pocketBtn = h('button', { class: 'btn btn--ghost od-pocketbtn', type: 'button', dataset: { fk: 'pocket' },
-      onClick: () => this.openPocket() }, this.icon('lock'), h('span', null, t('out.pocket')));
+    // 4.16.1: the Pocket screen's lock stands in the bar, its name is for screen readers
+    const pocketBtn = h('button', { class: 'icon-btn od-pocketbtn', type: 'button', dataset: { fk: 'pocket' },
+      'aria-label': t('out.pocket'), onClick: () => this.openPocket() }, this.icon('lock'));
     this.viewBtns = ['numbers', 'map'].map((v) => h('button', { class: 'seg__btn', type: 'button',
       'aria-pressed': 'false', dataset: { fk: `view-${v}`, view: v }, onClick: () => this.setView(v) },
     this.icon(v === 'map' ? 'map' : 'speed'), h('span', null, t(`map.view.${v}`))));
@@ -316,8 +317,7 @@ class OutdoorView {
       this.numbersEl,
       this.mapEl,
       h('p', { class: 'od-gap', hidden: true }),
-      h('div', { class: 'od-actions' }, this.pauseBtn, finish),
-      pocketBtn);
+      h('div', { class: 'od-actions' }, this.pauseBtn, finish, pocketBtn));
     this.setView(savedView(), { save: false });
     return this.page;
   }

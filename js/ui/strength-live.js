@@ -475,7 +475,7 @@ function restOverline(stats) {
  *   stage: { show: boolean, ex: string|null, fig: string|null, tempo: object|null, mirror: boolean,
  *     playing: boolean, still: boolean, done: boolean, tap: PlayerAction|null, label: string },
  *   overline: string, title: string, ex: string|null, side: 'L'|'R'|null, sideLabel: string,
- *   sideTag: { kind: 'L'|'R'|'alt', text: string }|null, target: string,
+ *   sideTag: { kind: 'L'|'R'|'alt', text: string }|null, target: string, load: string,
  *   last: string|null, big: string|null, countdown: Countdown|null, next: string|null,
  *   nextUp: { ex: string, name: string, overline: string, target: string, fig: string|null, mirror: boolean,
  *     tempo: object|null, zoom: string, oneLine: boolean }|null,
@@ -497,7 +497,8 @@ function restOverline(stats) {
  *   window, rest, the Moving
  *   pictures setting, reduced motion); stage.playing: the figure moves (get-ready, sets) — paused: frozen; title: the
  *   exercise's name (wraps, never ellipsized; "Workout done" at the end; '' in a rest); last: "Last time: 12 reps ·
- *   8 kg" or "Usual: 3 × 12–15 reps"; big: the frame's numeral; next: "Next: …" during a set; nextUp: a rest's card;
+ *   8 kg" or "Usual: 3 × 12–15 reps"; load (4.16.1): what to lift in a running rep set ("2 × 8 kg", its band), where
+ *   the Done block says the reps — it takes the usual dose's place; big: the frame's numeral; next: "Next: …" during a set; nextUp: a rest's card;
  *   waiting: why a set waits; away: the screen the rider came back to after an away (overline "Welcome back" on its
  *   set until the first tap; null once a later step began by itself) and its toast — show `notice` once per `at`;
  *   undo: the 6 s Undo of a skipped set; ready: the get-ready's lines and its one-tap voice; 3.4 sideTag: the side
@@ -551,7 +552,8 @@ export function playerModel(stats, opts = {}) {
           : welcome ? t('sp.welcomeBack') : workOverline(step, s, layout.overlinePx);
   const onCard = !!step && phase !== 'rest' && phase !== 'done';
   const lastNow = onCard ? lastValue(step.prev, units) : '';
-  const usual = onCard && !lastNow ? usualValue(info.dose, step.mode, info.mode) : '';
+  const load = onCard && (phase === 'reps' || phase === 'auto') ? loadText(step.target, units) : '';
+  const usual = onCard && !lastNow && !load ? usualValue(info.dose, step.mode, info.mode) : '';
   // 2.10.6: the reps the rider set before Done, for this rep set only (`count`: { index, seq, reps } from the view)
   const chosen = phase === 'reps' && isObj(o.count) && o.count.index === s.index && o.count.seq === s.seq
     && isNum(o.count.reps) ? o.count.reps : null;
@@ -581,7 +583,7 @@ export function playerModel(stats, opts = {}) {
     title: phase === 'done' ? t('sp.doneTitle') : phase === 'rest' ? '' : name,
     ex, side, sideLabel: sideText(side), sideTag,
     // the side is the tag's (3.4), not the target line's
-    target,
+    target, load,
     last: lastNow ? t('sp.last', { value: lastNow }) : usual ? t('sp.usual', { dose: usual }) : null,
     // 3.5.2 (P2): a timed set counting down says its target and last time on one line under the countdown
     timerLine: phase === 'timed' ? [target, lastNow ? t('pl.last', { value: lastNow }) : ''].filter(Boolean).join(' · ') || null

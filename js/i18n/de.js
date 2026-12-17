@@ -2359,6 +2359,8 @@ export const STRINGS = Object.freeze({
   'sp.sr.skipRest': 'Pause überspringen',
   'sp.sr.fewer': 'Eine Wiederholung weniger',
   'sp.sr.more': 'Eine Wiederholung mehr',
+  'sp.sr.lessLoad': 'Weniger Gewicht',
+  'sp.sr.moreLoad': 'Mehr Gewicht',
   'sp.sr.lessSec': '5 Sekunden weniger',
   'sp.sr.moreSec': '5 Sekunden mehr',
   'sp.sr.hr': 'Herzfrequenz, {bpm} bpm[, Zone {zone}]',
