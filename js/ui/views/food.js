@@ -7,13 +7,14 @@ import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { fmtInt } from '../../core/format.js';
 import { dayKey, lastDays, ofDay } from '../../core/day.js';
-import { MEALS, averageKcal, foodDays, lastMeal, sumFood } from '../../core/food.js';
+import { MEALS, averageKcal, foodDays, sumFood } from '../../core/food.js';
 import { dayGoal, macroTargets } from '../../core/food-goal.js';
+import { ateDuringFast } from '../../core/fasting.js';
 import { headButton } from '../page-head.js';
 import { bigRing, dayBars, dayName, dayNav, logRow, note, section } from '../tracker-parts.js';
 import { trackerView } from '../tracker-view.js';
 import { entryAmount, kcalText, macroBar, mealName } from '../food-words.js';
-import { copyMeal, openAddSheet, openDaySheet, openEntry, openMealSheet } from '../food-sheets.js';
+import { againRow, fastingLine, openAddSheet, openDaySheet, openEntry, openMealSheet } from '../food-sheets.js';
 import { openFoodGoalSheet } from '../food-goal-sheet.js';
 
 /** Within this share of the goal a day counts as on it (the bar is drawn full colour). */
@@ -67,11 +68,8 @@ function mealCard(view, { meal, day, list, now }) {
     onClick: () => openAddSheet(ctx, { day, meal }) }, icon('plus'));
   const head = (inner) => h('div', { class: 'food-meal__head' }, inner, add);
   if (!list.length) {
-    const before = lastMeal(ctx.health.food.entries(), { day, meal });
     return h('section', { class: 'card food-meal', 'aria-label': name }, head(h('h3', { class: 'food-meal__name' }, name)),
-      before && h('button', { class: 'food-again', type: 'button', dataset: { fk: `copy-${meal}` }, onClick: () => copyMeal(ctx, before.list, { day }) },
-        icon('copy'), h('span', null, t('food.again', { day: dayName(before.key, now), kcal: kcalText(sumFood(before.list).kcal) }),
-          h('small', null, before.list.map((e) => e.name).join(', ')))));
+      againRow(ctx, { day, meal, fk: `copy-${meal}` }));
   }
   return h('section', { class: 'card food-meal', 'aria-label': name },
     head(h('button', { class: 'food-meal__open', type: 'button', dataset: { fk: `meal-${meal}` }, onClick: () => openMealSheet(ctx, { day, meal }) },
@@ -108,7 +106,7 @@ export default trackerView({
   id: 'food',
   group: 'eat',
   title: () => t('today.feat.food'),
-  events: ['food', 'myfoods', 'weights'],
+  events: ['food', 'myfoods', 'weights', 'fasts'],
   cls: 'food fam-food',
   clockMs: 60_000,
   actions: (view) => [headButton('target', t('food.goal'), () => openGoal(view), 'food-target')],
@@ -119,11 +117,14 @@ export default trackerView({
     const day = view.state.day && view.state.day < today ? view.state.day : today;
     const list = ofDay(view.ctx.health.food.entries(), day);
     const goal = goalOf(view, day, now);
+    // 4.17.0: eaten while a fast runs, a copied meal too: did it end then?
+    const ate = day === today ? ateDuringFast(view.ctx.health.food.entries(), view.ctx.health.fasts.entries(), now) : null;
     return [
       dayNav({ day, now, onPick: (key) => {
         view.state.day = key === today ? null : key;
         view.refresh();
       } }),
+      ate !== null && fastingLine(view.ctx, () => ate),
       hero(view, { day, list, goal, now }),
       MEALS.map((meal) => mealCard(view, { meal, day, now, list: list.filter((e) => e.meal === meal) })),
       backCard(view, { day, now }),

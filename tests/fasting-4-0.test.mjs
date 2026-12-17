@@ -261,7 +261,8 @@ test('reminders: the fast on the evening before its day, the window on its day, 
   assert.equal(sentIsOld(s, p), false, 'nothing sent');
 });
 
-test('the Today tile: the plan, the running fast, End opens the sheet, Start puts a fast with the plan\'s goal', async () => {
+test('the Today tile: the plan, the running fast, End opens the sheet, Start puts a fast with the plan\'s goal', async (c) => {
+  c.mock.timers.enable({ apis: ['Date'], now: at(6, 2, 20, 30) });   // 4.17.0: what Start does depends on the hour
   const entries = [];
   const went = [];
   const said = [];
@@ -278,7 +279,7 @@ test('the Today tile: the plan, the running fast, End opens the sheet, Start put
   assert.equal(entries[0].goalH, 16);
   assert.ok(said[0][1].action.label, 'Undo');
   const run = tile.data(ctx, { now: entries[0].at + 4 * H });
-  assert.deepEqual([run.value, run.sub, run.share, run.done], ['4:00', 'of 16 h', 0.25, false]);
+  assert.deepEqual([run.value, run.sub, run.share, run.done], ['4:00', 'until 12:30', 0.25, false]);
   run.action.run();
   assert.equal(went.at(-1), '#/fasting?end=1');
   assert.equal(tile.data(ctx, { now: entries[0].at + 40 * H }).done, false, 'a forgotten timer is no goal');
