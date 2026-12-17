@@ -141,7 +141,7 @@ async function walk(app, see) {
   await see('walk-paused', ['.od-finish']);
 }
 
-/** 4.18.0: Up next on a free day with a workout of Tuesday's still open and a next one after it, both of the longest names. */
+/** 4.18.0: Up next on a free day with a workout of Tuesday's still open and a next one after it. */
 async function open(app, see) {
   // the made-up day has a ride already: a free day has none. Deleted from here the page must be told
   await app.run(`(async () => { const { events, db: { rides } } = window.__momentum; for (const r of await rides.list()) if (new Date(r.startedAt).toDateString() === new Date().toDateString()) { await rides.delete(r.id); events.emit('ride-deleted', { id: r.id }); } })()`);
