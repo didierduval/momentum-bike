@@ -7395,6 +7395,18 @@ The review of 17 Dec 2026, its third release: repairs, no new page and no new se
 planned and never starts it; a running fast counts by the second in the Today widget, and its line changes at the goal; the
 morning's Vitamins widget has its button again (docs/reminders.md, ARCHITECTURE §11.7).
 
+### 7.91 Weights remembered, a missed workout once more (4.18.0, ARCHITECTURE §10 D83)
+
+The review of 17 Dec 2026, its fourth release: no new page and no new setting. Where each rule stands:
+
+| What | Rule | Where |
+|---|---|---|
+| A ready-made workout | Starts with the weight (or band) most sets were done with last time, on its page and in the player | §7.48 |
+| Next time | One more repetition, or a heavier one of your weights; one tap keeps it | §7.48 |
+| A workout that was missed | Is offered once more on a free day, for two days: "From Tuesday" | §7.46 |
+
+**In the Android app** everything comes with the pages; the app stays 1.8.1, and its widgets keep showing the next planned day.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -11861,6 +11873,17 @@ What's new; `tests/release-log.test.mjs` checks them against the code.
 | `rel.r4171.1` | “Add to my week” is in the menu of a workout and a session, and a workout without a name can be saved. A session that ends outside shows its result. | « Ajouter à ma semaine » est dans le menu d’une séance et d’un enchaînement, et une séance sans nom s’enregistre. Un enchaînement qui finit dehors montre son résultat. | „In meine Woche eintragen“ steht im Menü eines Workouts und eines Kombi-Trainings, und ein Workout ohne Namen lässt sich speichern. Ein Kombi-Training, das draußen endet, zeigt sein Ergebnis. |
 | `rel.r4171.2` | Kilometre times are right after a tunnel or a locked phone, too. Momentum stays fast after years of entries, and an update downloads only what changed. | Les temps au kilomètre sont justes aussi après un tunnel ou un téléphone verrouillé. Momentum reste rapide après des années d’entrées, et une mise à jour ne télécharge que ce qui a changé. | Kilometerzeiten stimmen auch nach einem Tunnel oder mit gesperrtem Handy. Momentum bleibt nach Jahren voller Einträge schnell, und ein Update lädt nur, was sich geändert hat. |
 | `rel.r4171.3` | The backup reminder counts health entries and stays quiet while sync works. Android app 1.8.1: what you have done in Momentum does not ring again, and the Up next widget opens what is planned. | Le rappel de sauvegarde compte tes entrées santé et se tait tant que la synchro marche. Appli Android 1.8.1 : ce que tu as fait dans Momentum ne sonne plus, et le widget À suivre ouvre ce qui est prévu. | Die Backup-Erinnerung zählt Gesundheitseinträge mit und schweigt, solange das Synchronisieren klappt. Android-App 1.8.1: Was du in Momentum erledigt hast, klingelt nicht noch einmal, und das Widget „Als Nächstes“ öffnet, was geplant ist. |
+
+### 9.85 4.18.0: Weights remembered, a missed workout once more
+
+The words of §7.91 stand beside their neighbours: `sprog.next.leadUp` (shorter), `sprog.next.load` (§9.37), `upnext.from`,
+`upnext.then` (§9.35). The three lines of What's new; `tests/release-log.test.mjs` checks them against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4180.1` | A ready-made workout starts with the weight you used last time, also when you changed it on the way. | Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route. | Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast. |
+| `rel.r4180.2` | After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it. | Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde. | Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es. |
+| `rel.r4180.3` | A planned workout you did not get to is offered once more on a free day, for two days. | Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours. | Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

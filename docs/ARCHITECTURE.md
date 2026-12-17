@@ -2502,6 +2502,22 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (`RemindTimes.settled`, no new field). The Up next widget opens what it names (`items.next.open`, only addresses that
   `GlanceModel.openable` takes; `href` stays Train for app 1.8.0). The widgets pick a running fast's line by the clock. Web 4.17.1 works with
   app 1.8.0, and app 1.8.1 with web 4.17.0.
+- **D83 Weights remembered, a missed workout once more (4.18.0).** The fourth release of the review of 17 Dec 2026: two things
+  the rider had to do by hand, no new page, no new setting, the app stays 1.8.1. UX §7.91.
+  **A ready-made workout starts with the weights of last time** (`lastLoads()`, js/train/strength-progress.js; `resolveLoads()`):
+  per exercise the weight or band most of its sets were done with in the newest workout of the same id; My equipment keeps the last word. One
+  place works it out, so the page, the player, the voice and the record say the same weight. What others see (a shared workout, the
+  coach's suggestions) keeps the built-in one. *Else*: the heaviest set, which would start too heavy again after a step down; the
+  exercise's weight from any workout, which would carry a heavy squat into a light circuit.
+  **Heavier only with the rider's yes** (amends the "Next time" of 2.5.0): in an own workout the repetitions go up first and, at
+  the top of the exercise's usual range, the weight, with the repetitions back at its bottom; in a ready-made one, whose repetitions
+  are built in, the weight after two good runs in a row, two exercises at a time at most, the smallest steps first. Never more than half as
+  heavy again, never under 16, nor after a workout rated very hard, nor for stretches, holds, bands, ladders, AMRAP and EMOM. The
+  yes is kept in that workout's record (`strength.next`): it syncs, is in the backup and goes with the record. *Else*: taken
+  by itself, which would ask everybody who has found their weight to step back again every second time.
+  **A missed workout is offered once more** (`upNext().open`, js/core/my-plans.js; UX §7.46) on a day with nothing planned and nothing
+  done, for two days, not when it comes again tomorrow, when the plan was changed since or when that workout was begun at all. It is worked out each time and
+  stored nowhere; the widgets, the search's line and the reminders keep to the plan. "A missed day moves nothing" and "Never guilt" stay.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

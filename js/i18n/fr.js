@@ -7036,6 +7036,10 @@ export const STRINGS = Object.freeze({
   'rel.r4171.1': '« Ajouter à ma semaine » est dans le menu d’une séance et d’un enchaînement, et une séance sans nom s’enregistre. Un enchaînement qui finit dehors montre son résultat.',
   'rel.r4171.2': 'Les temps au kilomètre sont justes aussi après un tunnel ou un téléphone verrouillé. Momentum reste rapide après des années d’entrées, et une mise à jour ne télécharge que ce qui a changé.',
   'rel.r4171.3': 'Le rappel de sauvegarde compte tes entrées santé et se tait tant que la synchro marche. Appli Android 1.8.1 : ce que tu as fait dans Momentum ne sonne plus, et le widget À suivre ouvre ce qui est prévu.',
+  // ---- 4.18.0 Weights remembered (D83) ----
+  'rel.r4180.1': 'Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route.',
+  'rel.r4180.2': 'Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde.',
+  'rel.r4180.3': 'Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

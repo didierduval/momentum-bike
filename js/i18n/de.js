@@ -7036,6 +7036,10 @@ export const STRINGS = Object.freeze({
   'rel.r4171.1': '„In meine Woche eintragen“ steht im Menü eines Workouts und eines Kombi-Trainings, und ein Workout ohne Namen lässt sich speichern. Ein Kombi-Training, das draußen endet, zeigt sein Ergebnis.',
   'rel.r4171.2': 'Kilometerzeiten stimmen auch nach einem Tunnel oder mit gesperrtem Handy. Momentum bleibt nach Jahren voller Einträge schnell, und ein Update lädt nur, was sich geändert hat.',
   'rel.r4171.3': 'Die Backup-Erinnerung zählt Gesundheitseinträge mit und schweigt, solange das Synchronisieren klappt. Android-App 1.8.1: Was du in Momentum erledigt hast, klingelt nicht noch einmal, und das Widget „Als Nächstes“ öffnet, was geplant ist.',
+  // ---- 4.18.0 Weights remembered (D83) ----
+  'rel.r4180.1': 'Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast.',
+  'rel.r4180.2': 'Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es.',
+  'rel.r4180.3': 'Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

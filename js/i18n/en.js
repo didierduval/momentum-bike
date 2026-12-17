@@ -7040,6 +7040,10 @@ export const STRINGS = Object.freeze({
   'rel.r4171.1': '“Add to my week” is in the menu of a workout and a session, and a workout without a name can be saved. A session that ends outside shows its result.',
   'rel.r4171.2': 'Kilometre times are right after a tunnel or a locked phone, too. Momentum stays fast after years of entries, and an update downloads only what changed.',
   'rel.r4171.3': 'The backup reminder counts health entries and stays quiet while sync works. Android app 1.8.1: what you have done in Momentum does not ring again, and the Up next widget opens what is planned.',
+  // ---- 4.18.0 Weights remembered (D83) ----
+  'rel.r4180.1': 'A ready-made workout starts with the weight you used last time, also when you changed it on the way.',
+  'rel.r4180.2': 'After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it.',
+  'rel.r4180.3': 'A planned workout you did not get to is offered once more on a free day, for two days.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',
