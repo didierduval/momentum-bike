@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const H = await import('../js/ui/views/history.js');
+const S = await import('../js/ui/views/settings.js');
 const { STRINGS: EN } = await import('../js/i18n/en.js');
 const { t } = await import('../js/ui/strings.js');
 
@@ -78,3 +79,29 @@ test('A14: the words say what is compared, in three languages', async () => {
   assert.match(de, /^\{pct\}\s% vs\. dieselben Tage im \{month\}$/);
 });
 
+// ---- A13: Replace --------------------------------------------------------------------------------------------------
+
+test('A13: the account is named only for somebody signed in who has given consent', () => {
+  const ctx = (user, state) => ({ cloud: { auth: { user: () => user }, consent: { state: () => state } } });
+  assert.equal(S.restoreReachesAccount(ctx({ id: 'u' }, 'given')), true);
+  for (const c of [ctx(null, 'given'), ctx({ id: 'u' }, 'withdrawn'), ctx({ id: 'u' }, 'ask'), ctx({ id: 'u' }, 'unknown'), {}, null]) {
+    assert.equal(S.restoreReachesAccount(c), false);
+  }
+  const health = { health: { water: [] } };
+  assert.equal(S.replaceWarnKey({}), 'restore.replaceWarn');
+  assert.equal(S.replaceWarnKey(health), 'restore.replaceWarn.health');
+  assert.equal(S.replaceWarnKey({}, true), 'restore.replaceWarn.account');
+  assert.equal(S.replaceWarnKey(health, true), 'restore.replaceWarn.account.health');
+  for (const b of [{}, health]) assert.match(t(S.replaceWarnKey(b, true)), /on all your devices and in your account first\.$/);
+});
+
+test('A13: both sheets say it, and save a backup file before anything is deleted', () => {
+  for (const [file, importCall] of [['js/ui/views/settings.js', 'importBackup(text'], ['js/ui/views/history.js', 'importBackup(backup']]) {
+    const src = read(file);
+    assert.match(src, /t\(replaceWarnKey\((checked|backup), restoreReachesAccount\((this\.)?ctx\)\)\)/, file);
+    const save = src.indexOf("if (mode === 'replace') await backupAllRides(ctx);");
+    const del = src.indexOf(importCall);
+    assert.ok(save > 0 && del > save, `${file}: the file comes first`);
+    assert.doesNotMatch(src.slice(save, del), /catch/, `${file}: a failed backup stops the restore`);
+  }
+});

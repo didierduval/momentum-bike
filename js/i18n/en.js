@@ -920,6 +920,8 @@ export const STRINGS = Object.freeze({
   'restore.replace': 'Replace',
   'restore.replaceWarn': 'This deletes the rides and workouts on this phone first.',
   'restore.replaceWarn.health': 'This deletes the rides, workouts and health logs on this phone first.',
+  'restore.replaceWarn.account': 'This deletes the rides and workouts on all your devices and in your account first.',
+  'restore.replaceWarn.account.health': 'This deletes the rides, workouts and health logs on all your devices and in your account first.',
   'restore.go': 'Restore',
   'restore.done': 'Restored: {added} added, {skipped} already here.',
   'restore.doneSettings': 'Restored: {added} added, {skipped} already here. Your profile and settings are back too.',

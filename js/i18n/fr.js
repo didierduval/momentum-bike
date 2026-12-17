@@ -918,6 +918,8 @@ export const STRINGS = Object.freeze({
   'restore.replace': 'Remplacer',
   'restore.replaceWarn': 'Cela supprime d’abord les sorties et séances de ce téléphone.',
   'restore.replaceWarn.health': 'Cela supprime d’abord les sorties, séances et suivis santé de ce téléphone.',
+  'restore.replaceWarn.account': 'Cela supprime d’abord les sorties et séances de tous tes appareils et de ton compte.',
+  'restore.replaceWarn.account.health': 'Cela supprime d’abord les sorties, séances et suivis santé de tous tes appareils et de ton compte.',
   'restore.go': 'Restaurer',
   'restore.done': 'Restauré : {added} ajoutées, {skipped} déjà présentes.',
   'restore.doneSettings': 'Restauré : {added} ajoutées, {skipped} déjà présentes. Ton profil et tes réglages sont de retour aussi.',

@@ -2399,7 +2399,9 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
 - Landscape: rail + centred 640 px column.
 - Backup: "Back up everything" (2.0) downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
   "Restore a backup" → file picker → sheet "Restore {n} activities?" with `.seg` "Merge | Replace" (Replace shows the
-  danger line "This deletes the rides and workouts on this phone first.") → toast "Restored: 12 added, 3 already here." Invalid
+  danger line "This deletes the rides and workouts on this phone first."; 4.16.1: signed in with consent given, "This
+  deletes the rides and workouts on all your devices and in your account first.", since the deletions sync) → Replace first
+  saves a backup file of what is here, and deletes nothing when that fails (4.16.1) → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
 
 **2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
@@ -7633,6 +7635,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
 | `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} activities? (`.one`: Restore 1 activity?) / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
+| `restore.replaceWarn.account` / `restore.replaceWarn.account.health` | This deletes the rides and workouts on all your devices and in your account first. / This deletes the rides, workouts and health logs on all your devices and in your account first. |
 | `restore.done` / `restore.bad` | Restored: {added} added, {skipped} already here. / This file isn't a Momentum backup. |
 
 ### 9.9 Progress

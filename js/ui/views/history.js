@@ -27,7 +27,9 @@ import { friendsTab } from '../../core/main-tabs.js';   // 4.15 (D79)
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t, totalsParts } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
-import { replaceWarnKey, restoreToast, restoredSettings, shouldRestoreSettings } from './settings.js';
+import {
+  backupAllRides, replaceWarnKey, restoreReachesAccount, restoreToast, restoredSettings, shouldRestoreSettings,
+} from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
@@ -1326,7 +1328,8 @@ class HistoryView {
     const n = backup.rides.length;
     const buttons = ['merge', 'replace'].map((m) => h('button', { class: 'seg__btn', type: 'button',
       'aria-pressed': String(m === mode), onClick: () => { mode = m; sync(); } }, t(`restore.${m}`)));
-    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'), t(replaceWarnKey(backup)));
+    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'),
+      t(replaceWarnKey(backup, restoreReachesAccount(this.ctx))));
     const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('restore.go'));
     const sync = () => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(['merge', 'replace'][i] === mode)));
@@ -1349,6 +1352,7 @@ class HistoryView {
     const before = mode === 'replace' ? [] : await Promise.resolve().then(() => ctx.db.rides.list()).catch(() => null);
     let res;
     try {
+      if (mode === 'replace') await backupAllRides(ctx);   // 4.16.1: a file to go back to first; without it nothing is deleted
       res = await ctx.db.importBackup(backup, { mode });
     } catch (err) {
       ctx.ui.toast(t(err?.code === 'not-a-backup' ? 'restore.bad' : 'err.generic'), { kind: 'error' });
