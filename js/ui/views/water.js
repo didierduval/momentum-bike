@@ -46,7 +46,7 @@ function hero(view, m) {
   // past "that is a lot" the page names nothing more to drink, whatever the rider's own goal
   const line = met ? t('water.reached') : today && much !== 'day' ? t('water.left', { amount: leftText(ml, parts.total, units) }) : null;
   const quick = quickAmounts(ctx.settings).map((x, i) => quickButton({ label: fluidText(x, units), fk: `quick-${i}`,
-    said: t('water.quick.say', { amount: fluidText(x, units) }), onClick: () => logDrink(ctx, { ml: x, at: momentOn(day, Date.now()) }) }));
+    said: t('water.quick.say', { amount: fluidText(x, units) }), onClick: () => logDrink(ctx, { ml: x, at: momentOn(dayOf(view), Date.now()) }) }));   // 4.16.1: the day at the tap
   return h('section', { class: 'card fam-water trk-hero water-hero', 'aria-label': t('today.feat.water') },
     bigRing({ share: ml / parts.total, value: fluidNum(ml, units), unit: fluidUnit(units), line: t('today.of', { goal: fluidText(parts.total, units) }),
       label: `${fluidText(ml, units)} ${t('today.of', { goal: fluidText(parts.total, units) })}` }),

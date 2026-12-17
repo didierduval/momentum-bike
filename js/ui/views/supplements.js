@@ -42,24 +42,24 @@ function hero(m) {
       c.skipped > 0 && h('p', { class: 'supp-hero__sub' }, t('supp.day.skipped', { n: c.skipped }))));
 }
 
-function doseRow(ctx, d, day) {
+function doseRow(ctx, d, { day, tap }) {
   const { sup, time, dose } = d;
   const state = !dose ? '' : dose.skipped ? t('supp.skipped') : t('supp.takenAt', { time: fmtClock(dose.at) });
   const sub = [state, doseText(sup), !state && time && timeText(time), !state && sup.food && t(`supp.food.${sup.food}`)].filter(Boolean).join(' · ');
   const on = Boolean(dose && !dose.skipped);
   const fk = `${sup.id}-${time}`;
   return h('div', { class: ['supp-dose-row', on && 'is-taken', dose?.skipped && 'is-skipped'] },
-    h('button', { class: 'supp-dose-row__main', type: 'button', dataset: { fk: `menu-${fk}` }, 'aria-haspopup': 'dialog', onClick: () => openDoseSheet(ctx, d, day) },
+    h('button', { class: 'supp-dose-row__main', type: 'button', dataset: { fk: `menu-${fk}` }, 'aria-haspopup': 'dialog', onClick: tap(() => openDoseSheet(ctx, d, day)) },
       h('span', { class: 'list-row__title' }, sup.name), sub && h('span', { class: 'list-row__sub' }, sub)),
     h('button', { class: 'supp-check', type: 'button', 'aria-pressed': String(on), 'aria-label': t('today.supp.take', { name: sup.name }), dataset: { fk: `take-${fk}` },
-      onClick: () => (on ? removeWithUndo(ctx, ctx.health.doses, dose.id, t('supp.toast.reset', { name: sup.name })) : answerDose(ctx, d, day)) }, icon('check')));
+      onClick: tap(() => (on ? removeWithUndo(ctx, ctx.health.doses, dose.id, t('supp.toast.reset', { name: sup.name })) : answerDose(ctx, d, day))) }, icon('check')));
 }
 
 const parts = (ctx, m) => byPart(m.due).map(({ part, doses }) => {
   const open = doses.filter((d) => !d.dose);
-  return section(t(`supp.part.${part}`), h('div', { class: 'list fam-supplements' }, doses.map((d) => doseRow(ctx, d, m.day))),
+  return section(t(`supp.part.${part}`), h('div', { class: 'list fam-supplements' }, doses.map((d) => doseRow(ctx, d, m))),
     { action: open.length > 1 && h('button', { class: 'btn btn--sm btn--ghost supp-all', type: 'button', dataset: { fk: `all-${part}` },
-      'aria-label': `${t('supp.takeAll')}: ${t(`supp.part.${part}`)}`, onClick: () => takeAll(ctx, open, m.day) }, icon('check'), t('supp.takeAll')) });
+      'aria-label': `${t('supp.takeAll')}: ${t(`supp.part.${part}`)}`, onClick: m.tap(() => takeAll(ctx, open, m.day)) }, icon('check'), t('supp.takeAll')) });
 });
 
 const low = (ctx, m) => (ctx.settings.health.supplements.lowStock ? lowStock(m.list, m.doses, m.today, ctx.settings.health.supplements.lowDays) : [])
@@ -125,7 +125,9 @@ export default trackerView({
     const day = dayOf(view);
     const list = ctx.health.supplements.entries();
     const doses = ctx.health.doses.entries();
-    const m = { now, today: dayKey(now), day, list, doses, due: dosesOn(list, doses, day) };
+    // 4.16.1: tapped after midnight on a day drawn before it as today: the new day shows, nothing is written to the old one
+    const tap = (fn) => () => (day === dayOf(view) ? fn() : view.refresh());
+    const m = { now, today: dayKey(now), day, tap, list, doses, due: dosesOn(list, doses, day) };
     const lock = (ctx.health.supplements.get().readOnly || ctx.health.doses.get().readOnly) && note(t('trk.readonly'));
     if (!list.length) return [lock, empty(ctx), labs(view), info(ctx, m)];
     const on = list.filter((s) => !s.off);

@@ -232,7 +232,7 @@ class WorkoutsView {
     this.render();
     const ev = ctx.events;
     if (typeof ev?.on === 'function') {
-      this.offs.push(ev.on('library', () => this.redraw()));
+      for (const type of ['library', 'day']) this.offs.push(ev.on(type, () => this.redraw()));   // 4.16.1: 'day'
       this.offs.push(ev.on('settings', ({ patch } = {}) => {
         if (!patch || patch.training || patch.strength || patch.units || patch.bike || patch.display || patch.activities
           || patch.profile) this.redraw();

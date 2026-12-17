@@ -248,12 +248,19 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     renderNotice();
   };
   readDraft();
+  /** A new day or week, a "Later" running out (the page's clock). */
+  const tick = () => {
+    if (!st.alive) return;
+    st.weekKey = '';
+    renderAll();
+  };
   const ev = ctx.events;
   if (typeof ev?.on === 'function') {
     st.offs.push(ev.on('settings', () => {   // units, the goals, a backup just made; 4.9: the setup left or finished
       renderAll();
       readDraft();
     }));
+    st.offs.push(ev.on('day', tick));   // 4.16.1
     if (train) {
       for (const type of ['install-available', 'installed']) st.offs.push(ev.on(type, () => renderNotice()));
     }
@@ -266,12 +273,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
       st.records = Array.isArray(records) ? records : [];
       renderAll();
     },
-    /** A new day or week, a "Later" running out (the page's clock). */
-    tick() {
-      if (!st.alive) return;
-      st.weekKey = '';
-      renderAll();
-    },
+    tick,
     destroy() {
       if (!st.alive) return;
       st.alive = false;
