@@ -238,7 +238,7 @@ export function liveLapRace(ctx) {
   const lap = racedLap(typeof rec.lapStats === 'function' ? rec.lapStats() : [], mode);
   const raced = lap === null ? null : laps.find((l) => l.index === lap);
   if (!raced) return null;
-  const key = `${rec.startedAt}|${mode}|${lap}|${laps.length}`;
+  const key = `${rec.startedAt}|${mode}|${lap}|${laps.length}|${raced.startIdx}|${raced.endIdx}`;   // 4.17.1: split again
   if (lapCache.key !== key) lapCache = { key, track: lapTrack(rec.streams, raced.startIdx, raced.endIdx) };
   const cur = laps[laps.length - 1];
   const mine = lapTrack(rec.streams, cur.startIdx, null);

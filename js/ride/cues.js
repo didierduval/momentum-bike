@@ -307,7 +307,8 @@ export class CueEngine extends Emitter {
    */
   #onLap(p) {
     if (!this.#ride.active) return;
-    this.#ride.lapsClosed += 1;
+    // 4.17.1: the recorder's own number: a lap deleted or the laps split again change it
+    this.#ride.lapsClosed = Number.isInteger(p.index) ? p.index : this.#ride.lapsClosed + 1;
     // 1.3 guided workouts: a workout's own laps (its steps) count, but the step cue says it (no lap toast or voice)
     if (p.workout === true) {
       this.#ride.lapPower = round(p.stats?.avgPower);
@@ -463,6 +464,7 @@ export class CueEngine extends Emitter {
   #rearmGoal() {
     this.#ride.half = false;
     this.#ride.last = false;
+    this.#ride.goal = false;   // 4.17.1: a higher goal is said, too
     this.#queue = this.#queue.filter((q) => q.kind !== 'half' && q.kind !== 'last');
   }
 

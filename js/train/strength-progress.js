@@ -69,29 +69,38 @@ export function nextTimes(record) {
   return out;
 }
 
+/** An item's highest dose: a hold's seconds, a set's reps, the top of a ladder (4.17.1). */
+export const topDose = (item) => (item?.mode === 'time' ? item.sec
+  : Array.isArray(item?.ladder) && item.ladder.length ? Math.max(...item.ladder) : item?.reps);
+
 /**
- * An own workout with "Next time" applied: each item of an exercise that goes up gets one more rep a set (a hold 5 s
- * longer), its other items unchanged. Null when nothing goes up or the result is no valid workout.
+ * An own workout with "Next time" applied: an exercise that goes up goes to the dose shown (4.17.1: also after a run
+ * with another dose than the workout's, and for a ladder): its item with the highest dose gets there, its other items
+ * and each step of a ladder rise by as much. Null when nothing goes up or the result is no valid workout.
  * @param {object} workout a StrengthWorkout of kv 'library'.workouts
  * @param {NextDose[]} doses nextTimes()
  * @returns {object|null}
  */
 export function applyNext(workout, doses) {
-  const up = new Set((Array.isArray(doses) ? doses : []).filter((d) => d?.up).map((d) => d.ex));
+  const up = new Map((Array.isArray(doses) ? doses : []).filter((d) => d?.up).map((d) => [d.ex, d]));
   if (!up.size || !Array.isArray(workout?.blocks)) return null;
   let changed = false;
   const copy = structuredClone(workout);
-  for (const block of copy.blocks) {
-    for (const item of Array.isArray(block?.items) ? block.items : []) {
-      if (!up.has(item?.ex)) continue;
-      if (item.mode === 'time' && isNum(item.sec)) {
-        item.sec = Math.min(STRENGTH_LIMITS.sec.max, item.sec + PROGRESS_RULES.holdStep);
-        changed = true;
-      } else if (isNum(item.reps)) {
-        item.reps = Math.min(STRENGTH_LIMITS.reps.max, item.reps + PROGRESS_RULES.repsStep);
-        changed = true;
-      }
-    }
+  const items = copy.blocks.flatMap((b) => (Array.isArray(b?.items) ? b.items : []));
+  const tops = new Map();   // the highest dose now, per exercise and mode
+  const keyOf = (it) => `${it.ex}|${it.mode === 'time' ? 'time' : 'reps'}`;
+  for (const it of items) if (isNum(topDose(it))) tops.set(keyOf(it), Math.max(tops.get(keyOf(it)) ?? 0, topDose(it)));
+  for (const item of items) {
+    const dose = up.get(item?.ex);
+    const time = item?.mode === 'time';
+    if (!dose || !isNum(topDose(item)) || (dose.mode && (dose.mode === 'time') !== time)) continue;
+    const add = isNum(dose.next) ? dose.next - tops.get(keyOf(item)) : time ? PROGRESS_RULES.holdStep : PROGRESS_RULES.repsStep;
+    if (add <= 0) continue;
+    const raise = (v) => Math.min((time ? STRENGTH_LIMITS.sec : STRENGTH_LIMITS.reps).max, v + add);
+    if (time) item.sec = raise(item.sec);
+    else if (Array.isArray(item.ladder) && item.ladder.length) item.ladder = item.ladder.map(raise);
+    else item.reps = raise(item.reps);
+    changed = true;
   }
   return changed ? validateStrengthWorkout(copy) : null;
 }
