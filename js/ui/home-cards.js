@@ -16,8 +16,11 @@ import { t, totalsParts } from './strings.js';
 /** kv keys: the Monday ('YYYY-MM-DD') of the week whose recap was closed, and when "Later" was tapped (epoch ms). */
 export const CARD_KV = Object.freeze({ recapClosed: 'recapClosed', backupLaterAt: 'backupLaterAt' });
 
-/** Backup reminder (UX §7.20): never backed up and ≥ 3 rides, or ≥ 30 days old with a ride since; "Later" = 7 days. */
-export const BACKUP_RULES = Object.freeze({ minRides: 3, maxAgeDays: 30, laterDays: 7 });
+/**
+ * Backup reminder (UX §7.20): never backed up and ≥ 3 rides, or ≥ 30 days old with a ride since; "Later" = 7 days.
+ * 4.17.1: or 7 days with a health entry, or one since. Nobody is reminded whose account has had everything within 7 days.
+ */
+export const BACKUP_RULES = Object.freeze({ minRides: 3, minHealthDays: 7, maxAgeDays: 30, laterDays: 7, syncedDays: 7 });
 
 /** The coach line calls two weeks "about the same" within 5 min, or 10 % of the week before when that is more. */
 export const RECAP_SAME = Object.freeze({ minutes: 5, share: 0.1 });
@@ -160,27 +163,53 @@ export function recapCopy(recap, { units = 'metric' } = {}) {
   };
 }
 
+/** 4.17.1 The health logs (with the weight log) whose entries a day can be counted by; foods, people and supplements are lists. */
+const DAY_LOGS = Object.freeze(['water', 'food', 'fasts', 'doses', 'heights', 'measures', 'labs']);
+
+/**
+ * 4.17.1 What the backup reminder needs to know of the health logs and of sync: the days with an entry after the last
+ * backup (counting stops at BACKUP_RULES.minHealthDays; what came from Health Connect is there, too), and whether this
+ * person's account holds everything: signed in, consent given, nothing refused, synced within 7 days.
+ * @param {object} ctx @param {number} [now] @returns {{ healthDays: number, synced: boolean }}
+ */
+export function healthForBackup(ctx, now = Date.now()) {
+  const since = ctx?.settings?.data?.lastBackupAt ?? 0;
+  const days = new Set();
+  for (const entries of [ctx?.weights?.get?.()?.entries, ...DAY_LOGS.map((name) => ctx?.health?.[name]?.entries?.())]) {
+    for (let i = (entries?.length ?? 0) - 1; i >= 0 && entries[i].at > since && days.size < BACKUP_RULES.minHealthDays; i -= 1) {
+      if (!String(entries[i].id).startsWith('hc-')) days.add(localDayKey(entries[i].at));
+    }
+  }
+  const st = ctx?.cloud?.sync?.status?.() ?? null;
+  const synced = !!st?.user && st.consent === 'given' && st.error !== 'other-account' && !(st.refused > 0)
+    && (st.state === 'off' || (isNum(st.lastAt) && now - st.lastAt < BACKUP_RULES.syncedDays * DAY_MS));   // off: it only just starts
+  return { healthDays: days.size, synced };
+}
+
 /**
  * Whether a backup is due (UX §7.20): never backed up with ≥ 3 non-demo rides ('never'), or the last backup ≥ 30
  * calendar days old with ≥ 1 non-demo ride started after it ('old'). Never while "Later" holds (7 days) or a ride
  * is running; a fresh backup ends it. 2.0 (PLAN §3.10): every kind of record counts — a backup is due after
- * workouts too.
- * @param {{ rides?: object[], lastBackupAt?: number|null, laterAt?: number|null, now?: number,
- *   rideActive?: boolean }} input lastBackupAt: settings.data.lastBackupAt; laterAt: kv 'backupLaterAt'
- * @returns {{ kind: 'never'|'old', rides: number, days: number|null } | null} rides: all (never) or since (old)
+ * workouts too. 4.17.1: so do days with a health entry (`health`: they alone made it due), and never while sync works.
+ * @param {{ rides?: object[], lastBackupAt?: number|null, laterAt?: number|null, now?: number, rideActive?: boolean,
+ *   healthDays?: number, synced?: boolean }} input lastBackupAt: settings.data.lastBackupAt; laterAt: kv 'backupLaterAt';
+ *   healthDays, synced: healthForBackup()'s
+ * @returns {{ kind: 'never'|'old', rides: number, days: number|null, health?: true } | null} rides: all (never) or since (old)
  */
 export function backupReminder({ rides = [], lastBackupAt = null, laterAt = null, now = Date.now(),
-  rideActive = false } = {}) {
-  if (rideActive) return null;
+  rideActive = false, healthDays = 0, synced = false } = {}) {
+  if (rideActive || synced) return null;
   if (isNum(laterAt) && now - laterAt < BACKUP_RULES.laterDays * DAY_MS) return null;
   const list = counted(rides);
   if (!isNum(lastBackupAt)) {
-    return list.length >= BACKUP_RULES.minRides ? { kind: 'never', rides: list.length, days: null } : null;
+    if (list.length >= BACKUP_RULES.minRides) return { kind: 'never', rides: list.length, days: null };
+    return healthDays >= BACKUP_RULES.minHealthDays ? { kind: 'never', rides: list.length, days: null, health: true } : null;
   }
   const days = calendarDays(lastBackupAt, now);
   if (!(days >= BACKUP_RULES.maxAgeDays)) return null;
   const since = list.filter((r) => r.startedAt > lastBackupAt).length;
-  return since > 0 ? { kind: 'old', rides: since, days } : null;
+  if (since > 0) return { kind: 'old', rides: since, days };
+  return healthDays > 0 ? { kind: 'old', rides: 0, days, health: true } : null;
 }
 
 /**
@@ -190,8 +219,11 @@ export function backupReminder({ rides = [], lastBackupAt = null, laterAt = null
  */
 export function backupCopy(due) {
   if (!due) return null;
-  if (due.kind === 'never') return { title: t('backup.nudge.title'), body: t('backup.nudge.body') };
-  return { title: t('backup.nudge.oldTitle'), body: t('backup.nudge.oldBody', { days: due.days, n: due.rides }) };
+  if (due.kind === 'never') {
+    return { title: t(due.health ? 'backup.nudge.title.health' : 'backup.nudge.title'), body: t('backup.nudge.body') };
+  }
+  return { title: t('backup.nudge.oldTitle'), body: due.health ? t('backup.nudge.oldBody.health', { days: due.days })
+    : t('backup.nudge.oldBody', { days: due.days, n: due.rides }) };
 }
 
 /**

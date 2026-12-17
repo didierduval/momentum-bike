@@ -928,6 +928,20 @@ export function persistOnLaunch({ installed, chromium, dbError: storageError = n
   return installed === true && chromium === true && !storageError;
 }
 
+/** 4.17.1 The logs whose first entry asks for storage protection, as the first ride does. */
+const PERSIST_LOGS = Object.freeze(['weights', 'water', 'food', 'fasts', 'doses', 'heights', 'measures']);
+
+/**
+ * 4.17.1 Whether a health log's change is an entry that asks the browser to protect the storage: one added here (not read,
+ * not from another device), and the log's first one where the browser may show a question (Chromium never does).
+ * @param {{ entries?: unknown[] }|null} next @param {{ prev?: { entries?: unknown[] }, loaded?: boolean, synced?: boolean }} p
+ * @param {boolean} chromium
+ */
+export function persistOnEntry(next, p, chromium) {
+  const was = p?.prev?.entries?.length ?? 0;
+  return !p?.loaded && !p?.synced && (next?.entries?.length ?? 0) > was && (chromium === true || was === 0);
+}
+
 /** A stored recorder snapshot that can be resumed or saved. */
 export function validSnapshot(snap) {
   return !!snap && typeof snap === 'object' && isNum(snap.startedAt) && !!snap.streams
@@ -2229,6 +2243,15 @@ function wire() {
     const next = profileHeightFromLog(p?.heights?.entries, p?.prev?.entries, ctx.settings.profile, own.kept);
     if (next) saveSettings({ ...(next.profile && { profile: next.profile }), health: { height: { ...own, kept: next.kept } } });
   });
+  // 4.17.1: who only logs health is protected like a rider: asked once in this page's life, without a word on screen
+  let entryAsked = false;
+  for (const name of PERSIST_LOGS) {
+    ev.on(name, (p) => {
+      if (entryAsked || !persistOnEntry(p?.[name], p, !!globalThis.navigator?.userAgentData)) return;
+      entryAsked = true;
+      askPersistence('first-entry');
+    });
+  }
   ev.on('ride-deleted', (p) => {
     // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)
     const ids = typeof p === 'string' ? [p] : Array.isArray(p?.ids) ? p.ids : [p?.id ?? p?.ride?.id ?? null];
@@ -4497,7 +4520,7 @@ function captureInstall() {
  * Ask the browser to protect the ride database from eviction (pwa-3). Chrome decides silently from its own heuristics
  * (installed, bookmarked, engagement), so it is asked again once the app is installed — the first-save request
  * usually comes from a browser tab and is declined.
- * @param {'first-save'|'installed'|'launch'} why
+ * @param {'first-save'|'first-entry'|'installed'|'launch'} why
  * @returns {Promise<boolean>} protected
  */
 function askPersistence(why) {

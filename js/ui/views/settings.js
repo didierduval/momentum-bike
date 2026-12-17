@@ -52,7 +52,7 @@ import { parseBackup, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
 import { birthValueText, feetInchesText, heightWords, openBirthDateSheet, openWeighInSheet,
   parseFeetInches } from '../weight-sheets.js';   // D54 weight control: Profile's Weight, Height, Date of birth
-import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
+import { CARD_KV, backupCopy, backupReminder, healthForBackup, readCardMemory } from '../home-cards.js';
 import {
   choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, snapValue, stepperText,
   switchControl, uid,
@@ -262,7 +262,8 @@ export function parseRestText(text, limits = LIMITS.restSetSec) {
  * this week is not known, and the line would flash the warning on every visit.
  * @param {{ settings: object, records?: object[]|null, equipment?: object|null,
  *   bike?: { name?: string|null, status?: string }, version?: string|null, updateReady?: boolean,
- *   laterAt?: number|null, dueReady?: boolean, rideActive?: boolean, now?: number, nowYear?: number }} s
+ *   laterAt?: number|null, dueReady?: boolean, rideActive?: boolean, now?: number, nowYear?: number,
+ *   backup?: { healthDays: number, synced: boolean } }} s backup: healthForBackup()'s (4.17.1)
  * @param {{ strengthGoalShown?: Function, equipmentRowValue?: Function }} [deps]
  * @returns {Record<string, { text: string, warn: boolean }>}
  */
@@ -290,7 +291,7 @@ export function hubSummaries(s, deps = HUB_DEPS) {
   }
   const at = set.data.lastBackupAt;
   const due = records !== null && s?.dueReady !== false && !!backupReminder({ rides: records, lastBackupAt: at,
-    laterAt: s?.laterAt ?? null, now, rideActive: s?.rideActive === true });
+    laterAt: s?.laterAt ?? null, now, rideActive: s?.rideActive === true, ...s?.backup });
   const ok = (text) => ({ text, warn: false });
   const who = s?.account?.user ?? null;
   return {
@@ -487,15 +488,46 @@ export function ftpSuggestion(rides, profile, now = Date.now()) {
  * Whether a restore also brings back the backup's profile and settings (shared by Settings and History › Restore):
  * always with Replace; with Merge only on a phone without real rides yet (a new phone, or one with demo rides
  * only), since that is the "move to a new phone" case. Unknown rides (null: the list could not be read) keep
- * this phone's settings.
+ * this phone's settings. 4.17.1: so does somebody who only logs health.
  * @param {'merge'|'replace'} mode
  * @param {object[]|null} ridesBefore the rides on this phone before the import
+ * @param {boolean} [healthBefore] healthInUse() before the import
  * @returns {boolean}
  */
-export function shouldRestoreSettings(mode, ridesBefore) {
+export function shouldRestoreSettings(mode, ridesBefore, healthBefore = false) {
   if (mode === 'replace') return true;
-  if (!Array.isArray(ridesBefore)) return false;
+  if (!Array.isArray(ridesBefore) || healthBefore) return false;
   return !ridesBefore.some((r) => r && !isDemoRide(r));
+}
+
+/** 4.17.1 The health logs only somebody who uses the app fills… */
+const DIARY_LOGS = Object.freeze(['water', 'food', 'myfoods', 'fasts', 'doses', 'people', 'measures']);
+
+/**
+ * 4.17.1 Whether this phone's health logs are in use: an entry in one of DIARY_LOGS, or more than one weigh-in or
+ * height (the setup of a new phone writes one of each by itself). A log that could not be read counts as used.
+ * @param {{ health?: object, weights?: object }} ctx
+ */
+export function healthInUse(ctx) {
+  const unread = (store) => store?.loaded?.() === false;
+  return DIARY_LOGS.some((name) => unread(ctx?.health?.[name]) || (ctx?.health?.[name]?.entries().length ?? 0) > 0)
+    || unread(ctx?.weights) || (ctx?.weights?.get()?.entries?.length ?? 0) > 1
+    || unread(ctx?.health?.heights) || (ctx?.health?.heights?.entries().length ?? 0) > 1;
+}
+
+/**
+ * 4.17.1 The one rule of Settings' and History's restore, asked before the import: whether the backup's profile and
+ * settings come back too (shouldRestoreSettings). @param {object} ctx @param {'merge'|'replace'} mode
+ */
+export async function settingsComeBack(ctx, mode) {
+  if (mode === 'replace') return true;
+  let rides = null;
+  try {
+    rides = await ctx.db.rides.list();
+  } catch (err) {
+    console.warn('[restore] rides not readable', err);
+  }
+  return shouldRestoreSettings(mode, rides, healthInUse(ctx));
 }
 
 /**
@@ -506,6 +538,19 @@ export function shouldRestoreSettings(mode, ridesBefore) {
 export function restoreToastKey({ restored, hadSettings }) {
   if (!hadSettings) return 'restore.done';
   return restored ? 'restore.doneSettings' : 'restore.doneKept';
+}
+
+/**
+ * 4.17.1 What a backup holds, for the restore sheet: "12 activities · 1121 health entries" (the weigh-ins count as
+ * health entries); a file without activities names the health entries alone. @param {object} backup parseBackup()'s
+ */
+export function backupHolds(backup) {
+  const rides = backup?.rides?.length ?? 0;
+  const entries = [backup?.weights, ...Object.values(backup?.health ?? {})]
+    .reduce((sum, log) => sum + (Array.isArray(log?.entries) ? log.entries.length : 0), 0);
+  const part = (key, n) => t(key, { n });
+  return [(rides > 0 || !entries) && part('restore.holds.activities', rides), entries > 0 && part('restore.holds.health', entries)]
+    .filter(Boolean).join(' · ');
 }
 
 /** Whether a backup brings health logs (4.0): toBackup() leaves out the ones without an entry. */
@@ -541,6 +586,9 @@ export function restoreToast(res, restored) {
  * keeping what belongs to this phone (paired bike and strap, demo switch, last backup when set) and staying onboarded.
  * A phone without a last backup takes the file's own date (the settings inside a file are from before that backup, so
  * their date is the backup before it, or none), so the backup reminder (UX §7.20) counts from the file just restored.
+ * 4.17.1: what an older file does not know (the fields of `health`, the date of birth, the everyday activity) stays as it
+ * is on this phone, not back at its default; sharing with friends is this phone's always, and what the AI
+ * does not get is what either says. Everything else missing in a file goes to its default, as ever.
  * Shared by Settings and History › Restore.
  * @param {object} current settings now
  * @param {object|null} backupSettings settings from the backup file
@@ -552,9 +600,18 @@ export function restoredSettings(current, backupSettings, exportedAt = null) {
   const restored = mergeSettings(backupSettings);
   const cur = mergeSettings(current);
   const fileAt = Number.isFinite(exportedAt) && exportedAt > 0 ? exportedAt : null;
+  const file = Object(backupSettings.health);
+  const { health } = mergeSettings({ health: Object.fromEntries(Object.entries(cur.health).map(([k, v]) => [k, { ...v, ...Object(file[k]) }])) });
+  const known = Object(backupSettings.profile);
+  const profile = { ...restored.profile,
+    ...Object.fromEntries(['birthDate', 'lifestyle'].filter((k) => !Object.hasOwn(known, k)).map((k) => [k, cur.profile[k]])) };
+  if (profile.birthDate) profile.birthYear = Number(profile.birthDate.slice(0, 4));
   return {
     ...restored,
     onboarded: true,
+    profile,
+    health: { ...health, social: cur.health.social,
+      ai: { ...health.ai, off: [...new Set([...cur.health.ai.off, ...health.ai.off])] } },
     bike: { ...restored.bike, lastId: cur.bike.lastId, lastName: cur.bike.lastName, demo: cur.bike.demo },
     hrm: { ...cur.hrm },
     data: { ...restored.data, lastBackupAt: cur.data.lastBackupAt ?? fileAt ?? restored.data.lastBackupAt },
@@ -740,6 +797,8 @@ const setText = (el, text) => {
  * @param {string} text
  * @param {string} name file name
  * @param {string} mime
+ * @returns {Promise<unknown>|null} 4.17.1: the Android app's word on the save (it rejects when the file could not be
+ *   written, js/native/platform.js); null in a browser, which never tells
  */
 export function downloadText(text, name, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -748,20 +807,21 @@ export function downloadText(text, name, mime) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return a.saving ?? null;
 }
 
 /**
  * Back up everything: Settings › Backup & data › "Back up everything", and "Back up now" on the backup reminder (Ride
  * home and the Backup & data banner, UX §7.20). The backup as a .json download, its date in settings.data.lastBackupAt
- * (which ends the reminder), then the toast "Backup saved to Downloads." Rejects when the backup could not be built;
- * the caller shows the error. The name is 1.x's (Ride home and tests/home-cards.test.mjs call it).
+ * (which ends the reminder), then the toast "Backup saved to Downloads." Rejects when the backup could not be built, or
+ * (4.17.1, in the Android app, which knows) not be saved; the caller shows the error. The name is 1.x's (Ride home and tests/home-cards.test.mjs call it).
  * @param {{ db: { exportBackup: Function }, saveSettings: (patch: object) => any, ui: { toast: Function } }} ctx
- * @param {{ now?: number, save?: (text: string, name: string, mime: string) => void }} [opts] save: the download
+ * @param {{ now?: number, save?: (text: string, name: string, mime: string) => unknown }} [opts] save: the download
  * @returns {Promise<void>}
  */
 export async function backupAllRides(ctx, { now = Date.now(), save = downloadText } = {}) {
   const data = await ctx.db.exportBackup({ now });
-  save(toBackupText(data), backupFileName(now, 'json'), EXPORT_MIME.json);
+  await save(toBackupText(data), backupFileName(now, 'json'), EXPORT_MIME.json);
   try {
     await ctx.saveSettings({ data: { lastBackupAt: now } });
   } catch (err) {
@@ -1905,7 +1965,6 @@ function createSettings(root, ctx, params, deps) {
   });
 
   const openRestoreSheet = (text, checked) => {
-    const n = checked.rides.length;
     let mode = 'merge';
     const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'),
       t(replaceWarnKey(checked, restoreReachesAccount(ctx))));
@@ -1920,14 +1979,14 @@ function createSettings(root, ctx, params, deps) {
       if (go.classList.contains('is-busy')) return;
       go.classList.add('is-busy');
       try {
-        // the rides on this phone before the import decide whether a Merge also brings the settings back
-        const before = mode === 'replace' ? [] : await ctx.db.rides.list().catch(() => null);
+        // what is on this phone before the import decides whether a Merge also brings the settings back
+        const withSettings = await settingsComeBack(ctx, mode);
         if (mode === 'replace') await backupAllRides(ctx);   // 4.16.1: a file to go back to first; without it nothing is deleted
         const res = await ctx.db.importBackup(text, { mode });
         await restoreLibrary(ctx, res, mode);   // 2.0: importBackup returns the file's library and never writes it
         await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, the same way
         await ctx.health?.restore?.(res.health, mode);   // 4.0 (D59): the health trackers' logs
-        const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings, res.exportedAt) : null;
+        const next = withSettings ? restoredSettings(S(), res.settings, res.exportedAt) : null;
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });
         closeSheet?.();
@@ -1939,7 +1998,8 @@ function createSettings(root, ctx, params, deps) {
         else toastError(err);
       }
     });
-    openSheet(h('div', { class: 'field' }, seg.el, warn), { title: t('restore.title', { n }), actions: go });
+    openSheet(h('div', null, h('p', { class: 'sheet__lead' }, backupHolds(checked)),
+      h('div', { class: 'field' }, seg.el, warn)), { title: t('restore.title'), actions: go });
   };
 
   const deleteDemoRides = async (e, rowEl) => {
@@ -2204,7 +2264,7 @@ function createSettings(root, ctx, params, deps) {
   const syncReminder = () => {
     if (page !== 'data' || !reminder.loaded || !Array.isArray(state.rides)) return;   // unchanged while (re)loading
     const copy = backupCopy(backupReminder({ rides: state.rides, lastBackupAt: S().data.lastBackupAt,
-      laterAt: reminder.laterAt, now: Date.now(), rideActive: rideActive() }));
+      laterAt: reminder.laterAt, now: Date.now(), rideActive: rideActive(), ...healthForBackup(ctx) }));
     const key = copy ? JSON.stringify(copy) : '';
     if (key === reminder.key) return;
     reminder.key = key;
@@ -2674,7 +2734,7 @@ function createSettings(root, ctx, params, deps) {
     account: ctx.cloud?.sync?.status?.() ?? null,   // 3.10
     settings: S(), records: state.rides, equipment: library()?.equipment ?? null,
     bike: { name: bikeName(), status: rowStatusText() }, version: ctx.version ?? null, updateReady: state.updateReady,
-    laterAt: reminder.laterAt, dueReady: reminder.loaded, rideActive: rideActive(),
+    laterAt: reminder.laterAt, dueReady: reminder.loaded, rideActive: rideActive(), backup: healthForBackup(ctx),
   }, deps);
   const hubRow = ({ key, icon: ic }) => {
     const sumText = h('span', null);

@@ -89,7 +89,8 @@ function installDownloads(bridge, g) {
     };
   }
   const save = (a) => {
-    saveLink(bridge, a, blobs).catch((err) => console.warn('[native] the file was not saved', err));
+    a.saving = saveLink(bridge, a, blobs);   // 4.17.1: whoever clicked it can wait for the app's word (settings.js downloadText)
+    a.saving.catch((err) => console.warn('[native] the file was not saved', err));
   };
   const A = g.HTMLAnchorElement;
   if (A?.prototype && typeof A.prototype.click === 'function') {

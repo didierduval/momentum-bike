@@ -704,7 +704,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `weekProgress`), the average heart rate weighted by moving time, and `recapTrend()` against the week before —
   `recapVisible()`, `recapCopy()`, `backupReminder({ rides, lastBackupAt, laterAt, now, rideActive })` (never backed up
   and ≥ 3 non-demo rides, or ≥ 30 calendar days old with a non-demo ride since; not for 7 days after "Later"; never
-  during a ride), `backupCopy()` and `readCardMemory(db)`; `ride-home.js` and `settings.js` only build the DOM. The
+  during a ride; 4.17.1: `healthDays`, `synced` from `healthForBackup(ctx)`: 7 days with a health entry count as the 3 rides do,
+  and never while sync works), `backupCopy()` and `readCardMemory(db)`; `ride-home.js` and `settings.js` only build the DOM. The
   dismissals are per-device kv records, not settings, so a backup never carries them: `kv 'recapClosed'` = the recapped
   week's Monday as 'YYYY-MM-DD' (closed for that week only) and `kv 'backupLaterAt'` = the epoch ms of the "Later" tap
   (one snooze for the card and the banner). The last backup date stays `settings.data.lastBackupAt`. "Back up now" runs

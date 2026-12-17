@@ -30,7 +30,8 @@ import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgre
 import { t, totalsParts } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
 import {
-  backupAllRides, replaceWarnKey, restoreReachesAccount, restoreToast, restoredSettings, shouldRestoreSettings,
+  backupAllRides, backupHolds, replaceWarnKey, restoreReachesAccount, restoreToast, restoredSettings, settingsComeBack,
+  shouldRestoreSettings,
 } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
@@ -1359,7 +1360,6 @@ class HistoryView {
   openRestoreSheet(backup) {
     const { h } = this;
     let mode = 'merge';
-    const n = backup.rides.length;
     const buttons = ['merge', 'replace'].map((m) => h('button', { class: 'seg__btn', type: 'button',
       'aria-pressed': String(m === mode), onClick: () => { mode = m; sync(); } }, t(`restore.${m}`)));
     const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'),
@@ -1369,9 +1369,9 @@ class HistoryView {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(['merge', 'replace'][i] === mode)));
       warn.hidden = mode !== 'replace';
     };
-    const close = this.sheet(h('div', { class: 'stack' },
-      h('div', { class: 'seg', role: 'group', 'aria-label': t('restore.title', { n }) }, buttons), warn),
-    { title: t('restore.title', { n }), actions: go });
+    const close = this.sheet(h('div', { class: 'stack' }, h('p', null, backupHolds(backup)),   // 4.17.1
+      h('div', { class: 'seg', role: 'group', 'aria-label': t('restore.title') }, buttons), warn),
+    { title: t('restore.title'), actions: go });
     go.addEventListener('click', async () => {
       go.classList.add('is-busy');
       go.disabled = true;
@@ -1382,8 +1382,8 @@ class HistoryView {
 
   async restore(backup, mode) {
     const ctx = this.ctx;
-    // the rides on this phone before the import decide whether a Merge also brings the settings back (data-2)
-    const before = mode === 'replace' ? [] : await Promise.resolve().then(() => ctx.db.rides.list()).catch(() => null);
+    // what is on this phone before the import decides whether a Merge also brings the settings back (data-2)
+    const withSettings = await settingsComeBack(ctx, mode);
     let res;
     try {
       if (mode === 'replace') await backupAllRides(ctx);   // 4.16.1: a file to go back to first; without it nothing is deleted
@@ -1392,7 +1392,7 @@ class HistoryView {
       ctx.ui.toast(t(err?.code === 'not-a-backup' ? 'restore.bad' : 'err.generic'), { kind: 'error' });
       return;
     }
-    let patch = shouldRestoreSettings(mode, before)
+    let patch = withSettings
       ? restoredSettings(ctx.settings, res.settings, res.exportedAt) : null;
     if (patch) {
       try {

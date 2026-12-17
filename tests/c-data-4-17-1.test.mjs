@@ -511,3 +511,161 @@ test('C1 (data-4): 401, 403, 429, 500 and no network end the round as before: no
     }
   }
 }));
+
+// ---- C2: an old backup and newer choices ------------------------------------------------------------------------------
+
+const V = await import('../js/ui/views/settings.js');
+const H = await import('../js/ui/views/history.js');
+const HC = await import('../js/ui/home-cards.js');
+const { t, STRINGS } = await import('../js/ui/strings.js');
+const { persistOnEntry } = await import('../js/app.js');
+const { readFileSync } = await import('node:fs');
+const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+/** Somebody's choices of today. */
+const today = () => mergeSettings({ onboarded: true, units: 'metric', profile: { birthDate: '1980-02-01', lifestyle: 'feet', weightKg: 70 },
+  health: { tiles: { order: ['water'], off: ['coach'] }, water: { goalMl: 3100 }, food: { goalOff: true }, fasting: { plan: '12:12' },
+    ai: { off: ['weight', 'food'] } } });
+
+test('C2 (data-7): a backup from before 4.0 leaves the health settings, the date of birth and the everyday activity', () => {
+  const now = today();
+  const old = { version: 2, units: 'imperial', profile: { weightKg: 76, birthYear: 1990 }, display: { theme: 'light' } };
+  const next = V.restoredSettings(now, old);
+  assert.deepEqual(next.health, now.health);
+  assert.deepEqual([next.profile.birthDate, next.profile.birthYear, next.profile.lifestyle], ['1980-02-01', 1980, 'feet']);
+  assert.deepEqual([next.units, next.profile.weightKg, next.display.theme], ['imperial', 76, 'light'], 'what the file says comes');
+  assert.deepEqual(mergeSettings(next), next, 'a value the app would store as it is');
+  // what a file does know wins, also its own "none"
+  const file = { ...old, profile: { ...old.profile, birthDate: null, lifestyle: 'sit' }, health: { water: { goalMl: 2000 }, food: { fatPct: 25 } } };
+  const own = V.restoredSettings(now, file);
+  assert.deepEqual([own.profile.birthDate, own.profile.birthYear, own.profile.lifestyle], [null, 1990, 'sit']);
+  assert.equal(own.health.water.goalMl, 2000);
+  assert.deepEqual(own.health.fasting, now.health.fasting, 'a section it does not have stays');
+  assert.deepEqual([own.health.food.fatPct, own.health.food.goalOff], [25, true], '"no calorie goal" came in 4.9: a file from 4.1 does not undo it');
+});
+
+test('C2 (security-1): a restore never shares more, and never sends the AI more, than this phone does now', () => {
+  const now = today();
+  const file = mergeSettings({ health: { social: { session: 'all', achievement: 'friends', goal: 'all' }, ai: { off: ['water'] } } });
+  assert.equal(file.health.social.session, 'all');
+  const next = V.restoredSettings(now, file);
+  assert.deepEqual(next.health.social, { session: 'me', achievement: 'me', goal: 'me', cheers: true });
+  assert.deepEqual(mergeSettings(next).health.ai.off, ['weight', 'food', 'water']);
+  const fresh = V.restoredSettings(mergeSettings({}), patchSettings(now, { health: { social: { session: 'all' } } }));
+  assert.deepEqual(fresh.health.ai.off, ['weight', 'food'], 'a new phone takes the file\'s');
+  assert.deepEqual(fresh.health.social, mergeSettings({}).health.social, 'and shares nothing by itself (D76)');
+});
+
+/** The stores of a phone with these entries. */
+const phone = (logs = {}, { weights = 0, unread = [] } = {}) => ({
+  health: Object.fromEntries(['water', 'food', 'myfoods', 'fasts', 'supplements', 'doses', 'people', 'heights', 'measures', 'labs']
+    .map((name) => [name, { entries: () => logs[name] ?? [], loaded: () => !unread.includes(name) }])),
+  weights: { get: () => ({ entries: Array.from({ length: weights }, (_, i) => ({ id: `k${i}`, at: T0 })) }), loaded: () => !unread.includes('weights') },
+});
+const entries = (n, from = T0, step = DAY) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, at: from + i * step }));
+
+test('C2 (gaps-1): Merge keeps the settings of somebody who only logs health; a phone just set up takes the file\'s', async () => {
+  const demo = { id: 'd', source: 'demo' };
+  const comes = (ctx, rides = []) => V.settingsComeBack({ ...ctx, db: { rides: { list: async () => rides } } }, 'merge');
+  assert.equal(await comes(phone()), true, 'a new phone');
+  assert.equal(await comes(phone({ heights: entries(1), supplements: entries(3), labs: entries(2) }, { weights: 1 })), true,
+    'the setup writes these by itself');
+  for (const name of ['water', 'food', 'myfoods', 'fasts', 'doses', 'people', 'measures']) {
+    assert.equal(await comes(phone({ [name]: entries(1) })), false, name);
+  }
+  assert.equal(await comes(phone({}, { weights: 2 })), false, 'a second weigh-in');
+  assert.equal(await comes(phone({ heights: entries(2) })), false);
+  for (const name of ['water', 'weights']) assert.equal(await comes(phone({}, { unread: [name] })), false, `${name} not readable: nothing is swapped`);
+  assert.equal(await comes(phone(), [ride('r1', T0)]), false, 'as before');
+  assert.equal(await comes(phone(), [demo].map((r) => ({ ...ride(r.id, T0), source: 'sim', demo: true }))), true);
+  assert.equal(await V.settingsComeBack(phone({ water: entries(1) }), 'replace'), true, 'Replace says what it does');
+  await quietly(async () => assert.equal(await V.settingsComeBack({ ...phone(), db: { rides: { list: async () => { throw new Error('no'); } } } }, 'merge'), false));
+  for (const file of ['js/ui/views/settings.js', 'js/ui/views/history.js']) {
+    const src = read(file);
+    const asked = src.indexOf('const withSettings = await settingsComeBack(ctx, mode);');
+    assert.ok(asked > 0 && asked < src.indexOf('await ctx.db.importBackup('), `${file}: the one rule, before the import`);
+  }
+});
+
+// ---- C14: the backup reminder for who only logs health ----------------------------------------------------------------
+
+const NOW = T0 + 40 * DAY;
+const due = (ctx, o = {}) => HC.backupReminder({ lastBackupAt: ctx.settings?.data?.lastBackupAt ?? null, now: NOW, ...HC.healthForBackup(ctx, NOW), ...o });
+
+test('C14: seven days with a health entry are due like three rides; a day counts once, what Health Connect brought not', () => {
+  assert.deepEqual(due(phone({ water: entries(7) })), { kind: 'never', rides: 0, days: null, health: true });
+  assert.equal(due(phone({ water: entries(6) })), null);
+  assert.equal(due(phone({ water: entries(60, T0, 60_000), food: entries(50, T0, 60_000) })), null, 'many entries on one day');
+  assert.notEqual(due(phone({ water: entries(4), food: entries(3, T0 + 4 * DAY) })), null, 'over all logs');
+  assert.notEqual(due(phone({}, {})), undefined);
+  assert.equal(due(phone({ heights: entries(9).map((e) => ({ ...e, id: `hc-${e.id}` })) })), null);
+  assert.equal(due(phone({ supplements: entries(9), people: entries(9), myfoods: entries(9) })), null, 'lists, no diary');
+  assert.deepEqual(HC.backupCopy(due(phone({ water: entries(7) }))),
+    { title: 'Back up your health logs', body: STRINGS['backup.nudge.body'] });
+  const rides = [1, 2, 3].map((i) => ride(`r${i}`, T0 + i));
+  assert.deepEqual(due(phone({ water: entries(7) }), { rides }), { kind: 'never', rides: 3, days: null }, 'rides speak as before');
+});
+
+test('C14: after a backup: 30 days old and an entry since; as calm as for rides ("Later", an activity running)', () => {
+  const at = (days, logs) => ({ ...phone(logs), settings: { data: { lastBackupAt: NOW - days * DAY } } });
+  const ctx = at(34, { water: entries(3, NOW - 3 * DAY) });
+  assert.deepEqual(due(ctx), { kind: 'old', rides: 0, days: 34, health: true });
+  assert.equal(HC.backupCopy(due(ctx)).body, "Your last backup was 34 days ago, and you've logged more since.");
+  assert.equal(due(at(34, { water: entries(5, T0 - 9 * DAY) })), null, 'nothing new since');
+  assert.equal(due(at(29, { water: entries(3, NOW - 3 * DAY) })), null);
+  assert.equal(due(ctx, { laterAt: NOW - 6 * DAY }), null);
+  assert.notEqual(due(ctx, { laterAt: NOW - 7 * DAY }), null);
+  assert.equal(due(ctx, { rideActive: true }), null);
+});
+
+test('C14: quiet while sync works for this person, for rides too; not signed in, no consent, refused or a week without: as ever', () => {
+  const rides = [1, 2, 3].map((i) => ride(`r${i}`, T0 + i));
+  const said = (status) => due({ ...phone({ water: entries(9) }), cloud: { sync: { status: () => status } } }, { rides }) !== null;
+  const fine = { user: SAM, consent: 'given', state: 'idle', error: null, lastAt: NOW - DAY, refused: 0 };
+  assert.equal(said(fine), false);
+  assert.equal(said({ ...fine, state: 'offline' }), false, 'a day without a connection');
+  assert.equal(said({ ...fine, state: 'off', lastAt: null }), false, 'the app only just starts');
+  assert.equal(said({ ...fine, user: null, state: 'off' }), true);
+  assert.equal(said({ ...fine, consent: 'withdrawn', state: 'paused' }), true);
+  assert.equal(said({ ...fine, lastAt: NOW - 7 * DAY }), true);
+  assert.equal(said({ ...fine, lastAt: null }), true);
+  assert.equal(said({ ...fine, state: 'error', error: 'other-account' }), true);
+  assert.equal(said({ ...fine, refused: 1 }), true);
+  assert.equal(due(phone({ water: entries(9) }), { rides }) !== null, true, 'a copy without a cloud');
+  const src = read('js/ui/views/settings.js');
+  assert.equal(src.match(/healthForBackup\(ctx\)/g).length, 2, 'the banner and the hub\'s line ask the same');
+  assert.match(read('js/ui/hub-cards.js'), /\.\.\.healthForBackup\(ctx\)/);
+});
+
+test('C14: a health entry asks for storage protection: one added here, the first one where the browser may ask', () => {
+  const log = (n) => ({ entries: entries(n) });
+  assert.equal(persistOnEntry(log(1), { prev: log(0) }, false), true);
+  assert.equal(persistOnEntry(log(2), { prev: log(1) }, false), false);
+  assert.equal(persistOnEntry(log(400), { prev: log(399) }, true), true, 'who has logged for a year is asked, too (Chromium decides silently)');
+  assert.equal(persistOnEntry(log(1), { prev: log(2) }, true), false, 'a deletion');
+  for (const p of [{ loaded: true }, { synced: true }]) assert.equal(persistOnEntry(log(1), { prev: log(0), ...p }, true), false);
+});
+
+test('C14: the restore sheet names what the file holds', () => {
+  const file = (rides, health, weights) => ({ rides: Array(rides).fill({}), health, weights });
+  assert.equal(t('restore.title'), 'Restore this backup?');
+  assert.equal(V.backupHolds(file(12, { water: { entries: entries(1100) }, food: { entries: entries(20) } }, { entries: entries(1) })),
+    '12 activities · 1121 health entries');
+  assert.equal(V.backupHolds(file(0, { water: { entries: entries(1) } }, null)), '1 health entry');
+  assert.equal(V.backupHolds(file(1, null, null)), '1 activity');
+  assert.equal(V.backupHolds(file(0, null, null)), '0 activities');
+  for (const file_ of ['js/ui/views/settings.js', 'js/ui/views/history.js']) assert.match(read(file_), /backupHolds\((checked|backup)\)\)/);
+  assert.equal(H.settingsComeBack, undefined);
+});
+
+test('a backup the Android app could not save is no backup: Replace stops before anything is deleted; Chrome never tells', async () => {
+  const did = [];
+  const ctx = { db: { exportBackup: async () => ({ app: 'momentum', schema: 2, exportedAt: NOW, rides: [], streams: {} }) },
+    saveSettings: async () => did.push('date'), ui: { toast: () => did.push('toast') } };
+  await assert.rejects(V.backupAllRides(ctx, { now: NOW, save: () => Promise.reject(new Error('disk full')) }), /disk full/);
+  assert.deepEqual(did, [], 'no date, no "saved"');
+  await V.backupAllRides(ctx, { now: NOW, save: () => null });
+  assert.deepEqual(did, ['date', 'toast']);
+  assert.match(read('js/ui/views/settings.js'), /return a\.saving \?\? null;/);
+  assert.match(read('js/native/platform.js'), /a\.saving = saveLink\(bridge, a, blobs\);/);
+});
