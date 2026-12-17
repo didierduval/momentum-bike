@@ -12,7 +12,10 @@ alerts also reach the notification while Momentum is off screen (§11.5); cues, 
 own buzz, also with the phone's touch feedback off (§11.6); (1.5.0, web 4.1.0) reminders to drink, for vitamins and for
 fasting with the app closed, Google's barcode scanner and the camera for a photo, both without a camera permission
 (§11.3, §11.7); (1.6.0, web 4.3.0) what you drink and eat goes to Health Connect too, once you allow it (§11.7); (1.7.0,
-web 4.4.0) the camera for a film of an exercise of your own, also without a camera permission (§11.3). How it works:
+web 4.4.0) the camera for a film of an exercise of your own, also without a camera permission (§11.3); (1.8.0, web 4.16.0)
+three more widgets, the shortcuts you choose, and reminders with buttons, Later and quiet hours (§11.7, docs/reminders.md);
+(1.8.1, web 4.17.1) what you have done in the app does not ring again, a tap on the Up next widget opens what is planned, and
+the widgets keep up with a running fast and a new day (§11.7). How it works:
 docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
@@ -22,7 +25,7 @@ JDK 17 and the Android SDK (`local.properties`: `sdk.dir=…`). In this folder:
 ```
 gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk (opens the PC's dev server, http://localhost:5173/?sw=1, from its icon too)
-gradlew testDebugUnitTest   # when a reminder rings next, and what a drink and a food become in Health Connect, without a phone
+gradlew testDebugUnitTest   # when a reminder rings next, what the widgets show, and what a drink and a food become in Health Connect, without a phone
 ```
 
 Every build is signed with the key in `~/.momentum-android/` (`momentum-release.jks` and `signing.properties`). Keep a

@@ -2803,6 +2803,18 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   1.2.0's manifest shortcut is off (`android:enabled="false"`): its label followed the phone's language, and Android
   keeps its id "ride" for a copy pinned before, which turns grey and says where to add it again. The icons come from
   index.html's sprite (tools/make-action-icons.py).
+- **The widgets know more (app 1.8.1, web 4.17.1).** *What is planned* opens itself: `items.next.open` is its own address
+  (`addressOfItem()`, js/ui/up-next.js: `#/workout/<id>`, `#/combo/<id>`, `#/outdoor?w=<id>`, and for a ride `#/ride?pick=b:<id>`
+  or `r:<seconds>`, where the Bike page makes it the next ride, says so and drops the word from its address; during a live ride
+  or workout nothing is chosen). It never starts anything. `href` stays `#/workouts`, all that app 1.8.0 reads, and the app opens
+  Train too when there is no `open` (a page from before), when it is none of these addresses (`GlanceModel.openable`, the link
+  `momentum:open/…`) and once the day's end has come. *A running fast* sends `fast.after` beside `sub`, its line for after the
+  goal; the app picks by the clock (`GlanceModel.fastLine`), and an inexact alarm that does not wake the phone
+  (`setWindow`, RTC, 10 minutes) redraws the one-thing widgets at the goal. In a row of the Today widget it counts in a
+  Chronometer, 13 sp down to 10 beside its name; too narrow for the seconds, it is hours and minutes as text
+  (`GlanceModel.rowClockSp`). *A new day*: the button of the vitamins and of what was planned is the general one again
+  (`nextDayButton`), as the page works out what a tap does; it named yesterday's pill, or was gone after a day with every
+  dose taken.
 - **Reminders with the app closed.** In the app, Settings › Goals › Workout reminders' first button is "Remind me on
   this phone", above Google Calendar and the calendar file: it saves the days and time like they do and calls
   `remind.set { on, days, time, title, text }` → `{ on, days, time, next, exact, notify }`. An alarm (AlarmManager)
@@ -2845,6 +2857,9 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   not posted late.
   The workouts' reminder has no name; its storage, its alarm (request code 30, no data) and its notification are 1.4.0's.
   Delete all data stops every one.
+  **Done meanwhile (app 1.8.1)**: a reminder sent again with its thing done takes its notification and a Later away
+  (`RemindTimes.settled`). There is no field for it: `quiet` beyond the moment the notification stands for says so, or no time
+  of today that is still open; `at` once it has come is never done (a fast past its goal still runs), nor is the fast's timer.
 - **More reminders, buttons, Later, quiet hours, the fast's timer (docs/reminders.md).** Four more names need no new app:
   `fast-soon` (30 minutes before the eating window closes), `fast-forgot` (36 hours after a fast started),
   `week` (4.17.0: `streak` is gone; the page takes one that is on out of the app, `RETIRED`), and `fast-end` also rings when the window opens without a running fast. The app that says `remindActions` in
@@ -2855,7 +2870,8 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   `js/ui/reminder-actions.js`), so sync and Today follow. Later and quiet hours are the app's: `remind.prefs { quiet,
   later, laterLabel }`, also in the list's answer as `prefs`; Later is a broadcast that sets an alarm (request code 34,
   `later:<name>`, `_` for the workouts') and posts the reminder again as it is then; quiet hours move a ring to their end
-  (`RemindTimes.afterQuiet`, which also finds one due up to a day before that ends after now). `fastTimer`: a reminder
+  (`RemindTimes.afterQuiet`, which also finds one due up to a day before that ends after now; 1.8.1: at the very minute they
+  end, the ring stands for the reminder due then, not for one of the night moved there). `fastTimer`: a reminder
   with `timer: { since }` is an ongoing, quiet notification (its channel IMPORTANCE_LOW) with Android's chronometer and End;
   `timer: null` takes it away; it has no alarm, and it is shown again at each start, restart and update. Settings ›
   General › Reminders (`js/ui/all-reminders.js`) is the one place for them all.
