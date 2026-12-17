@@ -378,6 +378,21 @@ export function sameRoute(a, b) {
   return qa.length === qb.length && qa.every(([k, v], i) => qb[i][0] === k && qb[i][1] === v);
 }
 
+/** 4.16.1: what an address asks its page to open once (a sheet, the scanner), with the meal it is for and the search's "again". */
+const OPENS_ONCE = Object.freeze(['add', 'scan', 'meal', 'end', 'start', 'open', 'again']);
+
+/**
+ * 4.16.1: the route that stays once its page has been told to open something: without those words. Kept in the address
+ * they opened the sheet again on Back and on a reload, and the same reminder or shortcut tapped again was no new address.
+ * The trackers, the coach, Friends and the Bike page (its race and video sheets); any other route comes back as it is.
+ * @param {{ route: string, query?: Record<string, string> }} r
+ */
+export function withoutOpening(r) {
+  const query = r?.query ?? {};
+  if (!(HEALTH_PAGES.has(r?.route) || r?.route === 'ride') || !OPENS_ONCE.some((k) => Object.hasOwn(query, k))) return r;
+  return { ...r, query: Object.fromEntries(Object.entries(query).filter(([k]) => !OPENS_ONCE.includes(k))) };
+}
+
 /** The live route that pins the router (pinRoute()): the given `pin`, else '#/ride' for `rideActive: true`. */
 const pinOf = (pin, rideActive) => (typeof pin === 'string' && pin ? pin : rideActive ? '#/ride' : null);
 
@@ -2903,9 +2918,36 @@ function onHashChange() {
     openPendingShare();
   }
   const st = history.state;
+  if ((st === null || st === undefined) && opensHere(parseRoute(location.hash)) && !document.getElementById('overlay-root')?.childElementCount) {
+    openHere(location.hash);
+    return;
+  }
   depth = nextDepth(st, depth);
   if (st === null || st === undefined) history.replaceState({ mDepth: depth }, '');
   render();
+}
+
+/** 4.16.1: whether a route is the page shown now, asked to open something on it. */
+function opensHere(r) {
+  const bare = withoutOpening(r);
+  return bare !== r && !pendingSwap && !livePin() && sameRoute(bare, mounted?.r);
+}
+
+/**
+ * 4.16.1: a reminder or a shortcut for the page that is there already. The browser has made a history entry for it; that
+ * one goes again and the page's own asks instead, else every tap would leave a Back that does nothing.
+ */
+function openHere(hash) {
+  let ran = false;
+  const ask = () => {
+    if (ran) return;
+    ran = true;
+    window.removeEventListener('popstate', ask);
+    setTimeout(() => go(hash, { replace: true }), 0);   // after the hashchange of the step back
+  };
+  window.addEventListener('popstate', ask);
+  setTimeout(ask, TIMING.historySettleMs);
+  history.back();
 }
 
 /**
@@ -2932,7 +2974,7 @@ function navigate(hash, replace, overGuard = false) {
   if (!routerOn || dead) return;
   const target = routeHash(parseRoute(hash));
   if (routeHash(parseRoute(location.hash)) !== target) {
-    if (replace) {
+    if (replace || opensHere(parseRoute(target))) {   // 4.16.1: a sheet of the page shown is no step of its own
       history.replaceState(routerState(history.state, depth, { overGuard }), '', target);
     } else {
       depth += 1;
@@ -3049,10 +3091,16 @@ function swapView(mod, r) {
     dom.clear(root);
     setRouteAttrs(r);
     const view = mod?.default;
+    // 4.16.1: before the page opens its sheet, which puts a history entry of its own on top
+    const stays = withoutOpening(r);
+    if (stays !== r && sameRoute(current, r)) {
+      history.replaceState(history.state, '', routeHash(stays));
+      current = stays;
+    }
     if (view) {
       try {
         view.mount(root, ctx, { id: r.id, query: { ...r.query } });
-        mounted = { view, r };
+        mounted = { view, r: stays };
       } catch (err) {
         console.error(`[app] the ${r.view} view failed to mount`, err);
         safe(() => view.unmount?.(), 'view unmount');
@@ -3061,7 +3109,7 @@ function swapView(mod, r) {
     }
     if (!mounted) {
       renderViewError(root, r);
-      mounted = { view: { unmount() {} }, r, failed: true };
+      mounted = { view: { unmount() {} }, r: stays, failed: true };
     }
     root.focus({ preventScroll: true });
   };
