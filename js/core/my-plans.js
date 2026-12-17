@@ -572,6 +572,22 @@ export function itemValue(item) {
   return '';
 }
 
+/**
+ * 4.17.0: what stops working when a workout is deleted: your sessions, plans and training plans it is in, each once.
+ * @param {object|null|undefined} lib the library @param {'strength'|'bike'|'outdoor'} type @param {string} id
+ * @returns {{ kind: 'combo'|'myplan'|'tp', name: string }[]} kind: the copy keys' prefix, for one without a name
+ */
+export function usedIn(lib, type, id) {
+  const listOf = (v) => (Array.isArray(v) ? v : []);
+  const is = (x) => x?.type === type && (type === 'outdoor' ? x.wid ?? x.id : x.id) === id;
+  const of = (kind, items, has) => listOf(items).filter(has).map((x) => ({ kind, name: x.name ?? '' }));
+  return [
+    ...of('combo', lib?.combos, (c) => listOf(c?.parts).some(is)),
+    ...of('myplan', lib?.plans, (p) => listOf(p?.entries).some((e) => is(e?.what))),
+    ...(type === 'bike' ? of('tp', lib?.rideplans, (p) => listOf(p?.weeks).some((w) => listOf(w).some((r) => r?.kind === 'mine' && r.id === id))) : []),
+  ];
+}
+
 /** The WHAT of a select value (itemValue's inverse), validated; null for '' or anything else. */
 export function itemOfValue(value) {
   const m = /^([sbrco]):(.+)$/.exec(typeof value === 'string' ? value : '');

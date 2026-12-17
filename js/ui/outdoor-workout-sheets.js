@@ -13,6 +13,7 @@ import {
 import { SPORTS, sportOf } from '../outdoor/geo.js';
 import { SPORT_ICON } from './outdoor-format.js';
 import { effortLabel, outdoorWorkoutMeta, outdoorWorkoutName } from './outdoor-workout-words.js';
+import { openForm, usedInText } from './form-guard.js';   // 4.17.0 asks before it throws a filled-in form away
 
 const MI = 1609.344;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -263,6 +264,7 @@ export function openOutdoorEditor(ctx, { workout = null, copyOf = null, sport = 
           .catch((err) => console.warn('[outdoor workouts] share', err));
       } }, icon('share'), t('ow.f.share')));
   let close = () => {};
+  const start = JSON.stringify(draft);
   const save = async () => {
     const name = draft.name.trim();
     if (!name) {
@@ -288,16 +290,20 @@ export function openOutdoorEditor(ctx, { workout = null, copyOf = null, sport = 
       ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
       return;
     }
-    close('done');
+    close('saved');
     ctx.ui?.toast?.(t('ow.saved', { name: w.name }));
     onSaved?.(w);
   };
   const del = async () => {
     const ok = await (ctx.ui?.confirm ?? ctx.dom.confirm)({ title: t('ow.f.deleteAsk', { name: draft.name || workout.name }),
-      okText: t('ow.f.delete'), danger: true });
+      body: usedInText(ctx, 'outdoor', workout.id), okText: t('ow.f.delete'), danger: true });
     if (!ok) return;
+    let at = -1;
+    let gone = null;
     try {
       await ctx.library.update((lib) => {
+        at = (lib.outdoor ?? []).findIndex((x) => x?.id === draft.id);
+        gone = lib.outdoor?.[at] ?? null;
         lib.outdoor = (lib.outdoor ?? []).filter((x) => x?.id !== draft.id);
       });
     } catch (err) {
@@ -305,8 +311,15 @@ export function openOutdoorEditor(ctx, { workout = null, copyOf = null, sport = 
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
       return;
     }
-    close('done');
-    ctx.ui?.toast?.(t('ow.deleted'));
+    close('saved');
+    ctx.ui?.toast?.(t('ow.deleted'), !gone ? {} : { action: { label: t('common.undo'), onClick: () => {   // 4.17.0: as the others
+      ctx.library.update((lib) => {
+        const list = (lib.outdoor ?? []).filter((x) => x?.id !== gone.id);
+        if (list.length >= OUTDOOR_WORKOUT_LIMITS.own) return;
+        list.splice(at, 0, gone);
+        lib.outdoor = list;
+      }).catch((err) => console.warn('[outdoor workouts] not restored', err));
+    } } });
   };
   const actions = [
     workout && h('button', { class: 'btn btn--text btn--danger', type: 'button', dataset: { fk: 'ow-delete' },
@@ -314,7 +327,7 @@ export function openOutdoorEditor(ctx, { workout = null, copyOf = null, sport = 
     h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'ow-save' }, onClick: save }, t('common.save')),
   ].filter(Boolean);
   renderSteps();
-  close = sheetOf(ctx)(body, { title: t(workout ? 'ow.f.titleEdit' : 'ow.f.titleNew'), cls: 'sheet--ow-edit',
-    actions, initialFocus: workout ? null : nameIn });
+  close = openForm(ctx, body, { title: t(workout ? 'ow.f.titleEdit' : 'ow.f.titleNew'), cls: 'sheet--ow-edit',
+    actions, initialFocus: workout ? null : nameIn }, { changes: () => (JSON.stringify(draft) === start ? null : {}) });
   return close;
 }

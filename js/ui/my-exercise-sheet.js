@@ -18,6 +18,7 @@
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { fieldError, parseNumberText, segControl, switchControl, uid } from './controls.js';
+import { keptForm, openForm } from './form-guard.js';   // 4.17.0 no own exercise is thrown away without a question
 import { CATALOGUE, PATTERNS, TEMPO_LIMITS, validateOwnExercise } from '../core/exercises.js';
 import { fmtDec } from '../core/format.js';
 import { LIBRARY_LIMITS } from '../core/library.js';
@@ -138,6 +139,19 @@ export function formOf(x, { looksLike = looksLikeOptions() } = {}) {
     move: checkMove(x?.move),
     tempo: isObj(x?.tempo) ? x.tempo : null,
   };
+}
+
+/**
+ * The form as this tab kept it (4.17.0: a reload, an update, the phone ending the page), or null: every field as formOf()
+ * gives it, the film checked again; what does not fit a field is left out.
+ * @param {unknown} raw @returns {ReturnType<typeof formOf>|null}
+ */
+export function revivedForm(raw) {
+  if (!isObj(raw)) return null;
+  const words = (v, max) => list(v).filter((x) => typeof x === 'string').slice(0, max);
+  return { ...formOf({ ...raw, area: words(raw.area, AREA_ORDER.length), props: words(raw.props, 8) }),
+    equip: EQUIP_CHOICES.some((c) => c.id === raw.equip) ? raw.equip : 'none',
+    fig: typeof raw.fig === 'string' ? raw.fig : null, pattern: PATTERNS.includes(raw.pattern) ? raw.pattern : null };
 }
 
 /**
@@ -325,10 +339,14 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   const prev = id ? ownExerciseList(lib()).find((x) => x.id === id) ?? null : null;
   const options = looksLikeOptions();
   let form = formOf(prev, { looksLike: options });
+  const start = JSON.stringify(form);
+  const formKey = `myex:${prev?.id ?? 'new'}`;
+  const waiting = keptForm(formKey);   // 4.17.0: what was not saved yet is offered again
+  form = revivedForm(waiting?.form) ?? form;
   // a video fills in only what is open (4.4): not what was saved, nor what the rider chooses on this visit. The AI is asked
   // for new words, so it leaves only the second alone (4.5.1; until then its answer changed nothing in a saved exercise).
   const saved = savedFields(prev);
-  const kept = new Set();
+  const kept = new Set(list(waiting?.kept));
   const otherNames = () => ownExerciseList(lib()).filter((x) => x.id !== id).map((x) => x.name);
   let found = null;      // what the video of this visit showed
   let worded = null;     // who filled in the words, once the rider asked their AI
@@ -664,15 +682,22 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     try { onSaved?.(x); } catch (err) { console.error('[myex] onSaved', err); }
   });
 
-  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, {
+  close = openForm(ctx, body, {
     title: t(prev ? 'myex.editTitle' : 'myex.newTitle'), cls: 'sheet--myex', actions: save,
     onClose: () => {
       open = false;
+      for (const s of live.steppers) s.commit();   // a number still being typed counts
       live.fig?.destroy();
       for (const s of live.steppers.splice(0)) s.destroy();
     },
+  }, {
+    key: formKey,
+    changes: () => (JSON.stringify(form) === start ? null : { form, kept: [...kept] }),
+    onShow: () => {
+      open = true;
+      draw();
+    },
   });
-  draw();
   return close;
 }
 

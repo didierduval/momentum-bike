@@ -158,7 +158,7 @@ test('no ride takes over a workout: the real recorder never auto-starts under th
 
 test('the update toast waits for the workout: never offered or applied mid-workout, offered once it ends', () => {
   const offer = code(fnBody('maybeOfferUpdate'));
-  assert.match(offer, /if \(!update\.available \|\| updateOffered \|\| activityActive\(\) \|\| dead\) return;/);
+  assert.match(offer, /if \(!update\.available \|\| updateOffered \|\| activityActive\(\) \|\| dead \|\| formsUnsaved\(\)\) return;/);
   const apply = code(fnBody('applyUpdate'));
   assert.ok(apply.indexOf("dom.toast(t('run.update.later'));") < apply.indexOf('if (activityActive() || dead) return false;'),
     'a Reload tapped mid-workout says it waits…');

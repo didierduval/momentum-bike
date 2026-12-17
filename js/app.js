@@ -60,6 +60,7 @@ import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 import { SETUP_GUARD_KEY, TOUR_GUARD_KEY } from './ui/back-guard.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
+import { formsUnsaved, whenFormsClose } from './ui/form-guard.js';   // 4.17.0 no reload over a form with changes
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { setOwnPlanSources } from './core/plans.js';   // 3.3 your own training plans (D49)
 import { ownMoves } from './core/moves.js';   // 4.4 the movements the rider filmed (D67)
@@ -103,6 +104,7 @@ export const TIMING = Object.freeze({
   stealSettleMs: 500,       // after "Use here": time for the other window to flush its snapshot
   historySettleMs: 200,     // router.go() waits this long for an overlay / guard history.back() to land
   transitionGuardMs: 600,   // a view transition whose update callback has not run by then (no frames) swaps anyway
+  updateAfterFormMs: 11_000, // 4.17.0 a form closed: "Saved" or its Undo first, then the update it held back
   updateCheckMs: 3_600_000, // look for a new service worker at most hourly (on return to the page)
   backgroundReleaseMs: 30_000, // D13, a computer: hidden this long with no ride → let go of the bike and the strap
   phoneBackgroundReleaseMs: 180_000, // D13 (L1), a phone or tablet: the same after 3 min (the screen goes dark first)
@@ -4279,6 +4281,9 @@ function registerServiceWorker() {
       location.reload();
     }
   });
+  whenFormsClose(() => {
+    if (update.available && !updateOffered) setTimeout(maybeOfferUpdate, TIMING.updateAfterFormMs);
+  });
   container.register('./sw.js').then((reg) => {
     swReg = reg;
     lastUpdateCheck = Date.now();
@@ -4307,7 +4312,7 @@ function onUpdateWaiting() {
 /** "A new version of Momentum is ready." — never during a ride or a workout (offered once it is saved or gone). */
 function maybeOfferUpdate() {
   if (outdoorLive()) return;   // 2.13.0 (D43): never during an outdoor run either
-  if (!update.available || updateOffered || activityActive() || dead) return;
+  if (!update.available || updateOffered || activityActive() || dead || formsUnsaved()) return;
   updateOffered = true;
   dom.toast(t('update.toast'), { action: { label: t('update.reload'), onClick: () => applyUpdate() } });
 }
@@ -4370,6 +4375,10 @@ function applyUpdate() {
   }
   if (activityActive() || dead) return false;
   if (outdoorLive()) return false;   // 2.13.0 (D43): an outdoor run is never reloaded
+  if (formsUnsaved()) {   // 4.17.0: offered again once the form is closed
+    updateOffered = false;
+    return false;
+  }
   const waiting = swReg?.waiting;
   updateAsked = true;
   if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });

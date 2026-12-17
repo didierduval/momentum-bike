@@ -8,11 +8,12 @@
 import { h, icon, announce, closeTopOverlay } from './dom.js';
 import { t } from './strings.js';
 import { fmtDuration, fmtMinutes, isNum } from '../core/format.js';
-import { LIBRARY_IDS, STEP_KINDS, WORKOUT_LIMITS, libraryWorkout, workoutGoal, workoutSec } from '../core/workouts.js';
+import { LIBRARY_IDS, STEP_KINDS, WORKOUT_LIMITS, libraryWorkout, validateStep, workoutGoal, workoutSec } from '../core/workouts.js';
 import * as D from '../core/workout-draft.js';
 import { pressRepeat } from './sheets.js';
 import { sameLapRule, settingLapRule } from '../core/lap-rule.js';   // 2.14.2 a workout's own laps
 import { lapRuleText, openLapRuleSheet } from './lap-rule-sheet.js';
+import { guardForm, keptForm, usedInText } from './form-guard.js';   // 4.17.0 a draft also survives a reload
 
 const ACTIVE = new Set(['riding', 'paused']);
 const RIDER_CLOSE = new Set(['back', 'escape', 'scrim', 'drag']);   // the rider closed the sheet (not the app)
@@ -29,6 +30,17 @@ const uid = (p) => `wo-${p}-${++idSeq}`;
 
 /** A draft whose sheet the app closed (a ride started, Settings went away): it opens again at the next visit. */
 let parked = null;
+
+/**
+ * The draft this tab kept (4.17.0: a reload, an update), read back step by step; null when there is none.
+ * @param {unknown} raw { draft, start, isNew } @param {{ base?: number, levels?: number }} rider
+ */
+export function revivedDraft(raw, rider = {}) {
+  const read = (d) => (Array.isArray(d?.steps) ? D.draftOf({ ...d, steps: d.steps.map((s) => validateStep(s)).filter(Boolean) }, rider) : null);
+  const draft = read(raw?.draft);
+  const start = read(raw?.start);
+  return draft && start ? { draft, start, isNew: raw.isNew !== false } : null;
+}
 
 // ---- pure text helpers (unit-tested) --------------------------------------------------------------------------
 
@@ -375,8 +387,8 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
   };
 
   const remove = async (w) => {
-    const ok = await ask({ title: t('wo.my.deleteConfirm', { name: w.name }), okText: t('wo.my.deleteOk'),
-      danger: true });
+    const ok = await ask({ title: t('wo.my.deleteConfirm', { name: w.name }), body: usedInText(ctx, 'bike', w.id),
+      okText: t('wo.my.deleteOk'), danger: true });
     if (!ok) return;
     const r = D.removeWorkout(mine(), w.id);
     if (!r.removed) return;
@@ -597,6 +609,7 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
     // the list with the workout in it says it visually; a toast would cover the sheet's footer, so only #sr-live
     announce(t('wo.my.saved'));
     if (token !== st.token || !st.open) return;
+    guard.drop();
     st.draft = null;
     st.start = null;
     if (typeof onSaved === 'function') {   // 2.18.0: a session part's editor hands the workout over and closes
@@ -614,6 +627,7 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
       const discard = await askLeave();
       if (!discard || token !== st.token || !st.open) return;
     }
+    guard.drop();
     const id = st.draft?.id;
     st.draft = null;
     st.start = null;
@@ -892,6 +906,7 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
     st.child?.('close');
     const dirty = st.view === 'editor' && st.draft && D.isDirty(st.draft, st.start);
     if (!dirty) {
+      guard.end();
       resetState();
       return;
     }
@@ -902,13 +917,17 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
     const token = st.token;
     askLeave().then((discard) => {
       if (token !== st.token) return;
-      if (discard) resetState();
+      if (discard) {
+        guard.end(true);
+        resetState();
+      }
       else if (!st.alive || ACTIVE.has(ctx.recorder?.state)) park();
       else reopen();
     });
   }
 
   const park = () => {
+    guard.end();
     parked = { draft: st.draft, start: st.start, isNew: st.isNew };
     resetState();
   };
@@ -938,8 +957,13 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
   };
 
   // ---- open ----
-  const resume = parked;
+  // 4.17.0: what this tab kept comes back too, but not in place of a workout asked for by name
+  const resume = parked ?? (given || editId ? null : revivedDraft(keptForm('bike'), rider()));
   parked = null;
+  const guard = guardForm(() => {
+    if (st.view !== 'editor' || !st.draft) return undefined;
+    return D.isDirty(st.draft, st.start) ? { draft: st.draft, start: st.start, isNew: st.isNew } : null;
+  }, onSaved ? null : 'bike');
   if (resume?.draft) {
     st.draft = resume.draft;
     st.start = resume.start;

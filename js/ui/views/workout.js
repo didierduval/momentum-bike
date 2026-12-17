@@ -23,6 +23,7 @@ import { validateStrengthWorkout } from '../../core/strength.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dayValue, lastDone, workoutPage } from '../workouts-model.js';
+import { usedInText } from '../form-guard.js';   // 4.17.0 deleting says where a workout is used
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** A name or a copy key as text. */
@@ -380,8 +381,8 @@ class WorkoutView {
   /** Delete one of your workouts: asked first, then gone with Undo (10 s); the page goes back. */
   async remove(w) {
     const ctx = this.ctx;
-    const ok = await ctx.ui?.confirm?.({ title: t('wo.my.deleteConfirm', { name: w.name }), okText: t('wo.my.deleteOk'),
-      danger: true });
+    const ok = await ctx.ui?.confirm?.({ title: t('wo.my.deleteConfirm', { name: w.name }),
+      body: usedInText(ctx, 'strength', w.id), okText: t('wo.my.deleteOk'), danger: true });
     if (!ok || !this.alive) return;
     let r = null;
     this.leaving = true;   // the page goes back: no "isn't on this phone" in between

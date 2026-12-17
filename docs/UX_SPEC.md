@@ -2815,7 +2815,8 @@ nudge (§5.4.2 item 8) while the age is missing.
 - **Update**: when a new service worker is waiting and no ride is active → toast "A new version of Momentum is
   ready." with action "Reload" (10 s). If ignored, the Settings hub shows the update banner and Help & about › Version
   reads "2.1.0 · Update ready" (§5.7). During a ride the offer
-  waits until the ride is saved. Reload = `postMessage('SKIP_WAITING')` → page reloads once. The new version
+  waits until the ride is saved; over a form with changes (an own exercise, a supplement, an own bike or outdoor workout,
+  a training plan) until the form is closed (4.17.0). Reload = `postMessage('SKIP_WAITING')` → page reloads once. The new version
   downloads as `<file>?v=<version>` and is stored under the plain URL. Files that did not arrive whole are asked for
   again after 1, 4 and 10 s (4.3.2); one still missing then, and the version that is there stays until the next check.
 
@@ -3202,7 +3203,9 @@ catalogue figure by name) · Areas
 (optional chips) · Tips (optional, 3 × ≤ 80); primary Save. It is read and saved through exercises.validateOwnExercise
 (its pattern is the movement picked in Looks like — Jump is a jump, which counts toward a strength day, though a
 jumping jack draws it — else the figure's exercise's); saving it also refreshes the copy your workouts carry, so a
-renamed exercise reads the same everywhere. One used in a workout cannot be deleted: `myex.inUseTitle` /
+renamed exercise reads the same everywhere. Closing it with changes (Back, a swipe, a tap outside) asks
+`wo.my.leave.title` (4.17.0, `js/ui/form-guard.js`; the supplement form and the outdoor workout editor too), and what was not
+saved, its film included, is kept in the tab for 6 hours and offered again. One used in a workout cannot be deleted: `myex.inUseTitle` /
 `myex.inUse` ("Used in Upper body 20 and Legs 15. Remove it there first."); otherwise Delete asks first
 (`myex.deleteConfirm`). 4.4: Film it is its first row (§7.77), and after Each side come its usual sets, reps or seconds, and
 rest (the words of the dose sheet).
@@ -4251,7 +4254,9 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
   app closes the sheet itself — a ride starting (auto-start opens the live ride), the Workouts view going — the draft
   is kept in memory and the next My workouts opens on it; a question of the sheet still open closes too, as Cancel
   (the leave question keeps the draft, the delete question `wo.my.deleteConfirm` keeps the workout), so nothing of
-  My workouts stays over the live ride.
+  My workouts stays over the live ride. 4.17.0: the draft is also kept in the tab (sessionStorage, 6 hours), so a reload or
+  an update brings it back; and `wo.my.deleteConfirm` says where the workout is used (`common.usedIn`, "Used in: Morning, My
+  week": sessions, plans, training plans), as for strength and outdoor workouts.
 - **Windows:** 390 × 844 and 360 × 640 a bottom sheet whose body scrolls under the sticky footer; 844 × 390 the side
   sheet (§3.8); short windows (412 × 430, §3.14) the bottom sheet, scrolling. Under 610 px tall (short windows and the
   landscape side sheet) the list's two footer buttons sit side by side, 56 px tall with 15 px labels (the library one
@@ -4349,7 +4354,8 @@ ride; after the recap and the backup reminder, moving with them, §5.1.1):
   the week, else "Mon 7 Dec", in `DATE_LOCALE`), after `.plan-card__done` (`i-check` + `plan.card.doneToday`) when a
   plan ride was done today.
 - **A finished plan:** head `set.goals.plan` with `.plan-card__close` (✕, named `plan.end.close`), then
-  `plan.end.allTitle` (every ride done) or `plan.end.title`, the line `plan.end.line`, and the `.btn.btn--sm`
+  `plan.end.allTitle` (every ride done), `plan.end.title` or, with fewer than half of the rides ridden,
+  `plan.end.over` (4.17.0), the line `plan.end.line`, and the `.btn.btn--sm`
   `plan.end.another`, which opens the sheet on the plans.
 - "See plan" opens the plan sheet. The card is rebuilt only when what it shows changes (Ride home's 30-s clock carries it
   into a new day); a rebuild keeps the keyboard focus (on the card itself when its button went away), and a card that
@@ -4384,7 +4390,8 @@ finished plan): the focus never drops out of the sheet (`redrawFocus`).
   `plan.stop`. Footer, two equal buttons: the primary `plan.rideThis` and the `.btn` `plan.skipThis`. The page follows
   every settings change (Skip, its Undo) and keeps the focus where it was.
 - **A finished plan:** its name, a `.plan-next` with `i-check` + `plan.end.allTitle` / `plan.end.title` and
-  `plan.end.line`, every week; footer: the primary `plan.end.another` (the plans).
+  `plan.end.line`, every week; footer: the primary `plan.end.another` (the plans). 4.17.0: `plan.end.over` stands without
+  the check, and without a ride ridden there is nothing to share.
 - The sheet opens on the plan page's heading (never on "Stop the plan", the first button in its body) or on the first
   plan. 360 × 640 and 390 × 844: a bottom sheet whose body scrolls under the sticky footer; 844 × 390: the side sheet
   (§3.8); short windows such as 412 × 430 (§3.14): the bottom sheet, scrolling the same way.
@@ -6097,7 +6104,7 @@ plan of yours and are left alone here).
   says "Bike workout · 35 min" under its name), then "+ Add ride" (a copy of the week's last ride; 7 rides at most,
   one a day) — and "+ Add week" (a copy of the last week). Save keeps it ("“{name}” saved") and opens its page (the
   plan page when you follow it). Closing the sheet with changes asks the same question; when the app closes it (a
-  ride starting) the draft comes back at the next visit. New training plan starts with one week of Easy 20 · Steady
+  ride starting) or the page reloads (4.17.0) the draft comes back at the next visit. New training plan starts with one week of Easy 20 · Steady
   20 · Easy 20, named "My training plan".
 - **A ride.** Tapping a ride opens its sheet ("Week 2 · ride 1"): Ride — Easy · Steady · Workout; for Easy and Steady
   the minutes (− / +, 5 to 120 in fives; over an hour the steady part comes in equal parts of an hour at most, the
@@ -7291,6 +7298,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `app.promise` | Workouts with live guidance · Food, water, fasting, vitamins, weight and height · Free, and it works offline. |
 | `tab.ride` / `tab.workouts` / `tab.history` / `tab.progress` / `tab.settings` | Ride / Workouts / History / Progress / Settings |
 | `common.done` / `common.cancel` / `common.close` / `common.back` / `common.save` / `common.undo` | Done / Cancel / Close / Back / Save / Undo |
+| `common.usedIn` | Used in: {names} |
 | `common.gotIt` / `common.later` / `common.notNow` / `common.tryAgain` / `common.change` / `common.edit` | Got it / Later / Not now / Try again / Change / Edit |
 | `common.on` / `common.off` / `common.notSet` / `common.dash` | On / Off / Not set / -- |
 | `common.est` | est. |
@@ -8008,7 +8016,7 @@ Ride home and the toasts:
 | `plan.card.session` | Week {week} · ride {n} of {count} · {name} |
 | `plan.card.next` | Next: {day} · {name} |
 | `plan.card.doneToday` / `.set` / `.skip` | Done for today. / Set as today's ride / Skip |
-| `plan.end.title` / `.allTitle` | Plan complete / Plan complete — every ride done! |
+| `plan.end.title` / `.allTitle` / `.over` | Plan complete / Plan complete — every ride done! / Plan over |
 | `plan.end.line` | You rode {done} of {total} rides of {name}. |
 | `plan.end.another` / `.close` | Choose another plan / Close the finished plan |
 | `plan.toast.set` / `.skipped` | Today's ride: {name} / Skipped: {name} |
@@ -9616,7 +9624,7 @@ Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60'
 | `ow.copyAria` | Edit a copy of {name} |
 | `ow.copyName` | {name} (copy) |
 | `ow.saved` | {name} saved |
-| `ow.deleted` | Workout deleted |
+| `ow.deleted` (4.17.0 with `common.undo`) | Workout deleted |
 | `ow.f.titleNew` | New outdoor workout |
 | `ow.f.titleEdit` | Edit outdoor workout |
 | `ow.f.name` | Name |
