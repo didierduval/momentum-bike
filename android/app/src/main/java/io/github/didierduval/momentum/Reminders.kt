@@ -16,7 +16,8 @@
 // Momentum (`hash`), or one done in the background (`id`), kept here until the page does it through its stores
 // (remind.actions, remind.done, the event remind.action) —, Later, which posts it again after some minutes, and quiet
 // hours, which move a reminder to their end (remind.prefs); a reminder with `timer` is the running fast's timer, a quiet
-// notification that stays until the page takes it away.
+// notification that stays until the page takes it away. 1.8.1: a reminder the page sends again with its thing done
+// (RemindTimes.settled) takes its notification and Later away.
 package io.github.didierduval.momentum
 
 import android.Manifest
@@ -113,13 +114,16 @@ class Reminders(private val activity: MainActivity, bridge: NativeBridge) {
         if (!NAME_RE.matches(name)) return call.fail("TypeError", "A reminder's name is 1 to 20 letters and dashes.")
         val on = a.optBoolean("on")
         prefs(activity).edit().apply { if (on) putString(NAMED + name, a.toString()) else remove(NAMED + name) }.apply()
-        if (!on) {
+        if (!on || settled(activity, name, a)) {   // 1.8.1: what is done in the app is no longer asked for, nor again by Later
             manager(activity).cancel(name, REMIND_ID)
             cancelAgain(activity, name)
         }
         schedule(activity, name)   // before the question: the alarm is set whatever the answer
         showTimer(activity, name)
-        askFirst(on && a.optBoolean("ask")) { call.ok(list(activity)) }
+        askFirst(on && a.optBoolean("ask")) {
+            showTimer(activity, name)   // 1.8.1: the first time, only the answer lets it show (shown twice, it stays silent)
+            call.ok(list(activity))
+        }
     }
 
     /** Ask for the notification permission when there is something to show (Android 13+), then go on either way. */
@@ -231,14 +235,22 @@ class Reminders(private val activity: MainActivity, bridge: NativeBridge) {
                 .put("prefs", prefsOf(ctx))
         }
 
-        /** When a named reminder is due next after `now`, without quiet hours: the first of its slots and its one moment. */
-        private fun rawNext(r: JSONObject, now: ZonedDateTime): ZonedDateTime? {
+        private fun slotsOf(r: JSONObject): List<RemindTimes.Slot> {
             val slots = r.optJSONArray("slots") ?: JSONArray()
-            val times = (0 until slots.length()).mapNotNull { i ->
+            return (0 until slots.length()).mapNotNull { i ->
                 val s = slots.optJSONObject(i) ?: return@mapNotNull null
                 val until = try { LocalDate.parse(s.optString("until")) } catch (e: DateTimeParseException) { null }
-                RemindTimes.next(dayCodes(s.optJSONArray("days") ?: JSONArray()), s.optString("time"), now, until, s.optLong("quiet"))
+                RemindTimes.Slot(s.optString("time"), dayCodes(s.optJSONArray("days") ?: JSONArray()), until, s.optLong("quiet"))
             }
+        }
+
+        /** 1.8.1: whether what it last asked for is done (RemindTimes.settled); the running fast's timer never is. */
+        private fun settled(ctx: Context, name: String, r: JSONObject) = !r.has("timer") &&
+            RemindTimes.settled(slotsOf(r), r.optLong("at"), prefs(ctx).getLong(shownKey(name), 0), ZonedDateTime.now())
+
+        /** When a named reminder is due next after `now`, without quiet hours: the first of its slots and its one moment. */
+        private fun rawNext(r: JSONObject, now: ZonedDateTime): ZonedDateTime? {
+            val times = slotsOf(r).mapNotNull { RemindTimes.next(it.days, it.time, now, it.until, it.quiet) }
             val once = r.optLong("at").takeIf { it > now.toInstant().toEpochMilli() }
                 ?.let { java.time.Instant.ofEpochMilli(it).atZone(now.zone) }
             return (times + listOfNotNull(once)).minOrNull()

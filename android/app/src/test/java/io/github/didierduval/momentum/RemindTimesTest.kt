@@ -133,4 +133,90 @@ class RemindTimesTest {
         assertEquals("over midnight without quiet hours", "2026-12-15T00:15",
             RemindTimes.later(paris("2026-12-14T23:45:00"), 30, null).toLocalDateTime().toString())
     }
+
+    @Test fun atTheMinuteQuietHoursEndTheOneDueThenWins() {
+        val next = { x: ZonedDateTime -> listOf("07:00", "22:00").mapNotNull { RemindTimes.next(daily, it, x) }.minOrNull() }
+        for (now in listOf("2026-12-14T21:30:00", "2026-12-14T22:30:00", "2026-12-15T06:45:00")) {
+            val (due, rings) = RemindTimes.afterQuiet(paris(now), night, next)!!
+            assertEquals("this morning's dose, not last night's, asked at $now", "2026-12-15T07:00" to "2026-12-15T07:00",
+                due.toLocalDateTime().toString() to rings.toLocalDateTime().toString())
+        }
+        val after = RemindTimes.afterQuiet(paris("2026-12-15T07:00:01"), night, next)!!
+        assertEquals("one ring, not two", "2026-12-16T07:00", after.second.toLocalDateTime().toString())
+    }
+
+    // ---- 1.8.1: done in the app meanwhile, so the notification and Later go ---------------------------------------------
+
+    private val midnight = ms("2026-12-15T00:00:00")   // the page's "quiet until tomorrow" on Monday the 14th
+
+    private fun slot(time: String, quiet: Long = 0, days: List<String> = daily, until: String? = null) =
+        RemindTimes.Slot(time, days, until?.let { LocalDate.parse(it) }, quiet)
+
+    private fun settled(now: String, shown: String?, vararg slots: RemindTimes.Slot, at: String? = null) =
+        RemindTimes.settled(slots.toList(), at?.let { ms(it) } ?: 0, shown?.let { ms(it) } ?: 0, paris(now))
+
+    @Test fun waterIsSettledAtItsGoalNotByOneGlass() {
+        val shown = "2026-12-14T11:00:00"
+        assertEquals("a glass, the goal still ahead", false,
+            settled("2026-12-14T11:05:00", shown, slot("09:00"), slot("11:00"), slot("13:00")))
+        assertEquals("the goal reached", true,
+            settled("2026-12-14T11:05:00", shown, slot("09:00", midnight), slot("11:00", midnight), slot("13:00", midnight)))
+        assertEquals("yesterday's last one, early on a new day", false,
+            settled("2026-12-15T06:30:00", "2026-12-14T21:00:00", slot("09:00"), slot("21:00")))
+    }
+
+    @Test fun vitaminsAreSettledOnceThatTimesDosesAreAnswered() {
+        val shown = "2026-12-14T12:30:00"
+        assertEquals("all taken", true, settled("2026-12-14T12:35:00", shown, slot("08:00", midnight), slot("12:30", midnight)))
+        assertEquals("this one taken, the morning's missed", true, settled("2026-12-14T12:35:00", shown, slot("08:00"), slot("12:30", midnight)))
+        assertEquals("the morning's taken late, this one open", false, settled("2026-12-14T12:35:00", shown, slot("08:00", midnight), slot("12:30")))
+        // the bedtime one, moved to 07:00 by quiet hours and answered then: the page says quiet until today's midnight
+        val bed = "2026-12-14T22:00:00"
+        assertEquals("last night's still open", false, settled("2026-12-15T07:05:00", bed, slot("08:00"), slot("22:00")))
+        assertEquals("last night's answered", true, settled("2026-12-15T07:05:00", bed, slot("08:00"), slot("22:00", midnight)))
+        assertEquals("planned at another time since", true, settled("2026-12-14T12:35:00", shown, slot("13:00")))
+        assertEquals("the list is empty now", true, settled("2026-12-14T12:35:00", shown))
+    }
+
+    @Test fun theWeighInIsSettledByAWeighIn() {
+        val shown = "2026-12-14T07:30:00"
+        assertEquals(false, settled("2026-12-14T07:40:00", shown, slot("07:30", days = listOf("MO"))))
+        assertEquals(true, settled("2026-12-14T07:40:00", shown, slot("07:30", midnight, listOf("MO"))))
+        assertEquals("not weighed, the next day", false, settled("2026-12-15T09:00:00", shown, slot("07:30", days = listOf("MO"))))
+    }
+
+    @Test fun theFastsStartAndItsHeadsUpAreSettledOnceItRuns() {
+        val goal = ms("2026-12-15T12:10:00")
+        assertEquals("not started", false, settled("2026-12-14T20:10:00", "2026-12-14T20:00:00", slot("20:00")))
+        assertEquals("started at 20:10", true, settled("2026-12-14T20:10:00", "2026-12-14T20:00:00", slot("20:00", goal)))
+        assertEquals("the heads-up too", true, settled("2026-12-14T20:10:00", "2026-12-14T19:30:00", slot("19:30", goal)))
+        assertEquals("the evening after, the last fast long over its goal", false,
+            settled("2026-12-15T20:10:00", "2026-12-15T20:00:00", slot("20:00", goal)))
+    }
+
+    @Test fun theFastsEndIsSettledWhenTheFastEndsNotWhenItsGoalIsPast() {
+        val shown = "2026-12-14T12:17:00"
+        assertEquals("past its goal and still running", false, settled("2026-12-14T12:30:00", shown, at = shown))
+        assertEquals("ended: the window's times again, quiet today", true, settled("2026-12-14T12:30:00", shown, slot("12:00", midnight)))
+        assertEquals("a longer goal", true, settled("2026-12-14T12:30:00", shown, at = "2026-12-14T14:17:00"))
+        assertEquals("36 hours, still running", false, settled("2026-12-14T20:30:00", "2026-12-14T20:00:00", at = "2026-12-14T20:00:00"))
+        assertEquals("36 hours, ended", true, settled("2026-12-14T20:30:00", "2026-12-14T20:00:00"))
+        assertEquals("the window opened, no fast", false, settled("2026-12-14T12:05:00", "2026-12-14T12:00:00", slot("12:00")))
+    }
+
+    @Test fun theHeightAndTheWeekStayUntilTheyAreDone() {
+        // the page keeps the moment gone by as a slot of its one day while a height is missing (js/ui/phone-reminders.js)
+        val shown = "2026-12-14T09:00:00"
+        assertEquals("not measured: the next one is 3 months away", false,
+            settled("2026-12-14T18:00:00", shown, slot("09:00", days = listOf("MO"), until = "2026-12-14"), at = "2027-03-14T09:00:00"))
+        assertEquals("measured", true, settled("2026-12-14T18:00:00", shown, at = "2027-03-14T09:00:00"))
+        assertEquals("Sunday's summary, read on Monday", false,
+            settled("2026-12-14T09:00:00", "2026-12-13T18:00:00", slot("18:00", days = listOf("SU"), until = "2026-12-20")))
+    }
+
+    @Test fun withoutAKnownMomentNothingThatCameTodayMayBeOpen() {
+        assertEquals(false, settled("2026-12-14T12:35:00", null, slot("08:00"), slot("12:30", midnight)))
+        assertEquals(true, settled("2026-12-14T12:35:00", null, slot("08:00", midnight), slot("12:30", midnight), slot("20:00")))
+        assertEquals("not one of today's days", true, settled("2026-12-14T12:35:00", null, slot("08:00", days = listOf("TU"))))
+    }
 }

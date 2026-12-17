@@ -40,9 +40,9 @@ test('the newest release: one version in the app and its worker, no line too man
 });
 
 // the Android app has its own number, raised only with a new APK (android/): the one place that pins it
-test('the Android app is 1.8.0', () => {
+test('the Android app is 1.8.1', () => {
   const gradle = readFileSync(new URL('../android/app/build.gradle.kts', import.meta.url), 'utf8');
-  assert.match(gradle, /versionCode = 10\r?\n\s+versionName = "1\.8\.0"/);
+  assert.match(gradle, /versionCode = 11\r?\n\s+versionName = "1\.8\.1"/);
 });
 
 test('without the bike: the setting, the same tabs (4.0 five), Today first; the first start asks nothing about it', () => {

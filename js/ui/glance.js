@@ -5,9 +5,11 @@
 // (widget.update's `glance`) whenever one of them may have changed; the app keeps it and draws each widget from it.
 
 import { t } from './strings.js';
+import { hoursText } from './fasting-sheets.js';
 import { TILES } from './tiles/index.js';
 import { LANG, fmtInt } from '../core/format.js';
-import { runningFast } from '../core/fasting.js';
+import { fastingNow } from '../core/fasting.js';
+import { isMinor } from '../core/health-age.js';
 import { monthStart } from '../core/challenge.js';
 import { streak, weekProgress } from '../ride/insights.js';
 import { GLANCE_TILES, dayStart, glanceItem, linkWords, nextWeekStart, streakEnds } from '../native/phone.js';
@@ -24,9 +26,13 @@ function tileItems(ctx, env) {
       console.warn(`[glance] ${id}`, err);
     }
   }
-  const run = runningFast(ctx.health?.fasts?.entries?.() ?? []);   // the widget's clock counts from the start
-  if (items.fasting && run && Number.isFinite(run.at)) {
-    items.fasting.fast = { at: run.at, goalH: Number.isFinite(run.goalH) ? run.goalH : 0 };
+  const st = items.fasting ? fastingNow(ctx.health.fasts.entries(), ctx.settings.health.fasting,
+    { now: env.now, minor: isMinor(ctx.settings, env.now) }) : null;
+  if (st?.run) {
+    // the widget's clock counts from the start; 4.17.1: `after`, its line once the goal is reached, should Momentum not
+    // have run since ("until 12:10" at 15:00)
+    items.fasting.fast = { at: st.run.at, goalH: st.goalH,
+      after: env.now < st.goalAt ? t('today.of', { goal: hoursText(st.goalH) }) : items.fasting.sub };
   }
   return items;
 }
@@ -34,8 +40,8 @@ function tileItems(ctx, env) {
 /**
  * The widgets' payload.
  * @param {object} ctx
- * @param {{ records: object[], now: number, next?: { name: string, key: string }|null, challenge?: object|null }} env
- *   next: what is planned next (phone-extras.js works it out); challenge: challengeCardModel() (loaded with it)
+ * @param {{ records: object[], now: number, next?: { name: string, day: string, ends: number, open?: string }|null, challenge?: object|null }} env
+ *   next: what is planned next (phone-extras.js works it out; open: its own page, 4.17.1); challenge: challengeCardModel() (loaded with it)
  * @returns {{ v: number, lang: string, items: Record<string, object>, links: Record<string, { short: string, long: string }> }}
  */
 export function glancePayload(ctx, { records, now, next = null, challenge = null }) {
@@ -61,5 +67,6 @@ export function glancePayload(ctx, { records, now, next = null, challenge = null
       ends: next.ends, act: 'workout', action: t('upnext.start') })
     : glanceItem('next', { value: t('common.dash'), sub: t('glance.next.none') }, { title: t('upnext.title'),
       href: '#/workouts', ends: dayStart(now, 1), act: 'workout', action: t('link.workout') });
+  if (next?.open) items.next.open = next.open;   // 4.17.1: beside href, which app 1.8.0 knows (Train)
   return { v: 1, lang: LANG, items, links: linkWords(t) };
 }

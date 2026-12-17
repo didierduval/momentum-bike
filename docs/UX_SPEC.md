@@ -614,7 +614,7 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 
 | Route | View | `data-route` | Tab bar | Header |
 |---|---|---|---|---|
-| `#/ride` (default; `?go=1` from the manifest shortcut focuses the Connect button; 4.6 `?open=race \| video` opens the race's or the scenic video's sheet, 4.16.1 once: it leaves the address) | Ride: **home** when `data-ride="idle"`, **live** when `riding`/`paused` | `ride` | visible on home; **hidden while a ride is active (riding and paused)** | home: none (greeting); live: ride header |
+| `#/ride` (default; `?go=1` from the manifest shortcut focuses the Connect button; 4.17.1 `?pick=b:<id> \| r:<seconds>`, from the app's Up next widget, makes that ride the next one, once; 4.6 `?open=race \| video` opens the race's or the scenic video's sheet, 4.16.1 once: it leaves the address) | Ride: **home** when `data-ride="idle"`, **live** when `riding`/`paused` | `ride` | visible on home; **hidden while a ride is active (riding and paused)** | home: none (greeting); live: ride header |
 | `#/history` | History | `history` | visible | `.page__head` "History" |
 | `#/ride/<id>` | Ride detail | `detail` | visible (History tab active) | `.topbar` back · name · ⋯ |
 | `#/ride/<id>?new=1` | Post-ride summary | `summary` | **hidden** | `.topbar` ✕ · "Ride saved" · share |

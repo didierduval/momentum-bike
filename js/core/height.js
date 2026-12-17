@@ -359,17 +359,25 @@ export const MEASURED_DAYS = 30;
  * @param {object} settings @param {object[]} people @param {object[]} heights the logs @param {number} now
  * @returns {number|null} null: no reminder, or there is nobody to measure
  */
-export function nextRemindAt(settings, people, heights, now) {
+export const nextRemindAt = (settings, people, heights, now) => remindMoments(settings, people, heights, now).next;
+
+/**
+ * 4.17.1: the next time and the last one gone by that nobody has measured for yet (`open`, null: none), so that the app
+ * leaves that one's notification where it is. @returns {{ next: number|null, open: number|null }}
+ */
+export function remindMoments(settings, people, heights, now) {
   const { remind } = settings.health.height;
   const lists = [ME, ...people.map((p) => p.id)].map((id) => ({ person: personOf(id, people, settings), list: heightsOf(heights, id) }))
     .filter(({ person, list }) => isFollowed(person, list, now)).map(({ list }) => list);
-  if (!remind || !lists.length) return null;
+  if (!remind || !lists.length) return { next: null, open: null };
   const [y, m, d] = remind.day.split('-').map(Number);
   const [hour, minute] = remind.time.split(':').map(Number);
   const measured = (at) => lists.every((list) => at - (list.at(-1)?.at ?? 0) <= MEASURED_DAYS * DAY);
+  let open = null;
   for (let month = m - 1; ; month += RHYTHM_MONTHS) {
     const days = new Date(y, month + 1, 0).getDate();
     const at = new Date(y, month, Math.min(d, days), hour, minute).getTime();
-    if (at > now && !measured(at)) return at;
+    if (at > now && !measured(at)) return { next: at, open };
+    if (at <= now) open = measured(at) ? null : at;
   }
 }

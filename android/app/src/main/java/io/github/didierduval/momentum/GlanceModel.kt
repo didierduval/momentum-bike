@@ -76,10 +76,12 @@ object GlanceModel {
 
     /**
      * The page's address for a link the app was opened with (its scheme-specific part): "do/water" → "#/do/water?at=…"
-     * (the moment it came: the page's own time of the tap), "page/water" → "#/water"; null for anything else.
+     * (the moment it came: the page's own time of the tap), "page/water" → "#/water", "open/workout/x" → "#/workout/x"
+     * (1.8.1, what is planned: openable); null for anything else.
      */
     fun routeFor(ssp: String?, now: Long): String? {
         if (ssp == null) return null
+        if (ssp.startsWith(OPEN)) return openable("#/" + ssp.removePrefix(OPEN))
         val parts = ssp.split('/')
         if (parts.size != 2) return null
         return when (parts[0]) {
@@ -88,6 +90,16 @@ object GlanceModel {
             else -> null
         }
     }
+
+    /** 1.8.1: a link to a page with something chosen on it (Links.openIntent): this, then its address without "#/". */
+    const val OPEN = "open/"
+
+    /** js/ui/up-next.js addressOfItem: a workout, a session, an outdoor workout, or the Bike page with a ride chosen. */
+    private val OPEN_RE = Regex("#/(?:(?:workout|combo)/[A-Za-z0-9_-]{1,40}|outdoor\\?w=[A-Za-z0-9_-]{1,40}" +
+        "|ride\\?pick=(?:b:[A-Za-z0-9_-]{1,40}|r:\\d{1,6}))")
+
+    /** The address, when it is one of these pages of Momentum (none of them starts anything); else null. */
+    fun openable(address: String?): String? = address?.takeIf { OPEN_RE.matches(it) }
 
     /** The page a content's tap opens: its href's ("#/water" → "water"), else the content's own, else Today. */
     fun pageOf(href: String?, id: String): String {
@@ -180,6 +192,40 @@ object GlanceModel {
         keep -> "kept"
         else -> "gone"
     }
+
+    /** 1.8.1: a running fast's line: the page's, or once the goal is reached (the app may not have run since) `after`. */
+    fun fastLine(at: Long, goalH: Double, now: Long, sub: String, after: String): String =
+        if (after.isNotBlank() && goalH > 0.0 && now >= fastGoalAt(at, goalH)) after else sub
+
+    /** When a running fast reaches its goal (epoch ms). */
+    fun fastGoalAt(at: Long, goalH: Double): Long = at + (goalH * 3_600_000.0).toLong()
+
+    /** A content's own button before the page said it: a tile's +, the week's start, the next workout. */
+    fun ownAct(id: String): String = when (id) {
+        "week" -> "ride"
+        "next" -> "workout"
+        "challenge", "streak" -> ""
+        else -> id
+    }
+
+    /**
+     * 1.8.1: a content's button once its day is over, as (action, words; "": the action's general ones). The words of a
+     * dose or of a planned workout name yesterday's, and with every dose taken there was no button at all: its own again,
+     * and the page works out what a tap does. A glass stays the same glass.
+     */
+    fun nextDayButton(id: String, act: String, action: String): Pair<String, String> =
+        if (id == "supplements" || id == "next" || act.isBlank()) ownAct(id) to "" else act to action
+
+    /** The sample a clock's width is taken from: hours, minutes and seconds, as a Chronometer writes them. */
+    const val CLOCK_SAMPLE = "00:00:00"
+
+    /**
+     * 1.8.1: the size of a running fast's clock in a row of the Today widget, beside its name (`name` px) in `room`
+     * px: the biggest from maxSp down to minSp at which both fit, then minSp with the name cut short (the row's
+     * icon says it too); null when not even the clock alone fits: the row then has its hours and minutes as text.
+     */
+    fun rowClockSp(maxSp: Float, minSp: Float, room: Float, name: Float, width: (Float) -> Float): Float? =
+        if (width(minSp) > room) null else fitSp(maxSp, minSp, room - name, width)
 
     /** The shortcuts to publish: known actions, each once, as many as the phone takes. */
     fun shortcutIds(ids: List<String>, max: Int): List<String> = ids.filter { it in ACTIONS }.distinct().take(max.coerceAtLeast(0))

@@ -381,8 +381,11 @@ export function sameRoute(a, b) {
   return qa.length === qb.length && qa.every(([k, v], i) => qb[i][0] === k && qb[i][1] === v);
 }
 
-/** 4.16.1: what an address asks its page to open once (a sheet, the scanner), with the meal it is for and the search's "again". */
-const OPENS_ONCE = Object.freeze(['add', 'scan', 'meal', 'end', 'start', 'open', 'again']);
+/**
+ * 4.16.1: what an address asks its page to open once (a sheet, the scanner; 4.17.1 `pick`, a planned ride to choose), with the
+ * meal it is for and the search's "again".
+ */
+const OPENS_ONCE = Object.freeze(['add', 'scan', 'meal', 'end', 'start', 'open', 'pick', 'again']);
 /** 4.17.1: the same in Settings: what its `open` opens, and the page that stays under it (settings.js OPEN_PAGES). */
 export const SETTINGS_OPENS = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals', height: 'profile',
   widget: 'general', reminders: 'general', shortcuts: 'general' });
@@ -421,7 +424,8 @@ export function redirectFor(r, { rideActive = false, pin = null } = {}) {
   const at = pinOf(pin, rideActive);
   if (at && r.route !== parseRoute(at).route && r.route !== 'diagnostics') return at;
   // 3.10: the Start ride shortcut (?go=1) while something is live: the live screen as it is, not mounted again
-  if (at && r.query?.go !== undefined && routeHash(r) !== at) return at;
+  // 4.17.1: nor does the app's Up next widget choose another ride then
+  if (at && (r.query?.go !== undefined || r.query?.pick !== undefined) && routeHash(r) !== at) return at;
   if (r.route === 'history') return routeHash({ route: 'progress', view: 'progress', query: r.query ?? {} });
   return null;
 }

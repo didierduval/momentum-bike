@@ -22,7 +22,7 @@ Buttons in a reminder, Later and quiet hours are the app's (feature `remindActio
 | --- | --- | --- | --- | --- | --- |
 | (the workouts') | app 1.3.0+ | calendar | chosen days, one time | "Time for Momentum" / the rider's own words | Settings › Goals › Workout reminders |
 | `water` | app 1.5.0+ | calendar | from–to, every N minutes; quiet once the day's goal is reached | "Time for a glass of water" · **Add 250 ml** | Water › Reminders |
-| `supplements` | app 1.5.0+ | calendar | each supplement's times, days, last day; quiet when taken | "Time for your vitamins" · **Taken** | each supplement |
+| `supplements` | app 1.5.0+ | calendar | each supplement's times, days, last day; quiet when taken (4.17.1: also last night's, so quiet hours do not bring it in the morning) | "Time for your vitamins" · **Taken** | each supplement |
 | `fast-start` | app 1.5.0+ | calendar | when the eating window closes, on the plan's days; quiet while a fast runs | "The fast starts (16:8)" | Fasting › settings › Reminders |
 | `fast-soon` (new) | app 1.5.0+ | — | 30 minutes before that (the evening before when that crosses midnight) | "Last meal: the fast starts at 20:00" | the same |
 | `fast-end` | app 1.5.0+ | calendar | once at the running fast's goal; **new:** without a running fast, when the eating window opens on the plan's days (not again on a day whose fast has ended) | "You can eat again (16:8)" · **End the fast** | the same |
@@ -45,7 +45,7 @@ One sheet (`#/settings?open=reminders`, search "reminders", "quiet hours", "snoo
 does now, and opens each tracker's own settings, where the times are (water's from–to, each supplement, the fasting plan,
 the weight page, the workout days). It holds the one that belongs to no tracker (week) and, in the app, **quiet
 hours** (from–to; a reminder that falls in them comes when they end, once) and **Later** (off, 10, 30 or 60 minutes:
-the button that brings a reminder back). In Chrome it says what the calendar does and that the app does more.
+the button that brings a reminder back; not for what is done meanwhile, below). In Chrome it says what the calendar does and that the app does more.
 
 ## Buttons in a reminder (app `remindActions`)
 
@@ -63,12 +63,24 @@ Bridge: `remind.actions` → `{ items }`; `remind.done { seqs }` → `{ left }`;
 later, laterLabel }` → the list, which now also has `prefs`; the event `remind.action`. The Later button's word comes from
 the page, in its language.
 
+## Done in the app meanwhile (app 1.8.1)
+
+A dose ticked on Today, the day's last glass, a weigh-in, a fast started or ended in Momentum: the notification that asked for
+it goes, and a **Later** of it does not come back. The page sends nothing new for that: it sends the reminder again anyway,
+with its time quiet until tomorrow, and the app compares (`RemindTimes.settled`). What it last asked for is what counts: the
+12:30 dose taken takes the 12:30 notification away, also when the morning's was missed; a glass that does not reach the goal
+leaves it. A fast past its goal is not done until it ends. The 3-month height keeps its notification until somebody is
+measured (the page sends the moment gone by as a time of that one day). The workouts' reminder has nothing the app could
+compare: it stays until it is tapped or wiped away.
+
 ## Times
 
 All on the phone's clock (`RemindTimes.kt`, pure java.time, tested on a computer):
 
 - **Midnight**: the fast's heads-up at 23:45 for a fast that starts at 00:15 rings the evening before; quiet hours from
   22:00 to 07:00 go over midnight.
+- **The minute quiet hours end**: a dose at 07:00 and one of the night moved to 07:00 are one ring; Taken marks this
+  morning's (app 1.8.1).
 - **Clock changes**: a time the clocks skip moves on (02:30 on the spring night rings at 03:30); quiet hours that end in
   the skipped hour end right after the jump.
 - **Time zone**: a new zone or a new time sets every alarm again (`TIME_SET`, `TIMEZONE_CHANGED`); the reminders keep
