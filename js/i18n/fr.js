@@ -3495,6 +3495,7 @@ export const STRINGS = Object.freeze({
   'combo.ended': 'Enchaînement arrêté. Les parties terminées sont enregistrées.',
   'combo.done.title': 'Enchaînement terminé',
   'combo.done.parts': '{n} parties faites sur {count}',
+  'combo.done.parts.one': '{n} partie faite sur {count}',   // 4.17.1
   'combo.hist.meta': '{clock} · {time} · {n} parties',
   'combo.hist.meta.one': '{clock} · {time} · {n} partie',
   'combo.notInPlan': 'Enchaînement introuvable',
@@ -7026,6 +7027,10 @@ export const STRINGS = Object.freeze({
   'rel.r4170.1': 'Progrès commence par ton calendrier et tes activités. La page d’une sortie la compare à ta dernière sortie du même genre, et Retour te ramène là où tu étais.',
   'rel.r4170.2': 'La flamme compte les semaines où ton objectif est atteint : un jour de repos ne fait rien perdre. Un jeûne que tu as oublié de démarrer propose l’heure prévue, et Ajouter un aliment repropose ton dernier repas.',
   'rel.r4170.3': 'Yoga, étirements et Pilates s’enchaînent sans toucher l’écran. Un formulaire modifié pose la question avant de se fermer. Ton année a sa page, même sans sortie vélo.',
+  // ---- 4.17.1 Solid underneath (D82) ----
+  'rel.r4171.1': '« Ajouter à ma semaine » est dans le menu d’une séance et d’un enchaînement, et une séance sans nom s’enregistre. Un enchaînement qui finit dehors montre son résultat.',
+  'rel.r4171.2': 'Les temps au kilomètre sont justes aussi après un tunnel ou un téléphone verrouillé. Momentum reste rapide après des années d’entrées, et une mise à jour ne télécharge que ce qui a changé.',
+  'rel.r4171.3': 'Le rappel de sauvegarde compte tes entrées santé et se tait tant que la synchro marche. Appli Android 1.8.1 : ce que tu as fait dans Momentum ne sonne plus, et le widget À suivre ouvre ce qui est prévu.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

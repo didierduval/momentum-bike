@@ -3495,6 +3495,7 @@ export const STRINGS = Object.freeze({
   'combo.ended': 'Kombi-Training beendet. Die fertigen Teile sind gespeichert.',
   'combo.done.title': 'Kombi-Training fertig',
   'combo.done.parts': '{n} von {count} Teilen fertig',
+  'combo.done.parts.one': '{n} von {count} Teilen fertig',   // 4.17.1
   'combo.hist.meta': '{clock} · {time} · {n} Teile',
   'combo.hist.meta.one': '{clock} · {time} · {n} Teil',
   'combo.notInPlan': 'Kombi-Training nicht gefunden',
@@ -7026,6 +7027,10 @@ export const STRINGS = Object.freeze({
   'rel.r4170.1': 'Fortschritt beginnt mit deinem Kalender und deinen Aktivitäten. Die Seite einer Fahrt vergleicht sie mit deiner letzten ähnlichen Fahrt, und Zurück führt dorthin, wo du warst.',
   'rel.r4170.2': 'Die Flamme zählt die Wochen mit erreichtem Ziel, ein Ruhetag kostet also nichts. Ein Fasten, das du vergessen hast zu starten, schlägt die geplante Zeit vor, und Essen hinzufügen bietet deine letzte Mahlzeit wieder an.',
   'rel.r4170.3': 'Yoga, Dehnen und Pilates laufen ohne Antippen durch. Ein Formular mit Änderungen fragt, bevor es schließt. Dein Jahr hat seine Seite auch ohne Radfahrt.',
+  // ---- 4.17.1 Solid underneath (D82) ----
+  'rel.r4171.1': '„In meine Woche eintragen“ steht im Menü eines Workouts und eines Kombi-Trainings, und ein Workout ohne Namen lässt sich speichern. Ein Kombi-Training, das draußen endet, zeigt sein Ergebnis.',
+  'rel.r4171.2': 'Kilometerzeiten stimmen auch nach einem Tunnel oder mit gesperrtem Handy. Momentum bleibt nach Jahren voller Einträge schnell, und ein Update lädt nur, was sich geändert hat.',
+  'rel.r4171.3': 'Die Backup-Erinnerung zählt Gesundheitseinträge mit und schweigt, solange das Synchronisieren klappt. Android-App 1.8.1: Was du in Momentum erledigt hast, klingelt nicht noch einmal, und das Widget „Als Nächstes“ öffnet, was geplant ist.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

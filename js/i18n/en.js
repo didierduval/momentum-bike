@@ -3497,6 +3497,7 @@ export const STRINGS = Object.freeze({
   'combo.ended': 'Session ended. The parts you finished are saved.',
   'combo.done.title': 'Session done',
   'combo.done.parts': '{n} of {count} parts done',
+  'combo.done.parts.one': '{n} of {count} parts done',   // 4.17.1
   'combo.hist.meta': '{clock} · {time} · {n} parts',
   'combo.hist.meta.one': '{clock} · {time} · {n} part',
   'combo.notInPlan': 'Session not found',
@@ -7030,6 +7031,10 @@ export const STRINGS = Object.freeze({
   'rel.r4170.1': 'Progress starts with your calendar and your activities. A ride’s page compares it with your last ride like it, and Back returns to the place you left.',
   'rel.r4170.2': 'The flame counts weeks with your goal reached, so a rest day loses nothing. A fast you forgot to start offers its planned time, and Add food offers your last meal again.',
   'rel.r4170.3': 'Yoga, stretching and Pilates flow without a tap. A form with changes asks before it closes. Your year has its page without a bike ride, too.',
+  // ---- 4.17.1 Solid underneath (D82) ----
+  'rel.r4171.1': '“Add to my week” is in the menu of a workout and a session, and a workout without a name can be saved. A session that ends outside shows its result.',
+  'rel.r4171.2': 'Kilometre times are right after a tunnel or a locked phone, too. Momentum stays fast after years of entries, and an update downloads only what changed.',
+  'rel.r4171.3': 'The backup reminder counts health entries and stays quiet while sync works. Android app 1.8.1: what you have done in Momentum does not ring again, and the Up next widget opens what is planned.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

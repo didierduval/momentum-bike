@@ -2462,6 +2462,42 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **The workshop.** `tools/look` checks before a push that every screen fits 320 × 648 in three languages, `tools/release` checks a
   published version after it; `tests/start-budget.test.mjs` holds the start's files, bytes and ride reads; the number of Settings rows
   stands in UX §7.40 and the newest release's pins in `tests/release-log.test.mjs`, one place each.
+- **D82 Solid underneath (4.17.1, app 1.8.1).** The third release of the review of 17 Dec 2026: repairs, no new page, no new
+  setting. UX §7.90.
+  **Every ride is read once** for the whole app and kept until something writes to the rides store. `run()` in js/data/db.js is
+  the only way to a transaction and drops the kept list before and after every such write, also one that fails, so no writer
+  can forget it. Each caller of `rides.list()` gets an array of its own; the records in it are shared and never changed
+  (tools/look/check.mjs hands them out frozen). `dateFormat()` makes each Intl formatter once and drops them when the time zone changes.
+  **The first page comes before everything else**: `start()` asks for its module first; the sheets, the search and the walkthrough
+  are loaded once that page is drawn, at the first touch or after 1 s, whichever is first. The search has to be there at
+  the first tap, because the keyboard opens only inside it.
+  **An update fetches only what changed.** `sw.js` holds a hash of every file (`node tools/release/hashes.mjs`, always the last
+  step of a release; a test fails until it has run). A file with the same content is copied from the cache of the version before, the others
+  are downloaded, and each one is checked, so half a file or an old one counts as not arrived. Good downloads wait in
+  `momentum-shell-part` for the next try. `config/` has no hash, because it may go out without a release. All or nothing stays, and
+  anything unexpected ends in the full download. *Else*: a list in a file of its own, which a browser may hold ten minutes too long.
+  **Sync heals itself** (amends D78; §12.3, §12.5). The same account again keeps the notes of what was changed and deleted
+  meanwhile; a device that missed a withdrawal starts afresh in the same round; what could not be read is never sent as deleted;
+  a row the server refuses waits a day and stops nothing.
+  **One rule for a restore** (`settingsComeBack()`): a Merge brings the file's settings only onto a phone not in use yet, rides or
+  health. What an older file does not know stays. **The backup reminder** (amends D16) counts days with a health entry and is quiet while sync
+  works. The first health entry asks for storage protection, as the first ride does.
+  **More than 15 s without a usable position is a gap**, whether or not the page ran, except for seconds the step counter saw no
+  steps. Its time is shared evenly over its metres, across the kilometre marks. A recording finished while paused ends where the
+  pause began. A session part claims only its own workout, within 6 hours. Pause and Discard command the belt whatever speed it reads.
+  **An address that comes in is no Back**: a `popstate` without a state is a new address, so no live screen asks whether to end. On
+  a live screen, outside and machines too, a link does nothing but log water, and `#/ride?pick=` chooses nothing. In a browser links to the fast and the vitamins only
+  open their page (`PAGE_ONLY`). Settings' `open`, a plan's `add` and the Bike page's `pick` leave the address before they act (D80).
+  **The welcome names what a waiting link holds** (amends D72, D74): See it first, the questions second, and the walkthrough waits until the
+  link's sheet is closed. Names out of a link are cleaned and cut at 40 characters. Reminders whose calendar file was not taken
+  go back to what they were. The ride picture has no heart rate unless it is switched on (amends D28).
+  **Add to my week** opens `#/myplan/<id>?add=<item>`; `#/myplan/new` is a week kept only with its first Save. A workout's exercises are
+  its rows, as the player numbers them. The player keeps the focus on its main control (`nextFocus()`). A weight goal already
+  passed starts afresh when it is set again (`goalStart()`; amends D54).
+  **App 1.8.1** (§11.7) takes a reminder's notification and its Later away once the page sends it again with its thing done
+  (`RemindTimes.settled`, no new field). The Up next widget opens what it names (`items.next.open`, only addresses that
+  `GlanceModel.openable` takes; `href` stays Train for app 1.8.0). The widgets pick a running fast's line by the clock. Web 4.17.1 works with
+  app 1.8.0, and app 1.8.1 with web 4.17.0.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

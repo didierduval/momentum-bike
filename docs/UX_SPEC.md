@@ -7323,8 +7323,36 @@ rider said yes to its five questions (D81). Where each rule stands:
 | Deleting a workout | Says where it is used | §7.25 |
 | A skipped plan | With fewer than half of its rides ridden: "Plan over" | §7.26 |
 
-**In the Android app** everything comes with the pages; the app stays 1.8.0. Its Up next widget still opens Train, whose line opens the
-thing itself.
+**In the Android app** everything comes with the pages; the app stays 1.8.0. Its Up next widget opens Train, whose line opens the
+thing itself (from app 1.8.1 on the widget does, §7.90).
+
+### 7.90 Solid underneath (4.17.1, ARCHITECTURE §10 D82)
+
+The review of 17 Dec 2026, its third release: repairs, no new page and no new setting. Where each rule stands:
+
+| What | Rule | Where |
+|---|---|---|
+| Add to my week | First in the ⋯ of a workout and a session: the entry sheet with it filled in | §7.46 |
+| A workout without a name | Is called "My workout" | §5.15 |
+| Changing times or reps | On a narrow phone the buttons stand under the exercise's name, which stays whole | §5.13 |
+| The number of exercises | The rows of the workout, as the player numbers them | §7.36 |
+| The focus in the player | Goes to the next main button when its own goes | §5.16.8 |
+| Distance outside | A gap in the positions counts as moving when the next one shows movement, shared evenly over its metres; the numbers stand above the map | §7.53 |
+| Pause on a treadmill | Always tells the belt, also in its first second | §7.69 |
+| A session that ends outside | Shows "Session done" on that activity's page | §7.47 |
+| "Connected" | No toast on the Bike page: the card says it | §5.1.3 |
+| A live screen | No link covers it: a glass from the widget is logged, everything else waits or stays away | §7.11 |
+| A friend's link at the first start | The welcome says who sent what; **See it** opens it at once | §7.81 |
+| Share picture | Asks before it shows the heart rate | §7.32 |
+| Restore a backup | Says what the file holds; a Merge leaves the settings of a phone in use alone | §5.5 |
+| The backup reminder | Counts days with a health entry, quiet while sync works | §7.20 |
+| Sync | Off and on again loses nothing and brings nothing back; an entry the account refuses is counted and stops nothing | ARCHITECTURE §12 |
+| Updates | Only what changed is downloaded | §5.10 |
+| A weight goal already passed | Starts afresh when it is set again | §7.68 |
+
+**In the Android app (1.8.1)**: a reminder whose thing is done goes and does not ring again; the Up next widget opens what is
+planned and never starts it; a running fast counts by the second in the Today widget, and its line changes at the goal; the
+morning's Vitamins widget has its button again (docs/reminders.md, ARCHITECTURE §11.7).
 
 ## 8. Feedback events
 
@@ -11772,6 +11800,18 @@ lines of What's new; `tests/release-log.test.mjs` checks them against the code.
 | `rel.r4170.1` | Progress starts with your calendar and your activities. A ride’s page compares it with your last ride like it, and Back returns to the place you left. | Progrès commence par ton calendrier et tes activités. La page d’une sortie la compare à ta dernière sortie du même genre, et Retour te ramène là où tu étais. | Fortschritt beginnt mit deinem Kalender und deinen Aktivitäten. Die Seite einer Fahrt vergleicht sie mit deiner letzten ähnlichen Fahrt, und Zurück führt dorthin, wo du warst. |
 | `rel.r4170.2` | The flame counts weeks with your goal reached, so a rest day loses nothing. A fast you forgot to start offers its planned time, and Add food offers your last meal again. | La flamme compte les semaines où ton objectif est atteint : un jour de repos ne fait rien perdre. Un jeûne que tu as oublié de démarrer propose l’heure prévue, et Ajouter un aliment repropose ton dernier repas. | Die Flamme zählt die Wochen mit erreichtem Ziel, ein Ruhetag kostet also nichts. Ein Fasten, das du vergessen hast zu starten, schlägt die geplante Zeit vor, und Essen hinzufügen bietet deine letzte Mahlzeit wieder an. |
 | `rel.r4170.3` | Yoga, stretching and Pilates flow without a tap. A form with changes asks before it closes. Your year has its page without a bike ride, too. | Yoga, étirements et Pilates s’enchaînent sans toucher l’écran. Un formulaire modifié pose la question avant de se fermer. Ton année a sa page, même sans sortie vélo. | Yoga, Dehnen und Pilates laufen ohne Antippen durch. Ein Formular mit Änderungen fragt, bevor es schließt. Dein Jahr hat seine Seite auch ohne Radfahrt. |
+
+### 9.84 4.17.1: Solid underneath
+
+The words of §7.90 stand beside their neighbours (§9.8 Restore and the backup reminder, §9.73 the welcome, `myplan.addWeek`,
+`sed.untitled`, `acc.sync.refused`, `map.privacy`); new here: `combo.done.parts.one`, French's "1 partie faite sur 2". The three lines of
+What's new; `tests/release-log.test.mjs` checks them against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4171.1` | “Add to my week” is in the menu of a workout and a session, and a workout without a name can be saved. A session that ends outside shows its result. | « Ajouter à ma semaine » est dans le menu d’une séance et d’un enchaînement, et une séance sans nom s’enregistre. Un enchaînement qui finit dehors montre son résultat. | „In meine Woche eintragen“ steht im Menü eines Workouts und eines Kombi-Trainings, und ein Workout ohne Namen lässt sich speichern. Ein Kombi-Training, das draußen endet, zeigt sein Ergebnis. |
+| `rel.r4171.2` | Kilometre times are right after a tunnel or a locked phone, too. Momentum stays fast after years of entries, and an update downloads only what changed. | Les temps au kilomètre sont justes aussi après un tunnel ou un téléphone verrouillé. Momentum reste rapide après des années d’entrées, et une mise à jour ne télécharge que ce qui a changé. | Kilometerzeiten stimmen auch nach einem Tunnel oder mit gesperrtem Handy. Momentum bleibt nach Jahren voller Einträge schnell, und ein Update lädt nur, was sich geändert hat. |
+| `rel.r4171.3` | The backup reminder counts health entries and stays quiet while sync works. Android app 1.8.1: what you have done in Momentum does not ring again, and the Up next widget opens what is planned. | Le rappel de sauvegarde compte tes entrées santé et se tait tant que la synchro marche. Appli Android 1.8.1 : ce que tu as fait dans Momentum ne sonne plus, et le widget À suivre ouvre ce qui est prévu. | Die Backup-Erinnerung zählt Gesundheitseinträge mit und schweigt, solange das Synchronisieren klappt. Android-App 1.8.1: Was du in Momentum erledigt hast, klingelt nicht noch einmal, und das Widget „Als Nächstes“ öffnet, was geplant ist. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
