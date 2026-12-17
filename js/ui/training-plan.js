@@ -196,7 +196,7 @@ export function planRowValue(state, { now = Date.now() } = {}) {
   if (!p) return t('set.goals.plan.off');
   const st = planStatus(p, state, { now });
   const name = planShortName(p.id);   // 3.3: yours by its own name
-  if (st.finished) return t('set.goals.plan.done', { name });
+  if (st.finished) return st.done * 2 < st.total ? `${name} · ${t('plan.end.over')}` : t('set.goals.plan.done', { name });
   return t('set.goals.plan.value', { name, week: st.week, weeks: st.weeks });
 }
 

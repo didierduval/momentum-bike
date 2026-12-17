@@ -4399,7 +4399,7 @@ finished plan): the focus never drops out of the sheet (`redrawFocus`).
 **Workouts › Plans** (§5.13; in 1.3–2.0 the row Settings › Goals › Training plan): the Training plans row's sub-line
 is `wt.count.plans` ("4 plans") while no plan is on, else `planRowValue()`: `set.goals.plan.value` — the plan's short
 name and the week of its next ride, "Ride 45 min · week 2 of 6" — or `set.goals.plan.done` once every ride is done or
-skipped (`set.goals.plan.off` without a plan, which the tab never shows).
+skipped, with fewer than half ridden "… · Plan over" (4.17.0) (`set.goals.plan.off` without a plan, which the tab never shows).
 
 **Not in 1.3:** plans of your own, other numbers of rides a week, moving a single ride to another day, and reminders
 per plan ride (Ride reminders, §7.21, already remind on the days you choose).

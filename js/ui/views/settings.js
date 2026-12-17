@@ -933,7 +933,7 @@ function createSettings(root, ctx, params, deps) {
       setText(noteEl, r.note);
       noteEl.hidden = !r.note;
       value.set(r.value, !!r.valueIcon);
-      el.classList.toggle('list-row--long', !!r.sub && String(r.value ?? '').length > 14);   // 4.17.0: under the help
+      el.classList.toggle('list-row--long', !!r.sub && String(r.value ?? '').length > 11);   // 4.17.0: under the help
       el.disabled = !!r.disabled;
     };
     return addRow({ el, update });

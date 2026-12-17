@@ -19,7 +19,7 @@ import { PLANS, defaultDays, newPlanState, sessionKey } from '../js/core/plans.j
 import * as D from '../js/core/workout-draft.js';
 import { FORM_STORE_KEY, formsUnsaved, guardForm, keepForm, keptForm, openForm, usedInText, whenFormsClose } from '../js/ui/form-guard.js';
 import { formOf, revivedForm } from '../js/ui/my-exercise-sheet.js';
-import { draftSig, planCardModel, planEndTitle, revivedEdit } from '../js/ui/training-plan.js';
+import { draftSig, planCardModel, planEndTitle, planRowValue, revivedEdit } from '../js/ui/training-plan.js';
 import { revivedDraft } from '../js/ui/workout-editor.js';
 import { fakeStorage } from './fakes/fake-dom.mjs';
 
@@ -150,6 +150,7 @@ test('a plan whose rides were mostly skipped is over, not complete, and at 0 rid
   const keys = p.weeks.flatMap((rides, w) => rides.map((_, i) => sessionKey(w + 1, i + 1)));
   const state = { ...newPlanState(p.id, { start: new Date(NOW), days: defaultDays(3) }), skipped: keys };
   assert.equal(planCardModel({ state, now: NOW }).title, 'Plan over', 'the card says it too');
+  assert.match(planRowValue(state, NOW), / · Plan over$/, 'and Create\'s row');
   const src = read('js/ui/training-plan.js');
   assert.match(src, /st\.done > 0 && h\('button', \{ class: 'btn btn--ghost', type: 'button', dataset: \{ fk: 'plan-done-share' \}/);
 });
@@ -188,7 +189,7 @@ test('French and German: a session is an enchaînement, a Kombi-Training; short 
     assert.ok(de[k].includes(`„${de['set.bike.power.estimate']}“`) && !de[k].includes('Schätzung'), k);
   }
   assert.equal(de['wopt.repSets'], 'Wiederholungs\u00ADsätze');
-  assert.match(read('js/ui/views/settings.js'), /classList\.toggle\('list-row--long', !!r\.sub && String\(r\.value \?\? ''\)\.length > 14\)/);
+  assert.match(read('js/ui/views/settings.js'), /classList\.toggle\('list-row--long', !!r\.sub && String\(r\.value \?\? ''\)\.length > 11\)/);
 });
 
 test('Settings writes the weight and the storage size with the language\'s decimal sign', () => {
