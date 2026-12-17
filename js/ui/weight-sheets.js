@@ -8,7 +8,7 @@ import { t } from './strings.js';
 import { DASH, MINUS, decimal, fmtDate, isNum, kgToLb, lbToKg } from '../core/format.js';
 import { LIMITS, OPTIONS, ageOn, parseIsoDate } from '../core/settings.js';
 import { currentWeight } from '../core/body-fat.js';
-import { PACES, adultBmi, dayEnd, entryId, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
+import { PACES, adultBmi, dayEnd, entryId, goalStart, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
 import { waistsOf } from '../core/measures.js';   // 4.7 (D70): a waist lives in two logs
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
 
@@ -295,7 +295,7 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
  * The goal sheet: the goal weight, then By a date (a date field, from tomorrow) or At a pace (four chips, kg or lb a
  * week); a live line says what that means (the pace a date asks, or the day a pace gets there) and warns, gently,
  * when it is faster than about 1 % of the weight a week. Save stores goals.weight (its start: the latest weigh-in,
- * kept while the goal weight stays the same); Remove clears it.
+ * kept while the goal weight stays the same and is not passed yet); Remove clears it.
  * @param {object} ctx
  * @param {{ now?: number }} [opts]
  */
@@ -347,10 +347,9 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
   const stored = () => {
     if (!isNum(draft.kg) || draft.kg < LIMITS.weightKg.min || draft.kg > LIMITS.weightKg.max) return null;
     if (draft.by === 'date' && !parseIsoDate(draft.date)) return null;
-    const same = old && Math.abs(old.kg - draft.kg) < 0.01;
     return { kg: draft.kg, by: draft.by, date: draft.by === 'date' ? draft.date : null,
       rateKg: draft.by === 'rate' ? draft.rateKg : null,
-      fromKg: same && isNum(old.fromKg) ? old.fromKg : curKg, fromAt: same && isNum(old.fromAt) ? old.fromAt : now };
+      ...goalStart(old, draft.kg, rec, curKg, now) };
   };
   function update() {
     byDate.hidden = draft.by !== 'date';

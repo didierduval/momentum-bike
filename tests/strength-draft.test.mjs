@@ -390,10 +390,10 @@ test('isDirty: what Save would store differs — not spaces around a name, not a
   assert.equal(D.isDirty(rekeyed, start), false);
 });
 
-test('Save\'s checks in focus order: a name, an exercise, no empty block, ≤ 40, ≤ 300 sets, ≤ 3 h, room for a new one', () => {
+test('Save\'s checks in focus order: an exercise, no empty block, ≤ 40, ≤ 300 sets, ≤ 3 h, room for a new one', () => {
   const keys = (d, o) => D.saveErrors(d, o).problems.map((p) => p.key);
   const empty = D.newDraft('circuit');
-  assert.deepEqual(D.saveErrors(empty).problems, [{ key: 'sed.err.name', focus: 'name' }, { key: 'sed.err.none', focus: { block: 0 } }]);
+  assert.deepEqual(D.saveErrors(empty).problems, [{ key: 'sed.err.none', focus: { block: 0 } }]);
   let d = { ...draftWith('circuit', ['push-up']), name: 'Mine' };
   assert.deepEqual(D.saveErrors(d), { ok: true, problems: [] });
   d = D.addBlock(D.addBlock(D.addBlock(d, { kind: 'main' }), { kind: 'warmup' }), { kind: 'cooldown' });

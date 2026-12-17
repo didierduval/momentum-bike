@@ -3132,7 +3132,8 @@ and has no current tab; Back without history goes to its workout page, a new wor
 
 **Ways in.** The Workouts tab's [+] (`sed.new.title`) opens a sheet: Strength workout (`sed.new.strength`, "Exercises
 with sets, reps or seconds.") → `#/edit/new?kind=strength`; Bike workout (`sed.new.bike`) → the D21 sheet (§7.25). "+ New
-workout" (`sed.newWorkout`) under My workouts opens the same sheet. The workout page's ⋯ (top bar): for your own
+workout" (`sed.newWorkout`) under My workouts opens the same sheet. The workout page's ⋯ (top bar): first Add to my week
+(4.17.1, `myplan.addWeek`, §7.46); for your own
 workout Edit (`#/edit/<id>`) · Duplicate (`sed.duplicate`) · Delete (`wo.my.deleteOk`; asked first, then gone with
 `wo.my.deleted` + Undo, 10 s, and the page goes back); for a library workout Copy to my workouts (`sed.copy`).
 Duplicate and Copy open the editor on a copy named "Copy of {name}" (`wo.my.copyName`, made unique: "Copy of Core 10 2")
@@ -3207,8 +3208,8 @@ whose primary Add to workout, `picker.add`, adds the exercise shown) — and las
 sheet above; saved, it is added). A tap adds the exercise with its default dose for the block's format (§7.36.1), closes
 the picker, focuses the new row and `#sr-live` says `sed.added` ("Added Push-up.").
 
-**Save** (the sticky Save): the checks of §7.36.1 in order — the name's line under the name (`sed.err.name`, the focus
-moves there), an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
+**Save** (the sticky Save): without a name the workout is called `sed.untitled` ("My workout", with a number if taken;
+an edited one keeps the name it had), as the empty field already says (4.17.1). Then the checks of §7.36.1 in order: an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
 (`sed.err.tooMany`, `sed.err.tooManySets`, `sed.err.tooLong`, `sed.full`; the page scrolls it into view and the focus
 moves to Save); the rider's words are kept. From then on the lines follow every change: a block's line moves with its
 block and goes once it has an exercise or is deleted, the workout's own line goes once it is fixed. Saved: a new
@@ -3407,6 +3408,9 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
 - Desktop keys: Space Pause / Resume, Enter the Done block, → Skip, ← Back — also after a click, which leaves the
   focus on the control clicked; a control reached with Tab keeps its own Space and Enter, and an open sheet keeps the
   keys.
+- **The focus** (4.17.1): when the button that had it goes with its moment (Done as the rest begins), it goes to the main
+  control that shows: the Done block, Done early, else Skip rest, and from there on to the next set's. Only from a button of
+  the player; nothing to see after a tap.
 - **System Back** never leaves a live workout (the guard of §7.11 as `createBackGuard`, armed while the workout runs or
   is paused, released when it ends): while running, the sheet "Workout in progress — Pause first, then hold Finish to
   end it." (Keep going · Pause workout); while paused, the toast "Your workout is paused. Hold Finish to end it."; an
@@ -5247,8 +5251,9 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
   played + 5 s per timed side switch, in whole minutes rounded to the nearest ("under 1 min" below 60 s); it does not
   change with Rep sets. UX §5.2's example: a circuit of 3 rounds of band row 12 reps (3 s a rep), push-up 10 reps,
   plank 0:30, 0:15 between exercises, 1:00 between rounds, get-ready 0:10 → 10 + 3 × (36 + 30 + 30) + 3 × 2 × 15 +
-  2 × 60 = 508 s → "About 8 min". "6 exercises · 18 sets" counts different exercises and sets as played (a set done
-  each side counts twice, as it is logged).
+  2 × 60 = 508 s → "About 8 min". "6 exercises · 18 sets" counts the exercises as the page lists and the player
+  numbers them (4.17.1: one that comes twice counts twice) and sets as played (a set done each side counts twice, as it is
+  logged).
 - **Too much** (a shared workout, an old file, the editor's input before 2.1's checks): numbers are kept in range; an
   exercise without its reps or time is left out; beyond one warm-up, four main blocks and one cool-down, the rest is
   left out; past 40 exercises, 300 sets or 3 hours, the block that crosses the line keeps the rounds (then the
@@ -5305,7 +5310,7 @@ applies it — the workout it saves is always one the rules above accept as it i
   workout page) goes back to its place in My workouts unless the list is full.
 - **The estimate** in the footer is §7.36's sum with the rider's get-ready — the same number as the workout page and the
   player's "about … left" — but never cut short: a draft past 3 hours says how long it is.
-- **Save checks**, in focus order: a name (`sed.err.name`); at least one exercise (`sed.err.none`); no empty block
+- **Save checks**, in focus order: at least one exercise (`sed.err.none`); no empty block
   (`sed.err.emptyBlock`, `sed.err.emptyWarmup`, `sed.err.emptyCooldown`); ≤ 40 exercises (`sed.err.tooMany`); ≤ 300 sets as
   played, each side counted (`sed.err.tooManySets`); about 3 hours at most (`sed.err.tooLong`, with the estimate); for a
   new workout, room in the list (`sed.full`). A new workout's id is `sw-` + base-36 time, unique; an own exercise used in
@@ -5638,6 +5643,9 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
   years · Repeat on (weekly: weekday chips, at least one) · In the month (monthly: "On day 5" or "On the first Friday",
   from the start day; a month without that day is skipped) · Ends: Never · On a date (Last day) · After a number of
   times (1–999). Save, Cancel, Remove (an existing entry).
+- **Add to my week** (4.17.1, `myplan.addWeek`: "Add to my week"), first in the ⋯ of a workout and of a session: the entry
+  sheet with What filled in, on the plan named "My week", else on the first one that is on and has room. Without one a new
+  "My week" is kept with its first Save. Closed without Save it goes back to the workout; after Save, Back does.
 - **Up next card:** at the top of the Workouts tab (its Start is the page's primary), and on Ride home between the
   week card and Today's ride (a secondary Start: the bike card keeps the primary). It reads every plan that is on:
   today's first item not done yet ("Today: Core 10", "+1 more today", Start and Open plan); else the next planned day
@@ -6508,7 +6516,7 @@ height in feet and inches) with the decimal sign of the language.
   18.5–24.9 for the height, adults only) in soft green; BMI adds faint lines at 18.5, 25 and 30. Tap or drag: the
   day, the weigh-in and the trend.
 - **Goal**: none yet → `wgt.goal.none` and **Set a goal**. Set → the goal weight and how (by a date, or a pace), a bar
-  from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same) with the
+  from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same; 4.17.1: one already passed starts afresh) with the
   share done and what is left, the line of what it asks (`wgt.goal.lineLose` / `lineGain`; the date passed →
   `wgt.goal.late`; there, or past it as seen from where it started (4.16.1; a start weight that the weigh-ins around it contradict gives way to them) → `wgt.goal.there`), the day the current pace gets there
   (`wgt.goal.proj`; the trend there or past it → `wgt.goal.projThere`; heading away → `wgt.goal.projAway`; a day that is over
@@ -7845,7 +7853,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `badge.group.rides` / `.distance` / `.time` / `.streak` / `.longest` | Rides / Distance / Time / Streaks / Longest ride |
 | `badge.group.count` / `badge.allDone` | {earned} of {total} / You've earned every badge in this group. |
 | `badge.rides` / `badge.distance` / `badge.time` / `badge.streak` | {n} rides / {n} km / {n} hours / {n}-day streak |
-| `badge.longest` / `.longestHours` | {n}-minute ride / {n}-hour ride |
+| `badge.longest` / `.longestHours` / `badge.longestHours.one` (4.17.1, for French) | {n}-minute ride / {n}-hour ride / {n}-hour ride |
 | `badge.progress.rides` / `.distance` / `.time` / `.streak` / `.longest` | {value} of {goal} rides / {value} of {goal} km / {value} of {goal} hours / {value} of {goal} days in a row / {value} of {goal} min in one ride |
 | `badge.tile` | {badge}, earned {date} |
 | `badge.card.latest` / `badge.card.next` | Latest badge · {date} / Next: {badge} |
@@ -8671,6 +8679,7 @@ band; {names}, {a}, {b} names joined two by two; {n} a count (with its `.one` tw
 | `sed.format.supersetSub` | Two exercises back to back, then a rest. |
 | `sed.name` | Name |
 | `sed.nameHint` | Up to 40 characters. |
+| `sed.untitled` | My workout |
 | `sed.note` | Note |
 | `sed.noteHint` | Optional. |
 | `sed.addWarmup` | Add warm-up |
@@ -8702,7 +8711,6 @@ band; {names}, {a}, {b} names joined two by two; {n} a count (with its `.one` tw
 | `sed.blockRemoved` | Block deleted |
 | `sed.totalNone` | No exercises yet |
 | `sed.saved` | Workout saved |
-| `sed.err.name` | Give your workout a name. |
 | `sed.err.none` | Add at least one exercise. |
 | `sed.err.emptyBlock` | Block {block} has no exercises. Add one, or delete the block. |
 | `sed.err.emptyWarmup` | The warm-up has no exercises. Add one, or delete it. |

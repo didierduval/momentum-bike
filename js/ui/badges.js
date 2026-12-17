@@ -84,7 +84,8 @@ export function badgeProgress(group, value, threshold, units = 'metric') {
     const shown = group === 'lifted' && v < 10 ? decimal((Math.floor(v * 10) / 10).toFixed(1).replace(/\.0$/, ''))
       : badgeNumber(v);
     const key = group === 'lifted' && units === 'imperial' ? 'liftedUs' : group;
-    return t(`srew.progress.${key}`, { value: shown, goal: badgeNumber(threshold) });
+    // 4.17.1: n (workouts, weight): a goal of one is singular
+    return t(`srew.progress.${key}`, { value: shown, goal: badgeNumber(threshold), n: threshold });
   }
   const shown = group === 'time' && v < 10 ? (Math.floor(v * 10) / 10).toFixed(1).replace(/\.0$/, '') : badgeNumber(v);
   const goal = badgeNumber(threshold);

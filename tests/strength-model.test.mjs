@@ -563,7 +563,7 @@ test('estimateMinutes: whole minutes, rounded; under a minute is 0 ("under 1 min
   for (const bad of [NaN, -60, null, '600', undefined]) assert.equal(S.estimateMinutes(bad), 0);
 });
 
-test('workoutTotals: distinct exercises, work sets (each side counts), planned work, rest and switch seconds', () => {
+test('workoutTotals: the exercises as listed, work sets (each side counts), planned work, rest and switch seconds', () => {
   assert.deepEqual(S.workoutTotals(example(), { tempoOf: TEMPO3 }),
     { exercises: 3, sets: 9, workSec: 288, restSec: 210, switchSec: 0 });
   const t = S.workoutTotals(example(), { tempoOf: TEMPO3 });
@@ -571,7 +571,7 @@ test('workoutTotals: distinct exercises, work sets (each side counts), planned w
   const twice = workout([block([item('squat', { sets: 2, restSec: 30 }), timed('plank', 30, { perSide: true }),
     item('squat', { sets: 1 })], { format: 'sets' })]);
   assert.deepEqual(S.workoutTotals(twice, { tempoOf: TEMPO3 }),
-    { exercises: 2, sets: 5, workSec: 60 + 60 + 30, restSec: 30 + 30, switchSec: 5 });
+    { exercises: 3, sets: 5, workSec: 60 + 60 + 30, restSec: 30 + 30, switchSec: 5 });
   assert.deepEqual(S.workoutTotals(null), { exercises: 0, sets: 0, workSec: 0, restSec: 0, switchSec: 0 });
 });
 

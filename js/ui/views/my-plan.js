@@ -5,17 +5,21 @@
 // not repeat, daily, weekly, monthly, yearly) · Repeat every N · Repeat on (weekdays) · On day 5 / on the first Friday
 // · Ends (never, on a day, after N times). Rules and checks: js/core/my-plans.js; shared words: ../up-next.js. Writes
 // go through ctx.library.update (kv 'library'.plans).
+// 4.17.1: "Add to my week" of a workout or a session opens #/myplan/<id>?add=<its itemValue()>: the entry sheet with it
+// filled in (app.js takes the question out of the address); closed without Save it goes back there. #/myplan/new is a
+// week that is not in the library yet: its first Save keeps it.
 
 import { t } from '../strings.js';
 import { DATE_LOCALE } from '../../core/format.js';
 import { dayKeyOf } from '../../core/activity.js';
 import {
   DAY_CODES, FREQS, MY_PLAN_LIMITS, addDays, cleanPlanName, comingUp, duplicatePlan, itemOfValue, itemValue,
-  newEntryId, nthOfMonth, putPlan, validatePlan, validateRule, weekdayOfKey,
+  newEntryId, newPlan, nthOfMonth, putPlan, validatePlan, validateRule, weekdayOfKey,
 } from '../../core/my-plans.js';
 import { reminderDays } from '../reminders.js';
 import { bikeOn, dayWord, itemName, planLookups, plansOf, ruleText, whatSelect, whatText } from '../up-next.js';
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { historySettled } from './workout.js';
 
 let current = null;
 
@@ -25,6 +29,13 @@ class MyPlanView {
     this.ctx = ctx;
     this.id = typeof params?.id === 'string' ? params.id : '';
     this.alive = true;
+    this.draft = null;   // 4.17.1: a new week, until its first Save
+    if (this.id === 'new') {
+      const plans = plansOf(ctx);
+      this.draft = newPlan({ now: Date.now(), name: t('myplan.weekName'), taken: plans.map((p) => p?.id),
+        names: plans.map((p) => p?.name) });
+      this.id = this.draft.id;
+    }
     this.offs = [];
     this.closers = new Set();
     this.build();
@@ -33,13 +44,14 @@ class MyPlanView {
     if (typeof ev?.on === 'function') {
       this.offs.push(ev.on('library', () => this.render()), ev.on('settings', () => this.render()));
     }
+    if (itemOfValue(params?.query?.add) && this.plan()) this.openEntry(null, params.query.add);
   }
 
   get h() { return this.ctx.dom.h; }
 
   icon(name, cls) { return this.ctx.dom.icon(name, cls); }
 
-  plan() { return plansOf(this.ctx).find((p) => p?.id === this.id) ?? null; }
+  plan() { return plansOf(this.ctx).find((p) => p?.id === this.id) ?? this.draft; }
 
   track(close) {
     if (typeof close === 'function') this.closers.add(close);
@@ -76,7 +88,7 @@ class MyPlanView {
       this.body.replaceChildren(h('p', { class: 'wt-empty' }, t('myplan.notFound')));
       return;
     }
-    this.menuBtn.hidden = false;
+    this.menuBtn.hidden = !!this.draft;
     this.title.textContent = plan.name || t('myplan.untitled');
     if (globalThis.document?.activeElement !== this.nameInput) this.nameInput.value = plan.name;
     const lookups = planLookups(ctx);
@@ -124,16 +136,28 @@ class MyPlanView {
   /** Change the plan in the library (validated, updatedAt now). */
   async save(change) {
     const ctx = this.ctx;
+    const fresh = this.draft;
+    let full = false;
     try {
       await ctx.library.update((lib) => {
         const list = lib.plans ?? [];
-        const p = list.find((x) => x?.id === this.id);
+        const p = list.find((x) => x?.id === this.id) ?? fresh;
         if (!p) return;
         const copy = structuredClone(p);
         change(copy);
         copy.updatedAt = Date.now();
-        lib.plans = putPlan(list, copy).list;
+        const r = putPlan(list, copy);
+        full = !r.saved;
+        lib.plans = r.list;
       });
+      if (full) {
+        ctx.ui?.toast?.(t('myplan.full'), { kind: 'warn' });
+        return false;
+      }
+      if (fresh && this.draft) {   // the week has an address of its own now
+        this.draft = null;
+        ctx.router.go(`#/myplan/${encodeURIComponent(this.id)}`, { replace: true });
+      }
       return true;
     } catch (err) {
       console.warn('[my plan] not saved', err);
@@ -153,7 +177,8 @@ class MyPlanView {
 
   // ---- the entry sheet ----
 
-  openEntry(entry) {
+  /** @param {object|null} entry @param {string} [add] 4.17.1: itemValue() of what a new one starts with */
+  openEntry(entry, add = '') {
     const { h } = this;
     const ctx = this.ctx;
     const today = dayKeyOf(Date.now());
@@ -163,7 +188,7 @@ class MyPlanView {
     const option = (value, label, selected) => h('option', { value, selected: selected || null }, label);
     const field = (id, key, control) => h('div', { class: 'field' },
       h('label', { class: 'field__label', for: id }, t(key)), control);
-    const what = whatSelect(ctx, itemValue(entry?.what ?? null), 'mpe-what');
+    const what = whatSelect(ctx, entry ? itemValue(entry.what) : add, 'mpe-what');
     const start = h('input', { class: 'input', id: 'mpe-start', type: 'date', value: r0.start,
       min: `${MY_PLAN_LIMITS.years.min}-01-01`, max: `${MY_PLAN_LIMITS.years.max}-12-31` });
     const freq = h('select', { class: 'input', id: 'mpe-freq', dataset: { fk: 'mpe-freq' } },
@@ -261,8 +286,16 @@ class MyPlanView {
       h('div', { class: 'field' }, startLabel, start),
       field('mpe-freq', 'myplan.f.repeat', freq),
       everyField, daysField, monthField, endsField, untilField, countField, err),
-    { title: t(entry ? 'myplan.entry.edit' : 'myplan.entry.add'), cls: 'sheet--mpe', actions }));
+    { title: t(entry ? 'myplan.entry.edit' : add ? 'myplan.addWeek' : 'myplan.entry.add'), cls: 'sheet--mpe', actions,
+      onClose: (reason) => { if (add && !['done', 'replaced', 'lock'].includes(reason)) this.leave(); } }));
     return close;
+  }
+
+  /** 4.17.1: back to the workout the sheet was opened from, after the sheet's own history step. */
+  async leave() {
+    if (!this.alive) return;
+    await historySettled();
+    if (this.alive) this.ctx.router.back();
   }
 
   // ---- the ⋯ menu ----

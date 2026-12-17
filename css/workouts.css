@@ -111,6 +111,12 @@
 .wp-adj { flex: none; display: grid; grid-template-columns: 40px minmax(64px, auto) 40px; align-items: center; gap: 4px; }
 .wp-adj__btn { width: 40px; height: 40px; }
 .wp-adj__value { text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-bold); white-space: nowrap; }
+/* 4.17.1: beside its picture and − value + a name had 26 px at 320: there the buttons go under it */
+@media (max-width: 479px) {
+  .wp-ex--adj { display: grid; grid-template-columns: 56px minmax(0, 1fr); row-gap: 4px; }
+  .wp-ex--adj > .wp-ex__fig { grid-row: 1 / 3; }
+  .wp-ex--adj > .wp-adj { justify-self: start; }
+}
 .wp-adjbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 /* 2.10.5 a friend's result, read only: a page over the app (a base sheet, so its ⋯ and the how-to open above it) */
 .sheet--page { top: 0; max-height: none; height: 100dvh; border-radius: 0; padding: 0; }

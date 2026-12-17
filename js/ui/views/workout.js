@@ -25,6 +25,7 @@ import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dayValue, lastDone, workoutPage } from '../workouts-model.js';
 import { usedInText } from '../form-guard.js';   // 4.17.0 deleting says where a workout is used
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
+import { addToWeek } from '../up-next.js';   // 4.17.1
 
 /** A name or a copy key as text. */
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
@@ -364,13 +365,14 @@ class WorkoutView {
     // 2.10.1: Change format straight from here (the editor opens on "How should it run?"); a built-in one: a copy
     const format = row('wp-format', 'workout', 'blockmenu.format', () => ctx.router.go(own
       ? `#/edit/${encodeURIComponent(w.id)}?change=format` : `${copy}&change=format`), { disabled: !own && full });
+    const week = row('wp-week', 'calendar', 'myplan.addWeek', () => addToWeek(ctx, { type: 'strength', id: w.id }));   // 4.17.1
     const rows = own ? [
-      share, qr, picture, file,
+      week, share, qr, picture, file,
       row('wp-edit', 'edit', 'common.edit', () => ctx.router.go(`#/edit/${encodeURIComponent(w.id)}`)),
       format,
       row('wp-duplicate', 'copy', 'sed.duplicate', () => ctx.router.go(copy), { disabled: full }),
       row('wp-delete', 'trash', 'wo.my.deleteOk', () => this.remove(w), { danger: true }),
-    ] : [share, qr, picture, file, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full }),
+    ] : [week, share, qr, picture, file, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full }),
       format];
     close = (ctx.ui?.sheet ?? ctx.dom.sheet)([h('div', { class: 'list' }, rows),
       full && h('p', { class: 'dq wp-full' }, this.icon('info'), h('span', null, t('sed.full')))].filter(Boolean),
