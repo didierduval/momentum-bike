@@ -3423,6 +3423,8 @@ export const STRINGS = Object.freeze({
   'upnext.start': 'Commencer',
   'upnext.goalSet': '{name} sera ta prochaine sortie.',
   'upnext.alsoToday': 'Et {n} de plus aujourd’hui',
+  'upnext.from': 'Prévu {day}',
+  'upnext.then': 'Puis {day} : {name}',
   'mshare.text': 'Essaie mon plan Momentum « {name} » :',
   'mshare.title': 'Ajouter ce plan ?',
   'mshare.lead': 'On t’a partagé ce plan.',

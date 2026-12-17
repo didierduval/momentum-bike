@@ -5,12 +5,12 @@
 // start's date, or on its "first Friday") / years, ending never, on a day or after N times. Up next reads every active
 // plan: today's first item not done yet, else the next planned day (up to a year ahead), else one gentle suggestion
 // (Core 10 from Thursday when the week has no strength day), else an invitation to make a plan. A missed day moves
-// nothing; a workout deleted later just drops out; without the bike, ride and bike-workout entries drop out. 2.4.0's
+// nothing; 4.18.0: on a free day what stayed undone in the last two is there to start once more (`open`). A workout deleted later just drops out; without the bike, ride and bike-workout entries drop out. 2.4.0's
 // My week (settings.goals.week) becomes a plan named "My week" once (weekToPlan). Days are 'YYYY-MM-DD' calendar
 // days; the rules count them as UTC day numbers (no clock, no time zone), and today is the local day of `now`.
 // Pure: no DOM, no storage, no clock, no copy.
 
-import { counted, dayKeyOf, isCountedWorkout, isRide, strengthDayKeys } from './activity.js';
+import { counted, dayKeyOf, isCountedWorkout, isOutdoor, isRide, strengthDayKeys } from './activity.js';
 import { workoutSec } from './workouts.js';
 import { OPTIONS, validateWeekItem } from './settings.js';
 import { oneMoreRound } from './strength.js';   // 2.9.0: a ready-made plan's later weeks
@@ -22,6 +22,7 @@ export const MY_PLAN_LIMITS = Object.freeze({
   count: Object.freeze({ min: 1, max: 999 }),
   ahead: 366,                 // Up next looks this many days ahead
   more: 3,                    // 2.9.0: an entry's extra rounds (strength only)
+  open: 2,                    // 4.18.0: a free day offers what was planned up to this many days ago
   years: Object.freeze({ min: 2000, max: 2100 }),
 });
 
@@ -508,11 +509,58 @@ export function comingUp(plan, fromKey, lookups, { limit = 7 } = {}) {
 }
 
 /**
- * @typedef {{ kind: 'today', day: number, key: string, plan: MyPlan, entry: Entry, item: LiveItem, more: number }
+ * 4.18.0: whether a record answers a planned item, however little of it was done (who began it is not asked again): a
+ * strength or outdoor workout by its id, a bike workout by a ride with it as its goal, a session by any part of it, a
+ * planned ride by any ride, outside too.
+ */
+function answers(item, r) {
+  switch (item.type) {
+    case 'strength': return r.strength?.workout?.id === item.id;
+    case 'outdoor': return r.outdoor?.workout?.id === item.id;
+    case 'bike': return isRide(r) && r.goal?.type === 'workout' && r.goal.workout?.id === item.id;
+    case 'session': return r.combo?.sid === item.id;
+    case 'ride': return isRide(r) || (isOutdoor(r) && r.outdoor?.sport === 'ride');
+    default: return false;
+  }
+}
+
+/**
+ * 4.18.0 (UX §7.46): on a day with nothing planned and nothing done yet, what was planned yesterday, else the day
+ * before, and not done since: the first such item, as { key, plan, entry, item }, else null. Done the day before its
+ * day counts too, unless that activity belongs to that day's own plan. Left out: what is planned for tomorrow anyway,
+ * and a plan changed after that day (its past days may never have been planned). Nothing is stored: it goes by itself.
+ */
+function openItem(plans, records, now, lookups) {
+  const today = dayKeyOf(now);
+  const past = (Array.isArray(records) ? records : []).filter((r) => counted(r) && r.startedAt <= now)
+    .map((r) => ({ r, key: dayKeyOf(r.startedAt) }));
+  if (past.some((x) => x.key === today)) return null;
+  const tomorrow = new Set(itemsOn(plans, addDays(today, 1), lookups).map((x) => itemValue(x.entry.what)));
+  for (let back = 1; back <= MY_PLAN_LIMITS.open; back += 1) {
+    const key = addDays(today, -back);
+    const early = addDays(key, -1);
+    const before = itemsOn(plans, early, lookups);
+    for (const x of itemsOn(plans, key, lookups)) {
+      const value = itemValue(x.entry.what);
+      if (tomorrow.has(value) || (x.plan.updatedAt !== null && dayKeyOf(x.plan.updatedAt) > key)) continue;
+      // any ride does a planned ride, so the day before's goes to whatever it did there
+      const own = x.item.type === 'ride' ? before : before.filter((b) => itemValue(b.entry.what) === value);
+      const done = past.some(({ r, key: on }) => answers(x.item, r)
+        && (on >= key || (on === early && !own.some((b) => answers(b.item, r)))));
+      if (!done) return { key, ...x };
+    }
+  }
+  return null;
+}
+
+/**
+ * @typedef {{ key: string, plan: MyPlan, entry: Entry, item: LiveItem }} OpenItem  4.18.0: see openItem()
+ * @typedef {{ kind: 'today', day: number, key: string, plan: MyPlan, entry: Entry, item: LiveItem, more: number,
+ *       open: null }
  *   | { kind: 'next', day: number, key: string, ahead: number, plan: MyPlan, entry: Entry, item: LiveItem,
- *       doneToday: boolean }
- *   | { kind: 'suggest', day: number, item: LiveItem }
- *   | { kind: 'plan', day: number }
+ *       doneToday: boolean, open: OpenItem|null }
+ *   | { kind: 'suggest', day: number, item: LiveItem, open: OpenItem|null }
+ *   | { kind: 'plan', day: number, open: OpenItem|null }
  *   | { kind: 'none' }} UpNext  day: the weekday shown (Monday 0); ahead: days from today (1–366); more: today's
  *   other items not done yet
  */
@@ -520,7 +568,8 @@ export function comingUp(plan, fromKey, lookups, { limit = 7 } = {}) {
 /**
  * What Up next shows (UX §7.46): today's first item (across the active plans) not done yet; else the next planned
  * day up to a year ahead (`doneToday` when today had items, all done); with nothing planned, Core 10 from Thursday on
- * when the week has no strength day yet; else 'plan' (an invitation to make a plan).
+ * when the week has no strength day yet; else 'plan' (an invitation to make a plan). 4.18.0: `open` beside it, for the
+ * card only: the widgets and their words read `kind` and keep to the plan's own days.
  * @param {{ plans: unknown[], records: readonly object[], now: number, lookups: Lookups, patternOf?: Function }} input
  * @returns {UpNext}
  */
@@ -530,13 +579,14 @@ export function upNext({ plans, records, now, lookups = {}, patternOf } = {}) {
   if (day === null || dayNum(today) === null) return { kind: 'none' };
   const todays = itemsOn(plans, today, lookups);
   const seen = new Set();   // the same workout or ride in two plans is one thing to do
-  const open = todays.filter((x) => {
+  const left = todays.filter((x) => {
     const key = itemValue(x.entry.what);
     if (seen.has(key)) return false;
     seen.add(key);
     return !itemDone(x.item, records, now);
   });
-  if (open.length) return { kind: 'today', day, key: today, ...open[0], more: open.length - 1 };
+  if (left.length) return { kind: 'today', day, key: today, ...left[0], more: left.length - 1, open: null };
+  const open = todays.length ? null : openItem(plans, records, now, lookups);
   const from = addDays(today, 1);
   const to = addDays(today, MY_PLAN_LIMITS.ahead);
   let best = null;
@@ -549,13 +599,13 @@ export function upNext({ plans, records, now, lookups = {}, patternOf } = {}) {
   }
   if (best) {
     return { kind: 'next', day: weekdayOfKey(best.key), key: best.key, ahead: dayNum(best.key) - dayNum(today),
-      plan: best.plan, entry: best.entry, item: best.item, doneToday: todays.length > 0 };
+      plan: best.plan, entry: best.entry, item: best.item, doneToday: todays.length > 0, open };
   }
   if (day >= SUGGEST_FROM_DAY && !strengthThisWeek(records, now, { patternOf })) {
     const item = liveItem({ type: 'strength', id: SUGGESTION_ID }, lookups);
-    if (item) return { kind: 'suggest', day, item };
+    if (item) return { kind: 'suggest', day, item, open };
   }
-  return { kind: 'plan', day };
+  return { kind: 'plan', day, open };
 }
 
 // ---- the entry sheet's values -------------------------------------------------------------------------------------
