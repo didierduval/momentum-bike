@@ -1614,7 +1614,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   "Reconnecting to ‘Toputure TEB6’…" and is current from the start.
 - After 3 s: `.btn--ghost` "Cancel" (→ `bike.disconnect()`). Success: toast "Connected — start pedalling" (after a
   silent or automatic reconnect: "Bike reconnected"; nothing at all when Momentum reconnects a bike it let go of,
-  §7.18 — nobody saw it go).
+  §7.18 — nobody saw it go). 4.17.1: not on this page while no ride is on: the card says it already, and the toast lay on
+  Start ride (screen readers still hear it).
 
 **Ready (connected, idle)** — "Ready — start pedalling"
 ```
@@ -5668,7 +5669,7 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   same card shows on Ride home and at the top of the Workouts tab until the next part starts, there with Start (a bike
   part next: Go to the bike). Skip: toast "Part skipped." End session asks
   "End the session? The parts you finished are saved. The rest is skipped."
-- **Session done:** after the last part (saved or skipped), the card says "Session done — {name} — 2 of 2 parts done —
+- **Session done:** after the last part (saved or skipped; 4.17.1: also a walk, run or ride outside), the card says "Session done — {name} — 2 of 2 parts done —
   42:10 · 310 kcal" (the saved parts' time and kcal), once.
 - **Goal:** the goal a bike part set is given back when the part ends (the goal from before the session), unless
   another goal was saved meanwhile — a plan's next goal after a plan day — which then stays (newest wins).
@@ -5728,7 +5729,8 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
   does), in the order done — its name, the dose to try next ("3 × 13", "3 × 0:45") and why ("up from 12"). An exercise goes up when every one of its
   sets was done (not partial, skipped or ended away) and reached its target: one more rep a set, a hold 5 s longer
   (up to 100 reps, 10 min); a stretch never goes up. The lead line says the rule. On one of your own
-  workouts, **Use next time** raises the workout in your library (each item of those exercises), then reads "Saved for
+  workouts, **Use next time** raises the workout in your library (4.17.1: each of those exercises goes to the dose shown, also
+  after a run with another dose; its other items and each step of a ladder rise by as much), then reads "Saved for
   next time"; a built-in workout keeps its dose (the row is a hint). Not on a demo workout.
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
   set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
@@ -5896,10 +5898,13 @@ with the screen off (Chrome freezes it about a minute after it is hidden), so th
   or running, the steps reach 60 a minute; there is no separate auto-pause. Each finished km (mile in imperial) is
   spoken with Voice on — "1 kilometre in 7 minutes." — with a short buzz. Coming back after the screen was off: "Welcome
   back. Waiting for GPS to join the gap…" until the next fix; the gap counts as moving when that fix shows you moved.
+  4.17.1: so do more than 15 s without a usable position while the page runs (a tunnel), unless the step counter showed you
+  stood; the time is shared evenly over the distance, so each kilometre in it gets its own.
 - **Finish.** Under a minute or under 100 m: "Too short to save · Less than a minute or less than 100 m." with
   **Discard** · **Keep going**. Otherwise the record is saved and the summary opens (`#/ride/<id>?new=1`, "Saved",
-  **Done** → Workouts).
-- **The activity page** (`#/ride/<id>`, from History too): the sport icon, date and start time; the route drawn as a
+  **Done** → Workouts). 4.17.1: finished while paused, also the next day, it ended when the pause began.
+- **The activity page** (`#/ride/<id>`, from History too): the sport icon, date and start time; the numbers (4.17.1: above
+  the route, two a row on a phone; a unit that does not fit goes under its number); the route drawn as a
   line on a plain ground with a start and an end dot (a map since 2.13.5, §7.54; "No GPS
   track was recorded." without one); Distance, Moving time, Avg pace (Avg speed and Max speed on a ride), Total time,
   Climb, Heart rate avg / max, Steps with their average a minute, Calories; **Splits** (km or mi, time, pace, heart
@@ -5929,8 +5934,9 @@ the route line, drawn by Momentum itself (no map library).
   turned, Pocket screen as a lock; a machine's Pause and Finish the same way).
 - **After.** The activity page's route card is the map, fitted to the whole route, with a green start and a white end
   dot. A tap (or the open button) opens it big in a sheet titled with the activity's name: drag, pinch, wheel, + and
-  −; Back or a swipe down on the title closes it. The note: "Tap the map to open it big. The map pictures come from
-  OpenStreetMap, which sees the area you look at; the map button shows the line only."
+  −; Back or a swipe down on the title closes it. The note: "Tap the map to open it big." 4.17.1: the rest of it stands in
+  Settings › About & privacy (`map.privacy`): "Map pictures come from OpenStreetMap, which sees the area you look at. The
+  map button on a map turns them off."
 - **Map pictures · Line only.** The map button (on every map) switches the pictures off and on for every map, kept on
   the phone. Off, the line sits on the plain ground, as before 2.13.5, and nothing is asked of OpenStreetMap. Without
   the internet: "No map pictures without the internet. Your line is still drawn."
@@ -6561,7 +6567,7 @@ high, as wide as the screen, filled red, one tap (no hold), sent ahead of anythi
 own word when it stops ("Belt stopped.", "Safety key pulled: the belt stopped."). Then the tiles of the type: a
 treadmill's speed, pace, incline, heart rate, climb, calories and current split; a rower's pace /500 m, stroke rate,
 power, heart rate, average pace, strokes and current 500 m; a cross-trainer's step rate, power, speed, heart rate,
-resistance, calories and split. **Pause** (with belt control on it pauses, else stops, the belt; Resume never starts it
+resistance, calories and split. **Pause** (with belt control on it pauses, else stops, the belt, 4.17.1: also one that has not started to move yet; Resume never starts it
 again) and **Finish** (hold; under a minute, or under 100 m when the machine counts metres, it offers to discard, as outside, and a moving belt is stopped
 first). A machine that drops: "Machine not connected. Your time is kept." with Connect; the link also comes back by
 itself. Each kilometre or mile is spoken (Voice on) with a buzz; a rower's 500 m buzzes only. The screen stays on
@@ -7306,7 +7312,7 @@ speaks (§7.34).
 
 | Event | Sound (default on) | Haptic (default on) | Voice (default off) | Visual | Rate limit |
 |---|---|---|---|---|---|
-| Bike connected | 523 → 784 Hz | 10 ms (when from a tap) | "Bike connected." | toast | — |
+| Bike connected | 523 → 784 Hz | 10 ms (when from a tap) | "Bike connected." | toast (4.17.1: none on the Bike page) | — |
 | Ride started (auto or tap) | 660 → 880 Hz, 120 ms each | — | "Ride started." | live view | once per ride |
 | Auto-paused (only when the sheet appears, i.e. 10 s after `pausedAt`; short stops are silent) | 880 → 660 Hz | — | "Paused." | banner → sheet | — |
 | Manual pause | 660 Hz | 10 ms | "Paused." | sheet | — |
@@ -7315,7 +7321,7 @@ speaks (§7.34).
 | Lap | 880 Hz | 20-40-20 ms when tapped | "Lap 3. 10 minutes. About 172 watts." | lap toast 6 s | Lap debounce 2 s |
 | Halfway (goal) | 2 × 990 Hz | — | "Halfway. 15 minutes to go." | cue toast | once per ride |
 | Final stretch (5 min / 1 km or 1 mi / 10 % kcal left; when this point comes at or before halfway — time goals ≤ 10 min, distance goals ≤ 2 km or 2 mi — the Halfway cue is dropped and only this one plays) | 2 × 990 Hz | — | "5 minutes left. Finish strong." | cue toast | once per ride |
-| Goal complete | C-E-G chord, 400 ms | — | "Goal complete. 30 minutes done." | ring ✓ + cue toast | once per ride |
+| Goal complete | C-E-G chord, 400 ms | — | "Goal complete. 30 minutes done." | ring ✓ + cue toast | once per goal (4.17.1: a goal changed on the way is said when it is reached, too) |
 | Weekly goal reached | C-E-G chord | — | "That's your weekly goal. 150 minutes." | cue toast | once per week |
 | Target zone: drifted above / below (state change after 10 s) | 2 × 520 Hz, 80 ms | — | "Ease off a little." / "Push a little." | chip | ≥ 60 s between drift cues |
 | Live personal best (1, 5, 20, 60 min) | 1320 + 1760 Hz chime | — | "New 5-minute best. About 231 watts." | cue toast | 1 / min, once per window per ride |
@@ -7887,6 +7893,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
 | `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it, share it or use the AI. |
+| `map.privacy` (4.17.1) | Map pictures come from OpenStreetMap, which sees the area you look at. The map button on a map turns them off. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
 | `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |

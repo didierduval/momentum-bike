@@ -4104,7 +4104,7 @@ export const STRINGS = Object.freeze({
   'out.delete': 'Aktivität löschen',
   'out.routeAria': 'Deine Route',
   'out.noRoute': 'Es wurde keine GPS-Spur aufgezeichnet.',
-  'out.routeNote': 'Tippe auf die Karte, um sie groß zu öffnen. Das Kartenbild kommt von OpenStreetMap, das den gezeigten Bereich sieht; die Karten-Taste zeigt nur die Strecke.',
+  'out.routeNote': 'Tippe auf die Karte, um sie groß zu öffnen.',
   'out.k.time': 'Bewegungszeit',
   'out.k.elapsed': 'Gesamtzeit',
   'out.k.maxSpeed': 'Max. Geschw.',
@@ -4370,6 +4370,7 @@ export const STRINGS = Object.freeze({
   'map.zoomIn': 'Vergrößern',
   'map.zoomOut': 'Verkleinern',
   'map.tiles': 'Kartenbild',
+  'map.privacy': 'Das Kartenbild kommt von OpenStreetMap, das den gezeigten Bereich sieht. Die Karten-Taste auf der Karte schaltet es aus.',   // 4.17.1: in Settings › About & privacy
   'map.open': 'Karte öffnen',
   'map.locate': 'Zurück zu deiner Position',
   'map.offline': 'Ohne Internet kein Kartenbild. Deine Strecke wird trotzdem gezeichnet.',

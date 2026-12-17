@@ -352,6 +352,7 @@ export class MachineRecorder {
    */
   finish(at = this.now(), { demo = false, device = null, belt = null } = {}) {
     if (this.state === 'running') this.tick(at);
+    else if (this.state === 'paused') at = this.startedAt + this.k * 1000;   // 4.17.1: it ended when the pause began
     this.state = 'finished';
     this.endedAt = at;
     const splits = this.splits.slice();

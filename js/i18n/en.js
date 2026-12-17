@@ -4106,7 +4106,7 @@ export const STRINGS = Object.freeze({
   'out.delete': 'Delete activity',
   'out.routeAria': 'Your route',
   'out.noRoute': 'No GPS track was recorded.',
-  'out.routeNote': 'Tap the map to open it big. The map pictures come from OpenStreetMap, which sees the area you look at; the map button shows the line only.',
+  'out.routeNote': 'Tap the map to open it big.',
   'out.k.time': 'Moving time',
   'out.k.elapsed': 'Total time',
   'out.k.maxSpeed': 'Max speed',
@@ -4372,6 +4372,7 @@ export const STRINGS = Object.freeze({
   'map.zoomIn': 'Zoom in',
   'map.zoomOut': 'Zoom out',
   'map.tiles': 'Map pictures',
+  'map.privacy': 'Map pictures come from OpenStreetMap, which sees the area you look at. The map button on a map turns them off.',   // 4.17.1: in Settings › About & privacy
   'map.open': 'Open the map',
   'map.locate': 'Back to where you are',
   'map.offline': 'No map pictures without the internet. Your line is still drawn.',

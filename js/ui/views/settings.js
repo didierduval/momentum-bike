@@ -1806,7 +1806,8 @@ function createSettings(root, ctx, params, deps) {
       h('p', null, h('b', null, `${t('app.name')} ${ctx.version ?? ''}`.trim())),
       h('p', { class: 'sheet__lead' }, t('app.tagline')),
       h('p', null, t('app.promise')),
-      h('p', { class: 'dq' }, icon('shield'), h('span', null, t('set.privacy')))), { title: t('set.about') });
+      h('p', { class: 'dq' }, icon('shield'), h('span', null, t('set.privacy'))),
+      h('p', { class: 'dq' }, icon('map'), h('span', null, t('map.privacy')))), { title: t('set.about') });
   };
 
   // ---- data actions ----

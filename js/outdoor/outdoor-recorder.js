@@ -3,7 +3,9 @@
 // to 1 s) processes each whole second since the start: a second is moving when the last 10 s covered at least the
 // sport's stop speed (or, walking or running, the step cadence is 60 a minute or more), and only moving seconds add
 // time, a stream sample and split time. A frozen page (screen off) leaves a gap: its seconds count as moving only if
-// the first fix after it shows the rider moved, and the distance joins the two points in a straight line.
+// the first fix after it shows the rider moved, and the distance joins the two points in a straight line. 4.17.1: more
+// than 15 s without a usable position (a tunnel) is the same on a running page, and the seconds are shared evenly over
+// the metres, so each kilometre gets its own.
 // snapshot() / OutdoorRecorder.restore() keep a run across a crash or reload; finish() returns { record, streams }.
 
 import { Climb, GEO_RULES, GpsTrack, UNIT_M, distanceM, sportOf } from './geo.js';
@@ -81,6 +83,8 @@ export class OutdoorRecorder {
     this.splits = [];           // done splits { n, sec, m, hr }
     this.split = { sec: 0, hrSum: 0, hrN: 0, startM: 0 };
     this.gap = null;            // { fromSec, toSec } waiting for its first fix
+    this.at = null;             // 4.17.1: { k, movingSec } at the last usable position
+    this.owed = 0;              // 4.17.1: seconds since then that were not counted and that nothing showed to be still
     this.gaps = [];
     this.kcal = 0;
     this.kcalHrSec = 0;
@@ -107,7 +111,10 @@ export class OutdoorRecorder {
     if (this.state !== 'paused') return;
     this.k = Math.max(this.k, this.#secNow());   // paused seconds are skipped
     this.track.reset();                          // a walk while paused adds nothing
+    this.climb.base = null;                      // 4.17.1: nor does a lift
     this.gap = null;
+    this.at = null;
+    this.owed = 0;
     this.state = 'running';
   }
 
@@ -124,25 +131,47 @@ export class OutdoorRecorder {
     if (fix && isNum(fix.acc)) this.acc = fix.acc;
     if (fix && isNum(fix.t)) this.fixAt = fix.t;
     if (this.state !== 'running') return 'off';
+    this.tick();   // 4.17.1: a page just woken may hear the fix before its own clock
     const res = this.track.add(fix);
     if (!res.point) return res.kind;
     this.pos = { ...res.point, alt: isNum(fix.alt) ? fix.alt : null };
     if (isNum(fix.alt)) this.climb.add(fix.alt);
+    // 4.17.1: long without a position, the page frozen or not: the seconds owed count when the metres show movement
+    const since = this.at ? this.k - this.at.k : 0;
+    const long = since > OUTDOOR_RULES.gapSec;
+    const open = long ? this.movingSec - this.at.movingSec + this.owed : 0;
+    const moved = this.owed > 0 && open > 0 && res.addM / open >= GEO_RULES.stopSpeed[this.sport];
     if (res.addM > 0) {
-      this.distanceM += res.addM;
-      this.#crossSplits();
+      this.#cover(res.addM, moved ? this.owed : 0);
+      if (long) {   // the speed window goes on at the gap's own speed: the metres did not all come in this second
+        const mps = res.addM / since;
+        this.distAt = Array.from({ length: OUTDOOR_RULES.paceWindowSec + 1 },
+          (_, i) => this.distanceM - mps * (OUTDOOR_RULES.paceWindowSec - i));
+      }
     }
     if (this.gap && (res.kind === 'move' || res.kind === 'still')) {
-      const secs = this.gap.toSec - this.gap.fromSec;
-      const moved = res.kind === 'move' && res.addM / Math.max(1, secs) >= GEO_RULES.stopSpeed[this.sport];
-      if (moved) {
-        this.movingSec += secs;
-        this.split.sec += secs;
-      }
       this.gaps.push({ fromSec: this.gap.fromSec, toSec: this.gap.toSec, m: Math.round(res.addM), moving: moved });
       this.gap = null;
     }
+    this.at = { k: this.k, movingSec: this.movingSec };
+    this.owed = 0;
     return res.kind;
+  }
+
+  /** 4.17.1: add metres, the seconds owed for them shared evenly, closing each split on the way. */
+  #cover(m, owed) {
+    let metres = m;
+    let secs = owed;
+    while (metres > 0) {
+      const part = Math.min(metres, (this.splits.length + 1) * this.unitM - this.distanceM);
+      const sec = part === metres ? secs : Math.round((secs * part) / metres);
+      this.distanceM += part;
+      this.movingSec += sec;
+      this.split.sec += sec;
+      metres -= part;
+      secs -= sec;
+      this.#crossSplits();
+    }
   }
 
   /** @param {number} bpm @param {number} [at] epoch ms */
@@ -186,7 +215,8 @@ export class OutdoorRecorder {
     if (this.state !== 'running') return;
     const target = this.#secNow(at);
     if (target - this.k > OUTDOOR_RULES.gapSec) {
-      this.gap = { fromSec: this.k, toSec: target };
+      this.gap = { fromSec: this.gap?.fromSec ?? this.k, toSec: target };   // 4.17.1: frozen again before a fix: one gap
+      this.owed += target - this.k;
       this.activeSec += target - this.k;   // 3.1: the world went on while the page was frozen
       this.k = target;
       this.distAt = [];
@@ -231,7 +261,7 @@ export class OutdoorRecorder {
         s.speed.push(round(speed * 3.6, 1));
         s.hr.push(bpm);
         s.cadence.push(this.sport === 'ride' || !this.motion ? null : cad);
-      }
+      } else if (this.sport === 'ride' || !this.motion) this.owed += 1;   // 4.17.1: a step counter would have shown a walk
       this.k += 1;
       this.activeSec += 1;
     }
@@ -329,10 +359,12 @@ export class OutdoorRecorder {
 
   /**
    * End the activity: { record, streams }. The record's id is 'o' + startedAt (saved twice, it stays one record).
+   * 4.17.1: finished while paused (or found again the next day), it ended when the pause began.
    * @param {number} [at] epoch ms
    */
   finish(at = this.now()) {
     if (this.state === 'running') this.tick(at);
+    else if (this.state === 'paused') at = this.startedAt + this.k * 1000;
     this.state = 'finished';
     this.endedAt = at;
     const sp = this.split;

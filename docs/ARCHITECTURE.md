@@ -1518,7 +1518,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the SVG line, `trimRange()` for the 200 m privacy trim), `steps.js` (`StepCounter` on devicemotion magnitude, at
   most 4 steps a second, counted only in runs of 4), `outdoor-recorder.js` (`OutdoorRecorder`: whole seconds since
   the start, a second moving when the last 10 s reached the stop speed or the steps 60 a minute; more than 15 s at once
-  is a frozen-page gap whose seconds count when the next fix shows movement, the distance joining the two points;
+  is a frozen-page gap whose seconds count when the next fix shows movement, the distance joining the two points
+  (4.17.1: so is more than 15 s without a usable fix on a running page, but for the seconds the step counter showed no steps; the
+  seconds are shared evenly over the metres, across km marks; finished while paused, the record ends where the pause began);
   km or mile splits; kcal from heart rate when it covers half the moving time, else `kcalFromDistance`;
   snapshot / restore; `finish()` → `{ record, streams }`), `outdoor-export.js` (GPX 1.1 with Garmin's
   TrackPointExtension, TCX, `hideEnds` on by default). **The record:** id `'o' + startedAt`, `kind: 'outdoor'`,
@@ -1701,7 +1703,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   timeouts in a row switch control off for the link); `stopBelt()` (Stop 0x08 01) is urgent — it cancels what waits and
   goes first. It is the rider's choice per phone, off until switched on (localStorage `momentum.machine.belt`:
   `{ on, topKmh }`, the top speed 3–20 km/h, 10 at first); the app never asks for more than the top speed or the
-  machine's range; Pause pauses (else stops) a moving belt, Finish and Discard stop it first; Resume never starts it.
+  machine's range; Pause pauses (else stops) the belt, Finish and Discard stop it first, whatever speed it reads
+  (4.17.1: one just started counts down before it moves); Resume never starts it.
   The page shows the target the app asked for; a target the machine reports (Machine Status 0x05 / 0x06) is taken,
   except within 3 s of the app's own ask (its echo: quick taps would step back).
   The machine's status (0x2ADA) tells the page a stop by the user or by the safety key. **Recording**
