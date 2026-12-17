@@ -7259,6 +7259,34 @@ open nothing.
 there over midnight; quiet hours are proposed from 22:30 to 07:00, after the bedtime vitamins at 22:00; yoga, stretching and
 Pilates reach Health Connect as what they are. The app stays 1.8.0.
 
+### 7.89 Every day easier (4.17.0, ARCHITECTURE §10 D81)
+
+The review of 17 Dec 2026, its second release: less on each page than before, nothing new to learn, no new page and no new setting. The
+rider said yes to its five questions (D81). Where each rule stands:
+
+| What | Rule | Where |
+|---|---|---|
+| Progress | Recap, the week in one line, "Same effort, fewer heartbeats: +5 %", the filter, the calendar, the list; health week and stats after two weeks of it | §5.5, §5.6 |
+| A ride's page | Time, distance and heart rate first; "Against Tue 8 Dec" instead of the table of best watts, unless the bike measured them | §5.4.2 |
+| Records | Longest, farthest and the longest streak first, unless a bike has measured power | §5.6 |
+| Back | Returns to the place the page was left at; a tab or a link opens it at its top | §3.2 |
+| Two quick taps | The second one after a sheet closed lands on nothing; the water tile counts every glass | §3.8 |
+| The flame | Weeks in a row with the goal reached, "7 wk"; no evening reminder about a streak | §5.1.4, docs/reminders.md |
+| Fasting | A fast that is due offers its planned start; food eaten during a fast asks whether it ended; "until 12:10" on the tile | docs/health/fasting.md |
+| Food | "Yesterday again" at the top of the add sheet too | docs/health/food.md |
+| Weight | Undo after a weigh-in; "2.3 kg to go" on the tile; nothing is worked out from a weight nobody gave | §7.68 |
+| Yoga, stretching, Pilates | Every set ends on its own; a rest under 10 s between two of them shows the next one. Strength keeps every rest as it was | §5.16.3, §5.16.6 |
+| The page after a workout | No card that says again what the header said; Next time lists only what goes up | §5.17, §7.48 |
+| Up next | A tap opens the thing itself, "Tomorrow: Brisk walk" the walk; ▶ starts it | §7.64 |
+| The year | A page for every year with an activity; Totals add up every kind's distance | §7.31 |
+| Names | One name per page: Create and Progress, also in All features | §7.78 |
+| Forms | A form with changes asks before it closes; a bike workout, a training plan and an own exercise come back after a reload | §5.15, §7.25 |
+| Deleting a workout | Says where it is used | §7.25 |
+| A skipped plan | With fewer than half of its rides ridden: "Plan over" | §7.26 |
+
+**In the Android app** everything comes with the pages; the app stays 1.8.0. Its Up next widget still opens Train, whose line opens the
+thing itself.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -11685,6 +11713,17 @@ The words of §7.88 stand beside their neighbours (§9.8 the month and Replace, 
 | `rel.r4161.1` | Momentum opens much faster: in about half a second on a recent phone. | Momentum s’ouvre bien plus vite : en une demi-seconde environ sur un téléphone récent. | Momentum öffnet viel schneller: in etwa einer halben Sekunde auf einem neueren Handy. |
 | `rel.r4161.2` | The list shows the name, time, distance and heart rate of each activity. On a walk, Pause and Finish stay in view, and the ride screen fits large text. | La liste montre le nom, le temps, la distance et la fréquence cardiaque de chaque activité. Dehors, Pause et Terminer restent à l’écran, et l’écran de sortie convient aux grands caractères. | Die Liste zeigt Name, Zeit, Distanz und Puls jeder Aktivität. Draußen bleiben Pause und Beenden im Bild, und der Fahrbildschirm passt auch bei großer Schrift. |
 | `rel.r4161.3` | Weigh-in: plus, type, tick. In the food search the next word replaces the last one, and Undo no longer covers the buttons. | Pesée : touche +, tape le chiffre, valide. Dans la recherche d’aliments, le mot suivant remplace le dernier, et Annuler ne couvre plus les boutons. | Wiegen: Plus, tippen, Haken. In der Lebensmittelsuche ersetzt das nächste Wort das letzte, und Rückgängig liegt nicht mehr auf den Knöpfen. |
+
+### 9.83 4.17.0: Every day easier
+
+The words of §7.89 stand beside their neighbours (§9.1 the units, §9.2 `streak.weeks`, §9.7 the ride's comparison, §9.8 Progress). The three
+lines of What's new; `tests/release-log.test.mjs` checks them against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4170.1` | Progress starts with your calendar and your activities. A ride’s page compares it with your last ride like it, and Back returns to the place you left. | Progrès commence par ton calendrier et tes activités. La page d’une sortie la compare à ta dernière sortie du même genre, et Retour te ramène là où tu étais. | Fortschritt beginnt mit deinem Kalender und deinen Aktivitäten. Die Seite einer Fahrt vergleicht sie mit deiner letzten ähnlichen Fahrt, und Zurück führt dorthin, wo du warst. |
+| `rel.r4170.2` | The flame counts weeks with your goal reached, so a rest day loses nothing. A fast you forgot to start offers its planned time, and Add food offers your last meal again. | La flamme compte les semaines où ton objectif est atteint : un jour de repos ne fait rien perdre. Un jeûne que tu as oublié de démarrer propose l’heure prévue, et Ajouter un aliment repropose ton dernier repas. | Die Flamme zählt die Wochen mit erreichtem Ziel, ein Ruhetag kostet also nichts. Ein Fasten, das du vergessen hast zu starten, schlägt die geplante Zeit vor, und Essen hinzufügen bietet deine letzte Mahlzeit wieder an. |
+| `rel.r4170.3` | Yoga, stretching and Pilates flow without a tap. A form with changes asks before it closes. Your year has its page without a bike ride, too. | Yoga, étirements et Pilates s’enchaînent sans toucher l’écran. Un formulaire modifié pose la question avant de se fermer. Ton année a sa page, même sans sortie vélo. | Yoga, Dehnen und Pilates laufen ohne Antippen durch. Ein Formular mit Änderungen fragt, bevor es schließt. Dein Jahr hat seine Seite auch ohne Radfahrt. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

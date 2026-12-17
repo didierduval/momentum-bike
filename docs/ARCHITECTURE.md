@@ -221,6 +221,7 @@ js/ui/controls.js       2.1: the form controls — stepper, segments, switch, ch
 js/ui/strength-editor.js  2.1: the editor's sheets — format chooser, block menu, dose sheet, picker (§10 D34)
 js/ui/equipment-sheet.js  2.1: My equipment — props, bands, mini-bands, weights; Settings › Strength's row (§10 D33)
 js/ui/my-exercise-sheet.js  2.1: your own exercises — the list and the sheet (§10 D34)
+js/ui/form-guard.js     4.17: forms with changes — the question before they close, the drafts kept in the tab (§10 D81)
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
 tools/look/             4.17: the app in a Chrome of its own with made-up data; check.mjs: does every screen fit 320 x 648 in
@@ -856,7 +857,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `ctx.setGoal(workoutGoal(w))` then `#/ride`. **Leaving with unsaved changes:** `dom.sheet()` has no veto, so a close
   by the rider (Back, Esc, scrim, drag) with a changed draft asks first (`wo.my.leave.*`) and reopens the same nodes on
   Keep editing (view, draft, scroll, focus); a close by the app (a ride starting, the view going) keeps the draft in
-  module memory for the next visit and closes a question of the sheet still open (leave or delete) as Cancel. The step
+  module memory for the next visit (4.17.0: and in the tab's sessionStorage, so a reload brings it back, D81) and closes a question of the sheet still open (leave or delete) as Cancel. The step
   and repeat sheets point at steps by their place, so the step-delete Undo (the toast stays usable above them) closes
   such a sheet before it puts the step back. **Two fixes to the shared model** found on the way: (1) without the
   rider's knob (settings, the recorder) `validateStep` / `validateWorkout` clamped levels to 16, so level 18 of a
@@ -1618,9 +1619,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `myplan`, `combo`, `challenge` and `create` under Create and `tabFor(route, query)` a workout's page opened with
   `from=create`; `parentHash` follows. Train's root: the date, one notice (`hub-cards.js` `place: 'train'`: backup,
   else what's new, else install), the week card in numbers (`weekModel()`; 4.17.0: its flame counts `weeks`), Today (`up-next.js`
-  `buildToday`; `onPick` tells the page what it shows), Start tiles, session chips and Do it again chips
+  `buildToday`; `onPick` tells the page what it shows; 4.17.0: a later day's line opens the thing itself, no longer its plan, D81), Start tiles, session chips and Do it again chips
   (`do-again.js` `chips`). Create's root: + New (an outdoor workout too), ⋯, plans and challenges, sessions, the kinds,
-  exercises. A kind's page reads the mode: ▶ rows on Train; editor rows, New workout and models (+ opens
+  exercises. A kind's page reads the mode: ▶ rows on Train (4.17.0: and, for the body kinds, one quiet New workout at the end); editor rows, New workout and models (+ opens
   `#/edit/new?kind=strength&from=<id>`) on Create; `?section=outdoor` (SECTIONS) lists the outdoor workouts on
   Create. Last week's recap moved to Progress (`history.js`, `hub-cards.js` `place: 'progress'`). What's new: release
   '3.5', a slim line (`whats-new.js`). Fixes: `workout.js` no longer hands `false` to replaceChildren; `train.js`
@@ -1836,8 +1837,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   best grouping, everything within two to three taps. **Tabs** (js/app.js `TABS`): Today (`#/today`, the start page
   and where a bare or unknown address goes) · Train (`#/workouts`) · Nutrition (`#/food`; sub-tabs Food, Water,
   Fasting, Vitamins) · Body (`#/weight`; Weight, Measurements (4.7), Height) · Progress. Settings left the bar: the same button at the top right of every
-  tab's first page (js/ui/page-head.js `pageHead`), its page with a back arrow; Create is a page of Train ("Create and
-  plan"), `#/create` keeps its address. **js/core/feature-map.js** names every place once — its group, icon, label,
+  tab's first page (js/ui/page-head.js `pageHead`), its page with a back arrow; Create is a page of Train (its door says
+  "Create" since 4.17.0), `#/create` keeps its address. **js/core/feature-map.js** names every place once — its group, icon, label,
   address — for Today's All features, the sub-tabs (js/ui/sub-tabs.js) and the test of the three-tap rule. **Today**
   (js/ui/views/today.js): Up next with its Start and the week as two short rows (js/ui/up-next.js `where: 'today'`,
   js/ui/hub-cards.js `place: 'today'`), then a tile per tracker (js/ui/tile.js, js/ui/tiles/): the number that matters,
@@ -2408,6 +2409,47 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Replace is honest**: signed in with consent given, its sheet says that the deletions reach every device and the account, and a
   backup file is saved first. When the file cannot be built, nothing is deleted. *Else*: keeping the deletions on the phone, against
   which the next sync would bring everything back.
+- **D81 Every day easier (4.17.0).** The second release of the review of 17 Dec 2026: less on each page than before, nothing new to
+  learn, the words of the app as they are. UX §7.89. **The rider's five answers (17 Dec 2026), all yes**: Progress puts the calendar and
+  the activities near the top and the weekly goal in one line; "against your last ride like this" replaces the table of best
+  watts on a ride's page; the flame counts weeks with the goal reached, not days in a row; a tap on "Tomorrow: Walk" opens
+  the walk, not the plan; the year page works for somebody who never rode the bike.
+  **Progress has one order** (amends D46, D51, D61): last week's recap, the week in one line, the heart-rate trend as a sentence, the
+  filter right above what it filters, the calendar, the list; the health week and the stats tiles after the first two weeks of
+  the list (`WEEKS_FIRST`), on a tablet in the left column. The FTP suggestion is on Fitness only. The sentence keeps its place while
+  the rides are read, so nothing moves.
+  **Watts lead only when the bike measured them.** Otherwise a ride's page starts with time, distance and heart rate, Records
+  with the longest and the farthest ride, and `js/ride/compare.js` names the differences to the newest similar ride of the last 60
+  days (the same workout, else within 10 % of the time), never a verdict; demo rides are not compared.
+  **Any counted activity gives a year its review** (amends D27); the Totals add up every kind's distance.
+  **Back and Forward return a page to its place.** The router keeps, per history entry, how far the page was scrolled and the
+  control with the focus (`pagePlace()`), and puts both back while the page still fills, 1.5 s at most or until the rider
+  touches it (`putBack()`). A tab or a link opens a page at its top; another filter of the same page keeps the place. No page has
+  a scroll memory of its own. *Else*: once after the first redraw, which cards that come in later moved on.
+  **The second tap of a double tap lands on nothing**: after a tap closed a sheet, its scrim takes taps for 350 ms more; after Back,
+  Esc or a swipe the page takes them at once. The water tile takes the next glass after 300 ms, the other tiles after 600.
+  **The flame counts weeks** in a row with the goal reached, on Today, Train, Progress and the widgets; a rest day loses nothing.
+  This week counts once its goal is met. Streaks of days stay under Records and Badges. The evening reminder about a streak is
+  retired: the page takes one that is on out of the app (`RETIRED`, js/ui/phone-reminders.js).
+  **A fast knows its plan.** One that is due offers its planned start; more than 3 hours late, the tile asks instead of starting one
+  now. Food above 5 kcal from an hour after the start asks on the Food page whether the fast ended. A timer older than 36 hours
+  counts nowhere. The tile and the widget name the hour of the goal without a day. The last meal again is in the add sheet, too.
+  **Nothing is worked out from a weight nobody gave** on the Weight page and in the goal sheet; the calorie goal still says which
+  weight it counts with. A weigh-in has Undo. Under 18 the tile says nothing about weight to lose.
+  **Stretches, yoga poses and Pilates moves flow** (`repsEndAlone()`, js/core/exercises.js): their rep sets always end on their own,
+  whatever `strength.repSets` says, and a rest under 10 s between two of them (`flow: true` on its step) shows the next one and
+  "Starts in" instead of a ring. *Beside a strength exercise every rest keeps its screen*, as the row "what you did" must stay
+  in reach there (the rider's wish of 2.10.6). The page after a workout says nothing twice.
+  **The Up next row opens what it names** (`pageOfItem()`, js/ui/up-next.js; amends D51). App 1.8.0's widget opens Train, whose line does it.
+  **A page has one name everywhere**: Create and Progress, also in All features and the search; the old names are still found. Train's
+  pages of the body kinds may start a new workout (softens D51).
+  **A form with changes is never thrown away without a question** (`openForm()`, `guardForm()`, js/ui/form-guard.js; amends D21). Drafts of
+  a bike workout, a training plan and an own exercise live in sessionStorage `momentum.formDrafts`, four at most, for 6 hours, and
+  come back when the form is opened; an update waits for an open form with changes. Deleting a workout names the sessions and
+  plans it is in. *Else*: kept in the library, where a half-made workout would sync and show up in lists.
+  **The workshop.** `tools/look` checks before a push that every screen fits 320 × 648 in three languages, `tools/release` checks a
+  published version after it; `tests/start-budget.test.mjs` holds the start's files, bytes and ride reads; the number of Settings rows
+  stands in UX §7.40 and the newest release's pins in `tests/release-log.test.mjs`, one place each.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

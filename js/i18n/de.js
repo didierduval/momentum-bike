@@ -7004,6 +7004,10 @@ export const STRINGS = Object.freeze({
   'rel.r4161.1': 'Momentum öffnet viel schneller: in etwa einer halben Sekunde auf einem neueren Handy.',
   'rel.r4161.2': 'Die Liste zeigt Name, Zeit, Distanz und Puls jeder Aktivität. Draußen bleiben Pause und Beenden im Bild, und der Fahrbildschirm passt auch bei großer Schrift.',
   'rel.r4161.3': 'Wiegen: Plus, tippen, Haken. In der Lebensmittelsuche ersetzt das nächste Wort das letzte, und Rückgängig liegt nicht mehr auf den Knöpfen.',
+  // ---- 4.17.0 Every day easier (D81) ----
+  'rel.r4170.1': 'Fortschritt beginnt mit deinem Kalender und deinen Aktivitäten. Die Seite einer Fahrt vergleicht sie mit deiner letzten ähnlichen Fahrt, und Zurück führt dorthin, wo du warst.',
+  'rel.r4170.2': 'Die Flamme zählt die Wochen mit erreichtem Ziel, ein Ruhetag kostet also nichts. Ein Fasten, das du vergessen hast zu starten, schlägt die geplante Zeit vor, und Essen hinzufügen bietet deine letzte Mahlzeit wieder an.',
+  'rel.r4170.3': 'Yoga, Dehnen und Pilates laufen ohne Antippen durch. Ein Formular mit Änderungen fragt, bevor es schließt. Dein Jahr hat seine Seite auch ohne Radfahrt.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

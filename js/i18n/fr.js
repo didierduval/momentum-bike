@@ -7004,6 +7004,10 @@ export const STRINGS = Object.freeze({
   'rel.r4161.1': 'Momentum s’ouvre bien plus vite : en une demi-seconde environ sur un téléphone récent.',
   'rel.r4161.2': 'La liste montre le nom, le temps, la distance et la fréquence cardiaque de chaque activité. Dehors, Pause et Terminer restent à l’écran, et l’écran de sortie convient aux grands caractères.',
   'rel.r4161.3': 'Pesée : touche +, tape le chiffre, valide. Dans la recherche d’aliments, le mot suivant remplace le dernier, et Annuler ne couvre plus les boutons.',
+  // ---- 4.17.0 Every day easier (D81) ----
+  'rel.r4170.1': 'Progrès commence par ton calendrier et tes activités. La page d’une sortie la compare à ta dernière sortie du même genre, et Retour te ramène là où tu étais.',
+  'rel.r4170.2': 'La flamme compte les semaines où ton objectif est atteint : un jour de repos ne fait rien perdre. Un jeûne que tu as oublié de démarrer propose l’heure prévue, et Ajouter un aliment repropose ton dernier repas.',
+  'rel.r4170.3': 'Yoga, étirements et Pilates s’enchaînent sans toucher l’écran. Un formulaire modifié pose la question avant de se fermer. Ton année a sa page, même sans sortie vélo.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

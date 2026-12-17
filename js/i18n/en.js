@@ -7007,6 +7007,10 @@ export const STRINGS = Object.freeze({
   'rel.r4161.1': 'Momentum opens much faster: in about half a second on a recent phone.',
   'rel.r4161.2': 'The list shows the name, time, distance and heart rate of each activity. On a walk, Pause and Finish stay in view, and the ride screen fits large text.',
   'rel.r4161.3': 'Weigh-in: plus, type, tick. In the food search the next word replaces the last one, and Undo no longer covers the buttons.',
+  // ---- 4.17.0 Every day easier (D81) ----
+  'rel.r4170.1': 'Progress starts with your calendar and your activities. A ride’s page compares it with your last ride like it, and Back returns to the place you left.',
+  'rel.r4170.2': 'The flame counts weeks with your goal reached, so a rest day loses nothing. A fast you forgot to start offers its planned time, and Add food offers your last meal again.',
+  'rel.r4170.3': 'Yoga, stretching and Pilates flow without a tap. A form with changes asks before it closes. Your year has its page without a bike ride, too.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',
