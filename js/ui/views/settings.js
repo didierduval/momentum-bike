@@ -515,9 +515,16 @@ const bringsHealth = (backup) => Boolean(backup?.health || backup?.weights);
 /**
  * What "Replace" deletes first, in words: the health logs too when the file brings its own (4.0: one from before them
  * leaves this phone's as they are). Shared by Settings and History › Restore.
+ * 4.16.1: with an account that syncs, the deletions reach it and every device, and the words say so.
  * @param {{ health?: object|null, weights?: object|null }} backup parseBackup()'s
+ * @param {boolean} [account] restoreReachesAccount()'s
  */
-export const replaceWarnKey = (backup) => (bringsHealth(backup) ? 'restore.replaceWarn.health' : 'restore.replaceWarn');
+export const replaceWarnKey = (backup, account = false) => `restore.replaceWarn${account ? '.account' : ''}${
+  bringsHealth(backup) ? '.health' : ''}`;
+
+/** 4.16.1: somebody is signed in and has given consent: what "Replace" deletes here goes everywhere. @param {object} ctx */
+export const restoreReachesAccount = (ctx) => Boolean(ctx?.cloud?.auth?.user?.())
+  && ctx.cloud.consent?.state?.() === 'given';
 
 /**
  * The whole "Restored: …" toast; it names the health logs when the file brought some. Shared the same way.
@@ -1902,7 +1909,8 @@ function createSettings(root, ctx, params, deps) {
   const openRestoreSheet = (text, checked) => {
     const n = checked.rides.length;
     let mode = 'merge';
-    const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'), t(replaceWarnKey(checked)));
+    const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'),
+      t(replaceWarnKey(checked, restoreReachesAccount(ctx))));
     const seg = segControl({ label: t('hist.restore'), value: mode,
       options: [{ value: 'merge', label: t('restore.merge') }, { value: 'replace', label: t('restore.replace') }],
       onPick: (v) => {
@@ -1916,6 +1924,7 @@ function createSettings(root, ctx, params, deps) {
       try {
         // the rides on this phone before the import decide whether a Merge also brings the settings back
         const before = mode === 'replace' ? [] : await ctx.db.rides.list().catch(() => null);
+        if (mode === 'replace') await backupAllRides(ctx);   // 4.16.1: a file to go back to first; without it nothing is deleted
         const res = await ctx.db.importBackup(text, { mode });
         await restoreLibrary(ctx, res, mode);   // 2.0: importBackup returns the file's library and never writes it
         await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, the same way

@@ -2381,7 +2381,8 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
 1. **Month card** (`.month`): title "November 2026" + `‹ ›` (`.icon-btn`s; › disabled on the current month) ·
    `.month__stats`, four `.stat` cells (non-demo): "17" RIDES · "11 h 15 min" TIME · "317" KM (MI) · "6480" KCAL
    (labels `hist.month.*`) · `.month__trend` `i-arrow-up` "18% vs October" (moving minutes; neutral text-2; down
-   arrow when lower; hidden when the previous month has 0) · `.cal` grid Monday-first (6 rows ×
+   arrow when lower; hidden when the previous month has 0; 4.16.1: the running month is compared with the same days of
+   the month before, up to this time of day, "18% vs the same days in October", and says nothing while it is empty) · `.cal` grid Monday-first (6 rows ×
    7): ridden days `.has-ride`, demo-only days `.has-demo`, today `.is-today`. Tapping a ridden day scrolls the list to
    that day's ride and highlights it for 1 s (several rides that day → a sheet listing them).
 2. **Week groups** (ISO weeks, newest first, `.wk` header sticky under the page head):
@@ -2391,9 +2392,11 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
    - `.wkbars`: 7 day bars, height = minutes that day ÷ max(60, the week's highest day); day letters M–S.
    - `.wk__goal`: 4 px bar, gradient fill = week minutes ÷ weekly goal (capped at 100 %).
 3. **Ride rows** (`.ride-row`, ≥ 76 px, a `.card`): date block (`.ride-row__dow` "WED", `.ride-row__dom` "25") ·
-   name + badges (PR, GOAL, DEMO) · meta "18:12 · 32:10 · 15.42 km" (on rows 340 px wide or less it wraps instead
-   of cutting off the distance) · KPI right: "171 W" + `.tag--est` (no power: "142 bpm"; neither: "84 rpm") over
-   "329 kcal" · bottom `.zmix` from `summary.powerZoneSecs` (else `hrZoneSecs`; neither → no strip).
+   name (4.16.1: two lines when it needs them) + badges (PR and GOAL as icons, `.badge--ic`: `i-trophy`, `i-target`, named
+   "New personal best" and "Goal complete" for screen readers; DEMO a word) · meta "18:12 · 32:10 · 15.42 km · ♥ 142"
+   (the average heart rate when there is one, 4.16.1; on rows 340 px wide or less it wraps instead of cutting off the
+   distance) · KPI right: measured power, "171 W" over "329 kcal" (neither power nor heart rate: "84 rpm"). 4.16.1: no
+   right column when the power is an estimate (`.ride-row--wide`): the name has the room · bottom `.zmix` from `summary.powerZoneSecs` (else `hrZoneSecs`; neither → no strip).
    - Tap → `#/ride/<id>`. Long-press (500 ms) → sheet: Rename · Export TCX · Export CSV · Delete (confirm + Undo).
    - **No swipe-to-delete.** Months load progressively (infinite scroll by month).
 - Demo rides are listed (badge "DEMO") but excluded from month stats, week totals and bars.
@@ -2403,7 +2406,9 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
 - Landscape: rail + centred 640 px column.
 - Backup: "Back up everything" (2.0) downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
   "Restore a backup" → file picker → sheet "Restore {n} activities?" with `.seg` "Merge | Replace" (Replace shows the
-  danger line "This deletes the rides and workouts on this phone first.") → toast "Restored: 12 added, 3 already here." Invalid
+  danger line "This deletes the rides and workouts on this phone first."; 4.16.1: signed in with consent given, "This
+  deletes the rides and workouts on all your devices and in your account first.", since the deletions sync) → Replace first
+  saves a backup file of what is here, and deletes nothing when that fails (4.16.1) → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
 
 **2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
@@ -2433,7 +2438,7 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   out; no distance without a ride: "2 workouts · 24 min"); TIME is every kind's active time; the day bars and the goal
   bar are the weekly-goal minutes (rides' moving time, workouts' work time — the ring's).
 - **Workout row** (`.ride-row--strength`): the date block · `i-dumbbell` + the name (§5.17) + PR / DEMO (the GOAL of a
-  completed workout shows on its detail only, so names keep their room) · "07:00 · 7:50 · 5 exercises" · KPI "156 reps"
+  completed workout shows on its detail only, so names keep their room) · "07:00 · 7:50 · 5 exercises" (+ "♥ 118", 4.16.1) · KPI "156 reps"
   (sets when none counts reps: "13 sets") over "113 kcal"; no zone strip; its accessible name begins "Strength
   workout, ". Another kind: `i-clock`, "Activity", "12:00 · 20:00", its kcal. Tap → `#/ride/<id>` (§5.17); long-press →
   Rename · Delete (TCX and CSV are for rides only: `isRideExport` of export.js); delete and Undo with the workout's words.
@@ -7627,7 +7632,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 |---|---|
 | `hist.title` / `hist.backup` / `hist.restore` | History / Back up everything / Restore a backup |
 | `hist.month.rides` / `.time` / `.kcal` | Rides / Time / kcal (the distance cell's label is the unit word "km" / "mi") |
-| `hist.month.trend` | {pct}% vs {month} (the view adds `i-arrow-up` / `i-arrow-down`) |
+| `hist.month.trend` / `hist.month.trendSoFar` | {pct}% vs {month} / {pct}% vs the same days in {month} (the view adds `i-arrow-up` / `i-arrow-down`) |
 | `hist.week.this` / `hist.week.last` | This week / Last week |
 | `hist.week.totals` (`.one`) | {n} rides · {time} · {distance} (`.one`: 1 ride · {time} · {distance}) |
 | `hist.goal` / `hist.demo` / `hist.pr` | Goal / Demo / PR |
@@ -7638,6 +7643,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
 | `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} activities? (`.one`: Restore 1 activity?) / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
+| `restore.replaceWarn.account` / `restore.replaceWarn.account.health` | This deletes the rides and workouts on all your devices and in your account first. / This deletes the rides, workouts and health logs on all your devices and in your account first. |
 | `restore.done` / `restore.bad` | Restored: {added} added, {skipped} already here. / This file isn't a Momentum backup. |
 
 ### 9.9 Progress
