@@ -424,18 +424,13 @@ test('css: a word longer than its box breaks inside the sheet lead, the steps an
 
 // ---- the docs count what the code has (docs-1) ----------------------------------------------------------------------
 
-test('docs: UX §5.7, §7.40, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.1 say 61 rows and one rest', () => {
+test('docs: UX §7.40 counts the rows as PAGE_LISTS has them; §5.7, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.1 say one rest', () => {
   const counts = S.PAGE_KEYS.map((p) => S.pageRows(p).length);
   const total = counts.reduce((a, b) => a + b, 0);
-  assert.equal(total, 87);   // General › Reminders (docs/reminders.md); 4.16: the app's General › Shortcuts; the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2: Share;
-  // 2.11.0: Heart-rate alert; 3.2: General › Activities; 3.4: Strength › Switch sides; 3.6: Strength › − and + buttons;
-  // 3.7: Appearance › Accent colour; 3.10: the Account page (4 rows); 3.15: Floating numbers, Notification numbers,
-  // Home-screen widget (D58); 4.3: General › Also share (D66); 4.9: Goals › Set up my goals (D72); 4.10: the Walkthrough page (D74);
-  // 4.14: Account › Health data on the server (D78)
   const s740 = UX.slice(UX.indexOf('\n### 7.40 '), UX.indexOf('\n## 8. '));
-  const head = /\*\*(\d+) rows, at most 11 a page:\*\* ([^—]+)—/.exec(s740);
-  assert.equal(Number(head[1]), total);
-  assert.deepEqual([...head[2].matchAll(/\d+/g)].map((x) => Number(x[0])), counts);
+  // 4.17.0: the one place that says how many rows there are, whole and page by page. A new row changes it, and nothing else
+  const line = `**${total} rows, at most ${S.MAX_PAGE_ROWS} a page:** ${S.PAGE_KEYS.map((p, i) => `${t(`set.group.${p}`)} ${counts[i]}`).join(' · ')} —`;
+  assert.ok(s740.replace(/\s+/g, ' ').includes(line), `UX_SPEC §7.40 has to say: ${line}`);
   assert.match(s740, /the seven rows of\s+Strength/);
   assert.match(s740, /Strength › 1–7\./);
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
@@ -448,7 +443,7 @@ test('docs: UX §5.7, §7.40, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.
   assert.match(s926, /Strength the rest between sets \(m:ss\)/);
   const arch = read('docs/ARCHITECTURE.md');
   const d39 = arch.slice(arch.indexOf('- **D39 '), arch.indexOf('- **D40 '));
-  assert.match(d39, new RegExp(`${total} rows, at most 11 a page`));
+  assert.match(d39, /at most 11 rows a page \(how many there are: UX §7\.40;/);   // 4.17.0: the number itself stands there only
   assert.match(d39, /`strength\.restMoveSec` stays in the settings without a row/);
   const cc = read('docs/CONTRACT_CHANGES.md');
   const comment = cc.slice(cc.indexOf('    restMoveSec: 90,'), cc.indexOf('    weightStep: 1,'));

@@ -1,4 +1,4 @@
-// 4.16.1 "Fast, and nothing in the way" (ARCHITECTURE §10 D80, UX §7.88, §9.82): the newest release's pins. What it changed is
+// 4.16.1 "Fast, and nothing in the way" (ARCHITECTURE §10 D80, UX §7.88, §9.82). What it changed is
 // tested by tests/a-{shell,log,list,live,next}-4-16-1.test.mjs. Run: node --test tests/release-4-16-1.test.mjs
 
 import test from 'node:test';
@@ -11,16 +11,12 @@ import { STRINGS as DE } from '../js/i18n/de.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
-test('4.16.1, the newest release: its three lines, the numbers; the Android app stays 1.8.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.16.1', day: '2026-12-17', lines: 3 });
-  assert.equal(RELEASES[1].v, '4.16.0');
+test('4.16.1: its three lines (the versions and the newest release: tests/release-log.test.mjs)', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.16.1'), { v: '4.16.1', day: '2026-12-17', lines: 3 });
   for (const D of [EN, FR, DE]) {
     for (const n of [1, 2, 3]) assert.ok(D[`rel.r4161.${n}`], `line ${n}`);
     assert.equal(D['rel.r4161.4'], undefined, 'three lines');
   }
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.16\.1'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.16\.1'/);
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 10\n\s+versionName = "1\.8\.0"/);
 });
 
 test('its lines call things by their own names, and word for word as UX_SPEC §9.82', () => {

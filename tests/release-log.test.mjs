@@ -1,4 +1,5 @@
 // 2.3.1: the release log (Settings › Help & about › What's new) and Momentum without the bike (PLAN §1.4 H3).
+// 4.17.0: everything that holds for the newest release is here and reads RELEASES[0]: a release moves no test any more.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +26,23 @@ test('the release log: newest first, this version on top, every line in every la
     }
   }
   assert.deepEqual(releaseKeys({ v: '2.3.1', lines: 2 }), ['rel.r231.1', 'rel.r231.2']);
+});
+
+test('the newest release: one version in the app and its worker, no line too many, its texts as UX_SPEC §9 has them', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const [newest] = RELEASES;
+  assert.equal(/const VERSION = '([\d.]+)'/.exec(read('sw.js'))[1], newest.v, 'sw.js');
+  assert.match(newest.day, /^20\d\d-\d\d-\d\d$/);
+  const ux = read('docs/UX_SPEC.md');
+  for (const k of releaseKeys(newest)) assert.ok(ux.includes(`| \`${k}\` | ${EN[k]} | ${FR[k]} | ${DE[k]} |`), `UX_SPEC has no row for ${k}`);
+  const [after] = releaseKeys({ v: newest.v, lines: newest.lines + 1 }).slice(-1);
+  for (const D of [EN, FR, DE]) assert.equal(D[after], undefined, `${after}: release-log.js says ${newest.lines} lines`);
+});
+
+// the Android app has its own number, raised only with a new APK (android/): the one place that pins it
+test('the Android app is 1.8.0', () => {
+  const gradle = readFileSync(new URL('../android/app/build.gradle.kts', import.meta.url), 'utf8');
+  assert.match(gradle, /versionCode = 10\r?\n\s+versionName = "1\.8\.0"/);
 });
 
 test('without the bike: the setting, the same tabs (4.0 five), Today first; the first start asks nothing about it', () => {
