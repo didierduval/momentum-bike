@@ -32,10 +32,12 @@ test('Next time: a hold goes up 5 s; a stretch never; both sides count once; exe
   const list = nextTimes(record([
     set('plank', 0, { mode: 'time', sec: 40, tsec: 40 }), set('plank', 2, { mode: 'time', sec: 41, tsec: 40 }),
     set('cat-cow-stretch', 4, { mode: 'time', sec: 30, tsec: 30 }),
-    set('push-up', 6, { side: 'L' }), set('push-up', 7, { side: 'R', reps: 3 }),
+    set('push-up', 6, { side: 'L' }), set('push-up', 7, { side: 'R' }),
   ]));
   assert.deepEqual(list.map((d) => [d.ex, d.sets, d.value, d.next, d.up]), [
     ['plank', 2, 40, 45, true], ['cat-cow-stretch', 1, 30, 30, false], ['push-up', 1, 12, 13, true]]);
+  assert.equal(nextTimes(record([set('push-up', 6, { side: 'L' }), set('push-up', 7, { side: 'R', reps: 3 })]))[0].up, false,
+    '4.18.0: both sides must reach it');
   const top = nextTimes(record([set('push-up', 0, { reps: 100, target: 100 })]));
   assert.equal(top[0].next, 100, 'capped at 100 reps');
 });

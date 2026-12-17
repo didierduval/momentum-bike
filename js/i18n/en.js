@@ -3560,10 +3560,11 @@ export const STRINGS = Object.freeze({
   //   H1   sprog.
   // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
   'sprog.next.title': 'Next time',
-  'sprog.next.leadUp': 'Every set done at its target: one more rep a set next time (a hold 5 s longer).',
+  'sprog.next.leadUp': 'Every set done at its target: a little more next time.',
   'sprog.next.reps': '{sets} × {n}',
   'sprog.next.hold': '{sets} × {time}',
   'sprog.next.up': 'up from {was}',
+  'sprog.next.load': 'with {weight}, up from {was}',
   'sprog.next.use': 'Use next time',
   'sprog.next.used': 'Saved for next time',
   'sprog.next.saved': '{name} goes up next time.',

@@ -268,9 +268,9 @@ class EditView {
         return;
       }
       const taken = list(lib?.workouts).map((w) => w?.name).filter(Boolean);
-      // a library copy takes the loads its page shows the rider (his nearest weights and bands)
+      // a library copy takes the loads its page shows the rider (what he used last, his nearest weights and bands)
       draft = D.copyOf(src, { name: t('wo.my.copyName', { name: workoutText(src) }), taken, defaults,
-        equipment: lib?.equipment ?? null });
+        equipment: lib?.equipment ?? null, used: this.ctx.train?.lastLoads?.(src.id) ?? null });
     } else if (mine) {
       draft = D.draftOf(mine, { defaults });
     } else if (r.format) {

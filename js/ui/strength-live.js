@@ -13,6 +13,7 @@ import { exerciseById } from '../core/exercises.js';
 import { paceOf } from '../core/moves.js';
 import { figureOf, moveSide } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { BAND_LEVELS } from '../core/library.js';
+import { weightKinds } from '../core/strength.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { PROGRESS_RULES, paceAhead } from '../train/strength-progress.js';   // 2.5.0 the pace
 import { STRINGS, speech, t, tParts } from './strings.js';
@@ -930,14 +931,9 @@ function didRow(s, phase, { units, names, layout, back, chosen = null }) {
 /** My equipment's list of each kind of load (kv 'library'.equipment). */
 const LOAD_LISTS = Object.freeze({ band: 'bands', miniband: 'minibands', dumbbell: 'dumbbells',
   kettlebell: 'kettlebells' });
-const WEIGHT_KINDS = Object.freeze(['dumbbell', 'kettlebell']);
 
-/** The equipment an exercise holds, its first kind and the others it takes: the catalogue's, else your own's. */
-function equipOf(ex, workout) {
-  const src = exerciseById(ex) ?? ownExercise(ex, workout);
-  return { equip: typeof src?.equip === 'string' ? src.equip : 'none',
-    alt: Array.isArray(src?.equipAlt) ? src.equipAlt.filter((k) => typeof k === 'string') : [] };
-}
+/** The equipment an exercise holds (its first kind): the catalogue's, else your own's. */
+const equipOf = (ex, workout) => (exerciseById(ex) ?? ownExercise(ex, workout))?.equip ?? 'none';
 
 /** The rider's list of a kind: bands with a level, weights in kg above 0. */
 function listOf(equipment, kind) {
@@ -954,21 +950,14 @@ function bandKind(entry, workout) {
   const item = Array.isArray(block?.items) ? block.items[entry.item] : null;
   const id = isObj(item) && item.ex === entry.ex ? item.load?.band : null;
   if (typeof id === 'string') return id.startsWith('m') ? 'miniband' : 'band';
-  return equipOf(entry.ex, workout).equip === 'miniband' ? 'miniband' : 'band';
+  return equipOf(entry.ex, workout) === 'miniband' ? 'miniband' : 'band';
 }
 
 /** A set's kind of weight as strength.js itemTarget() resolves it: of the exercise's kinds (a goblet squat takes a
  * dumbbell or a kettlebell), those the workout's other exercises use first (Kettlebell 15: the kettlebell of its
  * swings), the first the rider lists any of — else the first. */
 function weightKind(entry, equipment, workout) {
-  const info = equipOf(entry.ex, workout);
-  const own = [info.equip, ...info.alt].filter((k) => WEIGHT_KINDS.includes(k));
-  const items = (Array.isArray(workout?.blocks) ? workout.blocks : [])
-    .flatMap((b) => (Array.isArray(b?.items) ? b.items : []));
-  const others = new Set(items.filter((it) => isObj(it) && it.ex !== entry.ex)
-    .map((it) => equipOf(it.ex, workout).equip));
-  const kinds = [...own.filter((k) => others.has(k)), ...own.filter((k) => !others.has(k))];
-  if (!kinds.length) kinds.push('dumbbell');
+  const kinds = weightKinds(entry.ex, workout);   // 4.18.0: one rule, in core
   return kinds.find((k) => listOf(equipment, k).length > 0) ?? kinds[0];
 }
 

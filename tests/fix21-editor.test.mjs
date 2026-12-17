@@ -142,7 +142,7 @@ test('E2: a library copy plays the loads its page showed (the rider\'s nearest w
   assert.deepEqual(D.copyOf(mine, { name: 'Copy', equipment: KIT }).blocks[0].items[0].load, { kg: 7, pair: true });
   // the editor passes My equipment
   assert.ok(has(read('js/ui/views/edit.js'), "draft = D.copyOf(src, { name: t('wo.my.copyName', "
-    + '{ name: workoutText(src) }), taken, defaults,\nequipment: lib?.equipment ?? null });'));
+    + '{ name: workoutText(src) }), taken, defaults,\nequipment: lib?.equipment ?? null, used: this.ctx.train?.lastLoads?.(src.id) ?? null });'));
 });
 
 // ---- E4, R5: "Last time" counts an each-side set once ------------------------------------------------------------

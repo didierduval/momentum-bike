@@ -11,14 +11,15 @@ import { DASH, fmtDuration, fmtInt, fmtLoad, isNum, kgToLb, lbToKg } from '../..
 import { DONE_STATUSES, WEEKLY_RULE, isDemo, isStrength } from '../../core/activity.js';
 import { styleOfWorkout } from '../../core/exercises.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
-import { STRENGTH_LIMITS, workoutTotals } from '../../core/strength.js';
+import { STRENGTH_LIMITS, isReadyMade, workoutTotals } from '../../core/strength.js';
+import { ageGate, bornOf } from '../../core/social.js';   // 4.18.0 under 16 nothing gets heavier
 import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { streakShown } from '../../ride/insights.js';   // 4.17.0 the flame counts weeks (D81)
 import { STRINGS, t } from '../strings.js';
 import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
-import { amrapScores, applyNext, nextTimes, topDose } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
+import { PROGRESS_RULES, amrapScores, applyNext, holdsNext, nextRows } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import { strengthBadgeCards } from '../badges.js';   // 2.7.0 strength rewards (UX §7.50)
 import { withChallengeCard, workoutChallengeAchievement } from '../challenge.js';   // monthly challenges (UX §7.29, §7.50)
 import {
@@ -645,11 +646,18 @@ export function setFields(s) {
   return out;
 }
 
+/** 4.18.0: a record's strength part without the weights accepted for next time (`next`). */
+function withoutNext(strength) {
+  const { next, ...rest } = strength ?? {};
+  return rest;
+}
+
 /**
  * The record after the set editor (UX §5.17): each changed set's reps, seconds, weight or band level, its status
  * following them (0 → skipped; a timed set short of its target → partial), the summary rebuilt with the rider's
  * profile and the record's streams (the rating kept), and the exercise bests worked out again against the earlier
- * workouts (the week and streak achievements stay). Pure: returns a new record.
+ * workouts (the week and streak achievements stay). 4.18.0: weights accepted for next time are dropped, the card asks
+ * afresh. Pure: returns a new record.
  * @param {object} record
  * @param {Map<number, object>|Record<number, object>} edits set index (in strength.sets) → { reps, sec, kg, band }
  * @param {{ profile?: object|null, streams?: object|null, records?: object[] }} [opts]
@@ -671,7 +679,7 @@ export function applySetEdits(record, edits, { profile = null, streams = null, r
     else next.status = 'done';
     return next;
   });
-  const out = { ...record, strength: { ...record.strength, sets } };
+  const out = { ...record, strength: { ...withoutNext(record?.strength), sets } };
   try {
     const fresh = summarizeStrength(out, { profile, streams });
     out.summary = { ...(isObj(record.summary) ? record.summary : {}), ...fresh };
@@ -804,7 +812,7 @@ class StrengthPage {
       // 4.17.0: every set done is the header's own news; the card says what is missing
       this.strength && !(this.isSummary && isComplete(r)) ? this.workoutCard() : null,
       this.strength ? this.exercisesCard() : null,
-      this.strength && this.isSummary ? this.nextCard() : null,
+      this.strength && this.isSummary ? this.nextSlot() : null,
       this.achStrip(),
       this.strength ? this.insightCard(this.isSummary && plain) : null,
       this.hrCard(),
@@ -901,12 +909,16 @@ class StrengthPage {
   setRpe(value) {
     const before = this.record;
     const patch = strengthRpePatch(before, before.rpe === value ? null : value);
+    // 4.18.0: after a workout rated Very hard nothing gets heavier, so a weight accepted before the rating goes too
+    if (patch.rpe >= PROGRESS_RULES.hardRpe && before.strength?.next) patch.strength = withoutNext(before.strength);
     this.record = { ...before, ...patch };
     this.syncRpe();
+    this.syncNext();
     this.writeRecord(patch).catch(() => {
       if (!this.alive) return;
-      this.record = { ...this.record, rpe: before.rpe, summary: before.summary };
+      this.record = { ...this.record, rpe: before.rpe, summary: before.summary, strength: before.strength };
       this.syncRpe();
+      this.syncNext();
     });
   }
 
@@ -964,39 +976,68 @@ class StrengthPage {
           t(sc.diff > 0 ? 'fmt.score.up' : sc.diff === 0 ? 'fmt.score.same' : 'fmt.score.down', { score: text(sc.prev) })))));
   }
 
+  /** 4.18.0: the Next time card or its empty place, so that a tap on the rating changes the card alone. */
+  nextSlot() {
+    this.nextEl = this.nextCard() ?? this.h('div', { hidden: true });
+    return this.nextEl;
+  }
+
+  syncNext() {
+    const old = this.nextEl;
+    if (old?.isConnected) old.replaceWith(this.nextSlot());
+  }
+
   /**
    * 2.5.0 (UX §7.48): NEXT TIME — the dose to try next of each exercise that goes up ("Push-up · 3 × 13 · up from 12";
    * 4.17.0: no card when none does) and, for one of your own workouts, Use next time (the workout goes up in your library).
+   * 4.18.0: with the weight ("3 × 8 · with 10 kg, up from 8 kg"; strength-progress.nextRows). A ready-made workout's
+   * heavier weights are kept in this record (strength.next), where its next start finds them (lastLoads).
    */
   nextCard() {
     const { h } = this;
-    const doses = nextTimes(this.record).filter((d) => d.up);
-    if (!doses.length || isDemo(this.record)) return null;
-    const wid = this.record.strength?.workout?.id;
-    const own = (this.ctx.library?.get?.()?.workouts ?? []).find((w) => w?.id === wid) ?? null;
+    if (isDemo(this.record)) return null;
+    const workout = this.record.strength?.workout;
+    const lib = this.ctx.library?.get?.() ?? null;
+    const { rows: doses, ask } = nextRows(this.record, { records: this.records, equipment: lib?.equipment ?? null,
+      base: strengthWorkoutById(workout?.id), young: ageGate(bornOf(this.ctx.settings?.profile), Date.now()) === 'no' });
+    if (!doses.length) return null;
+    const own = (lib?.workouts ?? []).find((w) => w?.id === workout?.id) ?? null;
     const dose = (d, v) => (d.mode === 'time' ? t('sprog.next.hold', { sets: d.sets, time: fmtDuration(v) })
       : t('sprog.next.reps', { sets: d.sets, n: v }));
-    // already saved (this summary again, after a reload): the own workout holds the higher dose of every exercise
-    const items = own ? (own.blocks ?? []).flatMap((b) => b?.items ?? []) : [];
-    const saved = this.nextUsed || (own && doses.every((d) => {
-      const mine = items.filter((x) => x?.ex === d.ex && (x.mode === 'time') === (d.mode === 'time')).map(topDose);   // 4.17.1: a ladder's top
-      return mine.length > 0 && Math.max(...mine) >= d.next;
-    }));
+    const load = (d, kg) => fmtLoad(kg, this.units, { pair: d.pair });
+    // already saved (this summary again, after a reload): the own workout, or this record, holds it all
+    const next = this.record.strength?.next;
+    const saved = this.nextUsed || (ask ? Object.keys(ask).every((ex) => next?.[ex] === ask[ex]) : own && holdsNext(own, doses));
     let btn = null;
-    if (own) {
+    if (ask || (own && !isReadyMade(workout))) {
       btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: saved ? true : null,
-        dataset: { fk: 'next-use' }, onClick: () => this.useNext(own, doses) },
+        dataset: { fk: 'next-use' }, onClick: () => (ask ? this.acceptNext(ask) : this.useNext(own, doses)) },
       saved ? [this.icon('check'), t('sprog.next.used')] : t('sprog.next.use'));
     }
     return h('section', { class: 'card ssum-next', 'aria-labelledby': 'ssum-next-title' },
       h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id: 'ssum-next-title' }, t('sprog.next.title'))),
       h('p', { class: 'ssum-next__lead' }, t('sprog.next.leadUp')),
       h('ul', { class: 'ssum-next__list' }, doses.map((d) => h('li', { class: 'ssum-next__row is-up' },
-        h('span', { class: 'ssum-next__name' }, exerciseName(d.ex, this.record.strength?.workout)),
+        h('span', { class: 'ssum-next__name' }, exerciseName(d.ex, workout)),
         h('span', { class: 'ssum-next__dose u-num' }, dose(d, d.next)),
-        h('span', { class: 'ssum-next__why' },
-          t('sprog.next.up', { was: d.mode === 'time' ? fmtDuration(d.value) : String(d.value) }))))),
+        h('span', { class: 'ssum-next__why' }, d.kg ? t('sprog.next.load', { weight: load(d, d.kg), was: load(d, d.wasKg) })
+          : t('sprog.next.up', { was: d.mode === 'time' ? fmtDuration(d.value) : String(d.value) }))))),
       btn);
+  }
+
+  /** 4.18.0 "Use next time" on a ready-made workout: the heavier weights, kept in this record for its next start. */
+  async acceptNext(next) {
+    const before = this.record;
+    const strength = { ...before.strength, next };
+    this.record = { ...before, strength };
+    this.syncNext();
+    try {
+      await this.writeRecord({ strength });   // a failure says so itself
+      this.ctx.ui?.toast?.(t('sprog.next.saved', { name: strengthName(this.record) }), { icon: 'check' });
+    } catch {
+      this.record = { ...this.record, strength: before.strength };
+      if (this.alive) this.syncNext();
+    }
   }
 
   /** "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). */
@@ -1329,6 +1370,7 @@ class StrengthPage {
       records: this.records });
     const patch = { strength: next.strength, summary: next.summary, sources: next.sources, achievements: next.achievements };
     this.record = next;
+    this.nextUsed = false;
     this.render();
     this.writeRecord(patch).then(() => {
       if (this.alive) this.ctx.ui.toast(t('ssum.sets.saved'));
