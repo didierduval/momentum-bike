@@ -6444,29 +6444,34 @@ height in feet and inches) with the decimal sign of the language.
   already → `wgt.goal.projWait`), and, when the pace asked is faster than about 1 % of the weight a week, a gentle
   `wgt.goal.tooFast` with that safe pace. The goal sheet: the goal weight, By a date (a date from tomorrow) or At a pace
   (0.25 · 0.5 · 0.75 · 1 kg, or 0.5 · 1 · 1.5 · 2 lb a week), the same live line and note, under 18 `wgt.goal.young`;
-  Save, Remove the goal.
+  Save, Remove the goal. 4.17: without a weigh-in and a weight in the profile other than the app's start value the sheet names
+  no weight now and starts empty; under 18 `wgt.goal.young` stands above the field.
 - **BMI**: the value and its WHO category (from the value rounded to 0.1: under 18.5, 18.5–24.9, 25–29.9, 30–34.9,
   35–39.9, 40 and over), a bar from 15 to 40 with a marker, the healthy weight range for the height, and what BMI can't
   tell (`wgt.bmi.note`; 4.7: once there is a body-fat estimate, what the two say together, `msr.case.*`). Under 18 no category
   (`wgt.bmi.young`): BMI is read on growth charts. No height → **Add your height** (#/settings?open=height). From the latest
-  weigh-in, else the profile weight.
+  weigh-in, else the profile weight unless it is the app's start value (4.17: no BMI card and no energy numbers then).
 - **Measurements** (4.7; until 4.6 a card for the waist): one row to #/measures (§7.79) with the latest waist and the body fat
   (`msr.row.both`), the waist alone, or **Measure your waist**.
 - **Energy**: the resting rate (Mifflin–St Jeor; no sex set: the average of the two), with everyday life (Mostly
   sitting × 1.2 · Some walking × 1.375 · On your feet × 1.55, `profile.lifestyle`), the workouts Momentum counted in
   the last 7 days (their own estimates, demo rides left out) spread over the days, and the total a day; with a goal,
   what its pace means a day (7 700 kcal per kg). Needs the date of birth, the height and a weight
-  (`wgt.energy.need` → Settings › Profile). 4.0: under 18 only `wgt.energy.young`, no numbers (ARCHITECTURE §10 D60).
+  (`wgt.energy.need` → Settings › Profile, or 4.17 the weigh-in sheet when the weight is missing). 4.0: under 18 only `wgt.energy.young`, no numbers (ARCHITECTURE §10 D60).
 - **Log**: every entry, newest first — the weight and/or the waist, the day and time, the change from the weigh-in
   before; the first 10, then **Show all {n}**. A tap opens the entry in the weigh-in sheet.
 - **Weigh-in reminder**: the ride reminders' sheet (§7.21) with its own key, title, lead, event and file
   (`goals.weighIn`, 07:30 by default, no plans). 4.2: in the Android app a switch of its own (§7.75).
 
 The **weigh-in sheet**: a day (today at most), a time, the weight (one decimal) and an optional waist; Save adds or
-changes it (`wgt.toast.added` / `saved`); an entry being changed has Delete, with Undo in its toast. The latest
+changes it (`wgt.toast.added` / `saved`); an entry being changed has Delete; 4.17: Undo in every toast, and no day to
+come (`trk.future`). The latest
 weigh-in is the profile weight: calories and W/kg follow the log. A typo past the hard range ("784" kg) is set to the
 range's end as the field loses focus; the Save tap that does it only shows it (`valid.high` / `valid.low` under the
 field), the next Save keeps it; the goal sheet's weight the same (`rangeGuard()`, 3.13).
+
+**Today's tile** (4.17): under the weight "2.3 kg to go" (`today.weight.left`) while a goal is not reached; without one, once it
+is reached and under 18 the day of the weigh-in.
 
 **Settings › Profile**: **Weight** opens the weigh-in sheet; **Height** shows feet and inches in imperial ("5 ft 10 in",
 typed as 5'10, 5 10 or 70); **Age** becomes **Date of birth** (`set.you.born`): a date field (ages 10–100), its age in

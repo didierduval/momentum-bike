@@ -7,7 +7,8 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DASH, MINUS, decimal, fmtDate, isNum, kgToLb, lbToKg } from '../core/format.js';
 import { LIMITS, OPTIONS, ageOn, parseIsoDate } from '../core/settings.js';
-import { PACES, adultBmi, entryId, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
+import { currentWeight } from '../core/body-fat.js';
+import { PACES, adultBmi, dayEnd, entryId, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
 import { waistsOf } from '../core/measures.js';   // 4.7 (D70): a waist lives in two logs
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
 
@@ -239,15 +240,23 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
     const mass = read(weightField, mLim);
     const len = read(waistField, lLim);
     if (atMs === null) return err.show('wgt.sheet.noDate');
+    if (day.value > isoDay(Date.now())) return err.show('trk.future');   // 4.17.0: `max` only limits the picker
     if (mass === null && len === null) return err.show('wgt.sheet.nothing');
     err.show(null);
     const next = { id: entry?.id ?? entryId(atMs), at: atMs, kg: fromMass(mass, units),
       waistCm: len === null ? null : imperial(units) ? len * CM_PER_IN : len };
     busy = true;
+    const profileKg = ctx.settings?.profile?.weightKg;
+    const undo = async () => {
+      const left = await ctx.weights.update((r) => (editing ? withEntry(r, entry) : withEntry(r, null, next.id)));
+      // the only weigh-in went: the profile has the weight it had before
+      if (!latestWeighIn(left) && isNum(profileKg)) await ctx.saveSettings({ profile: { weightKg: profileKg } });
+    };
     try {
       await ctx.weights.update((r) => withEntry(r, next));
       close?.();
-      ctx.ui.toast(t(editing ? 'wgt.toast.saved' : 'wgt.toast.added'));
+      ctx.ui.toast(t(editing ? 'wgt.toast.saved' : 'wgt.toast.added'), { action: { label: t('common.undo'),
+        onClick: () => undo().catch((e) => console.error('[weight] undo', e)) } });
     } catch (e) {
       busy = false;
       console.error('[weight] save', e);
@@ -295,7 +304,7 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
   const s = ctx.settings ?? {};
   const rec = ctx.weights?.get?.();
   const last = latestWeighIn(rec);
-  const curKg = last?.kg ?? s.profile?.weightKg ?? null;
+  const curKg = currentWeight(rec, s.profile)?.kg ?? null;   // 4.17.0: the app's 75 kg is nobody's weight
   const old = s.goals?.weight ?? null;
   const choices = paceChoices(units);
   const draft = {
@@ -349,7 +358,7 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
     const goal = stored();
     const probe = last ? rec : { entries: isNum(curKg) ? [{ id: 'now', at: now, kg: curKg }] : [] };
     const st = goal ? goalStatus(goal, probe, now) : null;
-    save.disabled = !goal || (goal.by === 'date' && (st?.late ?? false));
+    save.disabled = !goal || (goal.by === 'date' && (st ? st.late : dayEnd(goal.date) <= now));
     line.textContent = goalLine(st, units);
     warn.hidden = !st?.tooFast;
     if (st?.tooFast) warn.lastChild.textContent = t('wgt.goal.tooFast', { safe: paceText(st.safeKg, units) });
@@ -371,8 +380,8 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
   update();
   const content = h('div', { class: 'weigh-goal' },
     isNum(curKg) && h('p', { class: 'sheet__lead' }, t('wgt.goal.lead', { now: massText(curKg, units) })),
-    goalField.el, h('div', { class: 'field' }, seg.el), byDate, byPace, line, warn,
-    young && h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.goal.young'))));
+    young && h('p', { class: 'dq' }, icon('info'), h('span', null, t('wgt.goal.young'))),
+    goalField.el, h('div', { class: 'field' }, seg.el), byDate, byPace, line, warn);
   close = ctx.ui.sheet(content, { title: t(old ? 'wgt.goal.edit' : 'wgt.goal.set'), actions: [save, remove].filter(Boolean),
     initialFocus: goalField.input });
   return close;

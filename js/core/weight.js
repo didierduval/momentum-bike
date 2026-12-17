@@ -309,9 +309,11 @@ const START_OFF_WEEKLY = 1.5;
 /**
  * 4.16.1: the weight a goal that looks passed really started from. A goal set on an old weight or on a typo has a wrong
  * `fromKg`: when the weigh-in just before the goal was set, or the first one after it, lies on the other side of the
- * goal and too far off for the time between, that weigh-in is the start.
+ * goal and too far off for the time between, that weigh-in is the start. 4.17.0: a goal set before any weight was given
+ * starts at the first weigh-in.
  */
 function realStart(goal, rec) {
+  if (!isNum(goal.fromKg)) return isNum(goal.fromAt) ? weighIns(rec).find((e) => e.at >= goal.fromAt)?.kg ?? null : null;
   if (!isNum(goal.fromAt)) return goal.fromKg;
   const list = weighIns(rec);
   const before = list.filter((e) => e.at <= goal.fromAt).length;
@@ -341,7 +343,7 @@ export function goalStatus(goal, rec, now) {
   const left = Math.abs(cur - goal.kg);
   // > 0: set to lose, < 0: to gain; a goal set where one was already is one to stay, and goes both ways
   const isPast = (from) => isNum(from) && Math.abs(from - goal.kg) >= 0.1 && (from - goal.kg) * (goal.kg - cur) > 0;
-  const start = isPast(goal.fromKg) ? realStart(goal, rec) : goal.fromKg;
+  const start = !isNum(goal.fromKg) || isPast(goal.fromKg) ? realStart(goal, rec) : goal.fromKg;
   const past = isPast(start);
   const dir = left < 0.1 || past ? 'reached' : goal.kg < cur ? 'lose' : 'gain';
   let perWeek = null;

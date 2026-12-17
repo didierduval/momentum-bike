@@ -5041,6 +5041,7 @@ export const STRINGS = Object.freeze({
   'today.supp.done': 'Tout est pris',
   'today.supp.take': 'Prendre {name}',
   'today.weight.none': 'Pas encore de pesée',
+  'today.weight.left': 'encore {left}',
   'today.height.none': 'Pas encore mesurée',
   'today.height.add': 'Ajouter une taille',
   'today.coach.ask': 'Pose une question sur ta journée',
