@@ -358,7 +358,7 @@ class ProgressView {
     const ev = ctx.events;
     if (ev?.on) {
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
-      this.offs.push(ev.on('settings', () => { if (this.loaded) this.render(); }));
+      for (const type of ['settings', 'day']) this.offs.push(ev.on(type, () => { if (this.loaded) this.render(); }));   // 4.16.1: 'day'
     }
     this.offs.push(ctx.dom.longPress(this.page, { selector: '[data-metric]', onFire: (el) => this.explain(el) }));
     this.load();

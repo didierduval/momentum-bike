@@ -9,7 +9,7 @@ import { dayKey, keyStart, shiftDay } from '../core/day.js';
 import { featureById } from '../core/feature-map.js';
 import { firstHealthWeek, healthWeek, mondayOf } from '../core/health-week.js';
 
-const EVENTS = Object.freeze(['food', 'water', 'fasts', 'supplements', 'doses', 'weights', 'settings']);
+const EVENTS = Object.freeze(['food', 'water', 'fasts', 'supplements', 'doses', 'weights', 'settings', 'day']);
 const noon = (key) => new Date((keyStart(key) ?? 0) + 12 * 3_600_000);
 
 /** A week in words: This week, Last week, else its days ("23 – 29 Nov"). @param {string} week its Monday @param {number} now */
@@ -32,6 +32,7 @@ function countText({ id, met, of }) {
  */
 export function createHealthWeek(ctx) {
   let week = mondayOf(dayKey(Date.now()));
+  let running = week;   // 4.16.1: the week that ran when this was drawn last: shown, it moves on with a new Monday
   let records = [];
   const el = h('section', { class: 'card hweek', hidden: true, 'aria-labelledby': 'hweek-title' });
 
@@ -55,7 +56,8 @@ export function createHealthWeek(ctx) {
     el.hidden = first === null;
     if (first === null) return;
     const current = mondayOf(dayKey(now));
-    if (week > current) week = current;
+    if (week === running || week > current) week = current;
+    running = current;
     const fk = el.contains(document.activeElement) ? document.activeElement.dataset?.fk : null;
     const rows = healthWeek({ ...data, week, now });
     const letter = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'narrow' });

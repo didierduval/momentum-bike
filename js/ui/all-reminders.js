@@ -11,7 +11,8 @@ import { WEIGH_IN, openRemindersSheet, remindersValueText } from './reminders.js
 import { logRow, note, section } from './tracker-parts.js';
 import { phoneSwitches, timeText } from './tracker-reminders.js';
 
-const QUIET_START = Object.freeze({ from: '22:00', to: '07:00' });
+/** 4.16.1: after the bedtime vitamins at 22:00 (supplements.js DAY_PARTS), else they would wait until the morning. */
+export const QUIET_START = Object.freeze({ from: '22:30', to: '07:00' });
 
 /** The trackers' rows: each one's reminders by name (js/ui/phone-reminders.js) and how its sheet opens. */
 export const REMINDER_ROWS = Object.freeze([

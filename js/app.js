@@ -69,6 +69,7 @@ import { RETRY, createTrainController, workoutName } from './ui/train-controller
 import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.combo (D45)
 import { wireAutoStart } from './ui/auto-start.js';   // 3.14 pedalling asks what to start (D56)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
+import { dayKey } from './core/day.js';   // 4.16.1: the 'day' event
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { isFindKey } from './ui/find-key.js';   // 4.6 the search of the whole app (D69)
 import { wireLevels } from './ui/level-test.js';   // 4.11 the plans: Free, Plus, Pro, Family (D75)
@@ -376,6 +377,21 @@ export function sameRoute(a, b) {
   const qa = Object.entries(a.query ?? {}).sort();
   const qb = Object.entries(b.query ?? {}).sort();
   return qa.length === qb.length && qa.every(([k, v], i) => qb[i][0] === k && qb[i][1] === v);
+}
+
+/** 4.16.1: what an address asks its page to open once (a sheet, the scanner), with the meal it is for and the search's "again". */
+const OPENS_ONCE = Object.freeze(['add', 'scan', 'meal', 'end', 'start', 'open', 'again']);
+
+/**
+ * 4.16.1: the route that stays once its page has been told to open something: without those words. Kept in the address
+ * they opened the sheet again on Back and on a reload, and the same reminder or shortcut tapped again was no new address.
+ * The trackers, the coach, Friends and the Bike page (its race and video sheets); any other route comes back as it is.
+ * @param {{ route: string, query?: Record<string, string> }} r
+ */
+export function withoutOpening(r) {
+  const query = r?.query ?? {};
+  if (!(HEALTH_PAGES.has(r?.route) || r?.route === 'ride') || !OPENS_ONCE.some((k) => Object.hasOwn(query, k))) return r;
+  return { ...r, query: Object.fromEntries(Object.entries(query).filter(([k]) => !OPENS_ONCE.includes(k))) };
 }
 
 /** The live route that pins the router (pinRoute()): the given `pin`, else '#/ride' for `rideActive: true`. */
@@ -2438,6 +2454,7 @@ function onVisibility() {
     syncRelease();                // D13 R1, L1: no ride → let go of the bike after 30 s (computer) / 3 min (phone)
     return;
   }
+  checkDay();                     // 4.16.1: before the first tap of the morning
   idle.lastAt = Date.now();       // D13: back on the page, the idle count of a computer starts again
   syncRelease();
   reconnectReleased('visible');   // D13 R4: take back what the background let go of, without the chooser
@@ -2621,6 +2638,7 @@ function onFullscreenChange() {
 
 function startTimers() {
   clearInterval(timers.tick);
+  checkDay();
   timers.tick = setInterval(onTick, TIMING.tickMs);
 }
 
@@ -2629,9 +2647,21 @@ function stopTimers() {
   for (const key of ['demo', 'level', 'lastFinished', 'background', 'idle']) clearTimeout(timers[key]);
 }
 
+let dayNow = null;   // the local day as last seen (core/day.js dayKey)
+
+/** 4.16.1: 'day' once when the local day is another one (midnight, the morning after): the open page draws itself anew. */
+function checkDay() {
+  const day = dayKey(Date.now());
+  if (day === dayNow) return;
+  const first = dayNow === null;
+  dayNow = day;
+  if (!first) ctx.events.emit('day', { day });
+}
+
 function onTick() {
   if (dead) return;
   const now = Date.now();
+  checkDay();
   safe(() => recorder.tick(), 'recorder.tick');
   away.tick();   // 2.0 (D35): a workout's due seconds and its cues' 3-2-1 (nothing while no workout runs)
   if (now - lastCueTickAt >= TIMING.cueTickMs - 25) {
@@ -2903,9 +2933,36 @@ function onHashChange() {
     openPendingShare();
   }
   const st = history.state;
+  if ((st === null || st === undefined) && opensHere(parseRoute(location.hash)) && !document.getElementById('overlay-root')?.childElementCount) {
+    openHere(location.hash);
+    return;
+  }
   depth = nextDepth(st, depth);
   if (st === null || st === undefined) history.replaceState({ mDepth: depth }, '');
   render();
+}
+
+/** 4.16.1: whether a route is the page shown now, asked to open something on it. */
+function opensHere(r) {
+  const bare = withoutOpening(r);
+  return bare !== r && !pendingSwap && !livePin() && sameRoute(bare, mounted?.r);
+}
+
+/**
+ * 4.16.1: a reminder or a shortcut for the page that is there already. The browser has made a history entry for it; that
+ * one goes again and the page's own asks instead, else every tap would leave a Back that does nothing.
+ */
+function openHere(hash) {
+  let ran = false;
+  const ask = () => {
+    if (ran) return;
+    ran = true;
+    window.removeEventListener('popstate', ask);
+    setTimeout(() => go(hash, { replace: true }), 0);   // after the hashchange of the step back
+  };
+  window.addEventListener('popstate', ask);
+  setTimeout(ask, TIMING.historySettleMs);
+  history.back();
 }
 
 /**
@@ -2932,7 +2989,7 @@ function navigate(hash, replace, overGuard = false) {
   if (!routerOn || dead) return;
   const target = routeHash(parseRoute(hash));
   if (routeHash(parseRoute(location.hash)) !== target) {
-    if (replace) {
+    if (replace || opensHere(parseRoute(target))) {   // 4.16.1: a sheet of the page shown is no step of its own
       history.replaceState(routerState(history.state, depth, { overGuard }), '', target);
     } else {
       depth += 1;
@@ -3049,10 +3106,16 @@ function swapView(mod, r) {
     dom.clear(root);
     setRouteAttrs(r);
     const view = mod?.default;
+    // 4.16.1: before the page opens its sheet, which puts a history entry of its own on top
+    const stays = withoutOpening(r);
+    if (stays !== r && sameRoute(current, r)) {
+      history.replaceState(history.state, '', routeHash(stays));
+      current = stays;
+    }
     if (view) {
       try {
         view.mount(root, ctx, { id: r.id, query: { ...r.query } });
-        mounted = { view, r };
+        mounted = { view, r: stays };
       } catch (err) {
         console.error(`[app] the ${r.view} view failed to mount`, err);
         safe(() => view.unmount?.(), 'view unmount');
@@ -3061,7 +3124,7 @@ function swapView(mod, r) {
     }
     if (!mounted) {
       renderViewError(root, r);
-      mounted = { view: { unmount() {} }, r, failed: true };
+      mounted = { view: { unmount() {} }, r: stays, failed: true };
     }
     root.focus({ preventScroll: true });
   };
@@ -3132,6 +3195,7 @@ function syncTabs() {
     if (label && label.textContent !== text) label.textContent = text;
   }
   nav.style.setProperty('--tabs', String(cells));
+  nav.classList.remove('is-waiting');   // 4.16.1: index.html's own English links are not shown before this
   if (current) setRouteAttrs(current);   // 4.15 (D79): Progress's pages light Today or Progress, by the bar
   syncFriendsCount();
 }

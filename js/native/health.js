@@ -6,6 +6,7 @@
 // height log, drinks and foods go there only (writeLog, app 1.6.0: health-logs.js). Demo rides never go. Pure helpers
 // first; createHealth() talks to the app (a no-op in a browser).
 
+import { styleOfWorkout } from '../core/exercises.js';
 import { isNum } from '../core/format.js';
 
 /** Health Connect's sport for an outdoor activity's `sport`, as HealthConnect.kt names them. */
@@ -59,7 +60,7 @@ export function healthSession(record, streams, { version = 0 } = {}) {
   let sport = null;
   if (kind === 'ride') sport = 'bike';
   else if (kind === 'outdoor') sport = OUTDOOR[record.outdoor?.sport] ?? null;   // js/outdoor/outdoor-recorder.js
-  else if (kind === 'strength') sport = 'strength';
+  else if (kind === 'strength') sport = styleOfWorkout(record.strength?.workout);   // 4.16.1: yoga, Pilates, a stretch as such
   else if (kind === 'cardio') sport = 'bike';   // a session's bike part done without the bike
   else if (kind === 'machine') sport = MACHINE[record.machine?.type] ?? null;   // 3.13: a treadmill, rower, cross-trainer
   if (!sport) return null;

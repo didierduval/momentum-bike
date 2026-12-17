@@ -77,11 +77,15 @@ class TodayView {
         actions: [headButton('edit', t('today.edit'), () => openTilesSheet(ctx), 'tiles-edit')] }),
       this.body);
     clear(root).append(this.page);
-    const types = new Set(['settings', 'library', ...Object.values(TILES).flatMap((x) => x.events)]);
+    const types = new Set(['settings', 'library', 'day', ...Object.values(TILES).flatMap((x) => x.events)]);
     for (const type of types) this.offs.push(ctx.events.on(type, () => this.refresh()));
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ctx.events.on(type, () => this.loadRecords()));
     const clock = setInterval(() => this.refresh(), CLOCK_MS);
     this.offs.push(() => clearInterval(clock));
+    // 4.16.1: back on the page after hours: right at once, not with the clock's next look
+    const shown = () => { if (document.visibilityState === 'visible') this.refresh(); };
+    document.addEventListener('visibilitychange', shown);
+    this.offs.push(() => document.removeEventListener('visibilitychange', shown));
     this.refresh();
     this.loadRecords();
   }

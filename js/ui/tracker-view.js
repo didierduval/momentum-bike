@@ -47,7 +47,7 @@ export function trackerView(o) {
         if (fk) v.body.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus?.({ preventScroll: true });
       };
       clear(root).append(v.page);
-      for (const type of new Set(['settings', ...o.events])) v.offs.push(ctx.events.on(type, () => v.refresh()));
+      for (const type of new Set(['settings', 'day', ...o.events])) v.offs.push(ctx.events.on(type, () => v.refresh()));
       if (o.clockMs) {
         const clock = setInterval(() => v.refresh(), o.clockMs);
         v.offs.push(() => clearInterval(clock));

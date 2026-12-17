@@ -114,7 +114,7 @@ class WeightView {
     const ev = ctx.events;
     if (ev?.on) {
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
-      for (const type of ['weights', 'measures', 'settings', 'reminders']) this.offs.push(ev.on(type, () => this.render()));
+      for (const type of ['weights', 'measures', 'settings', 'reminders', 'day']) this.offs.push(ev.on(type, () => this.render()));
     }
     this.render();
     this.load();

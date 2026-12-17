@@ -56,7 +56,7 @@ export function startPhoneExtras(ctx, bridge) {
     if ((pick?.kind !== 'today' && pick?.kind !== 'next') || !pick.item) return null;
     const [y, m, d] = String(pick.key).split('-').map(Number);
     return { text: t('widget.next', { day: un.shortDay(pick.key), name: un.itemName(pick.item) }),
-      ends: new Date(y, m - 1, d + 1).getTime(), name: un.itemName(pick.item), day: un.dayWord(pick.key, dayKey(now)) };
+      ends: new Date(y, m - 1, d + 1).getTime(), name: un.itemName(pick.item), day: pick.key === dayKey(now) ? t('day.today') : un.shortDay(pick.key) };   // 4.16.1: never "Tomorrow", it stays there over midnight
   };
   const lastLine = async (records) => {
     let last = null;

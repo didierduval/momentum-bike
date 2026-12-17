@@ -601,7 +601,8 @@ class HistoryView {
     this.recap = createHubCards(ctx, { place: 'progress' });   // 3.5 (D51): last week's recap, at the top
     this.healthWeek = createHealthWeek(ctx);   // 4.0 (D61): the trackers' week, hidden until something is logged
     const fresh = Date.now() - memory.at < MEMORY_MS;
-    this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : monthStart(Date.now());
+    this.thisMonth = monthStart(Date.now());   // 4.16.1: the running one, as last drawn
+    this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : this.thisMonth;
     this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
     this.restoreTop = fresh ? memory.scrollTop : 0;
     this.build();
@@ -609,6 +610,7 @@ class HistoryView {
     if (ev?.on) {
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
       this.offs.push(ev.on('settings', () => { if (this.loaded) this.render(); }));
+      this.offs.push(ev.on('day', () => this.newDay()));
     }
     this.load(true);
   }
@@ -656,6 +658,14 @@ class HistoryView {
     this.healthWeek?.update(this.rides);
     this.render();
     if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
+  }
+
+  /** 4.16.1: a new day while the page is open: the month card goes on with it, unless the rider looks at another month. */
+  newDay() {
+    const month = monthStart(Date.now());
+    if (this.monthMs === this.thisMonth) this.monthMs = month;
+    this.thisMonth = month;
+    if (this.loaded) this.render();
   }
 
   // ---- rendering --------------------------------------------------------------------------------------------

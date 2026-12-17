@@ -82,7 +82,9 @@ its own doses); a person has `motherCm` and `fatherCm` for the adult-height esti
 
 A tracker's page is `trackerView({ id, group, title, events, cls, clockMs, actions, draw, opened, closed })`: the head
 with Settings, the sub-tabs, a body that `draw(view)` fills; it redraws in place on its events, keeping the scroll and the
-focus (`data-fk`). `view.state` is the page's memory while it is shown (the day picked…).
+focus (`data-fk`). `view.state` is the page's memory while it is shown (the day picked…). Since 4.16.1 js/app.js sends `day` when the
+local day is another one (at midnight, and when the app is back on the screen): every page that shows today draws itself anew on
+it, as on `settings`; what is written by a tap works out its day at the tap.
 
 Order of a page, the same for every tracker: **the day switcher** where the tracker is by day (`dayNav`), **the big card**
 (`bigRing` + one line + `quickRow`), **the day's log** (`section` + `logRow`, a tap edits), **the last 7 days** (`dayBars`,
@@ -92,7 +94,9 @@ a tap picks the day) and a longer view, **what it means** (short notes, `note`),
   `whenField`; saved with `putWithUndo`, removed with `removeWithUndo` (Undo instead of "Are you sure?").
 - Deep links: `#/<f>?add=1` opens the add sheet, `#/<f>?open=settings` the tracker's settings sheet (`opened(view)`). Also
   `#/food?add=1&meal=lunch`, `#/water?open=reminders`, `#/supplements?open=reminders`, `#/fasting?start=1` and `?end=1`,
-  `#/height?open=person` and `?open=reminder`, `#/coach?open=settings`.
+  `#/height?open=person` and `?open=reminder`, `#/coach?open=settings`. They ask once (4.16.1): the page gets the query, then the
+  router takes `add`, `scan`, `meal`, `end`, `start` and `open` out of the address (js/app.js `withoutOpening()`), so Back and
+  a reload open nothing and the same reminder or shortcut works again.
 - The rider's phone shows a page **320 CSS px wide** with large text: one column, 48 px targets, nothing cut off in
   French or German. Colours: `var(--fam)` / `var(--fam-bg)` from the class `fam-<id>`, on dark and light.
 

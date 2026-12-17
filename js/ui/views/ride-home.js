@@ -1127,10 +1127,12 @@ function createHome(root, ctx, params) {
   }
 
   const tick = setInterval(() => renderBike(), TICK_MS);
-  const clock = setInterval(() => {
+  const newDay = () => {
     renderGreet();
     renderCards();   // a new day for the plan's card
-  }, CLOCK_MS);
+  };
+  const clock = setInterval(newDay, CLOCK_MS);
+  if (ev) s.offs.push(ev.on('day', newDay));   // 4.16.1
   s.offs.push(() => clearInterval(tick), () => clearInterval(clock));
 
   // ---- first paint --------------------------------------------------------------------------------------------------

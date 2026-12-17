@@ -555,7 +555,7 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
 
   const ev = ctx.events;
   if (typeof ev?.on === 'function') {
-    st.offs.push(ev.on('settings', render), ev.on('library', render));
+    st.offs.push(ev.on('settings', render), ev.on('library', render), ev.on('day', render));
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) st.offs.push(ev.on(type, load));
   }
   const clock = setInterval(render, 60 * 1000);   // a new day at midnight
