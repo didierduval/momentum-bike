@@ -7001,6 +7001,10 @@ export const STRINGS = Object.freeze({
   'rel.r4160.1': 'Un allemand et un français plus clairs dans Réglages › Formule et dans les noms d\u2019aliments.',
   'rel.r4160.2': 'Plus de rappels : 30 minutes avant ton jeûne, quand tu peux remanger, un jeûne oublié, ta série et ta semaine. Tous dans Réglages › Général › Rappels.',
   'rel.r4160.3': 'Appli Android 1.8.0 : trois nouveaux widgets, des raccourcis à ton choix dans ta langue, ainsi que des rappels avec boutons, « Plus tard » et heures calmes.',
+  // ---- 4.16.1 A fast start, and nothing in the way (D80) ----
+  'rel.r4161.1': 'Momentum s’ouvre bien plus vite : en une demi-seconde environ sur un téléphone récent.',
+  'rel.r4161.2': 'La liste montre le nom, le temps, la distance et la fréquence cardiaque de chaque activité. Dehors, Pause et Terminer restent à l’écran, et l’écran de sortie convient aux grands caractères.',
+  'rel.r4161.3': 'Pesée : touche +, tape le chiffre, valide. Dans la recherche d’aliments, le mot suivant remplace le dernier, et Annuler ne couvre plus les boutons.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

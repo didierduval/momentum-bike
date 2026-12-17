@@ -7004,6 +7004,10 @@ export const STRINGS = Object.freeze({
   'rel.r4160.1': 'Clearer German and French in Settings › Plan and in the food names.',
   'rel.r4160.2': 'More reminders: 30 minutes before your fast, when you can eat again, a fast left running, your streak and your week. All in Settings › General › Reminders.',
   'rel.r4160.3': 'Android app 1.8.0: three new widgets, shortcuts you choose, in your language, and reminders with buttons, Later and quiet hours.',
+  // ---- 4.16.1 A fast start, and nothing in the way (D80) ----
+  'rel.r4161.1': 'Momentum opens much faster: in about half a second on a recent phone.',
+  'rel.r4161.2': 'The list shows the name, time, distance and heart rate of each activity. On a walk, Pause and Finish stay in view, and the ride screen fits large text.',
+  'rel.r4161.3': 'Weigh-in: plus, type, tick. In the food search the next word replaces the last one, and Undo no longer covers the buttons.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

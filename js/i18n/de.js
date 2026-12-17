@@ -7001,6 +7001,10 @@ export const STRINGS = Object.freeze({
   'rel.r4160.1': 'Klareres Deutsch und Französisch unter Einstellungen › Tarif und bei den Namen der Lebensmittel.',
   'rel.r4160.2': 'Mehr Erinnerungen: 30 Minuten vor deinem Fasten, wenn du wieder essen kannst, bei einem vergessenen Fasten, für deine Serie und deine Woche. Alle unter Optionen › Allgemein › Erinnerungen.',
   'rel.r4160.3': 'Android-App 1.8.0: drei neue Widgets, Verknüpfungen nach deiner Wahl in deiner Sprache, dazu Erinnerungen mit Knöpfen, „Später“ und Ruhezeit.',
+  // ---- 4.16.1 A fast start, and nothing in the way (D80) ----
+  'rel.r4161.1': 'Momentum öffnet viel schneller: in etwa einer halben Sekunde auf einem neueren Handy.',
+  'rel.r4161.2': 'Die Liste zeigt Name, Zeit, Distanz und Puls jeder Aktivität. Draußen bleiben Pause und Beenden im Bild, und der Fahrbildschirm passt auch bei großer Schrift.',
+  'rel.r4161.3': 'Wiegen: Plus, tippen, Haken. In der Lebensmittelsuche ersetzt das nächste Wort das letzte, und Rückgängig liegt nicht mehr auf den Knöpfen.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

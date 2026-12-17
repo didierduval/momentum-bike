@@ -2098,7 +2098,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A tap leads to the thing itself.** `#/settings?section=…&row=…` brings the row to the middle of its page, marked for
   a moment and with the focus on its control; `?open=` a tracker's sheet, on `#/ride` the race's or the scenic video's;
   `#/machine?show=…` a machine. An exercise opens over the results, as one looks at several. The router does nothing for
-  the address it is at, so the same one again gets `&again=1` (`freshHash()`).
+  the address it is at, so the same one again gets `&again=1` (`freshHash()`); since 4.16.1 an address that opens a sheet of a
+  tracker or the Bike page is always a new one (D80).
   **The app's rules hold.** Of an activity switched off the page is found, says "Off" and leads to the switch; its
   ready-made workouts are left out and its exercises come last. Under 18 there is no coach, no calorie goal and none of
   the words for losing weight, long fasts or photos of meals (`ADULT_WORDS`; docs/health/README.md §5). What only the
@@ -2361,6 +2362,46 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   Today, which would make it a long page.
   **The count** is `ctx.social.me.asks`, what the server said last; it asks nothing of its own (D76's "nothing is asked for
   somebody who did nothing"). No app change for Android: the bar is the page's own (parity table).
+- **D80 Fast, and nothing in the way (4.16.1).** The review of 17 Dec 2026 looked at the whole app at the rider's size (a page of
+  320 × 648 px); its first release takes away what hurt every day. UX §7.88.
+  **The start: the exact address first.** `cacheFirst()` and `networkFirst()` of `sw.js` looked every file up with
+  `ignoreSearch`, for which Chromium opens each of the cache's 409 entries, for every file. `fromShell()` asks for the exact
+  address, a direct lookup, and only when that finds nothing (a module's `?retry=`) again without the query. Measured on the
+  Pixel 9 Pro XL, cold start to the last module, median of the last four of five: 4,055 ms before, 440 ms after. *Else*,
+  measured the same way: static routes (`addRoutes`) 422 ms, `modulepreload` on top of the exact lookup 392 ms, the whole shell
+  as one stored pack 516 ms. So no routes (a second list of what the worker serves, for 20 ms) and no bundle (slower, and the
+  build step this app does not have).
+  **The tab bar waits**: index.html's own bar is English and has six links; `.is-waiting` hides them until `syncTabs()` has put
+  the rider's in. The bar's place never moves.
+  **An address asks its page once.** The router mounts the page with the whole query, and just before that takes `add`, `scan`,
+  `meal`, `end`, `start`, `open` and `again` out of the address, `current` and the mounted route (`withoutOpening()` in js/app.js;
+  the trackers, the coach, Friends, the Bike page). *Why before*: the sheet puts a history entry of its own on top, and cleaning
+  afterwards would change that one. So the same reminder or shortcut is always a new address, and Back and a reload open
+  nothing. One for the page already shown replaces its history entry (`openHere()`). Settings' links are as they were.
+  **A new day is an event.** app.js sends `day` `{ day }` once when the local day changes, looked at in the tick and when the page
+  becomes visible; a page that shows today draws itself anew on it, as on `settings`. What a tap writes works out its day at
+  the tap. *Else*: a `settings` event in disguise (sync and the reminders listen to that one), or mounting the page again, which
+  would close sheets and lose what is being typed.
+  **A sheet owns the bottom of the window**: while one is open, toasts stand at the top; an interval alert keeps its place. **The
+  keyboard is one state**: Chrome lays it over the page, the Android app makes the page shorter, and both set `data-keyboard`. In
+  the app it is a page 120 px or more shorter at the same width while a text field has the focus (`pageHeights()`,
+  `keyboardRoom()`'s `before`). Number fields select their number on focus, and `onEnter` saves after the range check.
+  **What the rider looks for comes first.** The list of activities shows the name, time, distance and heart rate; estimated
+  watts stay on the ride's page, measured ones keep their column. The running month is compared with the same days and time of the
+  month before, with no line while there is nothing to compare. The bike card is the first of the Bike page while the bike is
+  connecting, connected or asleep; the plan card and the coach pick follow it.
+  **The screens in use follow the width.** On a phone a tile's number is fitted beside its unit only, and the rest's ring gives
+  way to its two buttons. A walk and a machine keep Pause and Finish in a bar at the bottom of the window. A running rep set
+  names its load, and a weight changed in the sheet is kept however the rider closes it.
+  **A session is one step of the history.** Between two parts the summary's fixed button starts the next one, in all three
+  summaries through one helper (`createDoneButton()`, js/ui/combo-run.js); the part takes the summary's place (`go()` with
+  `fromSummary`), and the last Done goes back to where the session began (`ctx.router.place()` and `backTo()`, kept in
+  sessionStorage `momentum.sessionFrom`).
+  **A weight goal never turns round**: passed, seen from its start weight, it is reached. `goalStatus()` is the only place of this
+  rule; `weightGap()` and the setup ask it.
+  **Replace is honest**: signed in with consent given, its sheet says that the deletions reach every device and the account, and a
+  backup file is saved first. When the file cannot be built, nothing is deleted. *Else*: keeping the deletions on the phone, against
+  which the next sync would bring everything back.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2579,6 +2620,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
 | Shortcuts on the app icon | yes, fixed | yes | 4.16: Chrome's are the manifest's six (Start ride `#/ride?go=1`, then water, the fast, weight, scan, search by their action links `#/do/<action>`, §11.7): in English, as a manifest has one language, in its order, as many as the phone shows; a web app can neither change them nor put one on the home screen by itself. The app's are the rider's choice (Settings › General › Shortcuts, the row only in the app), in the app's language (shortcuts.set), and any of them goes on the home screen from there (shortcuts.pin); the same links. With Momentum already open, Chrome takes them from the launch queue (launchRide, linkInUrl) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor). App 1.2.0's manifest Start ride (res/xml/shortcuts.xml) is off: its label followed the phone's language |
 | Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
+| The keyboard under a sheet (4.0, 4.16.1) | it lies over the page: the sheet moves up | the page gets shorter: nothing to lift | one state for both, `data-keyboard` (`keyboardRoom`, `pageHeights` in js/ui/dom.js, D80) |
 | Friends in the bar, Progress on Today (4.15) | yes | same | the page's own on both sides (D79) |
 | Consent for health data on the server (4.14) | the sheets and the switch | same | the page's own on both sides (D78). The privacy link: a new tab in Chrome, the browser in the app (app.open), because a page of this site would open inside the app |
 | Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: the file is ready (android/well-known/), the repository waits for the rider's OK |

@@ -7173,6 +7173,39 @@ bar towards gold and the next medal ("Bronze reached · 30 min to silver"; its c
 **The first walkthrough** (§7.82) points at the Friends tab after Body: "Your friends" · "Share, cheer, challenge." Under 16 it
 points at the Progress tab instead, with Progress's words. Still seven steps at most.
 
+### 7.88 Fast, and nothing in the way (4.16.1, ARCHITECTURE §10 D80)
+
+The review of 17 Dec 2026, its first release: what got in the way every day. No new page, no new setting. Where each rule stands:
+
+| What | Rule | Where |
+|---|---|---|
+| The start | The tab bar keeps its place and shows no links until the rider's own tabs and language are in (`.tabbar.is-waiting`) | D80 |
+| Undo and other toasts | At the top while a sheet is open | §3.10 |
+| Number fields | The number is selected on focus; the keyboard's tick saves in the weigh-in, the drink and quick calories | §3.8 |
+| The keyboard in the Android app | A sheet knows it as in Chrome: the food search on top, Done hidden. After an added food the next word takes the last one's place | §3.8 |
+| The list of activities | Name (two lines), time, distance, heart rate; PR and goal as icons; no estimated watts | §5.5 |
+| The month card | The running month against the same days of the month before | §5.5 |
+| Replace a backup | Says that it reaches every device and the account, and saves a backup file first | §5.5 |
+| The ride screen at 320 px | The number beside its unit only, the average under it; the zone's name inside its card | §4.6, §5.2.4 |
+| The workout player at 320 px | The ring leaves −15 s and +15 s inside the margins; a set says what to lift; a changed weight stays | §5.16 |
+| Outside and machines | Pause, Finish and the Pocket screen's lock in a bar at the bottom | §7.53 |
+| The Bike page | The bike card first while the bike is connecting, connected or asleep | §5.1.1 |
+| Sessions | "Next: Core 10" is the summary's fixed button; the last Done goes back to where the session began | §7.47 |
+| Weight goal | Passed, seen from where it started, counts as reached | the Weight page's Goal |
+
+**A new day.** A page left open over midnight, or opened again in the morning, shows the new day at once, and what is tapped
+goes to the day of the tap. A day the rider picked stays, and so does a month or a week looked back at. A vitamin ticked on
+a page still drawn for the day before shows the new day first and writes nothing.
+
+**A reminder or a shortcut** opens its sheet every time it is tapped, also when its page is open already. Back and a reload
+open nothing.
+
+**The walkthrough** goes one step for one tap, wherever on the button it lands.
+
+**On the phone**: the Up next widget names the day ("Fri 18 Dec", or Today on the day itself), never "Tomorrow", which stayed
+there over midnight; quiet hours are proposed from 22:30 to 07:00, after the bedtime vitamins at 22:00; yoga, stretching and
+Pilates reach Health Connect as what they are. The app stays 1.8.0.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -11591,6 +11624,17 @@ What's new; `tests/translate-tool.test.mjs` checks it against the code.
 | `rel.r4160.1` | Clearer German and French in Settings › Plan and in the food names. | Un allemand et un français plus clairs dans Réglages › Formule et dans les noms d’aliments. | Klareres Deutsch und Französisch unter Einstellungen › Tarif und bei den Namen der Lebensmittel. |
 | `rel.r4160.2` | More reminders: 30 minutes before your fast, when you can eat again, a fast left running, your streak and your week. All in Settings › General › Reminders. | Plus de rappels : 30 minutes avant ton jeûne, quand tu peux remanger, un jeûne oublié, ta série et ta semaine. Tous dans Réglages › Général › Rappels. | Mehr Erinnerungen: 30 Minuten vor deinem Fasten, wenn du wieder essen kannst, bei einem vergessenen Fasten, für deine Serie und deine Woche. Alle unter Optionen › Allgemein › Erinnerungen. |
 | `rel.r4160.3` | Android app 1.8.0: three new widgets, shortcuts you choose, in your language, and reminders with buttons, Later and quiet hours. | Appli Android 1.8.0 : trois nouveaux widgets, des raccourcis à ton choix dans ta langue, ainsi que des rappels avec boutons, « Plus tard » et heures calmes. | Android-App 1.8.0: drei neue Widgets, Verknüpfungen nach deiner Wahl in deiner Sprache, dazu Erinnerungen mit Knöpfen, „Später“ und Ruhezeit. |
+
+### 9.82 4.16.1: Fast, and nothing in the way
+
+The words of §7.88 stand beside their neighbours (§9.8 the month and Replace, §9.23 the weight sheet's buttons, the session's
+`combo.nextBtn`). The three lines of What's new; `tests/release-4-16-1.test.mjs` checks them against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4161.1` | Momentum opens much faster: in about half a second on a recent phone. | Momentum s’ouvre bien plus vite : en une demi-seconde environ sur un téléphone récent. | Momentum öffnet viel schneller: in etwa einer halben Sekunde auf einem neueren Handy. |
+| `rel.r4161.2` | The list shows the name, time, distance and heart rate of each activity. On a walk, Pause and Finish stay in view, and the ride screen fits large text. | La liste montre le nom, le temps, la distance et la fréquence cardiaque de chaque activité. Dehors, Pause et Terminer restent à l’écran, et l’écran de sortie convient aux grands caractères. | Die Liste zeigt Name, Zeit, Distanz und Puls jeder Aktivität. Draußen bleiben Pause und Beenden im Bild, und der Fahrbildschirm passt auch bei großer Schrift. |
+| `rel.r4161.3` | Weigh-in: plus, type, tick. In the food search the next word replaces the last one, and Undo no longer covers the buttons. | Pesée : touche +, tape le chiffre, valide. Dans la recherche d’aliments, le mot suivant remplace le dernier, et Annuler ne couvre plus les boutons. | Wiegen: Plus, tippen, Haken. In der Lebensmittelsuche ersetzt das nächste Wort das letzte, und Rückgängig liegt nicht mehr auf den Knöpfen. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

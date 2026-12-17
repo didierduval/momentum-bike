@@ -90,7 +90,7 @@ test('index.html: Progress and Friends both in the bar (one is hidden); the coun
   assert.match(read('js/ui/views/history.js'), /friendsTab\(this\.ctx\.settings\)/);
 });
 
-test('4.15.0: its line, the new files offline (the newest release\'s pins moved on to 4.16.0, tests/translate-tool.test.mjs)', () => {
+test('4.15.0: its line, the new files offline (the newest release\'s pins: tests/release-4-16-1.test.mjs)', () => {
   const at = RELEASES.findIndex((r) => r.v === '4.15.0');
   assert.deepEqual(RELEASES[at], { v: '4.15.0', day: '2026-12-15', lines: 1 });
   assert.equal(RELEASES[at + 1].v, '4.14.0');

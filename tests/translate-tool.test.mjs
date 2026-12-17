@@ -177,9 +177,10 @@ test('the one-file copy for a reviewer holds the page, the texts and the suggest
   }
 });
 
-test('4.16.0, the newest release: its three lines in the three languages and UX_SPEC, the numbers; the Android app 1.8.0', async () => {
-  assert.deepEqual(RELEASES[0], { v: '4.16.0', day: '2026-12-15', lines: 3 });
-  assert.equal(RELEASES[1].v, '4.15.0');
+test('4.16.0: its three lines in the three languages and UX_SPEC (the newest release\'s pins moved on to tests/release-4-16-1.test.mjs)', async () => {
+  const at = RELEASES.findIndex((r) => r.v === '4.16.0');
+  assert.deepEqual(RELEASES[at], { v: '4.16.0', day: '2026-12-15', lines: 3 });
+  assert.equal(RELEASES[at + 1].v, '4.15.0');
   const [EN, FR, DE] = await Promise.all(['en', 'fr', 'de'].map(mod));
   for (const D of [EN, FR, DE]) {
     for (const n of [1, 2, 3]) assert.ok(D[`rel.r4160.${n}`], `line ${n}`);
@@ -189,7 +190,4 @@ test('4.16.0, the newest release: its three lines in the three languages and UX_
   for (const k of ['rel.r4160.1', 'rel.r4160.2', 'rel.r4160.3']) {
     assert.ok(ux.includes(`| \`${k}\` | ${EN[k]} | ${FR[k]} | ${DE[k]} |`), `UX §9.81 ${k}`);
   }
-  assert.match(readFileSync(join(ROOT, 'js', 'app.js'), 'utf8'), /APP_VERSION = '4\.16\.0'/);
-  assert.match(readFileSync(join(ROOT, 'sw.js'), 'utf8'), /const VERSION = '4\.16\.0'/);
-  assert.match(readFileSync(join(ROOT, 'android', 'app', 'build.gradle.kts'), 'utf8'), /versionCode = 10\n\s+versionName = "1\.8\.0"/);
 });
