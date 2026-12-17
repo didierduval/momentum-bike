@@ -518,7 +518,7 @@ class WorkoutsView {
       .filter(Boolean));
   }
 
-  /** 3.5: Today's pick changed ('today', 'next', 'suggest' or null): Do it again shows on a day without one. */
+  /** 3.5: Today's pick changed ('today', 'open', 'next', 'suggest' or null): Do it again shows on a day without one. */
   onPick(kind) {
     if (kind === this.pickKind) return;
     this.pickKind = kind;

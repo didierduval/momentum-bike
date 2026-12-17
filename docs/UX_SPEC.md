@@ -5659,11 +5659,19 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
   ("Thursday: Legs", "Tomorrow: …", "Thu 17 Dec: …"; "Today's done. Nice work." when today's items are done); else,
   with nothing planned, from Thursday on and no strength day yet this week, "Fancy Core 10 this week?" with Start and
   New plan; else, on the Workouts tab only, "Make a plan" with New plan. Never guilt: no "missed", no count.
+- **Offered once more** (4.18.0): on a day with nothing planned and nothing done yet (no activity of any kind), Today's row and
+  Train's card show what was planned yesterday, else the day before, and not done since: "From Tuesday" (`upnext.from`), its
+  name, its line and Start, and below "Then tomorrow: Core 10" (`upnext.then`) when a next day is planned ("Then Tue 22 Dec: …"
+  when it is the same weekday again). A tap opens it, Start starts it, as on its day. Any activity with that workout answers
+  it, one cut short and one part of a session too, from its day on or the day before (not when that belongs to the day
+  before's own plan); a planned ride any ride, outside too. Not offered: what is planned for tomorrow anyway, and a plan changed after
+  that day. It goes by itself after two days: nothing is stored, nothing reminds of it, the plan, its calendar, the
+  week's dashed days and the Android widgets stay as they are, and "Do it again" stays on Train.
 - **Start:** a strength workout starts at once (as its play button); a ride or a bike workout becomes the next ride's
   goal, and from the Workouts tab the app goes to Ride. During another activity it says "Another activity is running".
 - **Done:** a matching activity saved today, local time: the same strength workout with 3 or more done sets; rides
   adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. A missed day moves
-  nothing; a workout deleted later shows "Workout not found" in the plan and drops out of Up next; ride and bike
+  nothing (4.18.0: a free day in the next two offers it, above); a workout deleted later shows "Workout not found" in the plan and drops out of Up next; ride and bike
   entries show "Needs the bike" and drop out without the bike.
 - **Sharing** (share kind `m`): the plan's name and entries travel with their rules; built-in workouts by id, your own
   strength and bike workouts inline. The friend sees "Add this plan?" with each entry and its rule; Add to my plans
@@ -6283,7 +6291,8 @@ Progress · Settings** (§3.5).
   - Today (§7.46's Up next): on a day with something planned its name, its line and one big **Start**, the page's only
     gradient button; a later day's item is a quiet line ("Tomorrow", its name and line, ›) that opens it (4.17.0, as
     Today's row on any day: a workout's or a session's page, Outside with the walk chosen, for a ride the Bike page with it
-    chosen; the plan is under Create); no "Make a plan" (Create's);
+    chosen; the plan is under Create); on a free day, what stayed undone in the last two days with its Start (4.18.0, §7.46);
+    no "Make a plan" (Create's);
   - **Start** (`tr.start`): a tile a kind you do (Settings › General › Activities), one word under its icon in its
     family's colours — Bike (the Bike page), Outside (`#/outdoor`), Strength, Stretch, Yoga, Pilates (that kind's page,
     to start from). A name never breaks inside a word (3.4's "Renforceme / nt"): it hyphenates;
@@ -9312,8 +9321,15 @@ Delete plan, "Plan deleted."), the entry sheet (What, Starts on, Repeat, the fiv
 unit, Repeat on, In the month, Ends and its three choices, Last day, How many times) and the rules in words ("Every 2
 weeks on Mon, Thu · from Thu 3 Dec 2026 · until …", "first … fifth"). Keys `upnext.*`: the card (Up next · "Today:
 {name}" · "+{n} more today" · "{day}: {name}" · Tomorrow · "Today's done. Nice work." · "Fancy {name} this week?" ·
-"Make a plan" · Start · "{name} is your next ride."). Keys `mshare.*`: sharing a plan and its add sheet. FR *tu*
+"Make a plan" · Start · "{name} is your next ride."; 4.18.0 `upnext.from`, `upnext.then`, below). Keys `mshare.*`: sharing a plan and its add sheet. FR *tu*
 (« Mes plans », « À suivre »), DE *du* („Meine Pläne“, „Als Nächstes“). Rules: §7.46.
+
+4.18.0; the day in small letters where the language has them ("yesterday", « mardi », „morgen“):
+
+| Key | EN | FR | DE |
+|---|---|---|---|
+| `upnext.from` | From {day} | Prévu {day} | Geplant: {day} |
+| `upnext.then` | Then {day}: {name} | Puis {day} : {name} | Dann {day}: {name} |
 
 ### 9.36 Sessions (2.4.2)
 Keys `combo.*`: the SESSIONS section and its empty lines, New session, "My session", the rows ("{time} · {n} parts",

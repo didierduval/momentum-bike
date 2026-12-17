@@ -1,8 +1,9 @@
 // The Up next card and My plans' shared UI pieces (2.4.1; UX_SPEC §7.46, §9.35). The card sits at the top of the
 // Workouts tab and on Ride home: today's first item of the active plans with Start (a strength workout starts; a ride
 // or a bike workout becomes the next ride's goal, and the Workouts tab goes to Ride) and Open plan, else the next
-// planned day, else the gentle Core 10 suggestion, else (Workouts tab only) "Make a plan". What it shows comes from the
-// pure js/core/my-plans.js; the card reads the records itself and follows the 'settings', 'library' and ride events.
+// planned day (4.18.0: on a free day first what stayed undone in the last two, "From Tuesday"), else the gentle
+// Core 10 suggestion, else (Workouts tab only) "Make a plan". What it shows comes from the pure
+// js/core/my-plans.js; the card reads the records itself and follows the 'settings', 'library' and ride events.
 // Also here: the lookups, names and words every My plans screen uses (the plan page is views/my-plan.js), New plan,
 // and the one-time move of 2.4.0's My week (settings.goals.week) into a plan named "My week".
 
@@ -123,6 +124,23 @@ export function dayWord(key, today) {
   if (ahead === 1) return t('upnext.tomorrow');
   if (ahead > 1 && ahead < 7) return weekdayName(weekdayOfKey(key));
   return shortDay(key);
+}
+
+/** 4.18.0: a planned day inside a sentence, in small letters where the language has them: "yesterday", « mardi », „morgen“. */
+function dayInline(key, today) {
+  const ahead = dayNum(key) - dayNum(today);
+  if (ahead === -1) return t('wp.day.yesterday');
+  if (ahead === 1) return t('upnext.tomorrow').toLocaleLowerCase(DATE_LOCALE);
+  return Math.abs(ahead) < 7 ? reminderDays(DATE_LOCALE)[weekdayOfKey(key)]?.long ?? '' : shortDay(key);
+}
+
+/** 4.18.0: "Then tomorrow: Core 10" under what is still open; '' without a next planned day. */
+function thenLine(pick, today) {
+  const { then } = pick;
+  if (!then) return '';
+  // "From Tuesday … Then Tuesday" reads as one day: its date there
+  const day = weekdayOfKey(then.key) === weekdayOfKey(pick.key) ? shortDay(then.key) : dayInline(then.key, today);
+  return t('upnext.then', { day, name: itemName(then.item) });
 }
 
 /**
@@ -411,7 +429,7 @@ export function chooseRideOf(ctx, value) {
  * @param {{ where: 'workouts'|'home'|'today', now?: () => number, onPick?: ((kind: string|null) => void)|null }} opts
  *   where: Train (Start is the page's primary), Ride home (a secondary Start, "Make a plan" never) or 4.0 (D61) Today
  *   (one row with a round Start); onPick (3.5): told
- *   what the card shows ('today', 'next', 'suggest' or null) each time that changes
+ *   what the card shows ('today', 'open' (4.18.0), 'next', 'suggest' or null) each time that changes
  * @returns {{ el: Element, refresh: () => void, destroy: () => void }}
  */
 export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick = null } = {}) {
@@ -483,7 +501,8 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     return '';
   };
 
-  /** 3.5 (D51): Train's Today — a day ahead as a quiet line (a tap opens it), today's item with one big Start. */
+  /** 3.5 (D51): Train's Today — a day ahead as a quiet line (a tap opens it), today's item with one big Start (4.18.0:
+   * and one still open from the last two days). */
   const buildToday = (pick, today) => {
     const id = 'upnext-workouts';
     const name = itemName(pick.item);
@@ -499,13 +518,15 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
         meta && h('span', { class: 'tr-today__meta' }, meta)),
       icon('chevron-right', 'tr-today__chev'));
     }
-    const today1 = pick.kind === 'today';
-    const lines = today1 ? [meta, pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '']
-      : [t('upnext.suggestWhy'), meta];
+    const gentle = pick.kind === 'suggest';
+    const when = pick.kind === 'today' ? t('day.today') : pick.kind === 'open' ? t('upnext.from', { day: dayInline(pick.key, today) })
+      : t('upnext.title');
+    const lines = gentle ? [t('upnext.suggestWhy'), meta]
+      : [meta, pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '', thenLine(pick, today)];
     return h('section', { class: 'card tr-today', 'aria-labelledby': `${id}-pick`, dataset: { kind: pick.kind } },
       h('div', { class: 'tr-today__text' },
-        h('h2', { class: 'overline tr-today__when' }, t(today1 ? 'day.today' : 'upnext.title')),
-        h('p', { class: 'tr-today__name', id: `${id}-pick` }, today1 ? name : t('upnext.suggest', { name })),
+        h('h2', { class: 'overline tr-today__when' }, when),
+        h('p', { class: 'tr-today__name', id: `${id}-pick` }, gentle ? t('upnext.suggest', { name }) : name),
         lines.filter(Boolean).map((line) => h('p', { class: 'tr-today__meta' }, line))),
       h('button', { class: 'btn btn--primary btn--block tr-today__go', type: 'button', dataset: { fk: 'upnext-start-workouts' },
         'aria-describedby': `${id}-pick`, onClick: start }, icon('play', 'ic--fill'), t('upnext.start')));
@@ -515,9 +536,11 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
   const buildRow = (pick, today) => {
     const { item, kind } = pick;
     const name = itemName(item);
-    const when = kind === 'today' ? t('day.today') : kind === 'next' ? dayWord(pick.key, today) : t('upnext.title');
+    const when = kind === 'today' ? t('day.today') : kind === 'next' ? dayWord(pick.key, today)
+      : kind === 'open' ? t('upnext.from', { day: dayInline(pick.key, today) }) : t('upnext.title');
     const line = [kind === 'today' && pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '',
       kind === 'next' && pick.doneToday ? t('upnext.doneToday') : '', metaOf(item)].filter(Boolean).join(' · ');
+    const then = thenLine(pick, today);
     // a bike workout has no place of its own (4.0.1, D63: the bike is one of the machines): the bike's icon, as below
     const place = item.type === 'strength' ? featureById(styleOfWorkout(item.workout))
       : item.type === 'outdoor' ? featureById('outdoor') : null;
@@ -529,7 +552,8 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     h('span', { class: 'dnext__text' },
       h('span', { class: 'overline dnext__when' }, when),
       h('span', { class: 'dnext__name' }, name),
-      line && h('span', { class: 'dtile__sub' }, line))),
+      line && h('span', { class: 'dtile__sub' }, line),
+      then && h('span', { class: 'dtile__sub' }, then))),
     kind !== 'next' && h('button', { class: 'dnext__go', type: 'button', 'aria-label': t('today.next.start', { name }),
       dataset: { fk: 'upnext-start-today' }, onClick: start }, icon('play', 'ic--fill')));
   };
@@ -587,6 +611,8 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     } catch (err) {
       console.error('[up next] pick', err);
     }
+    // 4.18.0: on a free day what is still open takes the place of the next day's line, which follows it as "Then …"
+    if (pick?.open && where !== 'home') pick = { kind: 'open', ...pick.open, then: pick.kind === 'next' ? pick : null };
     // Ride home stays the bike's: no "Make a plan" there (UX §7.46); 3.5 (D51) nor on Train (making is Create's)
     if (!pick || pick.kind === 'none' || pick.kind === 'plan') pick = null;
     const kind = pick?.kind ?? null;
@@ -594,8 +620,9 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
       st.kind = kind;
       try { onPick?.(kind); } catch (err) { console.error('[up next] onPick', err); }
     }
-    const key = pick ? JSON.stringify([pick.kind, pick.key ?? today, pick.more ?? 0, pick.doneToday ?? false,
-      pick.plan?.id ?? '', itemValue(pick.item), itemName(pick.item), pick.item ? metaOf(pick.item) : '']) : '';
+    // today: the same day is "Thursday", then "Tomorrow" (4.18.0: also "yesterday", then "Tuesday")
+    const key = pick ? JSON.stringify([today, pick.kind, pick.key ?? today, pick.more ?? 0, pick.doneToday ?? false,
+      pick.plan?.id ?? '', itemValue(pick.item), itemName(pick.item), pick.item ? metaOf(pick.item) : '', thenLine(pick, today)]) : '';
     st.pick = pick;
     if (key === st.key) return;
     st.key = key;
