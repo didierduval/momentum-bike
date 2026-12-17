@@ -135,16 +135,41 @@ export function fmtCountdown(sec) {
   return fmtDuration(Math.max(0, Math.ceil(sec)));
 }
 
+const dateFormats = new Map();
+let formatsZone = '';
+const WINTER = new Date(2026, 0, 1);
+const SUMMER = new Date(2026, 6, 1);
+
+/**
+ * 4.17.1: the Intl.DateTimeFormat of a locale and its options, made once (making one takes longer than a hundred dates;
+ * a log of 700 lines froze the Weight page). A formatter keeps the time zone it was made in, so a phone that travels
+ * gets new ones: the zone is told by its offsets in winter and summer.
+ * @param {string|undefined} locale undefined = the device's
+ * @param {Intl.DateTimeFormatOptions} [opts]
+ * @returns {Intl.DateTimeFormat}
+ */
+export function dateFormat(locale, opts = {}) {
+  const zone = `${WINTER.getTimezoneOffset()} ${SUMMER.getTimezoneOffset()}`;
+  if (zone !== formatsZone) {
+    dateFormats.clear();
+    formatsZone = zone;
+  }
+  const key = `${locale ?? ''} ${JSON.stringify(opts)}`;
+  let fmt = dateFormats.get(key);
+  if (!fmt) dateFormats.set(key, fmt = new Intl.DateTimeFormat(locale, opts));
+  return fmt;
+}
+
 /** Locale short time, e.g. "18:05". */
 export function fmtClock(epochMs) {
   const d = toDate(epochMs);
-  return d ? new Intl.DateTimeFormat(UI_LOCALE, { timeStyle: 'short' }).format(d) : DASH;
+  return d ? dateFormat(UI_LOCALE, { timeStyle: 'short' }).format(d) : DASH;
 }
 
 /** Locale date, style 'short' | 'medium' | 'long' | 'full'. */
 export function fmtDate(epochMs, style = 'medium') {
   const d = toDate(epochMs);
-  return d ? new Intl.DateTimeFormat(UI_LOCALE, { dateStyle: style }).format(d) : DASH;
+  return d ? dateFormat(UI_LOCALE, { dateStyle: style }).format(d) : DASH;
 }
 
 /** "Today" / "Yesterday" / weekday + day + month (e.g. "Mon 24 Nov"), relative to `now`. */
@@ -159,7 +184,7 @@ export function fmtDayLabel(epochMs, now = Date.now()) {
   if (diffDays === 1) return tr ? tr('day.yesterday') : 'Yesterday';
   const opts = { weekday: 'short', day: 'numeric', month: 'short' };
   if (new Date(epochMs).getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
-  return new Intl.DateTimeFormat(UI_LOCALE, opts).format(new Date(epochMs));
+  return dateFormat(UI_LOCALE, opts).format(new Date(epochMs));
 }
 
 // ---- calendar labels (device locale by default; pass `locale` to pin it) ------------------
@@ -175,7 +200,7 @@ export function weekRangeLabel(mondayMs, locale) {
   if (!start) return DASH;
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);   // DST-safe
   if (Number.isNaN(end.getTime())) return DASH;   // the Date range's last week has no Sunday: never a RangeError
-  const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+  const fmt = dateFormat(locale, { day: 'numeric', month: 'short' });
   if (start.getMonth() !== end.getMonth()) return `${fmt.format(start)} ${EN_DASH} ${fmt.format(end)}`;
   const firstDay = fmt.formatToParts(start).find((p) => p.type === 'day')?.value ?? String(start.getDate());
   return fmt.formatToParts(end)
@@ -190,7 +215,7 @@ export function weekRangeLabel(mondayMs, locale) {
  */
 export function monthLabel(ms, locale) {
   const d = toDate(ms);
-  return d ? new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(d) : DASH;
+  return d ? dateFormat(locale, { month: 'long', year: 'numeric' }).format(d) : DASH;
 }
 
 /**

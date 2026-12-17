@@ -51,18 +51,22 @@ export function whenText(at, now) {
  * @param {unknown} rec the weight log (validateWeights)
  * @param {string} units
  * @param {number} now
+ * @param {number} [most] 4.17.1: only the newest `most` rows: the page shows ten of hundreds
  * @returns {{ id: string, entry: object, title: string, when: string, change: string|null }[]}
  */
-export function logRows(rec, units, now) {
+export function logRows(rec, units, now, most = Infinity) {
+  const entries = Array.isArray(rec?.entries) ? rec.entries : [];
   const rows = [];
   let before = null;
-  for (const e of Array.isArray(rec?.entries) ? rec.entries : []) {
-    const parts = [isNum(e.kg) && massText(e.kg, units),
-      isNum(e.waistCm) && t('wgt.log.waist', { v: lenText(e.waistCm, units) })].filter(Boolean);
-    rows.push({ id: e.id, entry: e, title: parts.join(' · '), when: whenText(e.at, now),
-      change: isNum(e.kg) && isNum(before) ? massChangeText(e.kg - before, units) : null });
+  entries.forEach((e, i) => {
+    if (i >= entries.length - most) {
+      const parts = [isNum(e.kg) && massText(e.kg, units),
+        isNum(e.waistCm) && t('wgt.log.waist', { v: lenText(e.waistCm, units) })].filter(Boolean);
+      rows.push({ id: e.id, entry: e, title: parts.join(' · '), when: whenText(e.at, now),
+        change: isNum(e.kg) && isNum(before) ? massChangeText(e.kg - before, units) : null });
+    }
     if (isNum(e.kg)) before = e.kg;
-  }
+  });
   return rows.reverse();
 }
 
@@ -368,23 +372,23 @@ class WeightView {
   }
 
   logCard(m) {
-    const rows = logRows(m.rec, m.units, m.now);
-    if (!rows.length) return null;
-    const shown = memory.all ? rows : rows.slice(0, LOG_SHOWN);
+    const shown = logRows(m.rec, m.units, m.now, memory.all ? Infinity : LOG_SHOWN);
+    if (!shown.length) return null;
+    const count = m.rec.entries.length;
     const list = h('div', { class: 'list wgt-log' }, shown.map((r) => h('button', { class: 'list-row', type: 'button',
       dataset: { fk: `weigh-${r.id}` }, onClick: () => openWeighInSheet(this.ctx, { entry: r.entry }) },
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, r.title),
       h('span', { class: 'list-row__sub' }, r.when)),
     r.change && h('span', { class: 'list-row__value u-num wgt-log__change' }, r.change),
     icon('chevron-right', 'list-row__chev'))));
-    const more = rows.length > shown.length && h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'log-all' },
+    const more = count > shown.length && h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'log-all' },
       onClick: () => {
         memory.all = true;
         this.render();
-      } }, t('wgt.log.all', { n: rows.length }));
+      } }, t('wgt.log.all', { n: count }));
     return h('section', { class: 'wgt-logcard', 'aria-labelledby': 'wgt-log-title' },
       h('h2', { class: 'overline wgt-logcard__head', id: 'wgt-log-title' }, h('span', null, t('wgt.log.title')),
-        h('span', { class: 'wgt-when' }, t('wgt.log.count', { n: rows.length }))),
+        h('span', { class: 'wgt-when' }, t('wgt.log.count', { n: count }))),
       list, more);
   }
 

@@ -54,12 +54,23 @@ const GPS = `(() => {
   window.__pos(52.52, 13.405);
 })();`;
 
-/** What the console said and what nobody caught, kept in the page; and how often every ride was read from the database. */
+/**
+ * What the console said and what nobody caught, kept in the page; and how often every ride was read from the database. Those
+ * records are everybody's (db.rides.list, 4.17.1), so they come frozen here: code that changes one is an error of the page.
+ */
 const LOG = `window.__log = [];
 for (const k of ['error', 'warn']) { const say = console[k].bind(console); console[k] = (...a) => { window.__log.push(k + ': ' + a.map((x) => x?.stack ?? (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ').slice(0, 400)); say(...a); }; }
 addEventListener('unhandledrejection', (e) => window.__log.push('unhandled: ' + (e.reason?.stack ?? e.reason)));
 window.__rideReads = 0;
-for (const proto of [IDBIndex.prototype, IDBObjectStore.prototype]) { const all = proto.getAll; proto.getAll = function (...a) { if ((this.objectStore ?? this).name === 'rides') window.__rideReads += 1; return all.apply(this, a); }; }`;
+const freeze = (v) => { if (v && typeof v === 'object' && !Object.isFrozen(v)) { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
+const result = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result').get;
+for (const proto of [IDBIndex.prototype, IDBObjectStore.prototype]) { const all = proto.getAll; proto.getAll = function (...a) {
+  const req = all.apply(this, a), store = this.objectStore ?? this;
+  if (store.name !== 'rides') return req;
+  window.__rideReads += 1;
+  if (store.transaction.mode === 'readonly') Object.defineProperty(req, 'result', { get() { const list = result.call(req); list.forEach(freeze); return list; } });
+  return req;
+}; }`;
 
 /** Small helpers in the page: what is seen, what is on top, a control's name. */
 const HELP = `window.__look = {

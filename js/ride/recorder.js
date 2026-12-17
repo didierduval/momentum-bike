@@ -244,6 +244,15 @@ const emptyStreams = () => ({ t: [], power: [], cadence: [], speed: [], hr: [], 
   resistance: [] });
 
 /**
+ * The streams as they are saved (4.17.1): power to 0.1 W, the running calories to 0.01 kcal. The estimate and the sum give
+ * 15 decimals, more than half of what a ride takes in the cloud and in a backup, and nothing shows them.
+ */
+function keptStreams(streams) {
+  const round = (list, per) => list.map((v) => (isNum(v) ? Math.round(v * per) / per : v));
+  return { ...structuredClone(streams), power: round(streams.power, 10), kcal: round(streams.kcal, 100) };
+}
+
+/**
  * Live-PR bookkeeping: running prefix sums of the recorded power (nulls as 0) and the best mean per window so
  * far — the same means as metrics.bestEfforts, in O(windows) per sample instead of O(ride) (a 2-hour catch-up on a
  * long ride would otherwise block the page for seconds).
@@ -925,7 +934,8 @@ export class RideRecorder extends Emitter {
 
   /**
    * Finish the ride: state 'finished', lock-out armed. A trailing pause is not part of the ride (endedAt = the
-   * pause start). The app adds achievements and saves.
+   * pause start). The app adds achievements and saves. 4.17.1: the streams come without useless decimals (keptStreams);
+   * the record's own numbers were worked out before that.
    * @param {{ autoFinished?: boolean }} [opts] autoFinished: saved after 60 min paused
    * @returns {{ ride: object, streams: object, snapshot: object } | null} snapshot = the pre-finish snapshot
    */
@@ -947,7 +957,7 @@ export class RideRecorder extends Emitter {
     this.#fire('state', { state: 'finished', reason: 'finish', prev });
     this.#setLockout(true);
     this.#flush();
-    return { ride: record, streams: structuredClone(ride.streams), snapshot };
+    return { ride: record, streams: keptStreams(ride.streams), snapshot };
   }
 
   /** Throw the ride away (lock-out armed). @returns {object|null} the pre-discard snapshot (Undo) */

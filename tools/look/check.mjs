@@ -14,8 +14,8 @@ const only = ask.only.split(',').filter(Boolean);
 /** --only walk: the place 'walk' and all whose names go on after a dash. */
 const wanted = (name) => !only.length || only.some((x) => name === x || name.startsWith(`${x}-`));
 const began = Date.now();
-/** How often a start reads every ride (tests/start-budget.test.mjs says where). Only lower it. */
-const START_READS = 6;
+/** How often a start reads every ride: once, for everybody (db.rides.list, 4.17.1). */
+const START_READS = 1;
 const found = [];      // { lang, place, kind, at, text, by }
 const used = new Set();
 let places = 0;
@@ -48,6 +48,9 @@ async function tour(look, lang, [part, run, query = '']) {
 
 async function pages(app, see, wrong) {
   if (wanted('start')) {
+    await sleep(1500);   // the first start repairs what the made-up rides lack; the second has nothing to write
+    await app.page.go();
+    await app.until('window.__momentumBooted && document.querySelector("#view")?.textContent.length > 20', 60000);
     await sleep(1500);
     const reads = await app.run('window.__rideReads');
     if (reads > START_READS) wrong('start', 'slow', `it reads every ride ${reads} times, ${START_READS} may`);

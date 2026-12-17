@@ -1798,6 +1798,7 @@ async function start() {
   if (started) return;
   started = true;
   try {
+    loadView(parseRoute(location.hash).view);   // 4.17.1: asked for first; the router takes it from here (startRouter)
     const db = openDatabase();
     const settings = await loadSettings(db);
     build(db, settings);
@@ -1808,7 +1809,7 @@ async function start() {
     if (flags.dev) globalThis.__momentum = ctx;
     applySettings(ctx.settings, null);
     registerServiceWorker();
-    for (const name of Object.keys(LAZY_MODULES)) if (name !== 'setup' || !settings.onboarded) loadModule(name);
+    if (!settings.onboarded) loadModule('setup');
     await loadLastFinished();
     await ctx.library.load();   // 2.0 (D33): kv 'library' before the router (the Workouts tab, the player's equipment)
     await ctx.weights.load();   // D54: the weight log (its event sets the profile weight from the latest weigh-in)
@@ -1825,6 +1826,7 @@ async function start() {
     startCheers(ctx, { what: trainsNow });
     startTimers();
     startRouter();
+    loadOverlays();
     await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
     await runCrashRecovery();
     await useHello({ early: true });   // 2.10.2: a phone without a language takes the link's before the welcome
@@ -3187,6 +3189,25 @@ async function render() {
 function loadView(view) {
   const path = VIEW_MODULES[view] ?? VIEW_MODULES.ride;
   return importModule(`view:${view}`, path, (m) => typeof m?.default?.mount === 'function');
+}
+
+/**
+ * 4.17.1: the sheets, the search and the walkthrough are read as soon as the first page stands there, not before it (they
+ * bring every exercise figure along), and at the latest with the first touch: the search has to be ready when its button
+ * is let go, so that the keyboard opens with the tap.
+ */
+function loadOverlays() {
+  let ran = false;
+  const run = () => {
+    if (ran) return;
+    ran = true;
+    window.removeEventListener('pointerdown', run, true);
+    for (const name of Object.keys(LAZY_MODULES)) if (name !== 'setup') loadModule(name);
+  };
+  window.addEventListener('pointerdown', run, true);
+  // its module is there already (loadView at the start), so this is the moment after the first page is drawn
+  Promise.resolve(current && loadView(current.view)).then(() => { requestAnimationFrame(() => setTimeout(run, 0)); });
+  setTimeout(run, 1000);   // a page that is not drawn (a window in the background) still gets them
 }
 
 /** Lazy modules (sheets, live sheets, the setup); a failure resolves to null. */

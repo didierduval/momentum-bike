@@ -461,12 +461,21 @@ export function createDb(opts = {}) {
   const getStorage = () => ('storage' in opts ? opts.storage : globalThis.navigator?.storage);
   let pending = null;
   let current = null;
+  /**
+   * 4.17.1: one read of every ride for everybody (after two years the start read them five times, a page each time
+   * again). It is the promise of that read, kept until something writes to the 'rides' store: run() drops it before and
+   * after every such write, also one that fails, so no writer has to think of it. Only the window with the one-window
+   * lock writes, and this is the only way to the database.
+   * @type {Promise<Ride[]>|null}
+   */
+  let everyRide = null;
 
   /** Drop the cached connection (all of them when `db` is omitted). */
   function forget(db) {
     if (db && db !== current) return;
     current = null;
     pending = null;
+    everyRide = null;
   }
 
   /**
@@ -511,16 +520,22 @@ export function createDb(opts = {}) {
 
   /** Run `fn(tx)` in one transaction; resolves with its result once the transaction has committed. */
   async function run(stores, mode, durability, fn) {
-    const tx = await begin(stores, mode, durability);
-    const done = whenDone(tx);
+    const writesRides = mode !== 'readonly' && stores.includes('rides');
+    if (writesRides) everyRide = null;
     try {
-      const result = await fn(tx);
-      await done;
-      return result;
-    } catch (err) {
-      done.catch(() => {});
-      abortQuietly(tx);
-      throw toDbError(err);
+      const tx = await begin(stores, mode, durability);
+      const done = whenDone(tx);
+      try {
+        const result = await fn(tx);
+        await done;
+        return result;
+      } catch (err) {
+        done.catch(() => {});
+        abortQuietly(tx);
+        throw toDbError(err);
+      }
+    } finally {
+      if (writesRides) everyRide = null;   // a read that began while it was writing goes, too
     }
   }
 
@@ -547,12 +562,21 @@ export function createDb(opts = {}) {
       return run(['rides'], 'readonly', null, async (tx) => (await req(tx.objectStore('rides').get(id))) ?? null);
     },
 
-    /** Every ride, newest first (streams are never loaded). @returns {Promise<Ride[]>} */
+    /**
+     * Every ride, newest first (streams are never loaded). The list is the caller's own, to sort and cut; the records
+     * in it are everybody's (4.17.1, everyRide): never change one, write a copy with update() or put().
+     * @returns {Promise<Ride[]>}
+     */
     async list() {
-      return run(['rides'], 'readonly', null, async (tx) => {
-        const all = await req(tx.objectStore('rides').index('startedAt').getAll());
-        return all.reverse();
-      });
+      if (!everyRide) {
+        const read = run(['rides'], 'readonly', null, async (tx) => {
+          const all = await req(tx.objectStore('rides').index('startedAt').getAll());
+          return all.reverse();
+        });
+        everyRide = read;
+        read.catch(() => { if (everyRide === read) everyRide = null; });   // the next caller tries again
+      }
+      return [...await everyRide];
     },
 
     /** @returns {Promise<number>} number of stored rides */
