@@ -666,7 +666,7 @@ test('the app: every round asks first, who was signed in before is asked once at
   assert.match(app, /settings: \{ get: \(\) => ctx\.settings, save: \(patch\) => saveSettings\(patch\) \}, consent,/);
   assert.match(app, /ctx\.cloud = \{ auth, sync, consent, config: CLOUD, ready: cloudReady\(CLOUD\) \}/);
   assert.match(app, /await ctx\.cloud\.consent\.load\(\);[^\n]*\n\s+ctx\.events\.on\('cloud', \(st\) => \{ if \(st\?\.consent === 'ask'\) askConsent\(\); \}\);[^\n]*\n\s+ctx\.cloud\.sync\.start\(\);/);
-  assert.match(app, /const consentFree = \(\) => canFind\(\) && !tourOn && !shareWaiting && !activityActive\(\) && !outdoorLive\(\)/);
+  assert.match(app, /const consentFree = \(\) => canFind\(\) && !tourOn && !shareWaiting && !shareOpening && !activityActive\(\) && !outdoorLive\(\)/);
   assert.match(app, /consentAsked = true;\n\s+const \{ openConsentSheet \} = await import\('\.\/ui\/account\.js'\);\n\s+await openConsentSheet\(ctx, \{ native: ctx\.native \?\? null, ask: true \}\);/);
   assert.match(read('js/cloud/sync.js'), /if \(consent && !\(await allowed\(user\)\)\) return;\n\s+setState\('syncing'\);/);
   assert.match(read('js/ui/account.js'), /native\.call\('app\.open', \{ url \}\)/, 'parity: the app opens the page in the browser');
