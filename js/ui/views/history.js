@@ -47,7 +47,8 @@ export const keepTogether = (text) => String(text ?? '').replace(/ /g, ' ');
 const HIGHLIGHT_MS = 1000;          // calendar tap → the ride row is highlighted for 1 s (UX §5.5)
 const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight starts counting
 const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
-const BADGE = { pr: ['badge--pr', 'hist.pr'], goal: ['badge--goal', 'hist.goal'], demo: ['badge--demo', 'hist.demo'] };
+const BADGE = { pr: ['badge--pr', 'cel.pr.over', 'trophy'], goal: ['badge--goal', 'ach.goal', 'target'],
+  demo: ['badge--demo', 'hist.demo'] };   // 4.16.1: a third one is the row's icon for it, the words are for screen readers
 
 /** 3.2 (E12): each strength-engine kind's icon. */
 const FAM_STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', yoga: 'yoga', pilates: 'pilates' });
@@ -332,6 +333,36 @@ export function monthTrend(curSec, prevSec) {
 }
 
 /**
+ * 4.16.1: the same point of the month before: where the window the running month is compared with ends. The same day and
+ * time, never past that month's own end (30 March against all of February).
+ * @param {number} now
+ * @returns {number}
+ */
+export function sameTimeLastMonth(now) {
+  const d = new Date(now);
+  return Math.min(monthStart(now),
+    new Date(d.getFullYear(), d.getMonth() - 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()).getTime());
+}
+
+/**
+ * 4.16.1: the month card's line: a finished month against the whole month before ("18% vs October"); the running one
+ * against the same days of the month before ("18% vs the same days in October"), and nothing while it is still empty.
+ * @param {object[]} list the listed records
+ * @param {number} monthMs any time in the month
+ * @param {number} [now]
+ * @returns {{ pct: number, dir: 'up'|'down', key: 'hist.month.trend'|'hist.month.trendSoFar' } | null}
+ */
+export function monthCompare(list, monthMs, now = Date.now()) {
+  const m0 = monthStart(monthMs);
+  const running = m0 === monthStart(now);
+  const to = running ? sameTimeLastMonth(now) : m0;
+  const cur = rideTotals(list, { from: m0, to: monthStart(m0, 1) }).seconds;
+  if (running && !(cur > 0)) return null;
+  const trend = monthTrend(cur, rideTotals(list, { from: monthStart(m0, -1), to }).seconds);
+  return trend && { ...trend, key: to < m0 ? 'hist.month.trendSoFar' : 'hist.month.trend' };
+}
+
+/**
  * Rides grouped by ISO week (local Monday 00:00), newest week first, rides newest first inside.
  * @param {object[]} rides
  * @returns {{ monday: number, rides: object[] }[]}
@@ -419,16 +450,26 @@ export function weekTitleKey(monday, now = Date.now()) {
 }
 
 /**
- * Row KPI (UX §5.5 item 3): average power (+ est.), else average heart rate, else average cadence.
+ * Row KPI (UX §5.5 item 3): measured average power, else the cadence of a ride with neither power nor heart rate. Null
+ * (no right column: the name has the room) when the power is an estimate (4.16.1) or only the heart rate is known, which
+ * stands in the second line (rowHeartRate).
  * @param {object} ride
- * @returns {{ value: string, unit: string, est: boolean, metric: string } | null}
+ * @returns {{ value: string, unit: string, metric: string } | null}
  */
 export function rideKpi(ride) {
   const s = ride?.summary ?? {};
-  if (isNum(s.avgPower)) return { value: fmtInt(s.avgPower), unit: t('unit.w'), est: rideEstimates(ride).power, metric: 'avgPower' };
-  if (isNum(s.avgHr)) return { value: fmtInt(s.avgHr), unit: t('unit.bpm'), est: false, metric: 'avgHr' };
-  if (isNum(s.avgCadence)) return { value: fmtInt(s.avgCadence), unit: t('unit.rpm'), est: false, metric: 'avgCadence' };
+  if (isNum(s.avgPower)) {
+    return rideEstimates(ride).power ? null : { value: fmtInt(s.avgPower), unit: t('unit.w'), metric: 'avgPower' };
+  }
+  if (rowHeartRate(ride)) return null;
+  if (isNum(s.avgCadence)) return { value: fmtInt(s.avgCadence), unit: t('unit.rpm'), metric: 'avgCadence' };
   return null;
+}
+
+/** 4.16.1: the average heart rate in a row's second line, for every kind of activity: "142", or null without one. */
+export function rowHeartRate(record) {
+  const bpm = record?.summary?.avgHr;
+  return isNum(bpm) && bpm > 0 ? fmtInt(bpm) : null;
 }
 
 /**
@@ -759,8 +800,7 @@ class HistoryView {
     const next = monthStart(m0, 1);
     const now = Date.now();
     const cur = rideTotals(this.list, { from: m0, to: next });
-    const before = rideTotals(this.list, { from: prev, to: m0 });
-    const trend = monthTrend(cur.seconds, before.seconds);
+    const trend = monthCompare(this.list, m0, now);   // 4.16.1: the running month against the same days
     const oldest = Math.min(...this.list.map((r) => r.startedAt));
     const canPrev = prev >= monthStart(oldest);
     const canNext = next <= monthStart(now);
@@ -790,7 +830,7 @@ class HistoryView {
         third,
         stat(fmtInt(cur.kcal), t('hist.month.kcal'))),
       trend && h('p', { class: 'month__trend' }, this.icon(trend.dir === 'up' ? 'arrow-up' : 'arrow-down'),
-        t('hist.month.trend', { pct: trend.pct, month: monthNameFmt.format(prev) })),
+        t(trend.key, { pct: trend.pct, month: monthNameFmt.format(prev) })),
       this.calendar(m0, now),
       // 3.2 (E12): the disc (a ride or outside) and the square (a workout), once the month can hold both
       this.type === 'all' && ((k) => (k.rides || k.outdoor) && k.workouts)(kindsPresent(this.rides)) && this.legend());
@@ -904,22 +944,39 @@ class HistoryView {
       g.records.map((r) => (isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
   }
 
+  /** 4.16.1: a row's name and marks: PR and the goal as icons with their words for screen readers, DEMO as a word. */
+  rowName(icon, name, badges) {
+    const { h } = this;
+    return h('span', { class: 'ride-row__name' }, icon, h('span', { class: 'ride-row__title' }, name), badges.map((b) => {
+      const [cls, key, ic] = BADGE[b];
+      return ic ? h('span', { class: ['badge', 'badge--ic', cls], role: 'img', 'aria-label': t(key) }, this.icon(ic))
+        : h('span', { class: ['badge', cls] }, t(key));
+    }));
+  }
+
+  /** 4.16.1: a row's second line, with a heart and the average heart rate when there is one; a number keeps its word. */
+  rowMeta(text, record) {
+    const { h } = this;
+    const bpm = rowHeartRate(record);
+    return h('span', { class: 'ride-row__meta' }, text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0'), bpm && ['\u00a0· ',
+      h('span', { class: 'ride-row__hr', role: 'img', 'aria-label': t('sp.sr.hr', { bpm }) }, this.icon('heart'), bpm)]);
+  }
+
   /** 2.0: a workout's row (`.ride-row--strength`): the dumbbell, name and badges, "21:40 · 24:10 · 6 exercises". */
   workoutRow(record) {
     const { h } = this;
     const m = workoutRowModel(record, this.ctx.settings?.units);
     const date = new Date(record.startedAt);
-    return h('a', { class: ['card', 'ride-row', 'ride-row--strength', !m.strength && 'ride-row--other'],
+    return h('a', { class: ['card', 'ride-row', 'ride-row--strength', !m.strength && 'ride-row--other', !m.kpi && 'ride-row--wide'],
       href: `#/ride/${encodeURIComponent(record.id)}`, dataset: { id: record.id } },
     h('span', { class: 'u-sr' }, `${m.kind}, `),
     h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
       h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
     h('span', { class: 'ride-row__main' },
-      h('span', { class: 'ride-row__name' }, famOf(this.icon(m.icon ?? (m.strength ? 'dumbbell' : 'clock'), 'ride-row__kind'),
-        m.fam), h('span', null, m.name), m.badges.map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
-      h('span', { class: 'ride-row__meta' }, m.meta)),
-    h('span', { class: 'ride-row__kpi' },
-      m.kpi && h('span', { class: 'ride-row__kpi-main' }, m.kpi),
+      this.rowName(famOf(this.icon(m.icon ?? (m.strength ? 'dumbbell' : 'clock'), 'ride-row__kind'), m.fam), m.name, m.badges),
+      this.rowMeta(m.meta, record)),
+    m.kpi && h('span', { class: 'ride-row__kpi' },
+      h('span', { class: 'ride-row__kpi-main' }, m.kpi),
       m.sub && h('span', { class: 'ride-row__kpi-sub' }, m.sub)));
   }
 
@@ -930,21 +987,18 @@ class HistoryView {
     const kpi = rideKpi(ride);
     const mix = zmixModel(s);
     const date = new Date(ride.startedAt);
-    return h('a', { class: 'card ride-row', href: `#/ride/${encodeURIComponent(ride.id)}`, dataset: { id: ride.id } },
+    return h('a', { class: ['card', 'ride-row', !kpi && 'ride-row--wide'], href: `#/ride/${encodeURIComponent(ride.id)}`, dataset: { id: ride.id } },
       h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
         h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
       h('span', { class: 'ride-row__main' },
-        h('span', { class: 'ride-row__name' }, famOf(this.icon('bike', 'ride-row__kind'), 'cardio'),   // 3.2 (E12)
-          h('span', null, displayName(ride)),
-          rideBadges(ride).map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
+        this.rowName(famOf(this.icon('bike', 'ride-row__kind'), 'cardio'), displayName(ride), rideBadges(ride)),   // 3.2 (E12)
         // non-breaking spaces inside each part: a narrow row wraps the line at the " · " only, never "13.35 / km"
-        h('span', { class: 'ride-row__meta' }, t('hist.row.meta', {
+        this.rowMeta(t('hist.row.meta', {
           clock: keepTogether(fmtClock(ride.startedAt)), time: fmtDuration(s.movingSec),
           distance: keepTogether(distanceText(s.distanceM, units)),
-        }))),
-      h('span', { class: 'ride-row__kpi' },
-        kpi && h('span', { class: 'ride-row__kpi-main' }, `${kpi.value} ${kpi.unit}`,
-          kpi.est && h('span', { class: 'tag tag--est' }, t('common.est'))),
+        }), ride)),
+      kpi && h('span', { class: 'ride-row__kpi' },
+        h('span', { class: 'ride-row__kpi-main' }, `${kpi.value} ${kpi.unit}`),
         isNum(s.kcal) && h('span', { class: 'ride-row__kpi-sub' }, `${fmtInt(s.kcal)} ${t('unit.kcal')}`)),
       mix && h('span', { class: 'zmix', ...(mix.label ? { role: 'img', 'aria-label': mix.label } : { 'aria-hidden': 'true' }) },
         mix.segments.map((seg) => h('i', { class: 'zmix__seg', dataset: { zone: seg.zone }, style: { '--h': seg.sec } }))));

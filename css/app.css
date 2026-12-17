@@ -2042,12 +2042,20 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ride-row__main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ride-row__name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.25; }
 .ride-row__name > :not(.badge, .tag) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 4.16.1: a name that does not fit takes a second line; PR and the goal are icons in their badge's colours */
+.ride-row__name > .ride-row__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+.combo-group .ride-row__name > .ride-row__title { -webkit-line-clamp: 3; }   /* a session's parts are narrower */
+.badge--ic { padding: 3px; }
+.badge--ic > svg { width: 13px; height: 13px; stroke-width: 2.2; }
 .ride-row__meta { overflow: hidden; font-size: 13px; color: var(--c-text-2); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 /* Rows 340 px wide or less (360 px phones): the meta line wraps instead of cutting off the distance. */
 .ride-row { container-type: inline-size; }
 @container (max-width: 340px) {
   .ride-row__meta { white-space: normal; text-overflow: clip; }
 }
+.ride-row__hr { white-space: nowrap; }
+.ride-row__hr > svg { display: inline-block; width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; stroke-width: 2.2; }
+.ride-row--wide > .ride-row__main { grid-column: 2 / -1; }   /* 4.16.1: no right column (estimated power) */
 .ride-row__kpi { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
 .ride-row__kpi-main { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: var(--fw-bold); line-height: 1.15; white-space: nowrap;
                       font-variant-numeric: tabular-nums lining-nums; }

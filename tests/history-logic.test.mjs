@@ -122,10 +122,10 @@ test('weekTitleKey: this week, last week, else the range', () => {
 
 // ---- history: rows --------------------------------------------------------------------------------------
 
-test('rideKpi: average power (est.), else heart rate, else cadence', () => {
-  assert.deepEqual(H.rideKpi(ride(NOW, { avgPower: 171.4 })), { value: '171', unit: 'W', est: true, metric: 'avgPower' });
-  assert.equal(H.rideKpi(ride(NOW, { estimate: false })).est, false);
-  assert.deepEqual(H.rideKpi(ride(NOW, { avgPower: null, avgHr: 142.2 })), { value: '142', unit: 'bpm', est: false, metric: 'avgHr' });
+test('rideKpi: measured power, else cadence; none for estimated power or a heart rate (4.16.1)', () => {
+  assert.equal(H.rideKpi(ride(NOW, { avgPower: 171.4 })), null);
+  assert.deepEqual(H.rideKpi(ride(NOW, { avgPower: 171.4, estimate: false })), { value: '171', unit: 'W', metric: 'avgPower' });
+  assert.equal(H.rideKpi(ride(NOW, { avgPower: null, avgHr: 142.2 })), null);
   assert.deepEqual(H.rideKpi(ride(NOW, { avgPower: null, avgHr: null, avgCadence: 84 })).unit, 'rpm');
   assert.equal(H.rideKpi(ride(NOW, { avgPower: null, avgHr: null, avgCadence: null })), null);
 });

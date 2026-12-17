@@ -892,6 +892,7 @@ export const STRINGS = Object.freeze({
   'hist.month.time': 'Temps',
   'hist.month.kcal': 'kcal',
   'hist.month.trend': '{pct} % vs {month}',
+  'hist.month.trendSoFar': '{pct} % vs les mêmes jours en {month}',
   'hist.week.this': 'Cette semaine',
   'hist.week.last': 'Semaine dernière',
   'hist.week.totals': '{n} sorties · {time} · {distance}',
