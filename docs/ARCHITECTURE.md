@@ -2506,7 +2506,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the rider had to do by hand, no new page, no new setting, the app stays 1.8.1. UX §7.91.
   **A ready-made workout starts with the weights of last time** (`lastLoads()`, js/train/strength-progress.js; `resolveLoads()`):
   per exercise the weight or band most of its sets were done with in the newest workout of the same id; My equipment keeps the last word. One
-  place works it out, so the page, the player, the voice and the record say the same weight. What others see (a shared workout, the
+  place works it out, so the page, the player and the record say the same weight (the voice names none). What others see (a shared workout, the
   coach's suggestions) keeps the built-in one. *Else*: the heaviest set, which would start too heavy again after a step down; the
   exercise's weight from any workout, which would carry a heavy squat into a light circuit.
   **Heavier only with the rider's yes** (amends the "Next time" of 2.5.0): in an own workout the repetitions go up first and, at

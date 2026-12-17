@@ -301,7 +301,7 @@ test('your own workout gets the weight and the repetitions, once; then it reads 
   const next = applyNext(w, rows);
   assert.deepEqual(next.blocks[0].items.map((x) => [x.reps, x.load]), [[10, { kg: 8, pair: true }], [11, null]]);
   assert.equal(holdsNext(next, rows), true);
-  assert.equal(holdsNext(applyNext(next, [{ ex: 'bicep-curl', mode: 'reps', next: 9, up: true, kg: 10 }]), rows), true, 'heavier since');
+  assert.equal(holdsNext(applyNext(next, [{ ex: 'bicep-curl', mode: 'reps', next: 9, up: true, kg: 10 }]), rows), false, 'heavier since: not what the card says');
   assert.equal(kgOf(w, 'bicep-curl'), 6, 'the workout given is not changed');
 });
 
@@ -317,6 +317,15 @@ test('a row without a weight means the weight of that run, also when the workout
   assert.equal(holdsNext(back, rows), true);
   const lighter = own([{ ex: 'goblet-squat', reps: 12, load: { kg: 6 } }]);
   assert.equal(kgOf(applyNext(lighter, rows), 'goblet-squat'), 6, 'one made lighter since stays lighter');
+  assert.equal(holdsNext(applyNext(lighter, rows), rows), true);
+  // planned below the usual range: the raised workout has more repetitions than the row says, but not its weight
+  const few = own([{ ex: 'goblet-squat', reps: 7, load: { kg: 12 } }]);
+  const done = { reps: { 'goblet-squat': 12 } };
+  const heavy = applyNext(few, card(run(few, done)).rows);
+  assert.deepEqual([heavy.blocks[0].items[0].reps, kgOf(heavy, 'goblet-squat')], [8, 16]);
+  const calm = card(run(few, { ...done, rpe: 8 })).rows;
+  assert.deepEqual([calm[0].next, calm[0].kg], [8, undefined]);
+  assert.equal(holdsNext(heavy, calm), false, 'rated Very hard after a reload: 16 kg is not "Saved"');
 });
 
 test('your own workout: use, then rate or edit: it gets back what it had, unless it was changed in between', () => page(async (root) => {
@@ -348,7 +357,8 @@ test('your own workout: use, then rate or edit: it gets back what it had, unless
   assert.deepEqual(held(), [[11, 8], [11, null]]);
   await rate(6);
   assert.deepEqual(held(), [[10, 8], [10, null]], 'the other way round, too');
-  await tap(use());
+  use().click();
+  await tap(use());   // a double tap: what it had before stays known
   assert.deepEqual(held(), [[8, 10], [11, null]]);
   // a tap on the rating while it is still being saved
   await rate(8);

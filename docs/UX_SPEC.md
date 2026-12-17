@@ -5777,9 +5777,9 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
 - **The weights stay** (4.18.0): a ready-made workout starts with the weight you used in it last time, per exercise: from
   its newest run with a done set of the exercise, the weight most of those sets were done with (a tie: the later one), so
   one tired last set changes nothing; kept when you own it, a dumbbell or a kettlebell where the exercise takes either,
-  else snapped to your nearest one as a hint is (a weight sold since gives the nearest you own). Never from another workout, a demo, or a set ended away. Bands the same (level and colour). The page, get ready,
-  the sets, the rests, the voice, the record and "Copy to my workouts" all take it from one place
-  (`ctx.train.lastLoads`). A shared link or picture, an AI's preview and a friend's workout show the built-in weights;
+  else snapped to your nearest one as a hint is (a weight sold since gives the nearest you own). Never
+  from another workout, a demo, or a set ended away. Bands the same (level and colour). The page, get ready, the sets, the
+  rests, the record and "Copy to my workouts" all take it from one place (`ctx.train.lastLoads`); the voice names no weight. A shared link or picture, an AI's preview and a friend's workout show the built-in weights;
   your own workouts keep the weight typed in them.
 - **When to go heavier** (4.18.0): the row keeps the dose on the right and says the weight below: "3 × 8 · with 10 kg, up
   from 8 kg" (a pair "with 2 × 10 kg, up from 2 × 8 kg"; pounds too).
@@ -5797,6 +5797,7 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
     rating, and such a rating takes back a weight accepted just before). Changing the sets takes it back, too: the card
     asks afresh. Your own workout gets back what it had before Use next time when the card then says something else,
     unless you changed the workout in between; opened again later, a row without a weight means the weight of that run.
+    "Saved for next time" stands only when the workout holds the dose and the weight the card says.
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
   set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
   time" (within 3 s) in place of "about 11 min left": the clock second the set ended, against the same step last time.

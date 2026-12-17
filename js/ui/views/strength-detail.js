@@ -917,7 +917,7 @@ class StrengthPage {
     this.syncNext();
     this.writeRecord(patch).catch(() => {
       if (!this.alive) return;
-      this.record = { ...this.record, rpe: before.rpe, summary: before.summary, strength: before.strength };
+      this.record = { ...this.record, rpe: before.rpe, summary: before.summary, ...(patch.strength && { strength: before.strength }) };
       this.syncRpe();
       this.syncNext();
     });
@@ -1051,6 +1051,8 @@ class StrengthPage {
 
   /** "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). */
   async useNext(own, doses) {
+    if (this.nextBusy) return;   // 4.18.0: a double tap would remember the raised workout as the one before
+    this.nextBusy = true;
     const ctx = this.ctx;
     let was = null;
     let now = null;
@@ -1067,6 +1069,8 @@ class StrengthPage {
       console.warn('[summary] next time not saved', err);
       ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
       return;
+    } finally {
+      this.nextBusy = false;
     }
     this.nextUsed = { rows: JSON.stringify(doses), was, now };
     this.recheckNext();   // rated while it was being saved

@@ -207,14 +207,16 @@ export function nextRows(record, { records = [], equipment = null, base = null, 
     ask: offers.length ? Object.fromEntries(offers.map((d) => [d.ex, d.kg])) : null };
 }
 
-/** 4.18.0: whether an own workout holds what the card shows already (the summary opened again after "Use next time"). */
+/**
+ * 4.18.0: whether an own workout holds what the card shows already (the summary opened again after "Use next time"): the
+ * dose, and the weight; a heavier one than the card means is not it.
+ */
 export function holdsNext(workout, doses) {
   return doses.length > 0 && doses.every((d) => {
     const mine = itemsOf(workout, d.ex).map(({ it }) => it).filter((it) => (it.mode === 'time') === (d.mode === 'time'));
     if (!mine.length) return false;
-    const top = Math.max(...mine.map(topDose));   // 4.17.1: a ladder's top
-    if (!d.kg) return top >= d.next;
-    return mine.every((it) => it.load?.kg > d.kg - 0.01) && (mine.some((it) => !sameKg(it.load.kg, d.kg)) || top >= d.next);
+    return Math.max(...mine.map(topDose)) >= d.next   // 4.17.1: a ladder's top
+      && mine.every((it) => (d.kg ? sameKg(it.load?.kg, d.kg) : !(it.load?.kg > d.wasKg + 0.01)));
   });
 }
 
