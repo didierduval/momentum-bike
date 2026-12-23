@@ -2546,8 +2546,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   was added by hand. *Else*: counting it among friends, which turns a challenge into typing.
   **Limits**: a start not after now and at most 31 days back (`HAND.backDays`), 5 to 600 minutes. An entry in the month before
   changes that month's medal and the targets after it, as the challenge's rule says. A device not yet updated calls it
-  "Activity", counts it for friends and, when it is renamed there, writes it to Health Connect; when two devices change one
-  entry the newer one wins (§12.4).
+  "Activity", counts it for friends, can put it into a session and, when it is renamed there, writes it to Health Connect; when
+  two devices change one entry the newer one wins (§12.4).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
