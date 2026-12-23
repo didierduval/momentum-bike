@@ -20,7 +20,7 @@ import { outdoorWorkoutName } from './outdoor-workout-words.js';
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /** Each body kind's icon (index.html's sprite). */
-export const STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', yoga: 'yoga', pilates: 'pilates' });
+export const STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', mobility: 'mobility', yoga: 'yoga', pilates: 'pilates' });
 
 /**
  * The last different things done, newest first, at most `limit`: { key, kind, id?, sport?, workout?, at } — kind

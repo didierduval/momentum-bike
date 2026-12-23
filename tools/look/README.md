@@ -9,7 +9,7 @@ It is not part of `npm test` (Chrome is not everywhere) nor of the app (sw.js do
     node tools/look/check.mjs
 
 Opens the pages, the sheets used most, a ride on the demo bike, every phase of a workout and a walk with made-up GPS, at
-320 x 648 (a phone with large text) in English, French and German: about 290 screens in a minute and a half. Run it before
+320 x 648 (a phone with large text) in English, French and German: about 305 screens in two minutes. Run it before
 a push. It ends with 1 and says what and where when
 
 - a page moves sideways, or a button or text stands outside the window;

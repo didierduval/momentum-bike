@@ -260,7 +260,7 @@ test('an activity switched off: its page says so and leads to the switch, its wo
   const poses = CATALOGUE.filter((x) => styleOf(x) === 'yoga').map((x) => `ex:${x.id}`);
   const found = findIn('pose', index).groups.find((g) => g.kind === 'exercise').items.map((x) => x.id);
   assert.ok(poses.some((id) => found.includes(id)), 'still found by name');
-  const bodies = indexOf({ off: ['strength', 'stretch', 'yoga', 'pilates'] });
+  const bodies = indexOf({ off: ['strength', 'stretch', 'mobility', 'yoga', 'pilates'] });
   assert.ok(!bodies.some((x) => x.id === 'make:workout' || x.id === 'workout:ws-1'));
   const noBike = indexOf({ off: ['bike'] });
   for (const id of ['machine:bike', 'place:bikeWorkouts', 'place:race', 'place:video', 'make:bikeWorkout']) assert.ok(byId.has(id) && !noBike.some((x) => x.id === id), id);

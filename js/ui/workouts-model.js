@@ -151,7 +151,7 @@ export function catalogueAreas(exercises = CATALOGUE) {
 }
 
 /**
- * The kinds of a catalogue (2.12; STYLES order: Strength · Stretch · Yoga · Pilates): the Kind chips show only the
+ * The kinds of a catalogue (2.12; STYLES order: Strength · Stretch · Mobility · Yoga · Pilates): the Kind chips show only the
  * kinds some exercise is (exercises.styleOf).
  * @param {readonly object[]} [exercises]
  * @returns {string[]}
@@ -236,9 +236,9 @@ export function usualDose(x) {
  */
 export function exerciseTags(x) {
   const props = PROP_ORDER.filter((p) => list(x?.props).includes(p));
-  // 2.13: a yoga pose or a Pilates move says so, where a stretch says "Stretch"
+  // 2.13: a yoga pose or a Pilates move (4.20: a mobility move) says so, where a stretch says "Stretch"
   const style = isObj(x) ? styleOf(x) : 'strength';
-  const kind = style === 'yoga' || style === 'pilates' ? [`exc.style.${style}`] : [];
+  const kind = ['mobility', 'yoga', 'pilates'].includes(style) ? [`exc.style.${style}`] : [];
   const areas = AREA_ORDER.filter((a) => list(x?.area).includes(a) && !(kind.length && a === 'mobility'));
   return [...kindsOf(x).map((k) => `equip.${k}`), ...props.map((p) => `equip.${p}`), ...kind,
     ...areas.map((a) => `exc.area.${a}`), ...(x?.perSide === true ? ['exc.eachSide'] : [])];
@@ -523,10 +523,10 @@ export function workoutsModel(input = {}) {
 }
 
 /**
- * 3.0 (D46, UX §7.59): the workouts of one kind — Strength, Stretch, Yoga or Pilates (exercises.styleOfWorkout: the
+ * 3.0 (D46, UX §7.59): the workouts of one kind — Strength, Stretch, Mobility, Yoga or Pilates (exercises.styleOfWorkout: the
  * kind most of its exercises have) — for that kind's page on Train: yours in their stored order, then the ready-made
  * ones in library order.
- * @param {'strength'|'stretch'|'yoga'|'pilates'} kind
+ * @param {'strength'|'stretch'|'mobility'|'yoga'|'pilates'} kind
  * @param {{ library?: object|null, strengthLibrary?: object[] }} [input] library: kv 'library'
  * @returns {{ own: object[], ready: object[] }}
  */
@@ -538,7 +538,7 @@ export function workoutsOfKind(kind, { library = null, strengthLibrary = STRENGT
 /**
  * 3.0: how many workouts each kind has (yours and the ready-made ones), for Train's tiles.
  * @param {{ library?: object|null, strengthLibrary?: object[] }} [input]
- * @returns {Record<'strength'|'stretch'|'yoga'|'pilates', number>}
+ * @returns {Record<'strength'|'stretch'|'mobility'|'yoga'|'pilates', number>}
  */
 export function kindCounts(input = {}) {
   const out = {};

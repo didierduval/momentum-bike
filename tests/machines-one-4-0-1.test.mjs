@@ -58,7 +58,7 @@ test('the machines the rider uses, the category\'s name and where it opens', () 
 });
 
 test('Settings › Activities: one row for both, in Train\'s order; every kind behind one switch', () => {
-  assert.deepEqual(ACTIVITY_ROWS.map((r) => r.id), ['machines', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']);
+  assert.deepEqual(ACTIVITY_ROWS.map((r) => r.id), ['machines', 'outdoor', 'strength', 'stretch', 'mobility', 'yoga', 'pilates']);
   assert.deepEqual(ACTIVITY_ROWS[0].kinds, ['bike', 'machines']);
   assert.deepEqual(ACTIVITY_ROWS.flatMap((r) => r.kinds).sort(), [...ACTIVITY_KINDS].sort(), 'none lost, none twice');
   const src = read('js/ui/views/settings.js');

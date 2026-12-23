@@ -63,7 +63,7 @@ const TAB_OF_GROUP = Object.freeze({ move: 'train', eat: 'nutrition', body: 'bod
 export const tabOfFeature = (f) => (f.id === 'coach' ? 'today' : TAB_OF_GROUP[f.group] ?? null);
 
 const bike = (settings) => activityOn(settings, 'bike');
-const BODY_KINDS = Object.freeze(['strength', 'stretch', 'yoga', 'pilates']);
+const BODY_KINDS = Object.freeze(['strength', 'stretch', 'mobility', 'yoga', 'pilates']);
 
 /** The pages and lists that are no place of feature-map.js. `run`: a sheet of its own, opened over the present page; `on`: the
  * page or the section of the tab it stands on. */

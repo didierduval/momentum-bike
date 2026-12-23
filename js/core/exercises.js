@@ -25,7 +25,7 @@
  *   dose: Dose, tempo: Tempo, met: number,
  *   easier: string|null, harder: string|null,   // ids (a later release's id is allowed; shown once present)
  *   fig: string, view: 'side'|'front',          // the figure (js/figure/poses*.js, the same id) and its projection
- *   since: string,               // the release that added it ('2.0', '2.1', '2.8', '2.12', '2.13')
+ *   since: string,               // the release that added it ('2.0', '2.1', '2.8', '2.12', '2.13', '4.20')
  * }} Exercise
  * @typedef {{
  *   id: string, name: string, lang: string,     // 'cx-…'; 1–40 typed characters; the UI language when typed
@@ -51,10 +51,11 @@ export const AREAS = Object.freeze(['legs', 'glutes', 'chest', 'back', 'shoulder
   'mobility', 'neck', 'hips', 'knees', 'ankles']);
 
 /**
- * Kinds of exercise (2.12; the catalogue's kind chips): strength, a stretch (pattern 'stretch'), a yoga pose or a
- * Pilates move. styleOf() reads it: yoga and Pilates are listed by id in STYLE_OF, the rest go by their pattern.
+ * Kinds of exercise (2.12; the catalogue's kind chips): strength, a stretch (pattern 'stretch'), a mobility move (4.20: a
+ * joint led through its range, over and over), a yoga pose or a Pilates move. styleOf() reads it: mobility, yoga and
+ * Pilates are listed by id in STYLE_OF, the rest go by their pattern.
  */
-export const STYLES = Object.freeze(['strength', 'stretch', 'yoga', 'pilates']);
+export const STYLES = Object.freeze(['strength', 'stretch', 'mobility', 'yoga', 'pilates']);
 
 /** Movement patterns ('stretch' and 'cardio' never make a strength day: js/core/activity.js). */
 export const PATTERNS = Object.freeze(['squat', 'hinge', 'lunge', 'push', 'pull', 'press', 'plank', 'carry', 'jump',
@@ -73,7 +74,7 @@ const REP = Object.freeze({ down: 2, up: 1, hold: 0 });        // 2 s lowering, 
 const HOLD = Object.freeze({ down: 0, up: 0, hold: 3 });       // a hold: the figure holds still
 const LOOP = Object.freeze({ down: 0.5, up: 0.5, hold: 0 });   // timed cardio, about 1 Hz
 
-/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, 2.8's, 2.12's, then 2.13's. @type {readonly Exercise[]} */
+/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, 2.8's, 2.12's, 2.13's, then 4.20's. @type {readonly Exercise[]} */
 export const CATALOGUE = frozen([
   // ── 2.0 (F1) ──
   // the 15 body-weight exercises of the three circuits, in PLAN §8.4 order
@@ -495,21 +496,153 @@ export const CATALOGUE = frozen([
     dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
     tempo: { ...HOLD }, met: 3.0,                                   // 02105 pilates, general
     easier: null, harder: null, fig: 'spine-stretch-forward', view: 'side', since: '2.13' },
+  // ── 4.20 ──
+  // Moves from nine short morning-routine videos the rider sent (UX §9.87), each drawn in js/figure/poses-4-20-*.js and
+  // checked in tests/figure-checks-4-20.mjs. First the 13 of the Mobility kind (STYLE_OF): a joint led through its range,
+  // over and over, 1 × 0:30 hands-free; 'stretch' work for the counting policy, so a morning of them is no strength day.
+  { id: 'body-bounce', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'ankles', 'full'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...LOOP }, met: 2.8,   // 02024 calisthenics, light effort
+    easier: null, harder: null, fig: 'body-bounce', view: 'side', since: '4.20' },
+  { id: 'body-wave', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'back', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 2, up: 2, hold: 0 }, met: 2.8,   // 02024 calisthenics, light effort
+    easier: null, harder: null, fig: 'body-wave', view: 'side', since: '4.20' },
+  { id: 'arm-swing', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'shoulders'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 1, up: 1, hold: 0 }, met: 2.3,   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'arm-swing', view: 'side', since: '4.20' },
+  { id: 'loose-arm-twist', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'back', 'shoulders'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 1, up: 1, hold: 0 }, met: 2.3,   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'loose-arm-twist', view: 'front', since: '4.20' },
+  { id: 'trunk-twist', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'back', 'core'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 1, up: 1, hold: 0 }, met: 2.3,   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'trunk-twist', view: 'front', since: '4.20' },
+  { id: 'golf-swing', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'back', 'shoulders'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 1, up: 1, hold: 0 }, met: 2.8,   // 02024 calisthenics, light effort
+    easier: null, harder: null, fig: 'golf-swing', view: 'front', since: '4.20' },
+  { id: 'march-and-clap', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'hips', 'full'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...LOOP }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: null, harder: 'high-knees', fig: 'march-and-clap', view: 'front', since: '4.20' },
+  { id: 'squat-arm-circle', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'hips', 'legs'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 2, up: 2, hold: 0 }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: null, harder: null, fig: 'squat-arm-circle', view: 'front', since: '4.20' },
+  { id: 'side-lunge-sweep', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'hips', 'legs'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 1.5, up: 1.5, hold: 0 }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: null, harder: 'lateral-lunge', fig: 'side-lunge-sweep', view: 'front', since: '4.20' },
+  { id: 'horse-stance', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'hips', 'legs'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: null, harder: null, fig: 'horse-stance', view: 'front', since: '4.20' },
+  { id: 'deep-squat-reach', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'hips', 'back', 'ankles'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 2, up: 2, hold: 0 }, met: 2.3,   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'deep-squat-reach', view: 'side', since: '4.20' },
+  { id: 'neck-roll', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'neck'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 2.5, up: 2.5, hold: 0 }, met: 2.3,   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'neck-roll', view: 'front', since: '4.20' },
+  { id: 'knee-opener', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { down: 1.5, up: 1.5, hold: 0 }, met: 2.3,   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'knee-opener', view: 'front', since: '4.20' },
+  // two yoga flows, a breath each way
+  { id: 'childs-pose-to-cobra', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'hips'],
+    pattern: 'stretch', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 1, reps: 6, sec: null, restSec: 15, range: [5, 8] },
+    tempo: { down: 3, up: 3, hold: 0 }, met: 2.5,   // 02150 yoga, Hatha
+    easier: null, harder: 'down-dog-to-up-dog', fig: 'childs-pose-to-cobra', view: 'side', since: '4.20' },
+  { id: 'down-dog-to-up-dog', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'legs', 'shoulders'],
+    pattern: 'stretch', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 1, reps: 6, sec: null, restSec: 15, range: [5, 8] },
+    tempo: { down: 3, up: 3, hold: 0 }, met: 2.5,   // 02150 yoga, Hatha
+    easier: 'childs-pose-to-cobra', harder: null, fig: 'down-dog-to-up-dog', view: 'side', since: '4.20' },
+  // nine strength moves on the knees, the hands or the back
+  { id: 'close-knee-push-up', equip: 'none', equipAlt: [], props: ['mat'], area: ['arms', 'chest'],
+    pattern: 'push', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 12] },
+    tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: 'knee-push-up', harder: 'kneeling-triceps-press', fig: 'close-knee-push-up', view: 'side', since: '4.20' },
+  { id: 'kneeling-triceps-press', equip: 'none', equipAlt: [], props: ['mat'], area: ['arms'],
+    pattern: 'push', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 12] },
+    tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: 'close-knee-push-up', harder: null, fig: 'kneeling-triceps-press', view: 'side', since: '4.20' },
+  { id: 'knee-pike-push-up', equip: 'none', equipAlt: [], props: ['mat'], area: ['shoulders', 'arms'],
+    pattern: 'press', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 12] },
+    tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: null, harder: 'pike-push-up', fig: 'knee-pike-push-up', view: 'side', since: '4.20' },
+  { id: 'knee-dive-push-up', equip: 'none', equipAlt: [], props: ['mat'], area: ['chest', 'shoulders', 'arms'],
+    pattern: 'push', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 6, sec: null, restSec: 60, range: [5, 10] },
+    tempo: { down: 2, up: 2, hold: 0 }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: 'knee-push-up', harder: null, fig: 'knee-dive-push-up', view: 'side', since: '4.20' },
+  { id: 'crab-hip-lift', equip: 'none', equipAlt: [], props: ['mat'], area: ['glutes', 'shoulders', 'core'],
+    pattern: 'hinge', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [8, 15] },
+    tempo: { down: 1, up: 1, hold: 1 }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: 'glute-bridge', harder: null, fig: 'crab-hip-lift', view: 'side', since: '4.20' },
+  { id: 'kneeling-sit-back', equip: 'none', equipAlt: [], props: ['mat'], area: ['legs', 'glutes'],
+    pattern: 'squat', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [8, 15] },
+    tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: null, harder: 'bodyweight-squat', fig: 'kneeling-sit-back', view: 'side', since: '4.20' },
+  { id: 'seated-knee-tuck', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'],
+    pattern: 'core', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [8, 15] },
+    tempo: { ...REP }, met: 2.8,   // 02024 calisthenics, light effort
+    easier: null, harder: 'lying-leg-raise', fig: 'seated-knee-tuck', view: 'side', since: '4.20' },
+  { id: 'plank-hip-dip', equip: 'none', equipAlt: [], props: ['mat'], area: ['core', 'shoulders'],
+    pattern: 'plank', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [8, 15] },
+    tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
+    easier: 'plank', harder: null, fig: 'plank-hip-dip', view: 'side', since: '4.20' },
+  { id: 'lying-toe-taps', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'],
+    pattern: 'core', mode: 'reps', perSide: true, load: 'body',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 45, range: [8, 12] },
+    tempo: { ...REP }, met: 2.8,   // 02024 calisthenics, light effort
+    easier: null, harder: 'dead-bug', fig: 'lying-toe-taps', view: 'side', since: '4.20' },
 ]);
 
-/** The yoga poses and Pilates moves of the catalogue by id (2.12): their kind chip. */
+/** The yoga poses, Pilates moves and (4.20) mobility moves of the catalogue by id (2.12): their kind chip. */
 const STYLE_OF = Object.freeze({
   'downward-dog': 'yoga', 'childs-pose': 'yoga', cobra: 'yoga', 'chair-pose': 'yoga', 'warrior-two': 'yoga',
   'triangle-pose': 'yoga', 'tree-pose': 'yoga', 'seated-forward-fold': 'yoga',
   'the-hundred': 'pilates', 'roll-up': 'pilates', 'single-leg-stretch': 'pilates', 'double-leg-stretch': 'pilates',
   teaser: 'pilates', swimming: 'pilates', 'side-lying-leg-lift': 'pilates', 'spine-stretch-forward': 'pilates',
+  // 4.20
+  'body-bounce': 'mobility', 'body-wave': 'mobility', 'arm-swing': 'mobility', 'loose-arm-twist': 'mobility',
+  'trunk-twist': 'mobility', 'golf-swing': 'mobility', 'march-and-clap': 'mobility', 'squat-arm-circle': 'mobility',
+  'side-lunge-sweep': 'mobility', 'horse-stance': 'mobility', 'deep-squat-reach': 'mobility', 'neck-roll': 'mobility',
+  'knee-opener': 'mobility',
+  'childs-pose-to-cobra': 'yoga', 'down-dog-to-up-dog': 'yoga',
 });
 
 /**
- * The kind of an exercise (2.12): 'yoga' or 'pilates' for the catalogue's poses and moves (STYLE_OF), 'stretch' for
+ * The kind of an exercise (2.12): 'mobility', 'yoga' or 'pilates' for the catalogue's poses and moves (STYLE_OF), 'stretch' for
  * any other with the pattern 'stretch' (your own too), else 'strength'.
  * @param {unknown} x an exercise (catalogue or your own)
- * @returns {'strength'|'stretch'|'yoga'|'pilates'}
+ * @returns {'strength'|'stretch'|'mobility'|'yoga'|'pilates'}
  */
 export function styleOf(x) {
   const id = x && typeof x === 'object' ? x.id : null;
@@ -518,8 +651,8 @@ export function styleOf(x) {
 }
 
 /**
- * 4.17.0: whether an exercise's rep sets always end on their own, after the time their reps take: a stretch, a yoga pose
- * or a Pilates move has no hand free for Done (settings.strength.repSets is for strength).
+ * 4.17.0: whether an exercise's rep sets always end on their own, after the time their reps take: a stretch, a mobility
+ * move, a yoga pose or a Pilates move has no hand free for Done (settings.strength.repSets is for strength).
  * @param {unknown} x an exercise (catalogue or your own)
  * @returns {boolean}
  */
@@ -532,7 +665,7 @@ export function repsEndAlone(x) {
  * have (the catalogue's, else the workout's own), a tie going to the first in STYLES; 'strength' for an empty one.
  * "Yoga flow" is 'yoga', "Full stretch after a ride" 'stretch', a circuit with a stretch at the end 'strength'.
  * @param {unknown} w a strength workout (built-in or your own)
- * @returns {'strength'|'stretch'|'yoga'|'pilates'}
+ * @returns {'strength'|'stretch'|'mobility'|'yoga'|'pilates'}
  */
 export function styleOfWorkout(w) {
   const counts = new Map(STYLES.map((s) => [s, 0]));
@@ -546,6 +679,17 @@ export function styleOfWorkout(w) {
   let best = 'strength';
   for (const s of STYLES) if (counts.get(s) > counts.get(best)) best = s;
   return best;
+}
+
+/**
+ * 4.20: a workout's kind for those who know no mobility: the friends' server and a friend's older app take a fixed list of
+ * kinds, and Health Connect has no such exercise. There a mobility workout is a stretch.
+ * @param {unknown} w a strength workout (built-in or your own)
+ * @returns {'strength'|'stretch'|'yoga'|'pilates'}
+ */
+export function sharedKindOf(w) {
+  const kind = styleOfWorkout(w);
+  return kind === 'mobility' ? 'stretch' : kind;
 }
 
 // ---- stretch afterwards (2.12.1) --------------------------------------------------------------------------------
@@ -617,6 +761,16 @@ const AFTER = Object.freeze({
   teaser: ['knees-to-chest', 'kneeling-hip-flexor-stretch'],
   swimming: ['knees-to-chest', 'cat-cow-stretch'],
   'side-lying-leg-lift': ['figure-four-stretch', 'it-band-stretch'],
+  // 4.20
+  'close-knee-push-up': ['wall-chest-stretch', 'upper-back-stretch'],
+  'kneeling-triceps-press': ['upper-back-stretch', 'wall-chest-stretch'],
+  'knee-pike-push-up': ['upper-back-stretch', 'wall-chest-stretch'],
+  'knee-dive-push-up': ['wall-chest-stretch', 'upper-back-stretch'],
+  'crab-hip-lift': ['figure-four-stretch', 'wall-chest-stretch'],
+  'kneeling-sit-back': ['standing-quad-stretch', 'figure-four-stretch'],
+  'seated-knee-tuck': ['knees-to-chest', 'kneeling-hip-flexor-stretch'],
+  'plank-hip-dip': ['knees-to-chest', 'cat-cow-stretch'],
+  'lying-toe-taps': ['knees-to-chest', 'lying-spinal-twist'],
 });
 
 /** By body area: your own exercise (and any exercise without an AFTER row) gets its areas' stretches. */
@@ -641,7 +795,7 @@ export const STRETCH_ORDER = Object.freeze(['standing-quad-stretch', 'kneeling-h
 
 /**
  * The stretches recommended after an exercise (2.12.1): its AFTER row, else its areas' (your own exercise), at most 3;
- * none after a stretch (or a yoga pose).
+ * none after a stretch, a mobility move or a yoga pose.
  * @param {unknown} x an exercise (catalogue or your own)
  * @returns {string[]} stretch ids
  */

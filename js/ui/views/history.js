@@ -56,7 +56,7 @@ const BADGE = { pr: ['badge--pr', 'cel.pr.over', 'trophy'], goal: ['badge--goal'
   demo: ['badge--demo', 'hist.demo'] };   // 4.16.1: a third one is the row's icon for it, the words are for screen readers
 
 /** 3.2 (E12): each strength-engine kind's icon. */
-const FAM_STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', yoga: 'yoga', pilates: 'pilates' });
+const FAM_STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', mobility: 'mobility', yoga: 'yoga', pilates: 'pilates' });
 
 /**
  * The History filters (2.0, `?type=`): every record, rides, every other kind ("Workouts"). 3.0 (D46): rides are

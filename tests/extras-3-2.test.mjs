@@ -90,10 +90,10 @@ test('Do it again: the last three different things, newest first; gone, demo and
 });
 
 test('Activities: every kind on unless switched off; a partial change keeps the others; the row\'s value', () => {
-  assert.deepEqual(ACTIVITY_KINDS, ['bike', 'outdoor', 'machines', 'strength', 'stretch', 'yoga', 'pilates']);
+  assert.deepEqual(ACTIVITY_KINDS, ['bike', 'outdoor', 'machines', 'strength', 'stretch', 'mobility', 'yoga', 'pilates']);
   const s = mergeSettings({ activities: { yoga: false, bike: 'no' } });
-  assert.deepEqual(s.activities, { bike: true, outdoor: true, machines: true, strength: true, stretch: true, yoga: false,
-    pilates: true });
+  assert.deepEqual(s.activities, { bike: true, outdoor: true, machines: true, strength: true, stretch: true, mobility: true,
+    yoga: false, pilates: true });
   const off = patchSettings(mergeSettings({ activities: { bike: false } }), { activities: { pilates: false } });
   assert.deepEqual([off.activities.bike, off.activities.pilates, off.activities.yoga], [false, false, true]);
   assert.equal(activityOn(off, 'pilates'), false);
@@ -101,7 +101,7 @@ test('Activities: every kind on unless switched off; a partial change keeps the 
   assert.equal(activitiesValueText(mergeSettings({}).activities), 'All');
   assert.equal(activitiesValueText(Object.fromEntries(ACTIVITY_KINDS.map((k) => [k, false]))), 'None');
   // 4.0.1 (D63): the bike and the machines are one row, on while either is
-  const some = { ...mergeSettings({}).activities, strength: false, stretch: false, pilates: false };
+  const some = { ...mergeSettings({}).activities, strength: false, stretch: false, mobility: false, pilates: false };
   for (const machines of [{}, { bike: false }, { machines: false }]) {
     assert.equal(activitiesValueText({ ...some, ...machines }), 'Machines, Outside, Yoga');
   }

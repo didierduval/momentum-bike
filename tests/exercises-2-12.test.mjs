@@ -15,8 +15,8 @@ import { STRINGS as DE } from '../js/i18n/de.js';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const NEW_AREAS = ['neck', 'hips', 'knees', 'ankles'];
 
-test('kinds: strength, stretch, yoga, Pilates — a stretch by its pattern, your own exercise too', () => {
-  assert.deepEqual(STYLES, ['strength', 'stretch', 'yoga', 'pilates']);
+test('kinds: strength, stretch, mobility (4.20), yoga, Pilates — a stretch by its pattern, your own exercise too', () => {
+  assert.deepEqual(STYLES, ['strength', 'stretch', 'mobility', 'yoga', 'pilates']);
   assert.equal(styleOf(exerciseById('push-up')), 'strength');
   assert.equal(styleOf(exerciseById('cat-cow-stretch')), 'stretch');
   assert.equal(styleOf(exerciseById('wall-calf-stretch')), 'stretch');
@@ -25,16 +25,17 @@ test('kinds: strength, stretch, yoga, Pilates — a stretch by its pattern, your
   for (const bad of [null, undefined, 3, 'push-up', {}]) assert.equal(styleOf(bad), 'strength', String(bad));
   // every stretch of the catalogue is the Stretch chip's, and 'mobility' first, as before
   for (const x of CATALOGUE.filter((e) => styleOf(e) !== 'pilates')) {
-    assert.equal(['stretch', 'yoga'].includes(styleOf(x)), x.pattern === 'stretch', x.id);
+    assert.equal(['stretch', 'mobility', 'yoga'].includes(styleOf(x)), x.pattern === 'stretch', x.id);
   }
 });
 
 test('the Kind chips: only kinds in use, in STYLES order; they filter, AND with the other rows', () => {
   assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => x.since === '2.0')), ['strength'], '2.0: no row');
-  assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => x.since !== '2.13')), ['strength', 'stretch']);
-  assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => styleOf(x) !== 'pilates')), ['strength', 'stretch', 'yoga'],
+  assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => !['2.13', '4.20'].includes(x.since))), ['strength', 'stretch']);
+  assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => x.since !== '4.20' && styleOf(x) !== 'pilates')), ['strength', 'stretch', 'yoga'],
     '2.13.2: yoga');
-  assert.deepEqual(M.catalogueStyles(CATALOGUE), ['strength', 'stretch', 'yoga', 'pilates'], '2.13.3: Pilates');
+  assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => x.since !== '4.20')), ['strength', 'stretch', 'yoga', 'pilates'], '2.13.3: Pilates');
+  assert.deepEqual(M.catalogueStyles(CATALOGUE), ['strength', 'stretch', 'mobility', 'yoga', 'pilates'], '4.20: mobility');
   assert.deepEqual(M.catalogueStyles(null), []);
   const ids = (opts) => M.exerciseTiles(CATALOGUE, { nameOf: (x) => EN[`ex.${x.id}.name`], ...opts }).map((t) => t.id);
   const stretches = ids({ styles: ['stretch'] });
@@ -47,9 +48,9 @@ test('the Kind chips: only kinds in use, in STYLES order; they filter, AND with 
   assert.deepEqual(ids({ styles: ['stretch'], areas: ['knees'] }).sort(), ['it-band-stretch', 'knee-to-wall-stretch',
     'seated-hamstring-stretch', 'standing-quad-stretch']);
   assert.deepEqual(ids({ styles: ['stretch'], areas: ['neck'] }), ['neck-side-stretch']);
-  assert.equal(ids({ styles: ['stretch', 'strength', 'yoga', 'pilates'] }).length, CATALOGUE.length, 'OR within the row');
+  assert.equal(ids({ styles: ['stretch', 'strength', 'mobility', 'yoga', 'pilates'] }).length, CATALOGUE.length, 'OR within the row');
   assert.equal(ids({ styles: ['pilates'] }).length, 8, '2.13.3: the Pilates moves');
-  assert.equal(ids({ styles: ['yoga'] }).length, 8, '2.13.2: the yoga poses');
+  assert.equal(ids({ styles: ['yoga'] }).length, 10, '2.13.2: the yoga poses; 4.20: two flows');
 });
 
 test('the area row: no Stretch chip (the Kind row has it), the neck, hips, knees and ankles in their places', () => {

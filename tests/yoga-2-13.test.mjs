@@ -16,7 +16,7 @@ const YOGA = ['downward-dog', 'childs-pose', 'cobra', 'chair-pose', 'warrior-two
   'seated-forward-fold'];
 
 test('the 8 yoga poses: the Yoga kind, timed holds, no strength day, no stretch afterwards', () => {
-  assert.deepEqual(CATALOGUE.filter((x) => styleOf(x) === 'yoga').map((x) => x.id), YOGA);
+  assert.deepEqual(CATALOGUE.filter((x) => styleOf(x) === 'yoga' && x.since === '2.13').map((x) => x.id), YOGA);
   for (const id of YOGA) {
     const x = exerciseById(id);
     assert.deepEqual([x.pattern, x.mode, x.area[0], x.met, x.since], ['stretch', 'time', 'mobility', 2.5, '2.13'], id);

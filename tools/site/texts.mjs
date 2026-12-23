@@ -52,7 +52,7 @@ const T = {
   'fact.account': ['No account needed', 'Sans compte', 'Ohne Konto'],
   'fact.ads': ['No ads', 'Sans pub', 'Keine Werbung'],
 
-  'move.h': ['88 exercises. Every one moves.', '88 exercices. Tous en mouvement.', '88 Übungen. Alle in Bewegung.'],
+  'move.h': ['112 exercises. Every one moves.', '112 exercices. Tous en mouvement.', '112 Übungen. Alle in Bewegung.'],
   'move.fig': ['A figure shows: {x}', 'Une silhouette montre : {x}', 'Eine Figur zeigt: {x}'],
   'ride.h': ['Live from your machine', 'En direct de ta machine', 'Live von deinem Gerät'],
   'ride.p': ['Bike, treadmill, rower, cross-trainer, heart-rate strap: over Bluetooth.', 'Vélo, tapis, rameur, elliptique, ceinture cardio : en Bluetooth.', 'Rad, Laufband, Rudergerät, Crosstrainer, Pulsgurt: über Bluetooth.'],

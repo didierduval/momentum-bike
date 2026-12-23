@@ -15,7 +15,7 @@
 import { GOAL_LIMITS, validateWeekItem } from './settings.js';
 import { cleanPlanName, uniquePlanName } from './my-plans.js';
 import { estimateSec, validateStrengthWorkout } from './strength.js';
-import { RIDE_AFTER, exerciseById, gatherStretches, stretchesAfter } from './exercises.js';
+import { RIDE_AFTER, exerciseById, gatherStretches, stretchesAfter, styleOf } from './exercises.js';
 import { workoutGoal, workoutSec } from './workouts.js';
 import { SPORTS } from '../outdoor/geo.js';
 
@@ -269,7 +269,7 @@ const exOf = (it, w) => exerciseById(it?.ex) ?? (Array.isArray(w?.exercises) ? w
 export function sessionStretches(status, { max = 8 } = {}) {
   const parts = Array.isArray(status?.parts) ? status.parts : [];
   const stretching = (w) => itemsOf(w).length > 0
-    && itemsOf(w).filter((it) => exOf(it, w)?.pattern === 'stretch').length * 2 >= itemsOf(w).length;
+    && itemsOf(w).filter((it) => exOf(it, w)?.pattern === 'stretch' && styleOf(exOf(it, w)) !== 'mobility').length * 2 >= itemsOf(w).length;   // 4.20: mobility moves warm up, they stretch nothing for long
   if (parts.some((p) => p?.kind === 'strength' && stretching(p.workout))) return [];
   const groups = parts.flatMap((p) => (p?.kind === 'strength'
     ? itemsOf(p.workout).map((it) => stretchesAfter(exOf(it, p.workout)))

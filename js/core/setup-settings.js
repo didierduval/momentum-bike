@@ -19,7 +19,7 @@ export const SETUP_KNOWN = Object.freeze(['new', 'some', 'well']);
 /** Minutes a workout may take. */
 export const SETUP_MINUTES = Object.freeze([10, 15, 20, 30, 45, 60]);
 /** What a rider likes to do; each can stand in the training week. */
-export const SETUP_LIKES = Object.freeze(['walk', 'run', 'ride', 'bike', 'strength', 'stretch', 'yoga', 'pilates']);
+export const SETUP_LIKES = Object.freeze(['walk', 'run', 'ride', 'bike', 'strength', 'stretch', 'mobility', 'yoga', 'pilates']);
 /** Weekdays, Monday first (as js/core/settings.js OPTIONS.reminderDays). */
 export const SETUP_DAYS = Object.freeze(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']);
 export const SETUP_WORK = Object.freeze(['fixed', 'shift', 'none']);

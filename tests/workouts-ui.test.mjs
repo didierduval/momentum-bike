@@ -711,8 +711,8 @@ test('the Train notice (3.5): one line, its words open Create, its close; both r
 
 test('#/workouts routes: the sub-lists, the Library\'s side, the exercise deep link; the address without it', () => {
   // 3.0 (D46): the bike workouts and the four kinds' pages join the 2.0 sub-lists; a kind's page has two sides
-  assert.deepEqual(SECTIONS, ['mine', 'library', 'exercises', 'plans', 'bike', 'outdoor', 'strength', 'stretch', 'yoga',
-    'pilates'], '3.5: outdoor (Create)');
+  assert.deepEqual(SECTIONS, ['mine', 'library', 'exercises', 'plans', 'bike', 'outdoor', 'strength', 'stretch', 'mobility',
+    'yoga', 'pilates'], '3.5: outdoor (Create); 4.20: mobility');
   assert.deepEqual(workoutsRoute({}), { section: null, kind: 'strength', ex: null, tab: 'workouts' });
   assert.deepEqual(workoutsRoute({ section: 'library', kind: 'bike' }),
     { section: 'library', kind: 'bike', ex: null, tab: 'workouts' });

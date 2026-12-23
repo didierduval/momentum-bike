@@ -1232,11 +1232,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   copy keys (`ex.<id>.name`, `.cue.1–3`, `.voice`), never stored or shared as text, and the search folds accents and
   case in the UI language and sorts with `Intl.Collator`. `js/core/strength-library.js` holds the library workouts
   `st-*` (4 in 2.0: 7-minute circuit, Full body circuit, Core 10, Band upper body; 6 more in 2.1; 2.12's Full stretch
-  after a ride), built only from the
+  after a ride, 2.13's Yoga flow and Pilates core, 4.20's Morning mobility), built only from the
   catalogue, named by `sw.<id>.name|note` keys, band exercises carrying band-level hints (1–5) and weight exercises kg
   hints (a pair when each hand holds one), both resolved against My equipment, each minute figure the model's estimate
-  (8, 16, 10, 23, 19, 22, 30, 14, 4, 6, 13, 15 and 15 min), checked by the same test. 2.12: each exercise has a kind,
-  `styleOf()` — strength, stretch (its pattern), yoga or Pilates (listed by id) — and the area chips gain the neck, the
+  (8, 16, 10, 23, 19, 22, 30, 14, 4, 6, 13, 15, 15 and 5 min), checked by the same test. 2.12: each exercise has a kind,
+  `styleOf()` — strength, stretch (its pattern), mobility (4.20), yoga or Pilates (listed by id) — and the area chips gain the neck, the
   hips, the knees and the ankles. 2.13.1: "stretch afterwards" — `stretchesAfter()` names 2–3 stretches per strength
   exercise (by id; your own by its areas; a ride `RIDE_AFTER`) and `gatherStretches()` collects them legs first, used by
   the editor's cool-down (strength-draft `stretchSuggestions`, `addStretches`) and a session's last part (combo
@@ -1252,7 +1252,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   is stamped on that grid, so a run's result depends on its seconds and its taps only, never on when ticks arrive. It
   plays its own normalized copy of `expandSteps()`'s queue (a get-ready first; a 5 s switch between the sides of every
   per-side set, between rep sides only while rep sets end on their own) with two live options, `autoNext` (Move on by
-  itself) and `repSets` (a rep set waits for Done, or ends after reps × tempo + 5 s, as a stretch, yoga or Pilates one always does: 4.17.0). Rests and timed sets move on by
+  itself) and `repSets` (a rep set waits for Done, or ends after reps × tempo + 5 s, as a stretch, mobility, yoga or Pilates one always does: 4.17.0). Rests and timed sets move on by
   themselves (with `autoNext` off a timed set waits at 0:00 for Done, and one after a rest that ran out waits for Start —
   never after the get-ready or a side switch); a timed set
   gets a 3-2-1 lead-in inside it when no countdown of 5 s or more came first; 300 s without a tap on an open rep set
@@ -1590,7 +1590,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the days My plans hold something on (`up-next.js` `plannedWeek()`; weekModel's `planned`). Train's Do it again
   (`js/ui/do-again.js`: the last three different activities from the records, started again with one tap). Ready-made
   sessions (`js/core/ready-sessions.js`, 'rs-…' ids, started as they are or copied with `newCombo`). `settings.
-  activities` holds every kind (`ACTIVITY_KINDS`: bike, outdoor, strength, stretch, yoga, pilates; `activityOn()`), set
+  activities` holds every kind (`ACTIVITY_KINDS`: bike, outdoor, strength, stretch, mobility (4.20), yoga, pilates; `activityOn()`), set
   in Settings › General › Activities (66 rows); a kind off leaves Train, the kind chips, Add part and Do it again,
   never the history. One colour per family (cardio: the brand's; body: blue) through `[data-fam]`; History's calendar
   draws an outdoor or timed-cardio day as a disc (`calendarCells().cardio`). UX §7.61, §9.55.
@@ -2518,6 +2518,21 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A missed workout is offered once more** (`upNext().open`, js/core/my-plans.js; UX §7.46) on a day with nothing planned and nothing
   done, for two days, not when it comes again tomorrow, when the plan was changed since or when that workout was begun at all. It is worked out each time and
   stored nowhere; the widgets, the search's line and the reminders keep to the plan. "A missed day moves nothing" and "Never guilt" stay.
+- **D85 Mobility, a fifth kind, and 24 exercises (4.20.0).** The rider sent nine short videos of morning routines: 33 moves, nine of
+  them in the app already. Thirteen of the others are neither a held stretch nor strength: a joint led gently through its range,
+  again and again. UX §7.93, §9.87. The app stays 1.8.1, the server as it is.
+  **A kind, not a chip under Stretch** (`STYLES`, `STYLE_OF` by id, as yoga and Pilates): Stretch means a held pose everywhere — its figures
+  get in once and hold, "stretch afterwards" picks from it, its help says so. *Else*: a second meaning of Stretch in twenty
+  places. Its moves keep the pattern `stretch`, so they never make a strength day and carry no weight; the body area
+  `mobility` stays the stretches' own and shows for none of them.
+  **What others see is stretching** (`sharedKindOf()`, js/core/exercises.js): the friends' server takes a fixed list of kinds, and Health Connect has
+  no type for it. Mapping it on this side needs no new server rule, and an older Momentum of a friend shows it right.
+  **Both sides in one set.** Arm swings, twists, sweeps and marching change sides by themselves, so none of them is done "each side"; their figure's
+  second half is its first one mirrored (checked). Three of them hold two repetitions in a loop (`reps: 2`, until now only a filmed
+  exercise's), so a second of the tempo stays a second.
+  **The head bows toward the viewer** (`fwd.neck`, js/figure/rig.js, front view only): neck rolls go over the chest and never back, and
+  a flat picture had no way to show a bowed head. Without it every figure is drawn byte for byte as before.
+  **Pelvic floor** is a goal, not a kind: such a workout can be made from what is there now. It waits for the rider's wish.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2785,7 +2800,7 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   leaves the permissions (Health Connect's settings take them back). Without Health Connect (Android 8–13 without its
   app) the row offers the Play Store. Each saved ride or workout, not a demo, is `health.writeSession { id, version,
   sport, start, end, title, notes, hr, power, kcal, distanceM }`: an exercise session (a bike ride is stationary
-  biking; an outdoor walk, run or ride, strength, stretches, yoga and Pilates their own types; 3.13's machines running
+  biking; an outdoor walk, run or ride, strength, stretches (4.20: mobility goes as one), yoga and Pilates their own types; 3.13's machines running
   on a treadmill, a rowing machine and an elliptical) with heart rate, power (bike rides, rowers, cross-trainers), active
   calories and distance (not strength) as records of their own. Each has the client id
   `<ride id>-<part>` and the save time as its version, so a renamed ride or a cleaned heart rate replaces its copy

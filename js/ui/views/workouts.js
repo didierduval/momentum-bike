@@ -89,8 +89,8 @@ export function onlyMineOn(ui, equipment) {
   return typeof ui?.onlyMine === 'boolean' ? ui.onlyMine : equipmentAnswered(equipment);
 }
 
-/** 3.0 (D46): the four kinds of workout the strength engine plays, each a page of Train (exercises.STYLES). */
-export const BODY_KINDS = Object.freeze(['strength', 'stretch', 'yoga', 'pilates']);
+/** 3.0 (D46): the kinds of workout the strength engine plays (4.20: mobility too), each a page of Train (exercises.STYLES). */
+export const BODY_KINDS = Object.freeze(['strength', 'stretch', 'mobility', 'yoga', 'pilates']);
 
 /** The sub-lists of 2.0 (2.3 adds challenges, 2.4 combos); 3.0 the bike workouts and the four kinds' pages; 3.5
  * (D51) the outdoor workouts (Create's). */
@@ -98,11 +98,11 @@ export const SECTIONS = Object.freeze(['mine', 'library', 'exercises', 'plans', 
 
 /** The top bar's title of each sub-list page (plans has none: its sheet opens over the tab's root). */
 const SECTION_TITLES = Object.freeze({ mine: 'wt.mine', library: 'wt.library', exercises: 'wt.exercises',
-  bike: 'wt.lib.bike', outdoor: 'train.kind.outdoor', strength: 'train.kind.strength', stretch: 'train.kind.stretch', yoga: 'train.kind.yoga',
-  pilates: 'train.kind.pilates' });
+  bike: 'wt.lib.bike', outdoor: 'train.kind.outdoor', strength: 'train.kind.strength', stretch: 'train.kind.stretch',
+  mobility: 'train.kind.mobility', yoga: 'train.kind.yoga', pilates: 'train.kind.pilates' });
 
 /** 3.0: each kind's icon (index.html's sprite). */
-const KIND_ICONS = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', yoga: 'yoga', pilates: 'pilates' });
+const KIND_ICONS = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', mobility: 'mobility', yoga: 'yoga', pilates: 'pilates' });
 
 /** How often the greeting, the week and the cards look at the clock (a new day, a new week, a "Later" running out). */
 const CLOCK_MS = 30_000;

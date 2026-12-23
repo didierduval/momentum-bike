@@ -2668,14 +2668,14 @@ The Settings tab stays current.
 | | Switch sides | `.seg`: the Workout options sheet's row (3.4, §5.16.10, §7.63; `strength.switchSec`) | 5 s · 10 s · 15 s · 20 s | 5 s | "The pause between the left and the right side of an exercise done on each side." |
 | | − and + buttons | a stepper sheet (Settings); in the Workout options sheet a − · value · + stepper row (3.6, §5.16.10, §7.65; `strength.adjustSec`) | 1–60 s | 15 s | "The seconds they take off or add, in a rest or a timed set." |
 | | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
-| | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Yoga, Pilates and stretches always do." Value: the choice |
+| | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Mobility moves, yoga, Pilates and stretches always do." Value: the choice |
 | | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
 | | Moving pictures | `.seg`, the sheet's row (`display.figures`: the Exercise pictures of §7.39) | Moving · Still | Moving | "Still: the start and end positions side by side." |
 | | My equipment | row → the My equipment sheet (§5.15, the library's equipment, D33) | | body weight only | Its sub-line is the equipment list, as the sheet's openers say it (§5.15) |
 | General | Language | list sheet (2.2, §7.41) | Phone language (…) · English · Français · Deutsch | Phone language | "Momentum restarts in the language you pick." |
 | | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
-| | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
+| | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Mobility (4.20) · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
 | | Notification numbers | order sheet (3.15, §7.72; `display.notify`) | 0–4 of Power, Heart rate, Cadence, Speed, Distance, Calories, in order | Power · Heart rate · Cadence · Distance | The app: "What the notification shows while you ride"; Chrome: "What an alert’s notification adds". Value "{n} numbers" or "None". |
 | | Reminders | sheet (docs/reminders.md) | every reminder, a row each that opens its sheet; in the app the week, quiet hours, Later | — | "Every reminder in one place, for your calendar"; the app: "Every reminder in one place, quiet hours and Later". Value "{n} on this phone" in the app. |
 | | Home-screen widget | switches sheet, the Android app 1.4.0 on only (3.15, §7.72; `display.widget`) | This week · Strength days · Streak · Up next · Last activity · Start ride, at least one | This week · Start ride | "What Momentum’s widget shows" Value "{n} parts". |
@@ -3347,7 +3347,7 @@ once (a timed one after its 3 s lead-in).
 - **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came
   before it); the block reads "Ends on its own · tap to end now" over the numeral, with a thin bar that fills until the
   set ends by itself (reps × tempo + 5 s per side); a tap on the block or the stage ends it now. The rest's "what you
-  did" row fixes the count. **A stretch, a yoga pose and a Pilates move always do so** (4.17.0), whatever the option says:
+  did" row fixes the count. **A stretch, a mobility move (4.20), a yoga pose and a Pilates move always do so** (4.17.0), whatever the option says:
   both hands are on the mat.
 - An each-side exercise played as one set (the 7-minute circuit's lunge, Core 10's dead bug and bird dog) has its
   figure mirrored on every other loop.
@@ -5724,7 +5724,7 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   · Bike") and Add to my sessions, which adds the session and your own workouts as theirs; without the bike, the sheet
   says the session needs it. A shared plan brings its sessions along as new sessions of the friend's. A session with
   fewer than 2 parts left is not shared ("A session needs at least 2 parts to share.").
-- **Add part by kind (2.16.0):** the sheet asks the kind first, as chips — Strength · Stretch · Yoga · Pilates · Bike
+- **Add part by kind (2.16.0):** the sheet asks the kind first, as chips — Strength · Stretch · Mobility (4.20) · Yoga · Pilates · Bike
   · Outside (no Bike without the bike; the kind chosen stays for the next Add part of the page) — then: for the four
   workout kinds, Workout (that kind's workouts, built-in then yours: a workout's kind is the kind most of its
   exercises have, `exercises.styleOfWorkout`; none yet: "None of this kind yet. Make one with + at the top of
@@ -5732,7 +5732,7 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   workouts); for Outside, "Walk, run or ride" (Walk / Run / Ride outside, the last sport of #/outdoor picked) and How
   long (10–120 min, 30 picked). Each row says its kind: "Yoga · About 15 min · 8 exercises", "Outside · 30 min", with
   a stretching figure for stretch, yoga and Pilates and the sport's icon outside. The plan pickers (§7.46) group the
-  strength workouts the same way: Strength workouts · Stretching · Yoga · Pilates.
+  strength workouts the same way: Strength workouts · Stretching · Mobility (4.20) · Yoga · Pilates.
 - **Outside as a part (2.16.0):** `{ type: 'outdoor', sport, sec }` ("Run outside 30 min"; a session's own part, not
   a My plans What; 5 min–4 h by 5 min). Its card says "Tap Start when you are outside and the GPS is ready." with Go
   outside (also the Start between parts, on a summary the fixed button), which opens #/outdoor with the part's sport picked and the session card on
@@ -6098,9 +6098,9 @@ start page and the bike is one kind of workout among six.
   (each opens `#/stats?only=challenges`),
   your challenges with friends, then New plan · New challenge; **Sessions**, each row with its ▶ Start (a session that
   cannot start opens its page, which says why); **Workouts** — Cardio: Bike (its line: connected / connecting / not;
-  `#/ride`; hidden without the bike) · Outside (`#/outdoor`); Body: Strength · Stretch · Yoga · Pilates (each "N
+  `#/ride`; hidden without the bike) · Outside (`#/outdoor`); Body: Strength · Stretch · Mobility (4.20) · Yoga · Pilates (each "N
   workouts", yours and the ready-made ones) — and "All 88 exercises" (`?section=exercises`, the 2.x catalogue).
-- **A kind's page** (`#/workouts?section=strength|stretch|yoga|pilates`): the four kinds as chips (each switches the
+- **A kind's page** (`#/workouts?section=strength|stretch|mobility|yoga|pilates`): the five kinds as chips (each switches the
   page, replacing the address), Workouts | Exercises · n (`&tab=exercises`), then on Workouts: "What do you have at
   home?" (Strength only, while due), Yours (your workouts of that kind: `exercises.styleOfWorkout`) with New workout,
   Ready-made with Only what I have; on Exercises: the catalogue's search and chips with that kind only. Top bar:
@@ -6184,13 +6184,13 @@ The five extras the rider took after 3.0's proposal (E2, E6, E7, E8, E12).
   Easy run 30 outdoor workout) · Full body and stretch; those with a bike part hidden without the bike. A sheet: ▶
   starts one at once; + copies it into your sessions and opens its page.
 - **Activities (E8).** Settings › General › Activities ("All", "None" or the ones on): Machines (4.0.1, §7.73: the bike
-  and the other machines, one switch for both), Outside, Strength, Stretch, Yoga, Pilates, each a switch
+  and the other machines, one switch for both), Outside, Strength, Stretch, Mobility (4.20), Yoga, Pilates, each a switch
   (`settings.activities.<kind>`, true unless off; Bike & heart-rate strap has one for the bike alone). Off: the kind's tile leaves Train (a family with none left loses its heading), its chip a kind's
   page, its chip Add part, and Do it again; Create keeps Workout while one body kind is on. History keeps everything.
   The welcome screen's first point names every kind (4.0.1: "Workouts at home, walks and runs outside, fitness machines").
 - **The families' colours (E12).** Cardio (the bike, outside) in the brand's colour, as rides always were; body
-  (strength, stretch, yoga, Pilates) in blue (`--fam-cardio`, `--fam-body`, `[data-fam]`): Train's tiles, Do it again,
-  a session's parts, History's rows (a ride's bike icon; a workout's kind icon: dumbbell, stretch, yoga, Pilates; an
+  (strength, stretch, mobility, yoga, Pilates) in blue (`--fam-cardio`, `--fam-body`, `[data-fam]`): Train's tiles, Do it again,
+  a session's parts, History's rows (a ride's bike icon; a workout's kind icon: dumbbell, stretch, mobility, yoga, Pilates; an
   outdoor activity's sport) and calendar (a walk, run or ride outside is a disc like a ride; a workout's square is
   blue; the legend reads "Ride or outside" and "Workout").
 
@@ -6296,7 +6296,7 @@ Progress · Settings** (§3.5).
     chosen; the plan is under Create); on a free day, what stayed undone in the last two days with its Start (4.18.0, §7.46);
     no "Make a plan" (Create's);
   - **Start** (`tr.start`): a tile a kind you do (Settings › General › Activities), one word under its icon in its
-    family's colours — Bike (the Bike page), Outside (`#/outdoor`), Strength, Stretch, Yoga, Pilates (that kind's page,
+    family's colours — Bike (the Bike page), Outside (`#/outdoor`), Strength, Stretch, Mobility (4.20), Yoga, Pilates (that kind's page,
     to start from). A name never breaks inside a word (3.4's "Renforceme / nt"): it hyphenates;
   - **Your sessions** (`tr.sessions`): a ▶ chip each, a tap starts it;
   - **Do it again** (§7.61): its three as ▶ chips (no "Last: …" line), not on a day with something planned.
@@ -7037,7 +7037,7 @@ walkthrough waits until the sheet is closed.
    whether the plan is gentle and whether exercises were left out) and that no AI gets it.
 6. **Your training so far.** How often lately; how well strength training is known; after a break, how long it was.
 7. **When do you want to train?** Seven days and the minutes; **Choose for me** fills in days; "3 days a week, 90 minutes in all."
-8. **What do you like?** Strength, walking, running, cycling outdoors, exercise bike, stretching, yoga, Pilates; then what there is
+8. **What do you like?** Strength, walking, running, cycling outdoors, exercise bike, stretching, mobility (4.20), yoga, Pilates; then what there is
    at home, the same equipment as in My equipment. Running is missing, with a line, where the plan has none.
 9. **Your day.** How much one moves on a normal day; work or school with its hours, or shifts; bedtime and getting up, with the length of
    the night against what is advised for the age.
@@ -7408,6 +7408,29 @@ The review of 17 Dec 2026, its fourth release: no new page and no new setting. W
 | A workout that was missed | Is offered once more on a free day, for two days: "From Tuesday" | §7.46 |
 
 **In the Android app** everything comes with the pages; the app stays 1.8.1, and its widgets keep showing the next planned day.
+
+### 7.93 Mobility (4.20.0, ARCHITECTURE §10 D85)
+
+A fifth kind of body workout, from nine short morning-routine videos the rider sent: moves that take a joint gently through its
+range, again and again, on the feet. No hold to stretch, no load to get stronger. Where it stands:
+
+| What | Rule | Where |
+|---|---|---|
+| Train, Add part, My plans, History, Search | Mobility stands after Stretch, with its own icon (a turning body), page and chip | §7.61, §7.46 |
+| Activities, in the settings | A switch, on; off, it leaves Train and the chips, never the history | §7.61 |
+| The setup | A thing to like; a calm day of the week can be Mobility, with **Morning mobility** ready | §7.81 |
+| A set | Timed, 0:30, 0:30–1:00; ends by itself; what goes to both sides does it in one set | §5.16.3 |
+| Counting | Active minutes and calories, never a strength day, as a stretch | §7.48 |
+| Friends, Health Connect | Shown and written as stretching | ARCHITECTURE §10 D85 |
+
+**Morning mobility** (`st-morning-mobility`): nine moves on the feet, 0:30 each, 0:05 to change over, from small to big. About 5
+minutes; no mat, no equipment.
+
+**24 exercises**: 13 mobility moves; the two yoga flows Child's pose to cobra and Downward to upward dog; nine strength moves
+on the knees and the mat, five of them easier ways to press. Every one has a moving figure and three tips. What hurts, or a pregnancy (the setup asks, §7.81),
+leaves the ones out that load it (js/core/setup-week.js). The tips say what to do, never what a move does to a body's shape.
+
+**In the Android app** everything comes with the pages; the app stays 1.8.1.
 
 ## 8. Feedback events
 
@@ -8521,7 +8544,8 @@ plank. A proper name keeps its capital ("Romanian deadlifts"). The six library w
 characters) and a note (at most 200). Their minutes are the estimate's and never appear in the copy: Legs and glutes
 about 19 min, Band lower body about 22 min, Dumbbell full body about 30 min, Kettlebell 15 about 14 min, Warm-up before
 riding about 4 min, Stretch after riding about 6 min. The equipment, band and area words are §9.20's. (2.12 adds
-Full stretch after a ride about 13 min, §9.47; 2.13.2 Yoga flow about 15 min, §9.50; 2.13.3 Pilates core about 15 min, §9.51.)
+Full stretch after a ride about 13 min, §9.47; 2.13.2 Yoga flow about 15 min, §9.50; 2.13.3 Pilates core about 15 min, §9.51;
+4.20 Morning mobility about 5 min, §9.87.)
 `tests/exercises.test.mjs` checks this table against the 2.1 F1 block of `en.js` in both directions.
 
 **Exercises**
@@ -9002,7 +9026,7 @@ Moving pictures `display.figures` (Moving · Still); a change applies from the n
 | `wopt.prep` / `wopt.prep.help` / `wopt.prep.off` / `wopt.prep.sec` | Get ready / A countdown before the first exercise. / Off / {sec} s |
 | `wopt.autoNext` / `wopt.autoNext.help` | Move on by itself / A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest. |
 | `wopt.repSets` / `wopt.repSets.tap` / `wopt.repSets.auto` | Rep sets / Wait for Done / End on their own |
-| `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Yoga, Pilates and stretches always do. |
+| `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Mobility moves, yoga, Pilates and stretches always do. |
 | `wopt.voice` / `wopt.voice.help` | Spoken updates / A voice names each exercise, the rests and what comes next. Reps are never counted aloud. |
 | `wopt.figures` / `wopt.figures.animated` / `wopt.figures.still` / `wopt.figures.help` | Moving pictures / Moving / Still / Still: the start and end positions side by side. |
 
@@ -9485,6 +9509,7 @@ hold, out) on the exercise's page; still mode shows Start and End.
 | `exc.style.label` | Kind |
 | `exc.style.strength` | Strength |
 | `exc.style.stretch` | Stretch |
+| `exc.style.mobility` | Mobility |
 | `exc.style.yoga` | Yoga |
 | `exc.style.pilates` | Pilates |
 | `ex.standing-quad-stretch.name` | Standing quad stretch |
@@ -9748,6 +9773,7 @@ is §9.25's (the rides' chip: `mach.title` or `bikep.title` since 4.0.1, §7.73)
 | `train.kind.machines` | Machines |
 | `train.kind.strength` | Strength |
 | `train.kind.stretch` | Stretch |
+| `train.kind.mobility` | Mobility |
 | `train.kind.yoga` | Yoga |
 | `train.kind.pilates` | Pilates |
 | `train.kind.count` | {n} workouts |
@@ -9773,7 +9799,7 @@ is §9.25's (the rides' chip: `mach.title` or `bikep.title` since 4.0.1, §7.73)
 | `train.create.session` | Session |
 | `train.create.sessionSub` | Several workouts, rides or walks in one go |
 | `train.create.workout` | Workout |
-| `train.create.workoutSub` | Strength, stretching, yoga or Pilates |
+| `train.create.workoutSub` | Strength, stretching, mobility, yoga or Pilates |
 | `train.create.exercise` | Exercise |
 | `train.create.exerciseSub` | A move of your own, for your workouts |
 | `train.news.title` | New: Train is your start page |
@@ -9944,6 +9970,7 @@ DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
 | `act.machines` | Machines |
 | `act.strength` | Strength |
 | `act.stretch` | Stretch |
+| `act.mobility` | Mobility |
 | `act.yoga` | Yoga |
 | `act.pilates` | Pilates |
 | `act.all` | All |
@@ -10878,7 +10905,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.goal.move` | Just move more | Bouger plus | Mich mehr bewegen |
 | `setup.goal.move.sub` | Small steps, every week | De petits pas, chaque semaine | Kleine Schritte, jede Woche |
 | `setup.goal.flex` | More flexible | Plus de souplesse | Beweglicher werden |
-| `setup.goal.flex.sub` | Stretching, yoga, Pilates | Étirements, yoga, Pilates | Dehnen, Yoga, Pilates |
+| `setup.goal.flex.sub` | Stretching, mobility, yoga, Pilates | Étirements, mobilité, yoga, Pilates | Dehnen, Mobilität, Yoga, Pilates |
 | `setup.goal.gain` | Gain weight | Prendre du poids | Zunehmen |
 | `setup.goal.gain.sub` | Together with strength training | Avec du renfo | Zusammen mit Krafttraining |
 
@@ -10963,6 +10990,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.kind.bike` | Exercise bike | Vélo d’appartement | Heimtrainer |
 | `setup.kind.strength` | Strength | Renfo | Kraft |
 | `setup.kind.stretch` | Stretching | Étirements | Dehnen |
+| `setup.kind.mobility` | Mobility | Mobilité | Mobilität |
 | `setup.kind.yoga` | Yoga | Yoga | Yoga |
 | `setup.kind.pilates` | Pilates | Pilates | Pilates |
 | `setup.kind.rest` | Rest day | Jour de repos | Ruhetag |
@@ -11116,6 +11144,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.wo.fastRide` | Ride with fast parts, {n} min | Vélo avec accélérations, {n} min | Rad fahren mit schnellen Teilen, {n} min |
 | `setup.wo.bikeRide` | Exercise bike, {n} min | Vélo d’appartement, {n} min | Heimtrainer, {n} min |
 | `setup.wo.stretch` | Stretching | Étirements | Dehnen |
+| `setup.wo.mobility` | Mobility | Mobilité | Mobilität |
 | `setup.wo.yoga` | Yoga | Yoga | Yoga |
 | `setup.wo.pilates` | Pilates | Pilates | Pilates |
 
@@ -11886,6 +11915,146 @@ The words of §7.91 stand beside their neighbours: `sprog.next.leadUp` (shorter)
 | `rel.r4180.1` | A ready-made workout starts with the weight you used last time, also when you changed it on the way. | Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route. | Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast. |
 | `rel.r4180.2` | After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it. | Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde. | Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es. |
 | `rel.r4180.3` | A planned workout you did not get to is offered once more on a free day, for two days. | Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours. | Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang. |
+
+### 9.87 4.20.0: Mobility, 24 exercises
+
+The words of §7.93. The kind's word stands beside the others: `exc.style.mobility` (§9.47), `train.kind.mobility`, `act.mobility`,
+`setup.kind.mobility`, `setup.wo.mobility`, `myplan.group.mobility`, `combo.k.mobility`, `combo.kind.mobility`. The exercises are in the
+blocks 4.20 M1 (mobility and the workout), Y1 (the yoga flows) and H1 (strength), by §9.20's rules: a name (at most 40 characters), three
+tips of one sentence (at most 70) and a spoken form. `tests/mobility-4-20.test.mjs` checks these tables against the code, `tests/release-log.test.mjs`
+the lines of What's new.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4200.1` | New: Mobility. 13 gentle moves loosen your neck, shoulders, back and hips, each with a moving figure and its own place under Train. | Nouveau : Mobilité. 13 mouvements doux pour le cou, les épaules, le dos et les hanches, chacun avec sa figure animée et sa place dans S’entraîner. | Neu: Mobilität. 13 sanfte Bewegungen lockern Nacken, Schultern, Rücken und Hüfte, jede mit bewegter Figur und eigenem Platz unter Training. |
+| `rel.r4200.2` | Morning mobility: nine moves on your feet in about five minutes, no mat and no equipment. | Mobilité du matin : neuf mouvements debout en cinq minutes environ, sans tapis ni matériel. | Mobilität am Morgen: neun Bewegungen im Stehen in etwa fünf Minuten, ohne Matte und ohne Geräte. |
+| `rel.r4200.3` | Eleven more exercises: easier push-ups on your knees, core moves on the mat and two flowing yoga moves. | Onze autres exercices : des pompes plus faciles sur les genoux, des mouvements au tapis pour le tronc et deux enchaînements de yoga. | Elf weitere Übungen: leichtere Liegestütze auf den Knien, Bewegungen für die Körpermitte auf der Matte und zwei fließende Yoga-Folgen. |
+| `exc.style.mobility` | Mobility | Mobilité | Mobilität |
+| `sw.st-morning-mobility.name` | Morning mobility | Mobilité du matin | Mobilität am Morgen |
+| `sw.st-morning-mobility.note` | Nine gentle moves on your feet, 30 seconds each, to wake up your joints from neck to ankles. No mat, no equipment. | Neuf mouvements doux debout, pour réveiller tes articulations du cou aux chevilles. Sans matériel. | Neun sanfte Bewegungen im Stehen wecken deine Gelenke vom Nacken bis zu den Knöcheln. Ohne Geräte. |
+
+| Key | English | French | German |
+|---|---|---|---|
+| `ex.body-bounce.name` | Body bounce | Rebonds souples | Lockeres Wippen |
+| `ex.body-bounce.cue.1` | Stand tall, feet hip-width, knees soft. | Tiens-toi droit, pieds largeur de hanches, genoux souples. | Steh aufrecht, Füße hüftbreit, Knie locker. |
+| `ex.body-bounce.cue.2` | Bounce softly up onto the balls of your feet. | Rebondis doucement sur l’avant des pieds. | Wipp sanft auf die Fußballen hoch. |
+| `ex.body-bounce.cue.3` | Shake out your arms and shoulders as you go. | Relâche et secoue les bras et les épaules. | Schüttle dabei Arme und Schultern aus. |
+| `ex.body-bounce.voice` | body bounces | rebonds souples | lockeres Wippen |
+| `ex.body-wave.name` | Body wave | Vague du corps | Körperwelle |
+| `ex.body-wave.cue.1` | Reach up, then push your hips back and swing the arms behind. | Bras en haut, puis recule les hanches et balance les bras derrière. | Arme hoch, dann Hüfte nach hinten und Arme zurückschwingen. |
+| `ex.body-wave.cue.2` | Roll up: knees and hips forward first, then the chest. | Déroule-toi : genoux et hanches vers l’avant, puis la poitrine. | Roll dich hoch: erst Knie und Hüfte vor, dann die Brust. |
+| `ex.body-wave.cue.3` | Arms overhead last, all in one smooth, slow wave. | Les bras montent en dernier, d’un geste fluide et lent. | Die Arme kommen zuletzt, alles fließend und langsam. |
+| `ex.body-wave.voice` | body waves | vagues du corps | Körperwellen |
+| `ex.arm-swing.name` | Arm swings | Balancés de bras | Armschwünge |
+| `ex.arm-swing.cue.1` | Stand tall, knees soft. | Tiens-toi droit, genoux souples. | Steh aufrecht, Knie locker. |
+| `ex.arm-swing.cue.2` | Swing one arm up past your ear, the other one back. | Balance un bras en haut près de l’oreille, l’autre derrière. | Schwing einen Arm am Ohr vorbei hoch, den anderen zurück. |
+| `ex.arm-swing.cue.3` | Switch with an easy rhythm, ribs down. | Alterne en rythme, sans cambrer le dos. | Wechsle in lockerem Rhythmus, ohne Hohlkreuz. |
+| `ex.arm-swing.voice` | arm swings | balancés de bras | Armschwünge |
+| `ex.loose-arm-twist.name` | Loose-arm twists | Rotations bras relâchés | Drehen mit lockeren Armen |
+| `ex.loose-arm-twist.cue.1` | Feet wider than your hips, arms hanging loose. | Pieds plus larges que les hanches, bras relâchés. | Füße weiter als hüftbreit, die Arme hängen locker. |
+| `ex.loose-arm-twist.cue.2` | Turn your trunk from side to side. | Tourne le buste d’un côté à l’autre. | Dreh den Oberkörper von einer Seite zur anderen. |
+| `ex.loose-arm-twist.cue.3` | Let the arms fly along and wrap around you. | Laisse les bras suivre et s’enrouler autour de toi. | Lass die Arme mitfliegen und sich um dich legen. |
+| `ex.loose-arm-twist.voice` | loose-arm twists | rotations bras relâchés | Drehen mit lockeren Armen |
+| `ex.trunk-twist.name` | Trunk twists | Rotations du buste | Rumpfdrehen |
+| `ex.trunk-twist.cue.1` | Elbows up at chest height, fists in front of you. | Coudes à hauteur de poitrine, poings devant toi. | Ellbogen auf Brusthöhe, die Fäuste vor dir. |
+| `ex.trunk-twist.cue.2` | Turn your chest from side to side. | Tourne la poitrine d’un côté à l’autre. | Dreh die Brust von einer Seite zur anderen. |
+| `ex.trunk-twist.cue.3` | Keep your hips facing forward. | Garde les hanches face à l’avant. | Die Hüfte zeigt weiter nach vorn. |
+| `ex.trunk-twist.voice` | trunk twists | rotations du buste | Rumpfdrehen |
+| `ex.golf-swing.name` | Golf swings | Swings de golf | Golfschwünge |
+| `ex.golf-swing.cue.1` | Stand wide, knees soft, hands together. | Pieds écartés, genoux souples, mains jointes. | Steh breit, Knie locker, Hände zusammen. |
+| `ex.golf-swing.cue.2` | Swing the arms low past your knees and up to one side. | Balance les bras en bas devant les genoux, puis en haut d’un côté. | Schwing die Arme tief an den Knien vorbei und seitlich hoch. |
+| `ex.golf-swing.cue.3` | Swing back to the other side, chest turning along. | Repars de l’autre côté, la poitrine suit. | Schwing zur anderen Seite, die Brust dreht mit. |
+| `ex.golf-swing.voice` | golf swings | swings de golf | Golfschwünge |
+| `ex.march-and-clap.name` | March and clap | Marche en tapant des mains | Marschieren mit Klatschen |
+| `ex.march-and-clap.cue.1` | March on the spot, knees up to hip height. | Marche sur place, genoux à hauteur de hanches. | Marschier auf der Stelle, Knie bis auf Hüfthöhe. |
+| `ex.march-and-clap.cue.2` | Clap your hands over each raised knee. | Tape des mains au-dessus du genou levé. | Klatsch über dem gehobenen Knie in die Hände. |
+| `ex.march-and-clap.cue.3` | Open the arms wide in between, chest tall. | Ouvre grand les bras entre deux, buste droit. | Dazwischen die Arme weit öffnen, Brust aufrecht. |
+| `ex.march-and-clap.voice` | marching claps | marche en tapant des mains | Marschieren mit Klatschen |
+| `ex.squat-arm-circle.name` | Wide squat with arm circles | Squat large, cercles de bras | Weite Kniebeuge mit Armkreisen |
+| `ex.squat-arm-circle.cue.1` | Stand wide, toes turned out a little. | Pieds écartés, pointes un peu ouvertes. | Steh breit, die Zehen leicht nach außen. |
+| `ex.squat-arm-circle.cue.2` | Sit down between your heels, arms crossing low. | Descends entre les talons, les bras se croisent en bas. | Setz dich zwischen die Fersen, die Arme kreuzen unten. |
+| `ex.squat-arm-circle.cue.3` | Stand up and circle the arms wide and overhead. | Remonte en ouvrant grand les bras jusqu’en haut. | Steh auf und führ die Arme weit außen nach oben. |
+| `ex.squat-arm-circle.voice` | wide squats with arm circles | squats larges avec cercles de bras | weite Kniebeugen mit Armkreisen |
+| `ex.side-lunge-sweep.name` | Side lunge sweeps | Fentes latérales avec balayage | Ausfallschritt seitlich mit Armschwung |
+| `ex.side-lunge-sweep.cue.1` | Stand wide, arms overhead. | Pieds écartés, bras au-dessus de la tête. | Steh breit, die Arme über dem Kopf. |
+| `ex.side-lunge-sweep.cue.2` | Bend one knee and sweep the arms to the other foot. | Plie un genou et balaie des bras vers l’autre pied. | Beug ein Knie und schwing die Arme zum anderen Fuß. |
+| `ex.side-lunge-sweep.cue.3` | Come up tall, then the other side. | Remonte bien droit, puis l’autre côté. | Komm ganz hoch, dann die andere Seite. |
+| `ex.side-lunge-sweep.voice` | side lunge sweeps | fentes latérales avec balayage | seitliche Ausfallschritte mit Armschwung |
+| `ex.horse-stance.name` | Horse stance | Posture du cavalier | Reiterstellung |
+| `ex.horse-stance.cue.1` | Stand wide, toes turned out a little. | Pieds écartés, pointes un peu ouvertes. | Steh breit, die Zehen leicht nach außen. |
+| `ex.horse-stance.cue.2` | Sit as low as feels good, knees out over the toes. | Descends tant que c’est confortable, genoux au-dessus des orteils. | Geh so tief, wie es guttut, Knie über den Zehen. |
+| `ex.horse-stance.cue.3` | Back upright, palms together, breathe calmly. | Dos droit, paumes jointes, respire calmement. | Rücken aufrecht, Handflächen zusammen, ruhig atmen. |
+| `ex.horse-stance.voice` | horse stance | posture du cavalier | Reiterstellung |
+| `ex.deep-squat-reach.name` | Deep squat reach | Squat profond, bras levé | Tiefe Hocke mit Armheben |
+| `ex.deep-squat-reach.cue.1` | Sit in a deep squat, heels down if you can. | Assieds-toi en squat profond, talons au sol si possible. | Geh in die tiefe Hocke, die Fersen möglichst am Boden. |
+| `ex.deep-squat-reach.cue.2` | One hand to the floor, the other arm to the ceiling. | Une main au sol, l’autre bras vers le plafond. | Eine Hand zum Boden, der andere Arm zur Decke. |
+| `ex.deep-squat-reach.cue.3` | Follow the hand with your eyes, then switch. | Suis la main des yeux, puis change de côté. | Schau der Hand nach, dann wechseln. |
+| `ex.deep-squat-reach.voice` | deep squat reaches | squats profonds, bras levé | tiefe Hocke mit Armheben |
+| `ex.neck-roll.name` | Neck rolls | Demi-cercles de la tête | Halbkreise mit dem Kopf |
+| `ex.neck-roll.cue.1` | Stand tall, shoulders low. | Tiens-toi droit, épaules basses. | Steh aufrecht, die Schultern tief. |
+| `ex.neck-roll.cue.2` | Ear to one shoulder, then roll the chin over your chest. | Oreille vers une épaule, puis roule le menton sur la poitrine. | Ohr zur Schulter, dann das Kinn über die Brust rollen. |
+| `ex.neck-roll.cue.3` | Go slowly from side to side, never back. | Lentement d’un côté à l’autre, jamais en arrière. | Langsam von Seite zu Seite, nie nach hinten. |
+| `ex.neck-roll.voice` | neck rolls | demi-cercles de la tête | Halbkreise mit dem Kopf |
+| `ex.knee-opener.name` | Seated knee openers | Ouverture des genoux, assis | Knie öffnen im Sitzen |
+| `ex.knee-opener.cue.1` | Sit tall, soles of your feet together, hands on your ankles. | Assis bien droit, plantes de pied jointes, mains sur les chevilles. | Sitz aufrecht, Fußsohlen zusammen, Hände an den Knöcheln. |
+| `ex.knee-opener.cue.2` | Let your knees sink open, as far as feels good. | Laisse les genoux s’ouvrir, tant que c’est agréable. | Lass die Knie nach außen sinken, so weit es guttut. |
+| `ex.knee-opener.cue.3` | Draw them up together again, without bouncing. | Remonte-les ensemble, sans à-coups. | Führ sie wieder zusammen, ohne zu wippen. |
+| `ex.knee-opener.voice` | seated knee openers | ouvertures des genoux | Knie öffnen im Sitzen |
+| `ex.childs-pose-to-cobra.name` | Child's pose to cobra | De l’enfant au cobra | Vom Kind zur Kobra |
+| `ex.childs-pose-to-cobra.cue.1` | Sit back on your heels, arms long in front. | Assieds-toi sur les talons, bras allongés devant. | Setz dich auf die Fersen, die Arme lang nach vorn. |
+| `ex.childs-pose-to-cobra.cue.2` | Glide forward low over the mat into the cobra. | Glisse vers l’avant près du tapis jusqu’au cobra. | Gleite flach über die Matte nach vorn in die Kobra. |
+| `ex.childs-pose-to-cobra.cue.3` | Lift your chest, then push back to your heels. | Lève la poitrine, puis repousse-toi sur les talons. | Heb die Brust, dann schieb dich auf die Fersen zurück. |
+| `ex.childs-pose-to-cobra.voice` | cobra flows | de l’enfant au cobra | vom Kind zur Kobra |
+| `ex.down-dog-to-up-dog.name` | Downward to upward dog | Chien tête en bas, puis en haut | Vom herab- zum heraufschauenden Hund |
+| `ex.down-dog-to-up-dog.cue.1` | Start in downward dog, hips high. | Pars du chien tête en bas, hanches hautes. | Start im herabschauenden Hund, die Hüfte hoch. |
+| `ex.down-dog-to-up-dog.cue.2` | Come forward through the plank and lower your hips. | Avance en passant par la planche et baisse les hanches. | Komm über den hohen Stütz nach vorn und senk die Hüfte. |
+| `ex.down-dog-to-up-dog.cue.3` | Lift your chest, arms straight, then push back up. | Ouvre la poitrine, bras tendus, puis repousse en haut. | Heb die Brust, Arme gestreckt, dann wieder zurück. |
+| `ex.down-dog-to-up-dog.voice` | upward dog flows | chien tête en bas, puis en haut | vom herabschauenden zum heraufschauenden Hund |
+| `ex.close-knee-push-up.name` | Close knee push-up | Pompe serrée sur les genoux | Enger Knie-Liegestütz |
+| `ex.close-knee-push-up.cue.1` | On your knees, hands close under your chest. | Sur les genoux, mains rapprochées sous la poitrine. | Auf den Knien, die Hände eng unter der Brust. |
+| `ex.close-knee-push-up.cue.2` | Lower your chest, elbows along your ribs. | Descends la poitrine, coudes le long des côtes. | Senk die Brust, die Ellbogen eng an den Rippen. |
+| `ex.close-knee-push-up.cue.3` | Push up in one line from knees to shoulders. | Repousse, aligné des genoux aux épaules. | Drück dich hoch, eine Linie von Knie bis Schulter. |
+| `ex.close-knee-push-up.voice` | close knee push-ups | pompes serrées sur les genoux | enge Knie-Liegestütze |
+| `ex.kneeling-triceps-press.name` | Kneeling triceps press | Extension des triceps à genoux | Trizepsdrücken im Knien |
+| `ex.kneeling-triceps-press.cue.1` | On your knees, hands on the floor in front of your face. | Sur les genoux, mains au sol devant le visage. | Auf den Knien, die Hände vor dem Gesicht am Boden. |
+| `ex.kneeling-triceps-press.cue.2` | Lower your elbows to the floor. | Descends les coudes jusqu’au sol. | Senk die Ellbogen bis zum Boden. |
+| `ex.kneeling-triceps-press.cue.3` | Press up by straightening your arms, hips in line. | Remonte en tendant les bras, hanches alignées. | Streck die Arme und drück dich hoch, Hüfte in einer Linie. |
+| `ex.kneeling-triceps-press.voice` | kneeling triceps presses | extensions des triceps à genoux | Trizepsdrücken im Knien |
+| `ex.knee-pike-push-up.name` | Knee pike push-up | Pompe en V sur les genoux | Pike-Liegestütz auf den Knien |
+| `ex.knee-pike-push-up.cue.1` | On all fours, hips high, hands a little further forward. | À quatre pattes, hanches hautes, mains un peu plus loin devant. | Vierfüßlerstand, Hüfte hoch, Hände etwas weiter vorn. |
+| `ex.knee-pike-push-up.cue.2` | Lower the top of your head towards your hands. | Descends le sommet de la tête vers les mains. | Senk den Scheitel zu den Händen. |
+| `ex.knee-pike-push-up.cue.3` | Push back up, hips still over your knees. | Repousse, les hanches toujours au-dessus des genoux. | Drück dich zurück, die Hüfte bleibt über den Knien. |
+| `ex.knee-pike-push-up.voice` | knee pike push-ups | pompes en V sur les genoux | Pike-Liegestütze auf den Knien |
+| `ex.knee-dive-push-up.name` | Knee dive push-up | Pompe plongée sur les genoux | Tauch-Liegestütz auf den Knien |
+| `ex.knee-dive-push-up.cue.1` | On your knees, sit back with your arms long. | Sur les genoux, assieds-toi en arrière, bras allongés. | Auf den Knien, setz dich zurück, die Arme lang. |
+| `ex.knee-dive-push-up.cue.2` | Glide forward, chest low between your hands. | Glisse vers l’avant, poitrine basse entre les mains. | Gleite nach vorn, die Brust tief zwischen den Händen. |
+| `ex.knee-dive-push-up.cue.3` | Press up, then push your hips back again. | Repousse le sol, puis recule les hanches. | Drück dich hoch, dann schieb die Hüfte zurück. |
+| `ex.knee-dive-push-up.voice` | knee dive push-ups | pompes plongées sur les genoux | Tauch-Liegestütze auf den Knien |
+| `ex.crab-hip-lift.name` | Crab hip lift | Table inversée, levée de hanches | Hüftheben im Krabbenstand |
+| `ex.crab-hip-lift.cue.1` | Sit with your hands behind you, feet flat. | Assis, mains derrière toi, pieds à plat. | Sitz mit den Händen hinter dir, die Füße flach. |
+| `ex.crab-hip-lift.cue.2` | Lift your hips until your body is level like a table. | Lève les hanches jusqu’à être plat comme une table. | Heb die Hüfte, bis du flach wie ein Tisch bist. |
+| `ex.crab-hip-lift.cue.3` | Squeeze your glutes, hold briefly, lower slowly. | Serre les fessiers, tiens un instant, descends lentement. | Gesäß anspannen, kurz halten, langsam senken. |
+| `ex.crab-hip-lift.voice` | crab hip lifts | levées de hanches en table inversée | Hüftheben im Krabbenstand |
+| `ex.kneeling-sit-back.name` | Kneeling sit-back | Descente sur les talons | Fersensitz und hoch |
+| `ex.kneeling-sit-back.cue.1` | Kneel tall, arms forward at shoulder height. | À genoux bien droit, bras devant à hauteur d’épaules. | Knie aufrecht, die Arme auf Schulterhöhe nach vorn. |
+| `ex.kneeling-sit-back.cue.2` | Sit back towards your heels, back long. | Assieds-toi vers les talons, dos long. | Setz dich Richtung Fersen, der Rücken bleibt lang. |
+| `ex.kneeling-sit-back.cue.3` | Squeeze your glutes and come up tall. | Serre les fessiers et remonte bien droit. | Gesäß anspannen und wieder ganz aufrichten. |
+| `ex.kneeling-sit-back.voice` | kneeling sit-backs | descentes sur les talons | Fersensitz und hoch |
+| `ex.seated-knee-tuck.name` | Seated knee tuck | Genoux-poitrine assis | Knie anziehen im Sitzen |
+| `ex.seated-knee-tuck.cue.1` | Lean back on your hands, feet off the floor. | Penche-toi en arrière sur les mains, pieds décollés. | Lehn dich auf die Hände zurück, die Füße in der Luft. |
+| `ex.seated-knee-tuck.cue.2` | Stretch your legs out long. | Allonge les jambes devant toi. | Streck die Beine lang aus. |
+| `ex.seated-knee-tuck.cue.3` | Pull your knees back in to your chest. | Ramène les genoux vers la poitrine. | Zieh die Knie wieder zur Brust. |
+| `ex.seated-knee-tuck.voice` | seated knee tucks | genoux-poitrine assis | Knie anziehen im Sitzen |
+| `ex.plank-hip-dip.name` | Plank hip dip | Planche, hanches bas-haut | Hüftsenken in der hohen Plank |
+| `ex.plank-hip-dip.cue.1` | Plank on straight arms, hands under your shoulders. | Planche bras tendus, mains sous les épaules. | Plank auf gestreckten Armen, Hände unter den Schultern. |
+| `ex.plank-hip-dip.cue.2` | Lower your hips a little, with control. | Baisse un peu les hanches, avec contrôle. | Senk die Hüfte ein wenig, mit Kontrolle. |
+| `ex.plank-hip-dip.cue.3` | Lift them just above the line, belly tight. | Remonte-les juste au-dessus de la ligne, ventre serré. | Heb sie knapp über die Linie, Bauch fest. |
+| `ex.plank-hip-dip.voice` | plank hip dips | planche, hanches bas-haut | Hüftsenken in der hohen Plank |
+| `ex.lying-toe-taps.name` | Lying toe taps | Touches de pied sur le dos | Zehentippen in Rückenlage |
+| `ex.lying-toe-taps.cue.1` | On your back, knees above your hips. | Sur le dos, genoux au-dessus des hanches. | Rückenlage, die Knie über der Hüfte. |
+| `ex.lying-toe-taps.cue.2` | Lower one foot until the toes tap the floor. | Descends un pied jusqu’à toucher le sol des orteils. | Senk einen Fuß, bis die Zehen den Boden antippen. |
+| `ex.lying-toe-taps.cue.3` | Bring it back up, lower back flat on the floor. | Remonte-le, le bas du dos bien au sol. | Heb ihn zurück, der untere Rücken bleibt unten. |
+| `ex.lying-toe-taps.voice` | lying toe taps | touches de pied sur le dos | Zehentippen in Rückenlage |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

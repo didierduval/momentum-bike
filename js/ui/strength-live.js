@@ -209,6 +209,8 @@ export const DRAWN_SIDES = Object.freeze({
   // 2.13.3 Pilates
   'single-leg-stretch': 'R',            // the near knee held in while the far leg reaches
   'side-lying-leg-lift': 'R',           // lying on its left side, the top (right) leg lifts
+  // 4.20
+  'lying-toe-taps': 'R',                // the near foot goes down to tap the mat
 });
 
 /**

@@ -39,9 +39,9 @@ let current = null;
 const WHY = Object.freeze({ tooFew: 'combo.why.tooFew', gone: 'combo.why.gone', needsBike: 'combo.why.needsBike',
   tooLong: 'combo.why.tooLong' });
 
-/** 2.16.0: the kinds Add part asks for first; the four workout kinds are exercises.STYLES. */
-const ADD_KINDS = Object.freeze(['strength', 'stretch', 'yoga', 'pilates', 'bike', 'outdoor']);
-const WORKOUT_KINDS = new Set(['strength', 'stretch', 'yoga', 'pilates']);
+/** 2.16.0: the kinds Add part asks for first; the workout kinds are exercises.STYLES. */
+const ADD_KINDS = Object.freeze(['strength', 'stretch', 'mobility', 'yoga', 'pilates', 'bike', 'outdoor']);
+const WORKOUT_KINDS = new Set(['strength', 'stretch', 'mobility', 'yoga', 'pilates']);
 /** The times an outdoor part offers, in minutes (the default 30). */
 const OUTDOOR_MINUTES = Object.freeze([10, 15, 20, 30, 45, 60, 90, 120]);
 const OUTDOOR_DEFAULT_MIN = 30;

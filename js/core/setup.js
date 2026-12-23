@@ -604,7 +604,7 @@ export function setupChanges(plan, { settings, library = null, weights = null, h
 
   const kinds = on('week') ? new Set(week.days.map((d) => d.kind)) : new Set();
   const activities = Object.fromEntries([['bike', 'bike'], ['walk', 'outdoor'], ['run', 'outdoor'], ['ride', 'outdoor'], ['strength', 'strength'],
-    ['stretch', 'stretch'], ['yoga', 'yoga'], ['pilates', 'pilates']].filter(([k, act]) => kinds.has(k) && settings.activities[act] === false).map(([, act]) => [act, true]));
+    ['stretch', 'stretch'], ['mobility', 'mobility'], ['yoga', 'yoga'], ['pilates', 'pilates']].filter(([k, act]) => kinds.has(k) && settings.activities[act] === false).map(([, act]) => [act, true]));
   const train = item('train');
   if (remind?.on) {
     if (train) goals.reminders = { days: train.days, time: train.time };

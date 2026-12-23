@@ -4,7 +4,8 @@
 /** name: address. */
 export const PAGES = {
   today: '#/today', train: '#/workouts', bike: '#/ride', treadmill: '#/machine?type=treadmill', outdoor: '#/outdoor',
-  strength: '#/workouts?section=strength', stretch: '#/workouts?section=stretch', yoga: '#/workouts?section=yoga',
+  strength: '#/workouts?section=strength', stretch: '#/workouts?section=stretch',
+  mobility: '#/workouts?section=mobility', 'mobility-moves': '#/workouts?section=mobility&tab=exercises', morning: '#/workout/st-morning-mobility', yoga: '#/workouts?section=yoga',
   pilates: '#/workouts?section=pilates', 'bike-workouts': '#/workouts?section=bike',
   exercises: '#/workouts?section=strength&tab=exercises', workout: '#/workout/st-full-body',
   create: '#/create', 'create-strength': '#/create?section=strength', editor: '#/edit/new?kind=strength&from=st-full-body',

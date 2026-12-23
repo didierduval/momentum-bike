@@ -78,7 +78,7 @@ import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updat
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { createSocial, socialCloud } from './social/index.js';   // 4.12 (D76)
 import { friendsTab } from './core/main-tabs.js';   // 4.15 (D79)
-import { styleOfWorkout } from './core/exercises.js';
+import { sharedKindOf } from './core/exercises.js';
 import { startCheers } from './ui/social-cheer.js';
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
 import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, listenForShares, sendToHolder }
@@ -88,7 +88,7 @@ import { landingOf, linkHash, linkInUrl, parseLink, sameLaunch } from './core/ap
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.18.0';
+export const APP_VERSION = '4.20.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -2459,7 +2459,7 @@ function trainsNow() {
   if (outdoorLive()) return { what: outdoorStats()?.sport ?? 'walk', sec: outdoorStats()?.movingSec ?? 0 };
   const kind = liveKind();
   if (kind === 'ride') return sim && ctx.social.mode === 'real' ? null : { what: 'bike', sec: recorder.stats().movingSec ?? 0 };   // a ride on the demo bike is told to no real friend
-  if (kind === 'strength') return { what: styleOfWorkout(strength.workout), sec: strength.stats().clockSec ?? 0 };
+  if (kind === 'strength') return { what: sharedKindOf(strength.workout), sec: strength.stats().clockSec ?? 0 };
   return kind === 'combo' ? { what: 'session', sec: 0 } : null;
 }
 

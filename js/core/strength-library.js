@@ -205,6 +205,22 @@ export const STRENGTH_LIBRARY = frozen([
       timed('spine-stretch-forward', 30, 15),
     ],
   }]),
+  // ── 4.20 ──
+  // Morning mobility: one round of nine moves on the feet, 0:30 each and 0:05 to change over, from small to big, then
+  // easy marching. No mat. About 5 min (320 s).
+  workout('st-morning-mobility', 'easy', [{
+    kind: 'main', format: 'circuit', rounds: 1, roundRestSec: 0, items: [
+      timed('body-bounce', 30, 5),
+      timed('neck-roll', 30, 5),
+      timed('arm-swing', 30, 5),
+      timed('loose-arm-twist', 30, 5),
+      timed('golf-swing', 30, 5),
+      timed('body-wave', 30, 5),
+      timed('squat-arm-circle', 30, 5),
+      timed('side-lunge-sweep', 30, 5),
+      timed('march-and-clap', 30, 5),
+    ],
+  }]),
 ]);
 
 /**

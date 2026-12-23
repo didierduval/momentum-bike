@@ -5,7 +5,7 @@
 // have no field here, so they cannot be shared. Pure: no DOM, no storage, no clock (callers pass `now`).
 
 import { activityCount, counted, dayKeyOf, goalSec, isDemo, kindOf, streakDayKeys } from './activity.js';
-import { styleOfWorkout } from './exercises.js';
+import { sharedKindOf } from './exercises.js';
 import { addDays, cleanText, daysBetween } from './friend-challenge.js';
 import { DEFAULT_AUDIENCES, SHARED_KINDS, SOCIAL_DEFAULTS, validateSocial } from './social-settings.js';
 
@@ -147,7 +147,7 @@ export function cardOk(kind, card) {
 /** What a finished activity is, for its card and for "trains now": one of LIVE_KINDS. */
 export function kindOfRecord(r) {
   switch (kindOf(r)) {
-    case 'strength': return styleOfWorkout(r.strength?.workout);
+    case 'strength': return sharedKindOf(r.strength?.workout);   // 4.20: mobility as a stretch
     case 'outdoor': return ['walk', 'run', 'ride'].includes(r.outdoor?.sport) ? r.outdoor.sport : 'walk';
     case 'machine': return ['treadmill', 'rower', 'crosstrainer'].includes(r.machine?.type) ? r.machine.type : 'treadmill';
     default: return 'bike';

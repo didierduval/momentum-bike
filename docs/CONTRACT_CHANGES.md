@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS = {
   profileSkipped: false,                        // NEW  onboarding skipped → first summary shows the profile nudge
   units: 'metric',                              //      'metric' | 'imperial'
   language: 'auto',                             // 2.2  'auto' | 'en' | 'fr' | 'de' (mirror: localStorage momentum.lang)
-  activities: { bike: true, outdoor: true, strength: true, stretch: true, yoga: true, pilates: true },
+  activities: { bike: true, outdoor: true, strength: true, stretch: true, mobility: true /* 4.20 */, yoga: true, pilates: true },
                                                 // 2.3.1 bike false = workouts only (PLAN §1.4 H3); 3.2 every kind:
                                                 //      off hides it on Train and in the pickers (D48)
                                                 // REMOVED 1.2 (ARCHITECTURE §10 D18): top-level theme (v1 accepted
@@ -1255,6 +1255,30 @@ strengthWorkoutById(id) → the frozen workout | null
 | swimming | none · mat | back, glutes, core · core | time · 2 × 30 s (20–40), 30 s | 0.5-0.5-0 | 3.0 · 02105 | — · — | side |
 | side-lying-leg-lift | none · mat | glutes, hips · hinge | reps each side · 2 × 12 (10–15), 30 s | 1.5-1.5-0 | 3.0 · 02105 | — · — | front |
 | spine-stretch-forward | none · mat | mobility, back, legs · stretch | time · 2 × 30 s (30–45), 15 s | 0-0-3 | 3.0 · 02105 | — · — | side |
+| body-bounce | none | mobility, ankles, full · stretch | time · 1 × 30 s (30–60), 15 s | 0.5-0.5-0 | 2.8 · 02024 | — · — | side |
+| body-wave | none | mobility, back, hips · stretch | time · 1 × 30 s (30–60), 15 s | 2-2-0 | 2.8 · 02024 | — · — | side |
+| arm-swing | none | mobility, shoulders · stretch | time · 1 × 30 s (30–60), 15 s | 1-1-0 | 2.3 · 02101 | — · — | side |
+| loose-arm-twist | none | mobility, back, shoulders · stretch | time · 1 × 30 s (30–60), 15 s | 1-1-0 | 2.3 · 02101 | — · — | front |
+| trunk-twist | none | mobility, back, core · stretch | time · 1 × 30 s (30–60), 15 s | 1-1-0 | 2.3 · 02101 | — · — | front |
+| golf-swing | none | mobility, back, shoulders · stretch | time · 1 × 30 s (30–60), 15 s | 1-1-0 | 2.8 · 02024 | — · — | front |
+| march-and-clap | none | mobility, hips, full · stretch | time · 1 × 30 s (30–60), 15 s | 0.5-0.5-0 | 3.5 · 02030 | — · high-knees | front |
+| squat-arm-circle | none | mobility, hips, legs · stretch | time · 1 × 30 s (30–60), 15 s | 2-2-0 | 3.5 · 02030 | — · — | front |
+| side-lunge-sweep | none | mobility, hips, legs · stretch | time · 1 × 30 s (30–60), 15 s | 1.5-1.5-0 | 3.5 · 02030 | — · lateral-lunge | front |
+| horse-stance | none | mobility, hips, legs · stretch | time · 1 × 30 s (30–60), 15 s | 0-0-3 | 3.5 · 02030 | — · — | front |
+| deep-squat-reach | none | mobility, hips, back, ankles · stretch | time · 1 × 30 s (30–60), 15 s | 2-2-0 | 2.3 · 02101 | — · — | side |
+| neck-roll | none | mobility, neck · stretch | time · 1 × 30 s (30–60), 15 s | 2.5-2.5-0 | 2.3 · 02101 | — · — | front |
+| knee-opener | none · mat | mobility, hips · stretch | time · 1 × 30 s (30–60), 15 s | 1.5-1.5-0 | 2.3 · 02101 | — · — | front |
+| childs-pose-to-cobra | none · mat | mobility, back, hips · stretch | reps · 1 × 6 (5–8), 15 s | 3-3-0 | 2.5 · 02150 | — · down-dog-to-up-dog | side |
+| down-dog-to-up-dog | none · mat | mobility, back, legs, shoulders · stretch | reps · 1 × 6 (5–8), 15 s | 3-3-0 | 2.5 · 02150 | childs-pose-to-cobra · — | side |
+| close-knee-push-up | none · mat | arms, chest · push | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | knee-push-up · kneeling-triceps-press | side |
+| kneeling-triceps-press | none · mat | arms · push | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | close-knee-push-up · — | side |
+| knee-pike-push-up | none · mat | shoulders, arms · press | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | — · pike-push-up | side |
+| knee-dive-push-up | none · mat | chest, shoulders, arms · push | reps · 3 × 6 (5–10), 60 s | 2-2-0 | 3.5 · 02030 | knee-push-up · — | side |
+| crab-hip-lift | none · mat | glutes, shoulders, core · hinge | reps · 3 × 10 (8–15), 45 s | 1-1-1 | 3.5 · 02030 | glute-bridge · — | side |
+| kneeling-sit-back | none · mat | legs, glutes · squat | reps · 3 × 10 (8–15), 45 s | 2-1-0 | 3.5 · 02030 | — · bodyweight-squat | side |
+| seated-knee-tuck | none · mat | core · core | reps · 3 × 10 (8–15), 45 s | 2-1-0 | 2.8 · 02024 | — · lying-leg-raise | side |
+| plank-hip-dip | none · mat | core, shoulders · plank | reps · 3 × 10 (8–15), 45 s | 2-1-0 | 3.5 · 02030 | plank · — | side |
+| lying-toe-taps | none · mat | core · core | reps each side · 3 × 8 (8–12), 45 s | 2-1-0 | 2.8 · 02024 | — · dead-bug | side |
 
 Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
 light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance
@@ -1282,6 +1306,7 @@ minutes; `tests/exercises.test.mjs` computes it and compares it with `estimateSe
 | `st-stretch-ride` | Full stretch after a ride · easy | circuit, 1 round | standing-quad-stretch, kneeling-hip-flexor-stretch, seated-hamstring-stretch, wall-calf-stretch, bent-knee-calf-stretch, it-band-stretch, figure-four-stretch 0:30 each side · knees-to-chest 0:45 · lying-spinal-twist, wall-chest-stretch 0:30 each side · neck-side-stretch 0:20 each side; 0:10 between | 785 s → 13 min |
 | `st-yoga-flow` | Yoga flow · easy | circuit, 1 round | cat-cow-stretch 10 · childs-pose 1:00 · downward-dog 1:00 · cobra 0:45 · chair-pose 0:45 · warrior-two, triangle-pose, tree-pose 1:00 each side · seated-forward-fold 1:30 · childs-pose 1:30; 0:05 between | 880 s → 15 min |
 | `st-pilates-core` | Pilates core · steady | circuit, 2 rounds | the-hundred 0:50 · roll-up 6 · single-leg-stretch 8 each side · double-leg-stretch 8 · swimming 0:30 · side-lying-leg-lift 10 each side · teaser 0:20 · spine-stretch-forward 0:30; 0:15 between, 1:00 between rounds | 892 s → 15 min |
+| `st-morning-mobility` | Morning mobility · easy | circuit, 1 round | body-bounce, neck-roll, arm-swing, loose-arm-twist, golf-swing, body-wave, squat-arm-circle, side-lunge-sweep, march-and-clap 0:30 each; 0:05 between | 320 s → 5 min |
 
 Copy keys (block F1 of `js/i18n/en.js`, UX_SPEC §9.20): `ex.<id>.name`, `ex.<id>.cue.1` … `.cue.3` (one sentence ≤ 70
 characters with a full stop), `ex.<id>.voice` (the spoken plural, "push-ups"); `sw.<id>.name` (≤ 40) and `.note`

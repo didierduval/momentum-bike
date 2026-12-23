@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 /** Files of JavaScript and of CSS, and their size as the server sends it (gzip, in KB of 1000 bytes; a little room for texts). */
-const BUDGET = { modules: 244, styles: 24, kb: 1570 };
+const BUDGET = { modules: 248, styles: 24, kb: 1580 };   // 4.20: four files of figures (24 moves), after Today
 /** The same for what comes before Today is on the screen: without the search, the walkthrough and the live sheets (4.17.1). */
 const FIRST = { modules: 210, kb: 1440 };
 /** Who may read every ride while the app starts, or in a module it starts with: file → places. */

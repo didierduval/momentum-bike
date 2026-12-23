@@ -13,7 +13,7 @@ import { timeText } from './tracker-reminders.js';
 
 export const GOAL_ICON = Object.freeze({ lose: 'weight', muscle: 'dumbbell', shape: 'heart', restart: 'refresh', endurance: 'route', move: 'walk', flex: 'stretch',
   gain: 'arrow-up' });
-export const KIND_ICON = Object.freeze({ walk: 'walk', run: 'run', ride: 'cycle', bike: 'bike', strength: 'dumbbell', stretch: 'stretch', yoga: 'yoga', pilates: 'pilates',
+export const KIND_ICON = Object.freeze({ walk: 'walk', run: 'run', ride: 'cycle', bike: 'bike', strength: 'dumbbell', stretch: 'stretch', mobility: 'mobility', yoga: 'yoga', pilates: 'pilates',
   rest: 'moon' });
 export const kindName = (kind) => t(`setup.kind.${kind}`);
 /** Vitamins offered as chips: the most common ones of the Vitamins page. */

@@ -33,6 +33,7 @@ export const FEATURES = Object.freeze([
   { id: 'outdoor', group: 'move', icon: 'route', label: 'train.kind.outdoor', href: '#/outdoor', shown: on('outdoor') },
   { id: 'strength', group: 'move', icon: 'dumbbell', label: 'today.feat.strength', href: '#/workouts?section=strength', shown: on('strength') },
   { id: 'stretch', group: 'move', icon: 'stretch', label: 'train.kind.stretch', href: '#/workouts?section=stretch', shown: on('stretch') },
+  { id: 'mobility', group: 'move', icon: 'mobility', label: 'train.kind.mobility', href: '#/workouts?section=mobility', shown: on('mobility') },   // 4.20
   { id: 'yoga', group: 'move', icon: 'yoga', label: 'train.kind.yoga', href: '#/workouts?section=yoga', shown: on('yoga') },
   { id: 'pilates', group: 'move', icon: 'pilates', label: 'train.kind.pilates', href: '#/workouts?section=pilates', shown: on('pilates') },
   { id: 'create', group: 'move', icon: 'calendar', label: 'train.create', href: '#/create' },

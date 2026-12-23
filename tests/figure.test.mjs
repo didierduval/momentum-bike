@@ -372,7 +372,10 @@ test('of two arms that cross, the one with the higher hand is drawn over the oth
   assert.deepEqual(layers(f, 0.25), layers(plain, 0.25), 'the near one is higher and is the upper one anyway');
   assert.deepEqual(layers(f, 0.75), layers(plain, 0.75).reverse(), 'the far one is higher: it goes over');
   assert.equal(frame(f, 0, 'x', fit(f)).length, frame(f, 0.75, 'x', fit(f)).length, 'the same elements, for a player that changes them in place');
-  for (const d of POSE_DEFS) assert.ok(!('higherOver' in d) && !('reps' in d), `${d.id}: the catalogue's figures need neither`);
+  // the catalogue's figures: none needs the higher arm on top; 4.20's that work one side, then the other, hold two reps
+  assert.deepEqual(POSE_DEFS.filter((d) => 'higherOver' in d).map((d) => d.id), []);
+  assert.deepEqual(POSE_DEFS.filter((d) => 'reps' in d).map((d) => [d.id, d.reps]),
+    [['golf-swing', 2], ['march-and-clap', 2], ['side-lunge-sweep', 2]]);
 });
 
 // ---- the frame clock -------------------------------------------------------------------------------------------

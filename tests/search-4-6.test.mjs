@@ -220,7 +220,7 @@ test('exercises: by name, by what they train, need and are, and by what people c
   assert.ok(all((x) => x.equip === 'dumbbell', 'weights'), 'weights');
   assert.deepEqual(ids('calves').slice(0, 3).sort(), ['bent-knee-calf-stretch', 'calf-raise', 'wall-calf-stretch'], 'its own words before its body area’s');
   assert.equal(ids('press-up')[0], 'push-up');
-  assert.deepEqual(ids('stretches for the neck'), ['neck-side-stretch']);
+  assert.deepEqual(ids('stretches for the neck'), ['neck-side-stretch', 'neck-roll']);
   assert.ok(ids('warrior 2').includes('warrior-two'));
   assert.ok(ids('mollets').includes('calf-raise'), 'French, where the app speaks English');
   // the rider's own exercises too

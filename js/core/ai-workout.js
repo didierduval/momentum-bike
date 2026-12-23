@@ -70,7 +70,7 @@ export const exerciseLines = (list) => list.map((x) => [x.id, styleOf(x), [x.equ
 
 /** The answer's shape for a list of exercises: nothing outside the list can be named. @param {object[]} list */
 export const workoutSchema = (list) => closed({
-  possible: { type: 'boolean', description: 'false when the wish is not a strength, stretching, yoga or Pilates workout' },
+  possible: { type: 'boolean', description: 'false when the wish is not a strength, stretching, mobility, yoga or Pilates workout' },
   name: { type: 'string', description: 'short name in the rider\'s language, at most 40 characters' },
   note: { type: 'string', description: 'one short sentence for the rider' },
   intensity: { type: 'string', enum: ['easy', 'steady', 'hard'] },

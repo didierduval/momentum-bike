@@ -213,7 +213,7 @@ export function planSub(ctx, plan, now = Date.now()) {
 
 /**
  * The strength workouts a picker offers (2.16.0): built-in, then yours, each with its kind (exercises.styleOfWorkout:
- * strength, stretch, yoga or pilates) and its name.
+ * strength, stretch, mobility, yoga or pilates) and its name.
  * @param {object} ctx
  * @returns {{ id: string, name: string, style: string }[]}
  */
@@ -238,11 +238,11 @@ export function bikeChoices(ctx) {
 
 /** The picker's group title of each kind of workout (2.16.0). */
 export const STYLE_GROUP = Object.freeze({ strength: 'myplan.group.strength', stretch: 'myplan.group.stretch',
-  yoga: 'myplan.group.yoga', pilates: 'myplan.group.pilates' });
+  mobility: 'myplan.group.mobility', yoga: 'myplan.group.yoga', pilates: 'myplan.group.pilates' });
 
 /**
- * The WHAT picker: Pick… · strength workouts (built-in, then yours; 2.16.0 in four groups: strength, stretching, yoga,
- * Pilates) · rides · bike workouts · sessions (2.4.3; no rides, no bike workouts and no session with a bike part
+ * The WHAT picker: Pick… · strength workouts (built-in, then yours; 2.16.0 in groups: strength, stretching, mobility,
+ * yoga, Pilates) · rides · bike workouts · sessions (2.4.3; no rides, no bike workouts and no session with a bike part
  * without the bike). A WHAT no longer there keeps its option, so opening an entry never changes it.
  * @param {object} ctx
  * @param {string} value itemValue() of the current WHAT ('' for none)

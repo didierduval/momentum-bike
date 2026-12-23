@@ -15,9 +15,9 @@ import { estimateSec, newStrengthId, validateStrengthWorkout, workoutTotals } fr
 import { LIBRARY, workoutSec } from './workouts.js';
 
 /** Every kind a day of the week can hold, in the chooser's order. */
-export const WEEK_KINDS = Object.freeze(['strength', 'walk', 'run', 'ride', 'bike', 'stretch', 'yoga', 'pilates']);
+export const WEEK_KINDS = Object.freeze(['strength', 'walk', 'run', 'ride', 'bike', 'stretch', 'mobility', 'yoga', 'pilates']);
 const CARDIO = Object.freeze(['walk', 'run', 'ride', 'bike']);
-const CALM = Object.freeze(['stretch', 'yoga', 'pilates']);
+const CALM = Object.freeze(['stretch', 'mobility', 'yoga', 'pilates']);
 
 /** Where it may hurt: the chips under "Pain". */
 export const PAIN_AREAS = Object.freeze(['knees', 'back', 'shoulders', 'neck', 'wrists', 'hips', 'ankles']);
@@ -30,26 +30,38 @@ const LOADS = Object.freeze({
   knees: ['bodyweight-squat', 'reverse-lunge', 'lateral-lunge', 'split-squat', 'wall-sit', 'goblet-squat', 'banded-squat',
     'dumbbell-thruster', 'banded-lateral-walk', 'knee-push-up', 'bird-dog', 'donkey-kick', 'cat-cow-stretch', 'childs-pose',
     'kneeling-hip-flexor-stretch', 'kneeling-shin-stretch', 'knee-to-wall-stretch', 'worlds-greatest-stretch',
-    'standing-quad-stretch', 'chair-pose', 'warrior-two', 'side-lunge-stretch', 'tree-pose'],
+    'standing-quad-stretch', 'chair-pose', 'warrior-two', 'side-lunge-stretch', 'tree-pose',
+    // 4.20
+    'squat-arm-circle', 'side-lunge-sweep', 'horse-stance', 'deep-squat-reach', 'close-knee-push-up', 'kneeling-triceps-press',
+    'knee-pike-push-up', 'knee-dive-push-up', 'kneeling-sit-back', 'childs-pose-to-cobra'],
   back: ['dumbbell-romanian-deadlift', 'single-leg-romanian-deadlift', 'kettlebell-deadlift', 'kettlebell-swing', 'goblet-squat',
     'dumbbell-thruster', 'farmer-carry', 'crunch', 'bicycle-crunch', 'russian-twist', 'lying-leg-raise', 'superman', 'roll-up',
     'the-hundred', 'single-leg-stretch', 'double-leg-stretch', 'teaser', 'swimming', 'seated-forward-fold',
-    'spine-stretch-forward', 'cobra', 'triangle-pose', 'standing-dumbbell-press'],
+    'spine-stretch-forward', 'cobra', 'triangle-pose', 'standing-dumbbell-press',
+    'body-wave', 'loose-arm-twist', 'trunk-twist', 'golf-swing', 'side-lunge-sweep', 'deep-squat-reach', 'knee-dive-push-up',
+    'plank-hip-dip', 'seated-knee-tuck', 'childs-pose-to-cobra', 'down-dog-to-up-dog'],
   shoulders: ['push-up', 'knee-push-up', 'incline-push-up', 'pike-push-up', 'bench-dip', 'plank', 'side-plank', 'dumbbell-floor-press',
     'band-chest-press', 'band-overhead-press', 'standing-dumbbell-press', 'lateral-raise', 'dumbbell-thruster',
     'dumbbell-overhead-tricep-extension', 'banded-lat-pulldown', 'prone-y-raise', 'downward-dog', 'wall-chest-stretch',
-    'worlds-greatest-stretch', 'warrior-two', 'triangle-pose'],
+    'worlds-greatest-stretch', 'warrior-two', 'triangle-pose', 'body-wave', 'arm-swing', 'golf-swing', 'squat-arm-circle',
+    'side-lunge-sweep', 'deep-squat-reach', 'close-knee-push-up', 'kneeling-triceps-press', 'knee-pike-push-up',
+    'knee-dive-push-up', 'crab-hip-lift', 'plank-hip-dip', 'down-dog-to-up-dog'],
   neck: ['crunch', 'bicycle-crunch', 'russian-twist', 'lying-leg-raise', 'superman', 'prone-y-raise', 'pike-push-up',
     'band-overhead-press', 'standing-dumbbell-press', 'lateral-raise', 'dumbbell-thruster', 'farmer-carry', 'the-hundred', 'roll-up',
-    'single-leg-stretch', 'double-leg-stretch', 'teaser', 'swimming', 'cobra', 'triangle-pose', 'neck-side-stretch'],
+    'single-leg-stretch', 'double-leg-stretch', 'teaser', 'swimming', 'cobra', 'triangle-pose', 'neck-side-stretch',
+    'neck-roll', 'body-wave', 'knee-pike-push-up', 'knee-dive-push-up', 'childs-pose-to-cobra', 'down-dog-to-up-dog'],
   wrists: ['push-up', 'knee-push-up', 'incline-push-up', 'pike-push-up', 'bench-dip', 'plank', 'side-plank', 'bird-dog', 'donkey-kick',
-    'cat-cow-stretch', 'downward-dog', 'cobra', 'worlds-greatest-stretch', 'farmer-carry', 'kettlebell-swing'],
+    'cat-cow-stretch', 'downward-dog', 'cobra', 'worlds-greatest-stretch', 'farmer-carry', 'kettlebell-swing',
+    'close-knee-push-up', 'kneeling-triceps-press', 'knee-pike-push-up', 'knee-dive-push-up', 'crab-hip-lift', 'seated-knee-tuck',
+    'plank-hip-dip', 'childs-pose-to-cobra', 'down-dog-to-up-dog'],
   hips: ['bodyweight-squat', 'reverse-lunge', 'lateral-lunge', 'split-squat', 'goblet-squat', 'banded-squat', 'dumbbell-thruster',
     'banded-lateral-walk', 'side-lying-leg-lift', 'single-leg-glute-bridge', 'single-leg-romanian-deadlift', 'kettlebell-swing',
     'donkey-kick', 'worlds-greatest-stretch', 'side-lunge-stretch', 'figure-four-stretch', 'it-band-stretch', 'warrior-two',
-    'triangle-pose', 'chair-pose', 'lying-leg-raise'],
+    'triangle-pose', 'chair-pose', 'lying-leg-raise', 'body-wave', 'march-and-clap', 'squat-arm-circle', 'side-lunge-sweep',
+    'horse-stance', 'deep-squat-reach', 'knee-opener', 'seated-knee-tuck'],
   ankles: ['reverse-lunge', 'lateral-lunge', 'split-squat', 'calf-raise', 'single-leg-romanian-deadlift', 'banded-lateral-walk',
-    'farmer-carry', 'kneeling-shin-stretch', 'knee-to-wall-stretch', 'downward-dog', 'tree-pose', 'side-lunge-stretch', 'childs-pose'],
+    'farmer-carry', 'kneeling-shin-stretch', 'knee-to-wall-stretch', 'downward-dog', 'tree-pose', 'side-lunge-stretch', 'childs-pose', 'body-bounce', 'side-lunge-sweep', 'horse-stance', 'deep-squat-reach',
+    'knee-pike-push-up', 'knee-dive-push-up', 'kneeling-sit-back', 'childs-pose-to-cobra'],
 });
 /** Any of these hurts: no jumps and no running. */
 const IMPACT_AREAS = Object.freeze(['knees', 'back', 'hips', 'ankles']);
@@ -57,10 +69,12 @@ const IMPACT = Object.freeze([...JUMPING, 'mountain-climber']);
 /** Lying flat, twisting deeply or easy to fall from: left out in pregnancy (NHS: not flat on your back, no risk of falling). */
 const PREGNANT = Object.freeze(['worlds-greatest-stretch', 'triangle-pose', 'tree-pose', 'russian-twist', 'glute-bridge', 'single-leg-glute-bridge', 'banded-glute-bridge', 'dead-bug', 'crunch', 'bicycle-crunch',
   'lying-leg-raise', 'dumbbell-floor-press', 'the-hundred', 'roll-up', 'single-leg-stretch', 'double-leg-stretch', 'teaser', 'superman',
-  'prone-y-raise', 'swimming', 'cobra', 'knees-to-chest', 'lying-spinal-twist', 'hamstring-stretch', 'figure-four-stretch']);
+  'prone-y-raise', 'swimming', 'cobra', 'knees-to-chest', 'lying-spinal-twist', 'hamstring-stretch', 'figure-four-stretch',
+  'loose-arm-twist', 'trunk-twist', 'golf-swing', 'deep-squat-reach', 'knee-dive-push-up', 'plank-hip-dip', 'seated-knee-tuck', 'lying-toe-taps',
+  'childs-pose-to-cobra', 'down-dog-to-up-dog']);
 /** Left out of a gentle plan: fast, heavy or all-out moves. */
 const HARD = Object.freeze([...IMPACT, 'kettlebell-swing', 'dumbbell-thruster', 'pike-push-up', 'push-up', 'teaser', 'single-leg-romanian-deadlift',
-  'russian-twist', 'lying-leg-raise', 'bicycle-crunch']);
+  'russian-twist', 'lying-leg-raise', 'bicycle-crunch', 'knee-dive-push-up', 'plank-hip-dip', 'seated-knee-tuck']);
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -106,7 +120,7 @@ export const withProps = (exercises, props) => exercises.filter((x) => x.props.e
 
 // ---- which kind on which day ----------------------------------------------------------------------------------------
 
-/** A week by main goal and number of days: S strength, C walking, running or riding, M stretching, yoga or Pilates. */
+/** A week by main goal and number of days: S strength, C walking, running or riding, M stretching, mobility, yoga or Pilates. */
 const MIX = Object.freeze({
   lose: ['C', 'SC', 'SCS', 'SCSC', 'SCSCC', 'SCSCCM', 'SCSCCMM'],
   muscle: ['S', 'SS', 'SSS', 'SSSC', 'SSSCM', 'SSSCCM', 'SSSCCMM'],
@@ -370,7 +384,7 @@ export function strengthWorkout(which, { allowed, props = null, level, minutes, 
  */
 function calmWorkout(kind, o) {
   const { limits, minutes, id, nameOf, lang, defaults = {} } = o;
-  const ready = strengthWorkoutById({ stretch: 'st-stretch-ride', yoga: 'st-yoga-flow', pilates: 'st-pilates-core' }[kind]);
+  const ready = strengthWorkoutById({ stretch: 'st-stretch-ride', mobility: 'st-morning-mobility', yoga: 'st-yoga-flow', pilates: 'st-pilates-core' }[kind]);
   const [block] = ready.blocks;
   const items = block.items.filter((it) => !limits.out.has(it.ex));
   if (items.length < 4) return kind === 'stretch' ? null : calmWorkout('stretch', o);

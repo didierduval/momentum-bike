@@ -74,13 +74,13 @@ export function estimateText(sec) {
 /** A part's name: "Ride 30 min", "Core 10", a bike workout's name. */
 export const partName = (part) => itemName(part?.item ? { ...part.item, workout: part.workout ?? null } : part);
 
-/** The kind of a live part for the rider (2.16.0): 'strength', 'stretch', 'yoga', 'pilates', 'bike' or 'outdoor'. */
+/** The kind of a live part for the rider (2.16.0): 'strength', 'stretch', 'mobility', 'yoga', 'pilates', 'bike' or 'outdoor'. */
 export function partKind(live) {
   if (live?.kind === 'strength') return live.workout ? styleOfWorkout(live.workout) : 'strength';
   return live?.kind === 'outdoor' ? 'outdoor' : live?.kind === 'bike' ? 'bike' : 'strength';
 }
 
-/** A part's icon (2.16.0): a dumbbell, a stretching figure for stretches, yoga and Pilates, the bike, or the sport. */
+/** A part's icon (2.16.0): a dumbbell, a stretching figure for stretches, mobility, yoga and Pilates, the bike, or the sport. */
 export function partIcon(live) {
   const kind = partKind(live);
   if (kind === 'outdoor') return SPORT_ICON[sportOf(live?.part?.sport ?? live?.sport ?? live?.item?.sport)];

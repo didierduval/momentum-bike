@@ -37,9 +37,13 @@ export const FEATURE_WORDS = Object.freeze({
     'Renfo, musculation, muscu, renforcement musculaire, muscles, prendre du muscle, poids et haltères, circuit, HIIT, fractionné, routine',
     'Kraft, Krafttraining, Muskeln, Muskelaufbau, Gewichte, Gewichte heben, Hanteltraining, Zirkel, Zirkeltraining, HIIT, Intervalltraining, '
     + 'Routine, Trainingsroutine'],
-  stretch: ['stretching, flexibility, mobility, cool down, loosen up, warm up',
-    'Étirements, s’étirer, étirement, souplesse, mobilité, retour au calme, échauffement',
-    'Dehnen, Dehnung, Dehnübungen, Stretching, Beweglichkeit, Mobilität, Cool-down, Aufwärmen'],
+  stretch: ['stretching, flexibility, cool down, loosen up, warm up',
+    'Étirements, s’étirer, étirement, souplesse, retour au calme, échauffement',
+    'Dehnen, Dehnung, Dehnübungen, Stretching, Beweglichkeit, Cool-down, Aufwärmen'],
+  // 4.20
+  mobility: ['warm up, wake up, loosen up, morning routine, joints, flexibility, range of motion',
+    'Mobilité, échauffement, réveil musculaire, routine du matin, articulations, s’assouplir, souplesse',
+    'Mobilität, Mobility, Aufwärmen, Morgenroutine, Morgengymnastik, Gelenke, Beweglichkeit, locker werden'],
   yoga: ['poses, asana, relax, relaxation, balance', 'Yoga, postures, asana, détente, relaxation, équilibre',
     'Yoga, Haltungen, Asana, Entspannung, Gleichgewicht'],
   pilates: ['core strength, posture, mat work', 'Pilates, gainage en douceur, maintien, travail au sol', 'Pilates, Rumpfkraft, Körperhaltung, Körpermitte stärken'],
@@ -378,6 +382,7 @@ export const EQUIP_WORDS = Object.freeze({
 export const STYLE_WORDS = Object.freeze({
   strength: ['strength training, muscles', 'Renforcement, musculation, muscu, renfo, muscles', 'Kraft, Krafttraining, Muskeln, Muskelaufbau'],
   stretch: ['stretching, stretches', 'Étirements, étirement, s’étirer', 'Dehnen, Dehnung, Dehnübung, Stretching'],
+  mobility: ['warm up, loosen up, joints', 'Mobilité, échauffement, articulations', 'Mobilität, Aufwärmen, Gelenke, Beweglichkeit'],
   yoga: ['asana, pose', 'Yoga, asana, posture', 'Yoga, Asana, Haltung'],
   pilates: ['mat work', 'Pilates, travail au sol', 'Pilates, Körpermitte'],
 });
@@ -480,6 +485,31 @@ export const EXERCISE_WORDS = Object.freeze({
   swimming: ['swimmer', 'nageur, nager', 'Schwimmer, schwimmen'],
   'side-lying-leg-lift': ['side leg raise, abductors', 'abducteurs, levée de jambe de côté', 'Abduktoren, Bein seitlich heben'],
   'spine-stretch-forward': ['sitting stretch, round your back', 'arrondir le dos', 'Rücken rund machen, Wirbelsäule dehnen'],
+  // 4.20
+  'body-bounce': ['bouncing, shake out, shaking, heel bounce', 'sautiller, secouer, se secouer', 'Ausschütteln, Schütteln, Federn'],
+  'body-wave': ['spine wave, wave, roll up standing', 'ondulation, vague, dérouler le dos', 'Welle, Wirbelsäule aufrollen'],
+  'arm-swing': ['swinging arms, shoulder mobility', 'balancer les bras, mobilité des épaules', 'Arme schwingen, Schultern lockern'],
+  'loose-arm-twist': ['standing twist, swinging twist, qigong', 'torsion debout, qi gong', 'Drehung im Stehen, Qigong'],
+  'trunk-twist': ['torso twist, standing twist, torso rotation', 'torsion du buste, torsion debout', 'Oberkörper drehen, Oberkörperdrehung'],
+  'golf-swing': ['pendulum, side swing', 'pendule, balancier', 'Pendel, Pendelschwung'],
+  'march-and-clap': ['marching, knee lifts, clapping, walk on the spot', 'marche sur place, montées de genoux', 'Marschieren, auf der Stelle gehen, Knieheben'],
+  'squat-arm-circle': ['sumo squat, plié squat, wide squat', 'squat sumo, plié', 'Sumo-Kniebeuge, Sumo-Squat, Plié'],
+  'side-lunge-sweep': ['side to side, lateral lunge reach', 'fente de côté, d’un côté à l’autre', 'Seitwärts-Ausfallschritt, Seitausfallschritt'],
+  'horse-stance': ['goddess pose, sumo hold, wide squat hold', 'posture de la déesse, squat sumo tenu, posture du cheval', 'Göttin, Sumo halten, Pferdestellung, Reiterstand'],
+  'deep-squat-reach': ['malasana twist, squat with rotation, yogi squat', 'malasana, squat avec rotation', 'Malasana, Hocke mit Drehung'],
+  'neck-roll': ['neck circles, half neck circles, stiff neck', 'cercles du cou, nuque, nuque raide', 'Nackenkreisen, Kopfkreisen, steifer Nacken'],
+  'knee-opener': ['butterfly, hip opener, groin stretch', 'papillon, ouverture de hanches', 'Schmetterling, Hüftöffner'],
+  'childs-pose-to-cobra': ['balasana, bhujangasana, back wave', 'balasana, bhujangasana', 'balasana, bhujangasana, Kindhaltung'],
+  'down-dog-to-up-dog': ['upward facing dog, updog, urdhva mukha svanasana', 'chien tête en haut, urdhva mukha svanasana', 'heraufschauender Hund, urdhva mukha svanasana'],
+  'close-knee-push-up': ['triceps push-up, narrow push-up, diamond', 'pompe triceps, pompe diamant', 'Trizeps-Liegestütz, Diamant-Liegestütz'],
+  'kneeling-triceps-press': ['triceps extension, sphinx push-up', 'pompe sphinx, triceps', 'Sphinx-Liegestütz, Trizeps'],
+  'knee-pike-push-up': ['shoulder push-up, easy pike push-up', 'pompe pour les épaules', 'Schulter-Liegestütz'],
+  'knee-dive-push-up': ['dive bomber, hindu push-up, wave push-up', 'pompe hindoue, dive bomber', 'Hindu-Liegestütz, Dive Bomber'],
+  'crab-hip-lift': ['reverse tabletop, table top, reverse plank', 'planche inversée, crabe', 'umgekehrter Tisch, Krabbe, Reverse Plank'],
+  'seated-knee-tuck': ['knee tucks, V-up, in and out', 'rameur, relevé de genoux', 'Klappmesser, Beine anziehen'],
+  'plank-hip-dip': ['high plank, hip drops, plank waves', 'gainage dynamique, planche haute', 'dynamische Planke, hoher Stütz'],
+  'lying-toe-taps': ['toe tap, heel taps, lower abs', 'bas du ventre, abdominaux', 'Fersentippen, unterer Bauch'],
+  'kneeling-sit-back': ['kneeling squat, kneeling hip thrust', 'squat à genoux, extension de hanches', 'Kniebeuge im Knien, Hüftstrecken im Knien'],
 });
 
 const split = (list) => String(list ?? '').split(',').map((x) => x.trim()).filter(Boolean);

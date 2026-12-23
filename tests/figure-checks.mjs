@@ -75,7 +75,7 @@ export function centreOfMass(sol, fig) {
 export function boneError(sol) {
   const P = sol.P, T = sol.T || {}, front = sol.view === 'front', tw = sol.q.twist || 0;
   const k = (seg) => Math.cos(((T[seg] || 0) * Math.PI) / 180);
-  const bones = [['hip', 'waist', B.lumbar], ['waist', 'sho', B.thorax], ['sho', 'head', B.neck], ['head', 'crown', B.headR],
+  const bones = [['hip', 'waist', B.lumbar], ['waist', 'sho', B.thorax], ['sho', 'head', B.neck * k('head')], ['head', 'crown', B.headR],
     ['shoN', 'shoF', 2 * FRONT.shoW * Math.abs(front ? Math.cos((tw * Math.PI) / 180) : Math.sin((tw * Math.PI) / 180))],
     ['hipN', 'hipF', front ? 2 * FRONT.hipW : 0]];
   for (const s of SIDES) {

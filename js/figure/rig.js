@@ -192,6 +192,7 @@ export function norm(p) {
     const v = p.fwd?.[j + s] ?? p.fwd?.[j];
     if (v !== undefined) q.fwd[j + s] = v;
   }
+  if (p.fwd?.neck !== undefined) q.fwd.neck = p.fwd.neck;   // 4.20: the head bowed toward the viewer (front view)
   for (const j of JOINTS) delete q[j];
   return q;
 }
@@ -211,7 +212,8 @@ export function solve(q, view = 'side') {
   P.hip = [q.x, q.y];
   P.waist = at(P.hip, tr, B.lumbar);
   P.sho = at(P.waist, up, B.thorax);
-  P.head = at(P.sho, hd, B.neck);
+  T.head = front ? fw.neck ?? 0 : 0;
+  P.head = at(P.sho, hd, B.neck * cs(T.head));
   P.crown = at(P.head, hd, B.headR);
   if (front) {
     P.pelvisC = P.hip;

@@ -305,7 +305,7 @@ test('what is recorded adds its pages a moment later, and the words typed meanwh
 // ---- the exercise field --------------------------------------------------------------------------------------------------
 
 const PAGES = [['Train', workoutsView, {}], ['Create', createView, {}], ['the catalogue', createView, { section: 'exercises' }],
-  ...['strength', 'stretch', 'yoga', 'pilates'].map((section) => [section, workoutsView, { section }])];
+  ...['strength', 'stretch', 'mobility', 'yoga', 'pilates'].map((section) => [section, workoutsView, { section }])];
 
 for (const [name, view, query] of PAGES) {
   test(`${name}: the field stands right under the head; what is typed finds exercises of every kind, in rows`, () => onPage(({ ctx, sheets, searched }) => {

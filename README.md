@@ -20,7 +20,7 @@ Five tabs at the bottom, and **Settings** behind the button at the top right of 
 | Tab | What is there |
 | --- | --- |
 | **Today** | Your whole day: what to train, a tile per tracker with a button that logs at once, and **All features** |
-| **Train** | Machines (bike, treadmill, rower, cross-trainer), Outside, Strength, Stretch, Yoga, Pilates; **Create and plan** for your own workouts and plans |
+| **Train** | Machines (bike, treadmill, rower, cross-trainer), Outside, Strength, Stretch, Mobility, Yoga, Pilates; **Create and plan** for your own workouts and plans |
 | **Nutrition** | Food, Water, Fasting, Vitamins |
 | **Body** | Weight, Measurements, Height |
 | **Progress** | Your week, the trackers day by day, records, badges, your year, and every activity |
@@ -79,7 +79,7 @@ Ask about your training, your food or your week, get a weekly review, have a wor
 - **Machines › Bike:** free rides, goals, 11 guided workouts with the knob level and cadence to hold, races against your past self, and scenic YouTube videos that follow your pedalling.
 - **Machines › Treadmill, Rower, Cross-trainer:** recorded over Bluetooth, with their own numbers and splits.
 - **Outside:** walk, run or ride with GPS: distance, pace, splits and your route on a map.
-- **Strength, Stretch, Yoga, Pilates:** 88 exercises with moving figures and 13 ready-made workouts. List what you have at home in **Settings → Strength → My equipment** to see only what fits. Most body-weight workouts need nothing.
+- **Strength, Stretch, Mobility, Yoga, Pilates:** 112 exercises with moving figures and 14 ready-made workouts. List what you have at home in **Settings → Strength → My equipment** to see only what fits. Most body-weight workouts need nothing.
 - **Film it:** do a move of your own in front of your phone (**Train → Create → New → Exercise**). The app follows your body, makes its own moving figure do the same and fills in the rest for you to check. The video stays on your device and is not kept; the first one also loads the body tracker (25 MB, once). The figure copies you; it can't tell whether a movement is done well or is safe.
 - **Create and plan:** your own workouts, sessions (a ride and a workout in one go), plans for the days you choose, and challenges with a friend. Send any of them as a link.
 - **Progress:** weekly goal, streaks, records, heart-rate and fitness trends, monthly challenge, badges and your year.

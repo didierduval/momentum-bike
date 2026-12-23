@@ -54,6 +54,7 @@ test('each side: every each-side figure pinned — mirrored for the side it is n
       'single-leg-glute-bridge': [true, false], 'lateral-lunge': [true, false], 'bicycle-crunch': [true, false],
       'russian-twist': [true, false], 'donkey-kick': [true, false], 'banded-pallof-press': [true, false],
       'split-squat': [true, false], 'single-leg-romanian-deadlift': [true, false],
+      'lying-toe-taps': [true, false],   // 4.20: the near leg taps
       // 2.12: every one-sided stretch is drawn on its right, the tree pose standing on its left (figure-checks-2-12.mjs)
       ...Object.fromEntries(Object.keys(WORKING_2_12).map((fig) => [fig, DRAWN_SIDES[fig] === 'R' ? [true, false]
         : [false, true]])),
@@ -93,6 +94,7 @@ test('each side: the side each figure is drawn on, read from its drawing (the ri
       'reverse-lunge': at('reverse-lunge', 0.55).ankleN[0] > at('reverse-lunge', 0.55).ankleF[0] + 20 ? 'N' : 'F',
       'side-plank': at('side-plank', 0).elbowF[1] < 6 && at('side-plank', 0).elbowN[1] > 40 ? 'F' : 'N',
       'dead-bug': moves('dead-bug', 'ankle'),
+      'lying-toe-taps': moves('lying-toe-taps', 'ankle'),
       'bird-dog': moves('bird-dog', 'ankle'),
       'worlds-greatest-stretch': at('worlds-greatest-stretch', 0).ankleN[0] > at('worlds-greatest-stretch', 0).ankleF[0]
         && moves('worlds-greatest-stretch', 'wrist') === 'N' ? 'N' : 'F',
