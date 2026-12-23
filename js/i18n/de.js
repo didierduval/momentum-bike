@@ -5445,8 +5445,10 @@ export const STRINGS = Object.freeze({
   'food.back.label': 'Kalorien der letzten 7 Tage',
   'food.back.nothing': 'nichts eingetragen',
   'food.back.hint': 'Die Linie ist dein Ziel ohne Workouts. Volle Farbe: höchstens 10 % neben dem Ziel des Tages.',
-  'food.back.average': 'Im Schnitt {kcal} am Tag, an {n} eingetragenen Tagen der letzten 30.',
-  'food.back.average.one': '{kcal} an dem einen eingetragenen Tag der letzten 30.',
+  'food.back.both': 'Im Schnitt {kcal} am Tag, Gewicht {pace}',
+  'food.back.avg': 'Im Schnitt {kcal} am Tag',
+  'food.back.base': 'An {n} eingetragenen Tagen der letzten 4 Wochen.',
+  'food.back.base.one': 'An dem einen eingetragenen Tag der letzten 4 Wochen.',
   'food.back.weight': 'Deinen Gewichtsverlauf ansehen',
   'food.sources': 'Nährwerte: CIQUAL 2025 (ANSES) und BLS 4.0 (Max Rubner-Institut), CC BY 4.0. Verpackte Lebensmittel: Open Food Facts, ODbL.',
   'food.doctor': 'Schwanger, Diabetes, Medikamente, oder macht dir Essen Sorgen? Hol dir ärztlichen Rat, bevor du deine Menge änderst. Momentum ist kein Medizinprodukt.',
@@ -7198,6 +7200,10 @@ export const STRINGS = Object.freeze({
   'rel.r4200.1': 'Neu: Mobilität. 13 sanfte Bewegungen lockern Nacken, Schultern, Rücken und Hüfte, jede mit bewegter Figur und eigenem Platz unter Training.',
   'rel.r4200.2': 'Mobilität am Morgen: neun Bewegungen im Stehen in etwa fünf Minuten, ohne Matte und ohne Geräte.',
   'rel.r4200.3': 'Elf weitere Übungen: leichtere Liegestütze auf den Knien, Bewegungen für die Körpermitte auf der Matte und zwei fließende Yoga-Folgen.',
+  // ---- 4.21.0 Food and weight in one line (D86) ----
+  'rel.r4210.1': 'Essen: Die Karte „Letzte 7 Tage“ endet jetzt mit einer Zeile: dein Schnitt der letzten 4 Wochen und daneben, wie sich dein Gewicht bewegt hat. Tippe darauf für deinen Gewichtsverlauf.',
+  'rel.r4210.2': 'Kalorienziel: Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen schlägt es eine Zahl aus deinen Einträgen vor. Tippe auf „Übernehmen“ oder lass es.',
+  'rel.r4210.3': 'Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',
@@ -7285,6 +7291,14 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Dein Startbildschirm nimmt keine Verknüpfungen von Apps an. Halte das Symbol von Momentum gedrückt und zieh eine heraus.',
   'sc.old': 'Eine Verknüpfung „Fahrt starten“, die du früher auf den Startbildschirm gelegt hast, ist jetzt grau: Entferne sie und füge sie hier neu hinzu.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.21.0 a number from the log in the calorie goal sheet (js/core/food-log-goal.js, js/ui/food-goal-sheet.js; UX §7.94, §9.88) ----
+  'food.goal.log.plain': 'Deine Einträge sprechen für etwa {kcal} am Tag.',
+  'food.goal.log.less': 'Deine Einträge sprechen für weniger. Ein vorsichtiger Schritt: {kcal} am Tag.',
+  'food.goal.log.more': 'Deine Einträge sprechen für mehr. Ein vorsichtiger Schritt: {kcal} am Tag.',
+  'food.goal.log.from': 'Aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen. Deine Workouts sind darin.',
+  'food.goal.log.use': 'Übernehmen',
+  'food.goal.log.used': 'Aus deinen Einträgen gesetzt: {kcal} am Tag.',
+  // ---- end 4.21.0 a number from the log ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Aktivität hinzufügen',
   'hand.sub': 'Für das, was du ohne die App gemacht hast.',

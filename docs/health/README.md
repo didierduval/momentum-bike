@@ -121,7 +121,9 @@ A height counts only when the rider gave it: use `knownHeight(profile)`, never `
 
 For everyone: numbers inform, they never scold — no red for eating more, a floor under calorie goals (1,200 kcal a day for
 women, 1,500 for men and when the sex is not given), and a plain line to talk to a doctor where health decides (pregnancy,
-diabetes, medicines, an eating disorder). Momentum is no medical device.
+diabetes, medicines, an eating disorder). Momentum is no medical device. The calorie number the goal sheet can suggest
+from the food and weight logs (4.21.0, docs/health/food.md decision 9a) is for adults only, never when the setup noted a
+condition, and never set by itself: only a tap on "Use it" writes it.
 
 ## 6. AI (D62)
 

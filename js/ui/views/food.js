@@ -1,13 +1,15 @@
 // Food and calories (#/food, 4.0, docs/health/food.md): the day — kcal eaten of the goal and what is left, protein, carbs
-// and fat — its four meals with their foods and a "+" each, the last 7 days, the 30-day average and the way to the
-// weight page. `?add=1` (with `&meal=lunch`) opens the add sheet, `?open=settings` the goal. Maths: js/core/food.js,
-// food-goal.js; sheets: js/ui/food-sheets.js, food-goal-sheet.js.
+// and fat — its four meals with their foods and a "+" each, the last 7 days, and one row with the average of the last
+// 4 weeks, the weight's pace beside it, that leads to the weight page (4.21.0). `?add=1` (with `&meal=lunch`) opens the
+// add sheet, `?open=settings` the goal. Maths: js/core/food.js, food-goal.js, food-back.js; sheets: js/ui/food-sheets.js,
+// food-goal-sheet.js.
 
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { fmtInt } from '../../core/format.js';
 import { dayKey, lastDays, ofDay } from '../../core/day.js';
-import { MEALS, averageKcal, foodDays, sumFood } from '../../core/food.js';
+import { MEALS, foodDays, sumFood } from '../../core/food.js';
+import { lookBack } from '../../core/food-back.js';
 import { dayGoal, macroTargets } from '../../core/food-goal.js';
 import { ateDuringFast } from '../../core/fasting.js';
 import { headButton } from '../page-head.js';
@@ -16,6 +18,7 @@ import { trackerView } from '../tracker-view.js';
 import { entryAmount, kcalText, macroBar, mealName } from '../food-words.js';
 import { againRow, fastingLine, openAddSheet, openDaySheet, openEntry, openMealSheet } from '../food-sheets.js';
 import { openFoodGoalSheet } from '../food-goal-sheet.js';
+import { massChangeText } from '../weight-sheets.js';
 
 /** Within this share of the goal a day counts as on it (the bar is drawn full colour). */
 const NEAR = 0.1;
@@ -78,7 +81,34 @@ function mealCard(view, { meal, day, list, now }) {
       value: kcalText(e.n.kcal), fk: `food-${e.id}`, onClick: () => openEntry(ctx, e) }))));
 }
 
-/** The last 7 days against the goal, the 30-day average and the weight. */
+/**
+ * The words of the card's last row (4.21.0, D86): the average of the last 4 weeks, the weight's pace beside it when
+ * lookBack() gives one, and under them the days they stand on; without an average only where the row leads. Two facts,
+ * no advice. `label` is the row's whole name for a screen reader: it ends with where the row leads.
+ * @param {ReturnType<typeof lookBack>} look @param {'metric'|'imperial'} units
+ * @returns {{ main: string, small: string|null, label: string|null }}
+ */
+export function backWords({ average, pace }, units) {
+  const leads = t('food.back.weight');
+  if (!average) return { main: leads, small: null, label: null };
+  const kcal = kcalText(average.kcal);
+  const main = pace ? t('food.back.both', { kcal, pace: t('wgt.perWeek', { value: massChangeText(pace.perWeek, units) }) })
+    : t('food.back.avg', { kcal });
+  const small = t('food.back.base', { n: average.days });
+  return { main, small, label: `${main}. ${small} ${leads}` };
+}
+
+/** The card's last row: a button over its whole width that leads to the weight page. */
+export function backRow(ctx, { entries, now }) {
+  const look = lookBack({ entries, weights: ctx.weights?.get?.(), settings: ctx.settings, now });
+  const { main, small, label } = backWords(look, ctx.settings?.units === 'imperial' ? 'imperial' : 'metric');
+  return h('button', { class: 'list-row food-back__row', type: 'button', dataset: { fk: 'food-weight' }, 'aria-label': label,
+    onClick: () => ctx.router.go('#/weight') },
+  h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, main), small && h('span', { class: 'list-row__sub' }, small)),
+  icon('chevron-right', 'list-row__chev'));
+}
+
+/** The last 7 days against the goal, then the row with the 4 weeks' average and the weight. */
 function backCard(view, { day, now }) {
   const { ctx } = view;
   const entries = ctx.health.food.entries();
@@ -88,7 +118,6 @@ function backCard(view, { day, now }) {
     return { key, value: sum?.kcal ?? null, text: sum ? kcalText(sum.kcal) : t('food.back.nothing'),
       met: Boolean(sum && goal && Math.abs(sum.kcal - goal) <= goal * NEAR) };
   });
-  const average = averageKcal(entries, today);
   const base = goalOf(view, today, now).base;
   return section(t('food.back'), h('div', { class: 'card food-back' },
     dayBars({ days, goal: base, selected: day, label: t('food.back.label'), onPick: (key) => {
@@ -97,9 +126,7 @@ function backCard(view, { day, now }) {
       view.page.scrollTop = 0;
     } }),
     base !== null && h('p', { class: 'field__hint' }, t('food.back.hint')),
-    average && h('p', { class: 'food-back__avg' }, t('food.back.average', { kcal: kcalText(average.kcal), n: average.days })),
-    h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'food-weight' }, onClick: () => ctx.router.go('#/weight') },
-      icon('weight'), t('food.back.weight'))));
+    backRow(ctx, { entries, now })));
 }
 
 export default trackerView({

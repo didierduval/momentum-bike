@@ -2,6 +2,9 @@
 // with a switch —, the rider's own number, or none (4.9), and the protein and fat that split it. Every change is saved at once. What it
 // still needs to know (a date of birth, a height) is asked here, in the sheets of their own pages, which lead back to this
 // one. Maths: js/core/food-goal.js.
+// 4.21.0 (docs/health/food.md decision 9a): under the segment a small card offers the number the food and weight logs
+// suggest (js/core/food-log-goal.js), when there is one. "Use it" makes it the person's own number, Undo takes it back;
+// nothing is written without that tap.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -9,6 +12,7 @@ import { MINUS, fmtInt, isNum } from '../core/format.js';
 import { ageOn } from '../core/settings.js';
 import { FAT_CHOICES, FOOD_DEFAULTS, PROTEIN_CHOICES } from '../core/food-settings.js';
 import { dayGoal, kcalFloor, macroTargets, proteinPerKg } from '../core/food-goal.js';
+import { logGoal } from '../core/food-log-goal.js';
 import { ME } from '../core/height.js';
 import { numberField, segControl, switchControl, uid } from './controls.js';
 import { andBack, logRow, note, of18 } from './tracker-parts.js';
@@ -18,6 +22,9 @@ import { gramText, kcalText, plain } from './food-words.js';
 
 /** "+250 kcal", "−500 kcal". */
 const signed = (v) => `${v < 0 ? MINUS : '+'}${kcalText(Math.abs(v))}`;
+
+/** The card's sentence when the log asked for less or for more than the number it gives. */
+const LOG_HELD = Object.freeze({ less: 'food.goal.log.less', more: 'food.goal.log.more' });
 
 /** @param {object} ctx @param {{ records?: object[] }} [o] the rides and workouts, for the day's workouts */
 export function openFoodGoalSheet(ctx, { records = [] } = {}) {
@@ -34,6 +41,7 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     options: [{ value: 'worked', label: t('food.goal.worked') }, { value: 'own', label: t('food.goal.own') }, { value: 'off', label: t('food.goal.off') }],
     onPick: async (v) => {
       how = v;
+      used = null;   // another way was picked: the number from the log is no longer "just set"
       if (v === 'off') return change({ goalOff: true });
       await save({ goalOff: false });
       // the goal without today's workouts: they are not added to a number of one's own
@@ -86,10 +94,54 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     field.input.dataset.fk = 'goal-number';
     field.input.addEventListener('change', () => {
       const v = field.commit();
-      if (v !== null) save({ goalKcal: v }).then(drawSplit);
+      if (v !== null) save({ goalKcal: v }).then(() => { drawSplit(); drawLog(); });
     });
     return [field.el, h('p', { class: 'field__hint' }, t('food.goal.low', { kcal: kcalText(low) }))];
   };
+
+  // ---- 4.21.0: a number from the log ------------------------------------------------------------------------------
+  const logBox = h('div', { class: 'food-log' });
+  /** After "Use it", while this sheet is open: the number set, and what was stored and shown before the tap. */
+  let used = null;
+  const logButton = (fk, label, textId, onClick) => h('button', { class: 'btn btn--ghost food-log__btn', type: 'button', dataset: { fk },
+    'aria-describedby': textId, onClick }, label);
+  const useLog = async (kcal) => {
+    if (used) return;
+    const { goalKcal, goalOff } = ctx.settings.health.food;
+    used = { kcal, before: { goalKcal, goalOff }, how };
+    how = 'own';
+    seg.set(how);
+    await change({ goalOff: false, goalKcal: kcal });
+    body.querySelector('[data-fk="goal-log-undo"]')?.focus();
+  };
+  const undoLog = async () => {
+    if (!used) return;
+    const { before } = used;
+    how = used.how;
+    used = null;
+    seg.set(how);
+    await change(before);
+    body.querySelector('[data-fk="goal-log-use"]')?.focus();
+  };
+  function drawLog() {
+    const food = ctx.settings.health.food;
+    // "just set" ends as soon as the stored number is another one: typed over, or another way picked
+    if (used && (food.goalOff === true || food.goalKcal !== used.kcal)) used = null;
+    const id = uid('log');
+    const sug = used ? null : logGoal({ settings: ctx.settings, weights: ctx.weights?.get?.(), entries: ctx.health.food.entries(), records,
+      now: Date.now() });
+    if (used) {
+      logBox.replaceChildren(h('p', { class: 'food-log__text', id }, t('food.goal.log.used', { kcal: kcalText(used.kcal) })),
+        logButton('goal-log-undo', t('common.undo'), id, undoLog));
+    } else if (sug) {
+      logBox.replaceChildren(h('p', { class: 'food-log__text', id }, t(LOG_HELD[sug.held] ?? 'food.goal.log.plain', { kcal: kcalText(sug.kcal) })),
+        h('p', { class: 'food-log__from' }, t('food.goal.log.from', { n: fmtInt(sug.food.days), w: fmtInt(sug.weigh.days) })),
+        logButton('goal-log-use', t('food.goal.log.use'), id, () => useLog(sug.kcal)));
+    } else {
+      logBox.replaceChildren();
+    }
+    logBox.hidden = !used && !sug;
+  }
 
   const split = h('div', { class: 'food-form' });
   const chips = (title, values, now, text, key) => {
@@ -121,8 +173,9 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
       return;
     }
     const fk = body.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
-    body.replaceChildren(...[seg.el, ...(goal.off ? [h('p', { class: 'sheet__lead' }, t('food.goal.off.text'))] : how === 'own' ? ownPart(goal) : worked(goal)), split,
-      !goal.off && note(t('food.goal.note')), note(t('food.doctor'))].filter(Boolean));
+    body.replaceChildren(...[seg.el, logBox, ...(goal.off ? [h('p', { class: 'sheet__lead' }, t('food.goal.off.text'))] : how === 'own' ? ownPart(goal) : worked(goal)),
+      split, !goal.off && note(t('food.goal.note')), note(t('food.doctor'))].filter(Boolean));
+    drawLog();
     drawSplit();
     if (fk) body.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
   }

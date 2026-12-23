@@ -14,7 +14,7 @@
 // copied from there, and one that came empty, cut or from the old version is known by it and asked for again (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.20.0';
+const VERSION = '4.21.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 /** 4.17.1: good downloads of an update that is not complete yet, for the next try. Goes with the older caches. */
@@ -460,6 +460,9 @@ const PRECACHE = [
   './js/core/hand.js',
   './js/ui/hand-sheet.js',
   './js/ui/hand-words.js',
+  // 4.21.0 food and weight in one line (D86): the Food card's last row, the number the log suggests
+  './js/core/food-back.js',
+  './js/core/food-log-goal.js',
 ];
 
 /**
@@ -470,9 +473,9 @@ const PRECACHE = [
 // hashes: begin
 const HASHES = `
 aXBC9bPzklwp aXBC9bPzklwp +WUN9XoJI3A2 MEXIIvqLiQKn 0XbAdEoJJ6v+ QIaXiBn7SZ69 tE8EiqRhaUrr bTQQTB8ysm7K
-KAtfA157cRkw YU8AdD9jr9EF 1xhyfIwDPV5P eeU6aPolPotU G6JPdxedeFCo lxYGVrpYfvPZ 6CnzLiq7PwJP 6E1KocUrYq05
+KAtfA157cRkw YU8AdD9jr9EF 1xhyfIwDPV5P eeU6aPolPotU G6JPdxedeFCo lxYGVrpYfvPZ q2LzR+k+Pv6n 6E1KocUrYq05
 5jljjhoMENlZ gl3reK37a9uZ krKw/fZdofA5 UKAqYP1uoCUy FxnHtgUCTznw OYlz4U7NT1dl cWgGNdBG6sMJ 6GoAvG9Tcu/7
-XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO Q/FdeycZR0zc 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
+XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO 3CNUewKowB5r 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
 LY5Ay9R41aM1 GD5FqV7bVU3x FssrQWjuqW+b dLZLhTLWT/xS xwCuJy9kHCkS tJ4lty1lvbeZ kqjsbYCkEIKS pM8v9TQwB4Rc
 rG7qg109VTjm AmmmqobEMmIL +iIhte5z2MUJ sHJQIghMTyjL VJ3BPDU1+8j8 YGIFGay+HQ9W QE2Oy+jJ73kq mVWSyWitO+Bd
 lTr8j9UqnfAn 0eFKhg5hcHT2 ZIdebsC36nrv l7SQEmp7bX+D 52c4JCMS2sVB WvNJc5SYJncr nbTCGMdIBtK/ EAXHOEvZms3z
@@ -487,7 +490,7 @@ ELemLHXSzdVN Tu9+LWQtRi66 fQvZYMo89y27 1mlE7V0mmABJ oyWi5W9ej4b0 SB2h1LyPtsTo ir
 PP+ENgJISeAe hE8p1gAFq5yE GPZeU6ImIcwF cond932F0ntw 0fge5dU33ttp 6rFmMyxq2xi2 olQAGEbnR9Vr E7KN8JsJfPqR
 NHck8m+iCdSL a7/y8o8DEDs/ wFksPFk3cybV 88CSLSC+ML8M SYyhCsk8Lvez q2aoqXEyPBGO dkK8MvvjEtuc qmAyvC+zH9Lx
 7gjOIo9SgoHe rW6ghcv5xdgy H22JTiKwUJ+K St/KpD5wJVHU KUd1jaMqX9Ho gTHLCYPoQa18 tMsY+yLI4nG2 lTacrBpuiQoo
-JK409n5qiVgX FvuLlWNfbLC0 25qTFvyYZcwv O+0URA050bOn NK1sBqjX2h9N Gy/jt7EAZ5yI FPEILoX5n2vS IO8D0WZurgXs
+JK409n5qiVgX QOJo1zZEgcJP 9ZWIXtqRbd2k vPDLzoIRHHEG NK1sBqjX2h9N Gy/jt7EAZ5yI FPEILoX5n2vS IO8D0WZurgXs
 chNNS+ekNajw xEn3vUKFxsuM V5B/g9jPOVPs ftxHGTzHfM4M v40Zc5t8i/7K XcuAIJ9pIzM0 Ex24dzOtn4L9 eTklGUidX3Hk
 9b1qkQUry4hp dbVxXJp+bbDG NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod 2pTctIMjMv7H
 NBAkzJMgNK5+ RD0CrJALBc4S +0Xk/0LZPrU7 A6lXHv//b+im xHy6BcnMqjLa bfky+iOJo550 bTyZ/ONFg22h l95AWwATYnx4
@@ -495,7 +498,7 @@ xAjMwENCz8oG ozAU5nDCiF6o fmUxpc22xgz5 BoCn+pDRdoxx XH84Q7gpyZdh zAPoA+ccVIyT aW
 jjp1YqRVKXfY 7eIPgNmq26Ob mJrV1HcA6OTb eKQ1ZdHQqkKS 7CY/dGL9OdbP VpM0DIV04cwD //6fi53HJZk7 ZquYOjuhwe4Y
 IG8oOIggesAz E9ztLC1uDPjP jMN25/Q9+KaQ pVn06HnheYuZ YZZTXytH/YLC /uo4L1VQi3Dm 1v94Bu2CyCTi /8QVOI4D3hm4
 Uatzjxwb4tlI CcZAWJqohCnH dYXOgq/PSnTy 9Tq80Ip/8P4q jbPwaLKSXWPZ kZXjT8dGtffF bUWfhhkUSqS9 7Mr1SjNqjLea
-7ozGilJfYVC8 Iy4FNc5nFFML 4yODt5P7p5Lw cCn5qJM4HHrz rKUEReCnDyok 8itAiRuxX38a n2Qv2pGTL5k4 94yZA1agPuMl
+7ozGilJfYVC8 Iy4FNc5nFFML 4yODt5P7p5Lw cCn5qJM4HHrz ZDNrqi0uSC+x 8itAiRuxX38a n2Qv2pGTL5k4 94yZA1agPuMl
 Uluy3bt1J05u fZEeHVJR3FHr ry+3F1zNuG6P A1Hnl3s9Jhp9 LYYdHLztUnXk 7ZFM2bjd22S4 w/L1nHthr6G8 vQIsZUVbxoqd
 oNIXusVcFxnu tAYuqXADvZVi aaqjco3hbVWg 23Qf/Y/2S758 Gc7emSZfciXY iEVfwK42+sAN rIWmtg8H+2fG ZqTYlQgNDRjV
 pvMY7/LCJfrS tWL8zOCIrIdU 5Psjwsq3+PeO vKYkwQ030cYH JEv6PzXd4fA2 DLC4skkpZJH3 ZHlZCQG3X8AF 8TQzXEoB+F1+
@@ -506,8 +509,8 @@ SF8XMneSIi7C WuIdHaoVdckY 88IeYCiVSDmB FGVRxcpDCtHn nxMpv+f92zA5 22AR1ALSGIt3 IM
 KBgi5m4nd7Ux 11JXBPgu1fVE unt3oE8oO5ox kCrqeJrPhnzs 5giQ5VLtRrwu tS82OGM0/SV0 Yx3nF1IzXSsp TSbXHeOo8vkx
 D+K4N4lHUfpB uJx7axlWrknY pfmBivvhDIyJ lS0dB4sB0op6 b45xFoRLEhaY et5xoYF8sy5y YxAsOK8Ps3cz grmmyV2Yc90T
 4yBLhLoN6DoF DGhG5fepUyqm fHCd5+39qIRv HhrHV1tSY5qT zpv4Io8GexXc xIyk3dJIsmMi vO2FnAf4onFP aGhh4wihzG50
-Dp6rcoGvQSq3 DekFIAtJM671 BFWO9D6F1K15 rIptWtOchxte W4q6pCnklEO0 TkiK9oJ4kzQK b+YztOiem7BZ PACM+dZUHfgy
-CFwfJVAj94Mj VEQJafm6jasV OrxiTRfsFWen acS0NR6t1Y/z cOXvaFb17ZsV kLqSqZIMVsV9 rsvaqh1KgIGe AowH5J0pCTk5
+Dp6rcoGvQSq3 DekFIAtJM671 BFWO9D6F1K15 rIptWtOchxte fLsjaL3AUVB4 TkiK9oJ4kzQK b+YztOiem7BZ PACM+dZUHfgy
+CFwfJVAj94Mj VEQJafm6jasV OrxiTRfsFWen /FYLRzdoBbeQ cOXvaFb17ZsV kLqSqZIMVsV9 rsvaqh1KgIGe AowH5J0pCTk5
 X4IlU7yYWtaZ SjM5yOwNr54b Lpen6nyOCarn u27pyuin+X99 ZSxvOX4Q5qBK jDCdTpxOLOYW 2vK5NlhJlm+s IlKKcusrWJ3/
 PdXn0QkALGwN tHioaibwTFcY nOnLqwe48yPe FTSWbSodaBm1 7N9R89BeFNNx ORgi/36odr7L mAYd5KONOix7 ImKjwggemsnE
 IKECUGytURJJ h0hkTt/LYU3B pOIxtLBuNfX8 MOMvYiWYPSvZ Qn6dT4j/a5su GQdpbccviR5N tNgTBPdWI2Te hD+D/uyw3a0o
@@ -521,7 +524,7 @@ FexoiiyqVsLp A9vtZiV4GleX 6rAemPgx8LPv KPPmkj4jLi5F rmTP94iXDWMp +jPnjl7Piyw9 tW
 Fd4p6dXyACAF Sru8ht++Yr2X j11MoPYsyRKh OFPdu/ADqyvY o376iavSm8Wo 7sKRKgPH6SCn pE0FwhP1S67O LUyZotGC8+ei
 eYQuauDgqwxJ xCuP6Vz1Elnm SkhBhVjaeN8f +czoHCOHZ6By jEvfatrrSdej tKfSrgMXC09Y - CLaKBALto6Z5
 9abPMxc4Y6no d7ArBZc5fHir EaBtkztBnXfI Ud0q/XDlPQGd xA/XxwqBw4gf BGXjQYDlsnBM PdLRuQsRYjsZ qNa5MGUK0vOT
-egJ2y6lSQIVe flmMTj5JvY6f
+egJ2y6lSQIVe flmMTj5JvY6f Bs3dJNRgumb4 kg3aFTyP/FTl
 `.trim().split(/\s+/);
 // hashes: end
 

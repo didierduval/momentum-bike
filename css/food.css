@@ -47,9 +47,12 @@
 .food-again > span { display: flex; flex-direction: column; min-width: 0; }
 .food-again small { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Looking back. */
+/* Looking back. Its last row (4.21.0: the 4 weeks' average, the weight, the way to the weight page) is the house's list row
+   over the card's whole width, down to its lower edge. */
 .food-back { display: flex; flex-direction: column; gap: 10px; }
-.food-back__avg { margin: 0; font-size: 15px; line-height: 1.4; }
+.food-back__row { width: calc(100% + 32px); margin: 2px -16px -16px; border-top: 1px solid var(--c-line);
+                  border-radius: 0 0 calc(var(--r-4) - 1px) calc(var(--r-4) - 1px); }
+.food-back__row .list-row__title { font-size: 15px; text-wrap: pretty; }   /* no last word alone on a wide card */
 
 /* The sheets. */
 .food-sheet--tall { min-height: min(86dvh, 640px); }
@@ -103,6 +106,12 @@ html[data-keyboard] .food-sheet--tall :is(.sheet__actions, .sheet__head) { displ
 .food-nutrients .list-row { min-height: 48px; padding-block: 8px; }
 .food-goal__total { background: var(--fam-bg); }
 .food-goal__total .list-row__title, .food-goal__total .list-row__value { font-weight: var(--fw-bold); color: var(--c-text-1); }
+/* 4.21.0: the number the log suggests, a small card under the goal sheet's segment (docs/health/food.md decision 9a). */
+.food-log { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 14px; border-radius: var(--r-3);
+            background: var(--fam-bg); }
+.food-log__text { margin: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; }
+.food-log__from { margin: 0; font-size: 13px; line-height: 1.4; color: var(--c-text-2); overflow-wrap: anywhere; }
+.food-log__btn { max-width: 100%; margin-top: 4px; }
 .food-split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
 .food-split > span { display: flex; flex-direction: column; gap: 2px; padding: 10px 4px; border-radius: var(--r-3); background: var(--c-surface-2); font-size: 13px;
               line-height: 1.25; color: var(--c-text-2); }

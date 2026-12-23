@@ -5445,8 +5445,10 @@ export const STRINGS = Object.freeze({
   'food.back.label': 'Calories des 7 derniers jours',
   'food.back.nothing': 'rien de noté',
   'food.back.hint': 'La ligne est ton objectif sans les séances. Couleur pleine : à moins de 10 % de l’objectif du jour.',
-  'food.back.average': '{kcal} par jour en moyenne, sur {n} jours notés parmi les 30 derniers.',
-  'food.back.average.one': '{kcal} le seul jour noté parmi les 30 derniers.',
+  'food.back.both': '{kcal} par jour en moyenne, poids {pace}',
+  'food.back.avg': '{kcal} par jour en moyenne',
+  'food.back.base': 'Sur {n} jours notés ces 4 dernières semaines.',
+  'food.back.base.one': 'Sur le seul jour noté ces 4 dernières semaines.',
   'food.back.weight': 'Voir la tendance de ton poids',
   'food.sources': 'Valeurs : CIQUAL 2025 (ANSES) et BLS 4.0 (Max Rubner-Institut), CC BY 4.0. Produits emballés : Open Food Facts, ODbL.',
   'food.doctor': 'Enceinte, diabétique, sous traitement, ou manger te préoccupe ? Parles-en à un médecin avant de changer ce que tu manges. Momentum n’est pas un dispositif médical.',
@@ -7198,6 +7200,10 @@ export const STRINGS = Object.freeze({
   'rel.r4200.1': 'Nouveau : Mobilité. 13 mouvements doux pour le cou, les épaules, le dos et les hanches, chacun avec sa figure animée et sa place dans S’entraîner.',
   'rel.r4200.2': 'Mobilité du matin : neuf mouvements debout en cinq minutes environ, sans tapis ni matériel.',
   'rel.r4200.3': 'Onze autres exercices : des pompes plus faciles sur les genoux, des mouvements au tapis pour le tronc et deux enchaînements de yoga.',
+  // ---- 4.21.0 Food and weight in one line (D86) ----
+  'rel.r4210.1': 'Repas : la carte « 7 derniers jours » se termine maintenant par une ligne : ta moyenne des 4 dernières semaines et, à côté, l’évolution de ton poids. Touche-la pour voir la tendance de ton poids.',
+  'rel.r4210.2': 'Objectif de calories : avec des repas notés 20 jours sur les 28 derniers et une pesée sur 8 jours, il propose un chiffre tiré de ce que tu as noté. Touche « Prendre ce chiffre », ou laisse-le.',
+  'rel.r4210.3': 'Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',
@@ -7285,6 +7291,14 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Ton écran d\u2019accueil n\u2019accepte pas les raccourcis des applis. Appuie longuement sur l\u2019icône de Momentum et fais-en glisser un.',
   'sc.old': 'Un raccourci Démarrer mis avant sur l\u2019écran d\u2019accueil est gris maintenant\u00A0: retire-le et ajoute-le à nouveau ici.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.21.0 a number from the log in the calorie goal sheet (js/core/food-log-goal.js, js/ui/food-goal-sheet.js; UX §7.94, §9.88) ----
+  'food.goal.log.plain': 'Ce que tu as noté suggère environ {kcal} par jour.',
+  'food.goal.log.less': 'Ce que tu as noté suggère moins. Un pas prudent : {kcal} par jour.',
+  'food.goal.log.more': 'Ce que tu as noté suggère plus. Un pas prudent : {kcal} par jour.',
+  'food.goal.log.from': 'D’après {n} jours de repas et {w} jours avec pesée ces 4 dernières semaines. Tes séances sont comprises.',
+  'food.goal.log.use': 'Prendre ce chiffre',
+  'food.goal.log.used': 'Fixé d’après ce que tu as noté : {kcal} par jour.',
+  // ---- end 4.21.0 a number from the log ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Ajouter une activité',
   'hand.sub': 'Pour ce que tu as fait sans l’appli.',
