@@ -919,6 +919,7 @@ class StrengthPage {
 
   setRpe(value) {
     const before = this.record;
+    const shown = this.nextUsed ? this.nextNews().rows : null;   // 4.19.0: what the card says before this rating
     const patch = strengthRpePatch(before, before.rpe === value ? null : value);
     // 4.18.0: after a workout rated Very hard nothing gets heavier, so a weight accepted before the rating goes too
     if (patch.rpe >= PROGRESS_RULES.hardRpe && before.strength?.next) {
@@ -927,7 +928,7 @@ class StrengthPage {
     }
     this.record = { ...before, ...patch };
     this.syncRpe();
-    const back = this.recheckNext();
+    const back = this.recheckNext(shown);
     this.syncNext();
     this.writeRecord(this.after(back, patch)).catch(() => {
       if (!this.alive) return;
@@ -1087,19 +1088,22 @@ class StrengthPage {
   /**
    * "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). 4.19.0: the
    * record remembers it (strength.used), so that a rating or a corrected set gives the workout back what it had after a
-   * reload and from the history, too. What the record cannot remember is not raised.
+   * reload and from the history, too. What the record cannot remember is not raised. Taken a second time on the same
+   * record (the card asked afresh after new weights came into My equipment), the workout from before the first time
+   * stays the one to give back: a later Very hard leaves nothing of this record's raises.
    */
   async useNext(own, doses) {
     if (this.nextBusy) return;   // 4.18.0: a double tap would remember the raised workout as the one before
     this.nextBusy = true;
     const ctx = this.ctx;
+    const first = this.nextUsed;
     try {
       let was = null;
       const saved = await ctx.library.update((lib) => {
         const i = (lib.workouts ?? []).findIndex((w) => w?.id === own.id);
         const next = i >= 0 ? applyNext(lib.workouts[i], doses) : null;
         if (!next) return;
-        was = lib.workouts[i];
+        was = first && sameData(lib.workouts[i], first.now) ? first.was : lib.workouts[i];
         lib.workouts = lib.workouts.map((w, j) => (j === i ? { ...next, updatedAt: Date.now() } : w));
       }).catch((err) => {
         console.warn('[summary] next time not saved', err);
@@ -1134,14 +1138,18 @@ class StrengthPage {
    * 4.18.0: the rating or the sets changed after "Use next time" on an own workout. Does the card say something else
    * now, the workout gets back what it had (unless it was changed since), and the card asks afresh. 4.19.0: from what
    * the record remembers (strength.used), so also after a reload and on its page in the history, and it says so
-   * ("{name} is back as it was."). Then the record lets go of it.
+   * ("{name} is back as it was."). Then the record lets go of it. "Something else" is asked against what the card said
+   * just before the rating or the sets (`shown`), not against the rows taken: new weights in My equipment or a 16th
+   * birthday in between change the rows as well, and take nothing back by themselves.
+   * @param {object[]|null} [shown] the card's rows before the change; without them the rows taken (useNext: the rating
+   *   came while it was being saved)
    * @returns {Promise<boolean>|null} null: nothing to take back. Else whether the workout was put back (and it was
    *   said); rejected when the library could not be written: the record keeps what it remembers, and the rating or the
    *   sets that asked for it are not saved either (setRpe, saveSets).
    */
-  recheckNext() {
+  recheckNext(shown = null) {
     const used = this.nextUsed;
-    if (!used || sameData(used.rows, this.nextNews().rows)) return null;
+    if (!used || sameData(shown ?? used.rows, this.nextNews().rows)) return null;
     this.unsayUp();
     this.dropUsed(used);   // at once: a second tap does not take it back twice
     return this.giveBack(used).then((put) => {
@@ -1507,12 +1515,13 @@ class StrengthPage {
 
   saveSets(edits) {
     const before = this.record;
+    const shown = this.nextUsed ? this.nextNews().rows : null;   // 4.19.0: what the card says before these sets
     const next = applySetEdits(before, edits, { profile: this.ctx.settings?.profile ?? null, streams: this.streams,
       records: this.records });
     const patch = { strength: next.strength, summary: next.summary, sources: next.sources, achievements: next.achievements };
     this.record = next;
     if (before.strength?.next && !next.strength?.next) this.unsayUp();   // 4.19.0: with the weights it spoke of
-    const back = this.recheckNext();
+    const back = this.recheckNext(shown);
     this.render();
     this.writeRecord(this.after(back, patch)).then(async () => {
       const said = await back;   // 4.19.0: "{name} is back as it was." says more

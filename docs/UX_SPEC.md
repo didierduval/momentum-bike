@@ -5805,12 +5805,14 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
   - **Taken back later, too** (4.19.0). Use next time on one of your own workouts is remembered in that workout's record
     (`strength.used`: the rows it applied, the workout as it was before and as it was written), so the summary opened
     again and the record's page in the history, which has no Next time card but the rating and the sets, take it back
-    just the same. When a rating or a corrected set makes the card say something else than those rows and the workout in
-    your library still is what Use next time wrote (compared value by value, whatever the order a server gives it back
-    in), the workout gets back what it had, the record lets go of what it remembered, and a message says so:
-    "{name} is back as it was." A workout changed in between, by hand, on another device, or deleted, is left alone:
+    just the same. When a rating or a corrected set makes the card say something else than it said just before and the
+    workout in your library still is what Use next time wrote (compared value by value, whatever the order a server
+    gives it back in), the workout gets back what it had, the record lets go of what it remembered, and a message says
+    so: "{name} is back as it was." A workout changed in between, by hand, on another device, or deleted, is left alone:
     nothing is put back, nothing is said, and the record lets go of it all the same. A rating that changes no row leaves
-    everything as it is; Use next time tapped again remembers anew.
+    everything as it is; Use next time tapped again remembers anew. New weights in My equipment, or a 16th birthday,
+    change what the card says as well: they take nothing back by themselves, the card asks afresh, and Use next time
+    tapped then keeps the workout from before the first tap as the one to give back.
     - A workout is never heavier after a rating or a corrected set than before it: an exercise that Use next time
       brought down to the weight of that run (you had raised the workout by hand since) stays as it is, and only what
       was raised goes back. Heavier comes from your own tap on Use next time alone.

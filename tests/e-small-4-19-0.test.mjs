@@ -491,6 +491,48 @@ test('a workout rated or corrected never ends heavier: what "Use next time" brou
 
 // ---- the texts and the documents --------------------------------------------------------------------------------------
 
+/** A lighter step comes into My equipment: an 8 kg dumbbell between the 7 and the 9. */
+const buy8 = (b) => b.library.update((lib) => { lib.equipment = { ...lib.equipment, dumbbells: [5, 7, 8, 9, 11, 14] }; });
+
+test('new weights in My equipment in between take nothing back by themselves: a rating that changes no row leaves the workout, Very hard gives it back', () => page(async (root) => {
+  const w = garage();
+  const b = await bench(topped(w), [w]);
+  let off = b.summary(root);
+  await b.tap(b.use(root));
+  off();
+  assert.deepEqual(b.held(), [[8, 9], [10, null]]);
+  await buy8(b);
+  off = b.summary(root);
+  assert.match(root.querySelector('.ssum-next').textContent, /3 × 8with 8 kg, up from 7 kg/, 'the card says something else, by the new weight alone');
+  await b.rate(root, 4);
+  assert.deepEqual([b.held(), b.said(), !!b.stored().strength.used], [[[8, 9], [10, null]], [UP], true], 'the rating changed no row: nothing is taken back');
+  await b.rate(root, 8);
+  assert.deepEqual(b.held(), [[10, 7], [9, null]], 'Very hard: back');
+  assert.deepEqual(b.said(), [UP, BACK]);
+  assert.equal('used' in b.stored().strength, false);
+  off();
+}));
+
+test('Use next time tapped again after the card asked afresh keeps the workout from before the first tap: Very hard leaves nothing of either', () => page(async (root) => {
+  const w = garage();
+  const b = await bench(topped(w), [w]);
+  const before = b.workout();
+  let off = b.summary(root);
+  await b.tap(b.use(root));
+  off();
+  await buy8(b);
+  off = b.summary(root);
+  assert.match(b.use(root).textContent, /Use next time/, 'it asks afresh');
+  await b.tap(b.use(root));
+  assert.deepEqual(b.held(), [[8, 8], [10, null]], 'the smaller step the card now says');
+  assert.match(b.use(root).textContent, /Saved for next time/);
+  assert.deepEqual(b.stored().strength.used.was, before, 'still the workout from before the first tap');
+  await b.rate(root, 8);
+  assert.deepEqual(b.held(), [[10, 7], [9, null]], 'all of it back');
+  assert.equal(b.said().at(-1), BACK);
+  off();
+}));
+
 test('the new text in English, French and German, after "… goes up next time."; UX_SPEC and CONTRACT_CHANGES say it', () => {
   assert.equal(EN['sprog.next.back'], '{name} is back as it was.');
   assert.equal(FR['sprog.next.back'], '{name} reprend ses valeurs d’avant.');
