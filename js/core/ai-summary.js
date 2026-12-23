@@ -5,7 +5,7 @@
 // js/ai/summary-text.js turns the result into the lines that are shown and sent: the same text, word for word.
 // Pure: no DOM, no storage, no clock (callers pass `now`).
 
-import { activeSec, counted, doneSets, isStrength, kindOf, strengthDayKeys } from './activity.js';
+import { activeSec, counted, doneSets, handSport, isStrength, kindOf, strengthDayKeys } from './activity.js';
 import { AI_PARTS } from './ai-settings.js';
 import { byDay, dayKey, daysBetween, keyStart, shiftDay } from './day.js';
 import { bodyFat } from './body-fat.js';
@@ -33,7 +33,10 @@ export function areasOf(record) {
   return [...new Set(found)];
 }
 
-/** One workout as the coach sees it: its kind, minutes and what can be counted. */
+/**
+ * One workout as the coach sees it: its kind, minutes and what can be counted. 4.19.0 (D84) `hand`: what an activity
+ * added by hand was (one of activity.HAND_SPORTS; its kind 'cardio' says nothing), else null.
+ */
 function workoutLine(r) {
   const s = r.summary ?? {};
   const kind = kindOf(r);
@@ -43,6 +46,7 @@ function workoutLine(r) {
     distanceM: isNum(s.distanceM) && s.distanceM > 0 && !isStrength(r) ? Math.round(s.distanceM) : null,
     avgHr: isNum(s.avgHr) && s.avgHr > 0 ? Math.round(s.avgHr) : null,
     sets: isStrength(r) ? doneSets(r) : null, areas: isStrength(r) ? areasOf(r) : [],
+    hand: handSport(r),
   };
 }
 

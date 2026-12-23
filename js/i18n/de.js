@@ -3571,6 +3571,7 @@ export const STRINGS = Object.freeze({
   'sprog.next.use': 'Fürs nächste Mal übernehmen',
   'sprog.next.used': 'Fürs nächste Mal gespeichert',
   'sprog.next.saved': '{name} wird nächstes Mal etwas härter.',
+  'sprog.next.back': '{name} ist wieder wie vorher.',
   'sprog.ahead': '{time} voraus',
   'sprog.behind': '{time} zurück',
   'sprog.level': 'gleichauf mit letztem Mal',
@@ -6093,6 +6094,8 @@ export const STRINGS = Object.freeze({
   'ai.err.unreadable.content': 'Es wurde nichts Brauchbares gefunden. Versuch ein näheres, schärferes Foto oder andere Worte.',
   'ai.err.unreadable.workout': 'Daraus wurde kein brauchbares Workout. Sag es anders, zum Beispiel „20 Minuten, Beine und Rücken, ohne Springen“.',
   'ai.err.aborted': 'Gestoppt.',
+  // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
+  'ai.sum.hand': '{x} (von Hand hinzugefügt)',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
@@ -7183,6 +7186,11 @@ export const STRINGS = Object.freeze({
   'rel.r4180.1': 'Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast.',
   'rel.r4180.2': 'Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es.',
   'rel.r4180.3': 'Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang.',
+  // ---- 4.19.0 An activity added by hand (D84) ----
+  'rel.r4190.1': 'Sport ohne die App gemacht? Tippe unter Fortschritt auf einen leeren Tag oder im Menü auf „Aktivität hinzufügen“: was, wie lange, wann.',
+  'rel.r4190.2': 'Sie zählt für deine Woche, deine Flamme und deinen Monat. Freunde und Health Connect bekommen sie nicht.',
+  'rel.r4190.3': '„Fürs nächste Mal übernehmen“ im eigenen Workout: Bewertest du es später mit „Sehr hart“, kommt das Gewicht von vorher zurück, auch nach dem Schließen der Seite.',
+  // ---- 4.20.0 Mobility (D85) ----
   'rel.r4200.1': 'Neu: Mobilität. 13 sanfte Bewegungen lockern Nacken, Schultern, Rücken und Hüfte, jede mit bewegter Figur und eigenem Platz unter Training.',
   'rel.r4200.2': 'Mobilität am Morgen: neun Bewegungen im Stehen in etwa fünf Minuten, ohne Matte und ohne Geräte.',
   'rel.r4200.3': 'Elf weitere Übungen: leichtere Liegestütze auf den Knien, Bewegungen für die Körpermitte auf der Matte und zwei fließende Yoga-Folgen.',
@@ -7273,4 +7281,24 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Dein Startbildschirm nimmt keine Verknüpfungen von Apps an. Halte das Symbol von Momentum gedrückt und zieh eine heraus.',
   'sc.old': 'Eine Verknüpfung „Fahrt starten“, die du früher auf den Startbildschirm gelegt hast, ist jetzt grau: Entferne sie und füge sie hier neu hinzu.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
+  'hand.add': 'Aktivität hinzufügen',
+  'hand.sub': 'Für das, was du ohne die App gemacht hast.',
+  'hand.edit': 'Aktivität ändern',
+  'hand.what': 'Was es war',
+  'hand.long': 'Dauer',
+  'hand.sport.swim': 'Schwimmen',
+  'hand.sport.football': 'Fußball',
+  'hand.sport.other': 'Anderes',
+  'hand.pick': 'Wähle, was es war.',
+  'hand.late': 'Diese Uhrzeit liegt noch vor dir: Wähle jetzt oder früher.',
+  'hand.old': 'Wähle einen Tag aus den letzten {n} Tagen.',
+  'hand.added': '{name} hinzugefügt',
+  'hand.changed': 'Aktivität geändert',
+  'hand.tag': 'von Hand',
+  'hand.about.1': 'Von Hand hinzugefügt: Nur die Zeit zählt.',
+  'hand.about.2': 'Freunde und Health Connect bekommen sie nicht.',
+  'hand.day': '{day}: Aktivität hinzufügen',
+  'hand.change': 'Ändern…',
+  // ---- end 4.19.0 an activity added by hand ----
 });

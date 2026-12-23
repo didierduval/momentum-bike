@@ -3573,6 +3573,7 @@ export const STRINGS = Object.freeze({
   'sprog.next.use': 'Use next time',
   'sprog.next.used': 'Saved for next time',
   'sprog.next.saved': '{name} goes up next time.',
+  'sprog.next.back': '{name} is back as it was.',
   'sprog.ahead': '{time} ahead',
   'sprog.behind': '{time} behind',
   'sprog.level': 'level with last time',
@@ -6096,6 +6097,8 @@ export const STRINGS = Object.freeze({
   'ai.err.unreadable.content': 'Nothing usable was found. Try a closer, sharper photo or other words.',
   'ai.err.unreadable.workout': 'That did not give a workout the app can use. Say it another way, for example “20 minutes, legs and back, no jumping”.',
   'ai.err.aborted': 'Stopped.',
+  // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
+  'ai.sum.hand': '{x} (added by hand)',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
@@ -7187,6 +7190,11 @@ export const STRINGS = Object.freeze({
   'rel.r4180.1': 'A ready-made workout starts with the weight you used last time, also when you changed it on the way.',
   'rel.r4180.2': 'After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it.',
   'rel.r4180.3': 'A planned workout you did not get to is offered once more on a free day, for two days.',
+  // ---- 4.19.0 An activity added by hand (D84) ----
+  'rel.r4190.1': 'Did sport without the app? On Progress, tap an empty day, or “Add an activity” in the menu: what it was, how long, when.',
+  'rel.r4190.2': 'It counts for your week, your flame and your month. Friends and Health Connect do not get it.',
+  'rel.r4190.3': '“Use next time” in your own workout: rate it “Very hard” later and the weight from before comes back, also after you closed the page.',
+  // ---- 4.20.0 Mobility (D85) ----
   'rel.r4200.1': 'New: Mobility. 13 gentle moves loosen your neck, shoulders, back and hips, each with a moving figure and its own place under Train.',
   'rel.r4200.2': 'Morning mobility: nine moves on your feet in about five minutes, no mat and no equipment.',
   'rel.r4200.3': 'Eleven more exercises: easier push-ups on your knees, core moves on the mat and two flowing yoga moves.',
@@ -7277,4 +7285,24 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Your home screen does not take shortcuts from apps. Touch and hold Momentum\u2019s icon and drag one out.',
   'sc.old': 'A Start ride shortcut you put on the home screen before is grey now: remove it and add it again here.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
+  'hand.add': 'Add an activity',
+  'hand.sub': 'For what you did without the app.',
+  'hand.edit': 'Change the activity',
+  'hand.what': 'What it was',
+  'hand.long': 'How long',
+  'hand.sport.swim': 'Swim',
+  'hand.sport.football': 'Football',
+  'hand.sport.other': 'Other',
+  'hand.pick': 'Choose what it was.',
+  'hand.late': 'That time is still to come: choose now or earlier.',
+  'hand.old': 'Choose a day in the last {n} days.',
+  'hand.added': '{name} added',
+  'hand.changed': 'Activity changed',
+  'hand.tag': 'by hand',
+  'hand.about.1': 'Added by hand: only its time counts.',
+  'hand.about.2': 'Friends and Health Connect do not get it.',
+  'hand.day': '{day}: add an activity',
+  'hand.change': 'Change…',
+  // ---- end 4.19.0 an activity added by hand ----
 });

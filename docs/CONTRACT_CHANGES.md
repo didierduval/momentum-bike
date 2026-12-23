@@ -1035,6 +1035,7 @@ itemTarget(item, { equipment, workout }) → SetTarget
 resolveLoads(workout, { equipment, used /* 4.18.0 */ }) → StrengthWorkout | null
 isReadyMade(workout) · weightKinds(ex, workout) → kinds, in the order tried · resolveKg(item, kg, equipment, workout)   // 4.18.0
 heavierWeight(ex, kg, { equipment, workout }) → kg | null      // 4.18.0: the next one he owns, at most 1.5 times as heavy
+kindOfWeight(ex, kg, { equipment, workout }) → kind | null     // 4.19.0: of the exercise's kinds switched on, the first whose list holds kg (0.01 kg); heavierWeight and the rest's chips use it
 estimateSec(workout, { defaults, tempoOf }) → s     estimateMinutes(sec) → whole minutes (nearest; 0 = "under 1 min")
 workoutTotals(workout, { tempoOf }) → { exercises, sets, workSec, restSec, switchSec }
 newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
@@ -1644,7 +1645,8 @@ reachedStrengthGoal(records, record, { goal = 2, patternOf }) → StrengthWeek |
 - **The week** holds `now`: Monday 00:00 to the next Monday 00:00, local (`insights.isoWeekStart`; calendar days, so a
   clock change moves nothing); records started after `now` are left out. `met` needs a goal above 0. A goal is read as
   `mergeSettings` stores `goals.strengthDays` (§1.7): a number rounded and kept in 0–7, anything else 2.
-- **`strengthGoalShown`**: a goal above 0 and at least one non-demo strength record — the rule of the week card,
+- **`strengthGoalShown`**: a goal above 0 and at least one non-demo strength record (4.19.0, D84: or strength added
+  by hand) — the rule of the week card,
   Progress and the summary. Settings › Goals' Strength days row asks it with a goal of 1 (`strengthDaysRowShown`), so it
   shows once a strength workout exists whatever the goal and Off stays reachable.
 - **`reachedStrengthGoal`**: the record's own week as it stood when the record started — the records started before
@@ -1712,7 +1714,14 @@ and counted in the all-kinds numbers only (§5.10). No version bump anywhere (DB
       /* 2.0 I1: the clock's, the summary rebuilt from them (§5.11) */,
     next? /* 4.18.0: { [ex]: kg }, heavier weights accepted for the next start ("Use next time" on a ready-made workout).
       Only finite numbers above 0 are read; dropped when the sets are edited or the workout is rated Very hard; never in a
-      shared link; an older app ignores it */ },
+      shared link; an older app ignores it */,
+    used? /* 4.19.0: { rows, was, now }, what "Use next time" did to one of your OWN workouts: the card's rows it applied
+      (strength-progress.nextRows), the library's workout as it was before and as it was written. Read by the record's
+      own page alone (the summary and the history): a rating or corrected sets that change the rows put `was` back where
+      the library's workout still equals `now` (strength-progress.sameData: by value, whatever the key order; backFrom:
+      never a heavier weight), then the field leaves the record; it leaves, too, when the workout was changed since.
+      Kept by a set edit, never read for the next start (lastLoads reads `next` only), never written for a ready-made
+      workout, never in a shared link; an older app ignores it */ },
   goal: null /* never a bike workout goal */, combo: null /* 2.4 */, plan: null /* 2.4 */,
   laps: [], achievements: [ /* { type: 'pr', key: 'ex:<id>:reps|hold|kg|band', value, prev }, week, streak */ ],
   autoFinished: false }
@@ -1724,6 +1733,27 @@ record of format `v` 1 whose summary disagrees with its sets (`needsRepair` — 
 leaves behind), and emits `'ride-updated' { ids: null, all: true, count, reason: 'strength-repair' }` when it repaired
 any. A record of a newer strength format (`strength.v` > 1) is shown from its summary and never rewritten.
 `'ride-saved'`, `'ride-deleted'` and `'ride-updated'` fire for every kind, with `kind` in the payload.
+
+**4.19.0 — an activity added by hand (ARCHITECTURE §10 D84, UX §7.92).** A record of kind `'cardio'` that the sheet
+"Add an activity" makes (`js/ui/hand-sheet.js`), not a recorder:
+```js
+{ id: 'h<ms at the moment it is saved>',   // never from the chosen day and time; taken already: one more, until free
+  kind: 'cardio', sport: 'ride' | 'walk' | 'run' | 'swim' | 'football' | 'strength' | 'other', source: 'hand',
+  startedAt, endedAt /* startedAt + minutes × 60 000 */, name: null /* Rename gives one */, laps: [],
+  summary: { movingSec, elapsedSec /* both: minutes × 60 */ } }
+```
+Nothing else: no `strength`, no sets, no streams, no calories, no heart rate, no `achievements`, no `combo`. A name and
+notes come later through `rides.update`, as for every record. `js/core/activity.js`: `HAND_SPORTS`, `isHand(record)`
+(`source === 'hand'`) and `handSport(record)` (a sport this app does not know reads as `'other'`). `js/core/hand.js`
+(pure) holds its rules: `HAND` `{ min: 5, max: 600, step: 5, start: 30 /* minutes */, backDays: 31 }`,
+`handId(now, records)`, `handRecord(fields, { now, records })`, `handPatch(record, fields)` — a change rewrites `sport`,
+`startedAt`, `endedAt`, `summary.movingSec` and `summary.elapsedSec`, and nothing else —, `handUndo(stored, before)`,
+`handFields(record)`, `lastHand(records)`, `handStart({ now, minutes, day })`, `handFirstDay(now)` and
+`handProblem(fields, { now, own })`, the key of the message to show or null; `fields` is `{ sport, minutes, at }`.
+Events: a new one sends `'ride-saved' { id, ride, kind: 'cardio' }`; a change and its Undo
+`'ride-updated' { id, ride, reason: 'hand' }` (the reason makes its open page read it again); Undo of a new one, and
+Delete, `'ride-deleted' { id, ride }`; Undo of Delete `'ride-saved' { id, ride, restored: true }`. `js/core/combo.js`:
+`sessionMenuRow()` gives null for it, and `joinOptions()` and `joinPlan()` leave it out: it joins no session.
 
 ### 6.2 `js/data/db.js`
 ```js

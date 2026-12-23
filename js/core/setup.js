@@ -121,7 +121,7 @@ export function cleanAnswers(raw) {
  * train without the app). @param {object[]} records @param {number} now @returns {string|null} SETUP_OFTEN
  */
 export function oftenFrom(records, now) {
-  const days = workoutSecByDay(records);
+  const days = workoutSecByDay(records, { hand: true });   // 4.19.0: a day with an activity added by hand is a day trained
   const perWeek = lastDays(now, 28).filter((key) => days.has(key)).length / 4;
   return perWeek < 1 ? null : perWeek < 2.5 ? 'some' : perWeek < 4.5 ? 'regular' : 'daily';
 }

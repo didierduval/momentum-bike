@@ -40,6 +40,8 @@ What you drank today against a goal that fits you, one tap per glass.
 4. **Workouts add 500 ml an hour** on their own line, at most 1.5 l a day (1 l under 18), and never push a goal past
    4 l (3 l). *Why*: the American College of Sports Medicine names 0.4–0.8 l an hour as a starting point [4]; we took the
    lower half, as most sessions here are short. It also applies to a goal of your own; one switch turns it off.
+   An activity added by hand (4.19.0) adds nothing. *Why*: it is entered afterwards, so it would raise the goal of a day
+   already reached and take that day back, and the days in a row with it.
 5. **A gentle note, never a block**: above 4 l in a day (3 l under 18), or above 1 l within an hour, today only. *Why*:
    healthy kidneys clear about 0.7–1 l an hour [1]. EFSA sets no daily maximum: the 4 l are ours, next to the highest
    usual intake of men (95 % drink less than 4.0 l, food included) [1]. From then on the page no longer says how much is

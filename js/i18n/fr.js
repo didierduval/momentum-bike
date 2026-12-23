@@ -3571,6 +3571,7 @@ export const STRINGS = Object.freeze({
   'sprog.next.use': 'Garder pour la prochaine fois',
   'sprog.next.used': 'Gardé pour la prochaine fois',
   'sprog.next.saved': '{name} monte d’un cran la prochaine fois.',
+  'sprog.next.back': '{name} reprend ses valeurs d’avant.',
   'sprog.ahead': '{time} d’avance',
   'sprog.behind': '{time} de retard',
   'sprog.level': 'comme la dernière fois',
@@ -6093,6 +6094,8 @@ export const STRINGS = Object.freeze({
   'ai.err.unreadable.content': 'Rien d’utilisable n’a été trouvé. Essaie une photo plus proche et plus nette, ou d’autres mots.',
   'ai.err.unreadable.workout': 'Cela n’a pas donné de séance utilisable. Dis-le autrement, par exemple « 20 minutes, jambes et dos, sans sauts ».',
   'ai.err.aborted': 'Arrêté.',
+  // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
+  'ai.sum.hand': '{x} (ajout à la main)',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
@@ -7183,6 +7186,11 @@ export const STRINGS = Object.freeze({
   'rel.r4180.1': 'Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route.',
   'rel.r4180.2': 'Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde.',
   'rel.r4180.3': 'Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours.',
+  // ---- 4.19.0 An activity added by hand (D84) ----
+  'rel.r4190.1': 'Du sport sans l’appli ? Dans Progrès, touche un jour vide, ou « Ajouter une activité » dans le menu : quoi, combien de temps, quand.',
+  'rel.r4190.2': 'Elle compte pour ta semaine, ta flamme et ton mois. Ni tes amis ni Santé Connect ne la reçoivent.',
+  'rel.r4190.3': '« Garder pour la prochaine fois » dans ta propre séance : si tu la notes « Très dur » plus tard, le poids d’avant revient, même après avoir fermé la page.',
+  // ---- 4.20.0 Mobility (D85) ----
   'rel.r4200.1': 'Nouveau : Mobilité. 13 mouvements doux pour le cou, les épaules, le dos et les hanches, chacun avec sa figure animée et sa place dans S’entraîner.',
   'rel.r4200.2': 'Mobilité du matin : neuf mouvements debout en cinq minutes environ, sans tapis ni matériel.',
   'rel.r4200.3': 'Onze autres exercices : des pompes plus faciles sur les genoux, des mouvements au tapis pour le tronc et deux enchaînements de yoga.',
@@ -7273,4 +7281,24 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Ton écran d\u2019accueil n\u2019accepte pas les raccourcis des applis. Appuie longuement sur l\u2019icône de Momentum et fais-en glisser un.',
   'sc.old': 'Un raccourci Démarrer mis avant sur l\u2019écran d\u2019accueil est gris maintenant\u00A0: retire-le et ajoute-le à nouveau ici.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
+  'hand.add': 'Ajouter une activité',
+  'hand.sub': 'Pour ce que tu as fait sans l’appli.',
+  'hand.edit': 'Modifier l’activité',
+  'hand.what': 'Ce que c’était',
+  'hand.long': 'Durée',
+  'hand.sport.swim': 'Natation',
+  'hand.sport.football': 'Football',
+  'hand.sport.other': 'Autre',
+  'hand.pick': 'Choisis ce que c’était.',
+  'hand.late': 'Cette heure n’est pas encore passée\u00A0: choisis maintenant ou plus tôt.',
+  'hand.old': 'Choisis un jour parmi les {n} derniers.',
+  'hand.added': 'Ajouté\u00A0: {name}',
+  'hand.changed': 'Activité modifiée',
+  'hand.tag': 'à la main',
+  'hand.about.1': 'Ajoutée à la main\u00A0: seule sa durée compte.',
+  'hand.about.2': 'Ni tes amis ni Santé Connect ne la reçoivent.',
+  'hand.day': '{day}\u00A0: ajouter une activité',
+  'hand.change': 'Modifier…',
+  // ---- end 4.19.0 an activity added by hand ----
 });

@@ -1398,11 +1398,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `js/train/strength-week.js`, pure (no DOM, no clock, no copy), built on `activity.strengthDayKeys`, which keeps the
   rule and its numbers (`COUNTING.strengthDaySets`, `NON_STRENGTH_PATTERNS`, `DONE_STATUSES`): a strength day is a local
   day whose non-demo strength records hold, added up, ≥ 3 done sets of exercises whose pattern — an own exercise's as
-  copied into the record, else the catalogue's; an unknown one counts — is not stretch or cardio. It exports
+  copied into the record, else the catalogue's; an unknown one counts — is not stretch or cardio (4.19.0, D84: or a day
+  with strength added by hand of at least 10 minutes, `COUNTING.streakDaySec`). It exports
   `STRENGTH_DAY_RULE`, `isStrengthDay(dayRecords)`, `strengthDaysThisWeek(records, { now, goal })` → `{ days, goal,
   met, dayKeys }` over the ride week (`insights.isoWeekStart`: Monday to Sunday, local, DST-safe; records started after
   `now` left out; never `met` with the goal off), `strengthGoalShown(records, goal)` (a goal above 0 and a non-demo
-  strength record: the rule of the week card, Progress and the summary — Settings › Goals' row shows once a strength
+  strength record or, 4.19.0, strength added by hand: the rule of the week card, Progress and the summary — Settings › Goals' row shows once a strength
   workout exists whatever the goal, so Off stays reachable) and `reachedStrengthGoal(records, record, { goal })`: the
   record's own week as it stood when the record started (the records started before it, a tie on the start to the
   smaller id, and the record as passed rather than its stored copy) has the goal with it and one day fewer without it.
@@ -2518,6 +2519,35 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A missed workout is offered once more** (`upNext().open`, js/core/my-plans.js; UX §7.46) on a day with nothing planned and nothing
   done, for two days, not when it comes again tomorrow, when the plan was changed since or when that workout was begun at all. It is worked out each time and
   stored nowhere; the widgets, the search's line and the reminders keep to the plan. "A missed day moves nothing" and "Never guilt" stay.
+- **D84 An activity added by hand (4.19.0).** Sport the app cannot see (a swim, a football match, a walk without the phone) left
+  the week, the flame and the month saying less than was done. One sheet adds it: what it was, how long, when (UX §7.92). No new
+  page, no new setting, the app stays 1.8.1.
+  **An ordinary record**: kind `cardio` with `source: 'hand'` and a `sport` (ride, walk, run, swim, football, strength,
+  other), its minutes in `summary.movingSec`, an id of its own from the moment it was made (`isHand()`, `handSport()`,
+  js/core/activity.js; js/core/hand.js). Every version since 2.0 knows the kind and counts its minutes, and sync, the backup and a
+  restore keep it whole. *Else*: a kind of its own, which a device not yet updated counts as nothing; kind `strength`, which
+  counts the work time of sets it does not have; kind `outdoor`, which opens the page of a route.
+  **It counts where minutes and days count**: the week, the flame, days in a row, the month and its medal, the calendar, the year,
+  the rider's own streak badges. It adds nothing to rides, kilometres, records, counted workouts and calories. Two things on
+  purpose. Strength of 10 minutes or more makes its day a strength day (`strengthDayKeys()`), and any strength by hand shows
+  the strength-days goal as a recorded workout does (`strengthGoalShown()`). And an entry answers what was planned for its
+  day, by its sport and however long (`handAnswers()`, js/core/my-plans.js): a ride a planned ride, a bike workout or an outdoor
+  ride, a walk or a run an outdoor workout of that sport, strength a strength workout; a swim, football and "other" nothing,
+  and nothing a session. So Up next stops offering what was done without the phone. An entry of the day before belongs first to
+  what that day had planned for its sport; an entry of a later day closes an earlier missed item of its sport, as any later ride
+  closes a missed planned ride.
+  **It stays out of what is sent**: never to Health Connect, where it would arrive as an indoor bike session
+  (`healthSession()` answers null, js/native/health.js), and never to friends: `countsForFriends()` (js/core/activity.js) is
+  the one rule for cards, challenge numbers, the week's share, the badges offered and challenges by link, so every number that
+  goes to friends is worked out as if the entry were not there, and the rider's own numbers may differ from them. A typed hour
+  cannot be checked by anybody. It joins no session (js/core/combo.js): a session can be shared by picture and link. It does not
+  raise the day's water goal either: added afterwards it would take back a day already reached (`workoutSecByDay()`,
+  js/core/water.js). It is no "workout done before" for the player's first hints, and the coach is told the sport and that it
+  was added by hand. *Else*: counting it among friends, which turns a challenge into typing.
+  **Limits**: a start not after now and at most 31 days back (`HAND.backDays`), 5 to 600 minutes. An entry in the month before
+  changes that month's medal and the targets after it, as the challenge's rule says. A device not yet updated calls it
+  "Activity", counts it for friends, can put it into a session and, when it is renamed there, writes it to Health Connect; when
+  two devices change one entry the newer one wins (§12.4).
 - **D85 Mobility, a fifth kind, and 24 exercises (4.20.0).** The rider sent nine short videos of morning routines: 33 moves, nine of
   them in the app already. Thirteen of the others are neither a held stretch nor strength: a joint led gently through its range,
   again and again. UX §7.93, §9.87. The app stays 1.8.1, the server as it is.
@@ -2759,7 +2789,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Which floating numbers, how many (3.15) | yes | yes | the page draws the window, so `display.float` reaches both; Chrome's Document picture-in-picture (any page in the window) is desktop-only (Chrome 116+), not on a phone: not worth it (D58) |
 | Notification numbers (3.15) | an alert's notification | the live notification and an alert's | `display.notify`: the app's live notification line (live.js `noteValues`, no native change) and, on both sides, an alert notification's "Now …" line; Chrome has no live notification (row above) |
 | Reminders when the app is closed | no | yes | the workouts': Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.get, remind.set, §11.7) |
-| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, the weight log's weigh-ins and the rider's own height both ways, and (4.3 with app 1.6.0) drinks and foods, written only (health.*, §11.7, D66). An older app has all but drinks and foods, and the page offers it only what it can do |
+| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions (never an activity added by hand, 4.19: `healthSession` answers null for it, D84), the weight log's weigh-ins and the rider's own height both ways, and (4.3 with app 1.6.0) drinks and foods, written only (health.*, §11.7, D66). An older app has all but drinks and foods, and the page offers it only what it can do |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58); 4.16: three more (one thing at a glance, today, quick starts) from the same payload (`glance`), each with its own setup screen; their buttons are the action links Chrome's shortcuts use |
 | Food, water, fasting, vitamins, height, Today, the AI coach (4.0) | yes | same | the page's own on both sides: the logs in IndexedDB and the cloud (D59), the pages (D61), plain `fetch` to Open Food Facts and the AI provider (D62) |
 | Body measurements and body fat (4.7) | yes | same | the page's own on both sides: a log like the others (D59) and arithmetic on the device (D70). Nothing goes to Health Connect now: an estimate is no measurement, and any new kind there needs an app version of its own |
@@ -2772,6 +2802,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Friends: shares, cheers, challenges (4.12) | yes | same | the page's own on both sides: plain `fetch` to the server, a file field for pictures and videos, the QR code drawn by the page, a link through the share sheet (D76). A cheer's buzz goes through the app there (row "Vibration for cues and alerts"). With the screen off the app keeps the ride's page awake, so cheers still sound; Chrome shows them when the screen is on again. Neither rings while Momentum is closed: that needs push (docs/social/README.md §7) |
 | A short video for friends (4.12) | recorded anew by MediaRecorder from a canvas, without sound | same | the WebView has both. A browser without them (an older iPhone) sends the film itself with its place and date blanked (`cleanMp4`, js/social/media.js); an iPhone's Safari and WKWebView write MP4, Chrome and the WebView MP4 or WebM, and both play each other's MP4; a WebM from an older Chrome plays on newer iPhones only |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
+| An activity added by hand (4.19) | yes | same | the page's own on both sides: a sheet, a record like every other and the counting on the device, so the web release alone brings it (D84). It needs no bridge call of its own: Health Connect gets none of them (the row above), and what goes to friends leaves them out |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for a fast (before it starts, the window's opening, forgotten) and the week | a calendar for the fast's start and the window's opening; none for the rest | its own (app 1.5.0) | by name as in the next row, so the web release brings them (docs/reminders.md). A forgotten fast and the week's summary follow the logs and records, which a calendar cannot know: Chrome has none of them |
 | Buttons in reminders, Later and quiet hours | no | yes (an app that lists `remindActions`) | Chrome cannot post a reminder at all while Momentum is closed (no scheduled notifications without a push server, which Momentum does not have). In the app: Add a glass and Taken are done in the background, kept by the app and done by the page through the logs' stores when it runs (remind.actions, remind.done, the event remind.action); End the fast opens its sheet; Later posts it again; quiet hours move a reminder to their end (remind.prefs). The fast's timer in the notifications needs `fastTimer` (docs/reminders.md) |
@@ -2798,7 +2829,8 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs, tests/remind
   lacks; on 13 and earlier through Health Connect's contract): write exercise, heart rate, power, active
   calories, distance; read and write weight and height; 1.6.0: write hydration and nutrition. On sticks only with exercise granted; off stops sending and
   leaves the permissions (Health Connect's settings take them back). Without Health Connect (Android 8–13 without its
-  app) the row offers the Play Store. Each saved ride or workout, not a demo, is `health.writeSession { id, version,
+  app) the row offers the Play Store. Each saved ride or workout, not a demo and (4.19.0, D84) not an activity added by
+  hand, is `health.writeSession { id, version,
   sport, start, end, title, notes, hr, power, kcal, distanceM }`: an exercise session (a bike ride is stationary
   biking; an outdoor walk, run or ride, strength, stretches (4.20: mobility goes as one), yoga and Pilates their own types; 3.13's machines running
   on a treadmill, a rowing machine and an elliptical) with heart rate, power (bike rides, rowers, cross-trainers), active

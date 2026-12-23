@@ -220,6 +220,44 @@ export function holdsNext(workout, doses) {
   });
 }
 
+/**
+ * 4.19.0: whether two pieces of plain data say the same, whatever the order of their keys (what "Use next time" keeps in
+ * a record, strength.used, comes back from the server with its keys in another order); a key without a value counts as
+ * not there.
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
+export function sameData(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((v, i) => sameData(v, b[i]));
+  const keys = (o) => Object.keys(o).filter((k) => o[k] !== undefined);
+  return keys(a).length === keys(b).length && keys(a).every((k) => sameData(a[k], b[k]));
+}
+
+/**
+ * 4.19.0: an own workout as it was before "Use next time" (`was`), to put in the place of what that wrote (`now`) when a
+ * rating or a corrected set takes it back. Never heavier by it: an exercise that would get a heavier weight than it has
+ * now (the workout was raised by hand before, "Use next time" brought it down) stays as it is now. Null when there is
+ * nothing to put back: the two are not built alike, or it would change nothing.
+ * @param {object} was
+ * @param {object} now
+ * @returns {object|null}
+ */
+export function backFrom(was, now) {
+  const lists = (w) => (Array.isArray(w?.blocks) ? w.blocks : []).map((b) => (Array.isArray(b?.items) ? b.items : []));
+  const [old, cur] = [lists(was), lists(now)];
+  const alike = old.length > 0 && old.length === cur.length
+    && old.every((list, i) => list.length === cur[i].length
+      && list.every((it, j) => isObj(it) && isObj(cur[i][j]) && it.ex === cur[i][j].ex));
+  if (!alike) return null;
+  const heavier = (it, at) => isNum(it.load?.kg) && !(it.load.kg <= at.load?.kg + 0.01);
+  const back = { ...was, blocks: was.blocks.map((b, i) => (Array.isArray(b?.items)
+    ? { ...b, items: b.items.map((it, j) => (heavier(it, cur[i][j]) ? cur[i][j] : it)) } : b)) };
+  return sameData(back.blocks, now.blocks) ? null : back;
+}
+
 /** An item's highest dose: a hold's seconds, a set's reps, the top of a ladder (4.17.1). */
 export const topDose = (item) => (item?.mode === 'time' ? item.sec
   : Array.isArray(item?.ladder) && item.ladder.length ? Math.max(...item.ladder) : item?.reps);

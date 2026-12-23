@@ -627,6 +627,26 @@ export function resolveKg(item, kg, equipment, workout, { hint = false } = {}) {
   return kg;
 }
 
+/** The rider's weights of a kind (kg above 0), whatever its switch says. */
+const weightsOf = (equipment, kind) => {
+  const list = equipment?.[kind === 'kettlebell' ? 'kettlebells' : 'dumbbells'];
+  return Array.isArray(list) ? list.filter((v) => isNum(v) && v > 0) : [];
+};
+
+/**
+ * 4.19.0: the kind of weight that `kg` is one of: of the kinds the exercise takes that are switched on in My equipment,
+ * the first whose list holds it (pounds are kept to 0.01 kg); null when none does. One rule for the next heavier weight
+ * and for the chips of the rest (strength-live.loadChoices).
+ * @param {string} ex
+ * @param {number} kg
+ * @param {{ equipment?: object|null, workout?: object|null }} [opts]
+ * @returns {'dumbbell'|'kettlebell'|null}
+ */
+export function kindOfWeight(ex, kg, { equipment = null, workout = null } = {}) {
+  return weightKinds(ex, workout).find((k) => kindOn(equipment, k)
+    && weightsOf(equipment, k).some((v) => Math.abs(v - kg) < 0.01)) ?? null;
+}
+
 /**
  * 4.18.0: the rider's next heavier weight for an exercise, from the list that holds `kg` (else the first kind he lists
  * any of); null without one, and when it would be more than half as heavy again.
@@ -636,10 +656,9 @@ export function resolveKg(item, kg, equipment, workout, { hint = false } = {}) {
  * @returns {number|null}
  */
 export function heavierWeight(ex, kg, { equipment = null, workout = null } = {}) {
-  const lists = weightKinds(ex, workout).filter((k) => kindOn(equipment, k))
-    .map((k) => equipment?.[k === 'kettlebell' ? 'kettlebells' : 'dumbbells'])
-    .map((l) => (Array.isArray(l) ? l.filter((v) => isNum(v) && v > 0) : [])).filter((l) => l.length);
-  const list = lists.find((l) => l.some((v) => Math.abs(v - kg) < 0.01)) ?? lists[0] ?? [];
+  const held = kindOfWeight(ex, kg, { equipment, workout });
+  const list = held ? weightsOf(equipment, held) : weightKinds(ex, workout).filter((k) => kindOn(equipment, k))
+    .map((k) => weightsOf(equipment, k)).find((l) => l.length) ?? [];
   const next = Math.min(...list.filter((v) => v > kg + 0.01));   // pounds are kept to 0.01 kg
   return next <= kg * 1.5 + 0.01 ? next : null;
 }

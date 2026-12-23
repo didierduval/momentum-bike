@@ -169,6 +169,30 @@ async function open(app, see) {
   }
 }
 
+/**
+ * 4.19.0: the sheet of an activity added by hand where it is tallest. A start still to come is refused in two lines:
+ * when adding, the sheet must still show whole; when changing, where Delete stands under Save, the message must be
+ * brought into view.
+ */
+async function hand(app, see) {
+  const refused = async (name) => {
+    await app.run(`(() => { const sheet = window.__look.top(), day = sheet.querySelector('input[type="date"]'), time = sheet.querySelector('input[type="time"]');
+      day.value = day.max; time.value = '23:59'; for (const e of [day, time]) e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await app.tap('[data-fk=hand-save]');
+    await see(name, ['[data-fk=hand-save]', '.field__error']);
+    if (!await closeSheets(app)) throw new Error(`${name} did not close`);
+  };
+  const [page, day] = SHEETS['sheet-add-activity'];
+  await app.show(page);
+  await app.tap(day);
+  await refused('hand-add-refused');
+  await app.show(PAGES['an-activity']);
+  await app.tap('.topbar__actions > .icon-btn:last-child');   // its ⋯, then the first row: Change…
+  await app.tap('.sheet--menu .list-row');
+  await see('hand-change', ['[data-fk=hand-save]', '[data-fk=hand-delete]']);
+  await refused('hand-change-refused');
+}
+
 /** [name, what it does, the app's flags]: one tab each. */
 const PARTS = [
   ['pages', pages], ['sheets', sheets], ['open', open], ['ride', ride, '&demo=1'],
@@ -177,6 +201,7 @@ const PARTS = [
   ['wait', (app, see) => player(app, see, { name: 'wait', id: 'st-full-body', phases: ['auto', 'timeUp', 'waiting'], options: { autoNext: false, repSets: 'auto' } })],
   ['next', next],
   ['walk', walk],
+  ['hand', hand],
 ].filter(([name]) => !only.length || (name in { pages, sheets } ? Object.keys(name === 'pages' ? PAGES : SHEETS).some(wanted) : wanted(name) || only.some((x) => x.startsWith(`${name}-`))));
 
 const look = await start({ root: ask.root });

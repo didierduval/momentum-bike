@@ -46,7 +46,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   "move"). *Session*: several parts in a row, such as a ride and then a workout (a word of the copy only; in code a
   multi-part run is a *combo*). *Counted workout*: a strength workout with at least 3 done sets — what "Workouts"
   counts, and it keeps your day streak. *Strength day*: a day with at least 3 done sets of strength exercises
-  (stretches and cardio don't count). *Day streak* (not "ride streak"): days in a row with at least 10 minutes or a
+  (stretches and cardio don't count), or (4.19.0) with strength added by hand of at least 10 minutes. *Day streak* (not "ride streak"): days in a row with at least 10 minutes or a
   counted workout. The weekly minutes count your riding plus the time you spend exercising in workouts — rests never
   count — and no text calls those mixed minutes WHO's.
 
@@ -3380,7 +3380,11 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
   your kettlebells for a kettlebell exercise, and for one that takes either when its workout holds the kettlebell
   (Kettlebell 15's goblet squat) — and a stepper in the weight step, kept also when the sheet closes by Back, a swipe
   or a tap outside (4.16.1). A changed load carries to the later sets of that
-  exercise.
+  exercise. 4.19.0: for an exercise that takes either, the chips follow the weight in use: first the kind, among those
+  switched on in My equipment, whose list holds the weight of the set (within 0.01 kg, so pounds too) — the 20 kg
+  kettlebell you took for a goblet squat in a workout of dumbbells shows your kettlebells with 20 kg pressed, a dumbbell
+  in a workout of kettlebells your dumbbells; a weight in neither list keeps the kind above. The next heavier weight of
+  Next time is found by the same rule (`kindOfWeight` in `js/core/strength.js`).
 - **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
   · Light band").
 - The right control reads **Skip rest**; `count` beeps at 3, 2, 1 before the next set.
@@ -5446,7 +5450,8 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
 - **Two words, defined once.** A **counted workout** is a non-demo strength workout with at least 3 done sets (a set
   ended early with Done counts), any exercise, stretches included: what "Workouts" counts and what keeps a day streak.
   A **strength day** is a day with at least 3 done sets of strength exercises (not stretches or cardio): only the
-  strength-days goal (2.1) and Up next (2.4) use it.
+  strength-days goal (2.1) and Up next (2.4) use it. 4.19.0 (D84): a day with strength added by hand of at least 10
+  minutes is one too; such an entry is never a counted workout.
 - **Weekly minutes** — the week card and its ring, the live ride's ring, Progress's goal card, History's week bars and
   goal bar, the Monday recap, the live "week" cue and the weekly-goal celebration: a ride's moving time plus a workout's
   work time (its work steps only: never get-ready, side switches, rests or pauses); timed cardio (2.4) its moving time.
@@ -5664,13 +5669,18 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
   name, its line and Start, and below "Then tomorrow: Core 10" (`upnext.then`) when a next day is planned ("Then Tue 22 Dec: …"
   when it is the same weekday again). A tap opens it, Start starts it, as on its day. Any activity with that workout answers
   it, one cut short and one part of a session too, from its day on or the day before (not when that belongs to the day
-  before's own plan); a planned ride any ride, outside too. Not offered: what is planned for tomorrow anyway, and a plan changed after
+  before's own plan); a planned ride any ride, outside too. 4.19.0: an activity added by hand answers it by its sport, as
+  under Done below; added on the day before, it belongs first to whatever that day had planned for its sport. Not offered: what is planned for tomorrow anyway, and a plan changed after
   that day. It goes by itself after two days: nothing is stored, nothing reminds of it, the plan, its calendar, the
   week's dashed days and the Android widgets stay as they are, and "Do it again" stays on Train.
 - **Start:** a strength workout starts at once (as its play button); a ride or a bike workout becomes the next ride's
   goal, and from the Workouts tab the app goes to Ride. During another activity it says "Another activity is running".
 - **Done:** a matching activity saved today, local time: the same strength workout with 3 or more done sets; rides
-  adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. A missed day moves
+  adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. 4.19.0 (D84): or an
+  activity added by hand that day, by its sport and however long it was: a ride for a planned ride, a bike workout and an
+  outdoor workout that is a ride; a walk or a run for an outdoor workout of that sport; strength for a strength workout
+  (not stretching, yoga or Pilates). A swim, football and "other" answer nothing, and nothing added by hand answers a
+  session. Up next, Today, Train, what auto-start offers (§7.70) and the widget's next line follow. A missed day moves
   nothing (4.18.0: a free day in the next two offers it, above); a workout deleted later shows "Workout not found" in the plan and drops out of Up next; ride and bike
   entries show "Needs the bike" and drop out without the bike.
 - **Sharing** (share kind `m`): the plan's name and entries travel with their rules; built-in workouts by id, your own
@@ -5798,6 +5808,36 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
     asks afresh. Your own workout gets back what it had before Use next time when the card then says something else,
     unless you changed the workout in between; opened again later, a row without a weight means the weight of that run.
     "Saved for next time" stands only when the workout holds the dose and the weight the card says.
+  - **Taken back later, too** (4.19.0). Use next time on one of your own workouts is remembered in that workout's record
+    (`strength.used`: the rows it applied, the workout as it was before and as it was written), so the summary opened
+    again and the record's page in the history, which has no Next time card but the rating and the sets, take it back
+    just the same. When a rating or a corrected set makes the card say something else than it said just before and the
+    workout in your library still is what Use next time wrote (compared value by value, whatever the order a server
+    gives it back in), the workout gets back what it had, the record lets go of what it remembered, and a message says
+    so: "{name} is back as it was." A workout changed in between, by hand, on another device, or deleted, is left alone:
+    nothing is put back, nothing is said, and the record lets go of it all the same. A rating that changes no row leaves
+    everything as it is; Use next time tapped again remembers anew. New weights in My equipment, or a 16th birthday,
+    change what the card says as well: they take nothing back by themselves, the card asks afresh, and Use next time
+    tapped then keeps the workout from before the first tap as the one to give back.
+    - A workout is never heavier after a rating or a corrected set than before it: an exercise that Use next time
+      brought down to the weight of that run (you had raised the workout by hand since) stays as it is, and only what
+      was raised goes back. Heavier comes from your own tap on Use next time alone.
+    - "{name} goes up next time." never stands while that is no longer so: it leaves the screen the moment a rating or
+      a corrected set takes the workout, or a ready-made workout's accepted weights, back. Use next time and Very hard
+      tapped in the same moment: no "goes up" at all (your own workout is raised and put back at once, and the message
+      is the one above; a ready-made workout says nothing). Nor when there was no workout to raise (deleted in another
+      window): the tap says nothing and the button goes.
+    - "Saved for next time" stands only while it is true: the workout in your library still is what Use next time wrote
+      for the rows the card shows, or holds their dose and weight. The card follows the library while the page is open
+      (the workout changed on another device, in another window, or deleted: Use next time again, or no button); the
+      rest of the page is not drawn again.
+    - A save that fails leaves the card, the record and the workout saying the same. The record cannot be written after
+      Use next time: the workout gets back what it had and the button stays. The library cannot be written when a rating
+      or a corrected set wants the workout back: that rating or those sets are not saved either, the app says why, the
+      record goes on remembering, and the next try takes it back. The workout is back and the rating then cannot be
+      written: it stays back, and the card offers Use next time afresh.
+    - Nothing else reads `strength.used`: the next start of a workout reads the sets and the accepted weights of a
+      ready-made one, as before, and a ready-made workout never gets it.
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
   set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
   time" (within 3 s) in place of "about 11 min left": the clock second the set ended, against the same step last time.
@@ -6811,7 +6851,7 @@ start, and Bike and Machines should be one category.
 - **Every reminder speaks the app's language**, the workouts' one too: after a change of language the app, starting again in
   it, sends them anew.
 - **Quiet when there is nothing to do**: water until tomorrow once the day's goal is reached (a workout afterwards raises the
-  goal, so it can ring again); a time of the vitamins when nothing is open at it; the next start while a fast still runs.
+  goal, so it can ring again; an activity added by hand never does, 4.19.0); a time of the vitamins when nothing is open at it; the next start while a fast still runs.
 - **Chrome** cannot remind with Momentum closed: its sheets keep the calendar, and `trk.remind.calendar` says what the app
   can do. The app offers the calendar too, while the switch is off.
 - **Scan a barcode** (Food's barcode button). In the app the sheet opens Google's scanner at once, over everything. A
@@ -7230,6 +7270,12 @@ the app cannot read shows its card plain, the rest of the page as ever. A link w
 Settings › Account › Delete account deletes the pictures and videos first; when that fails: "Your pictures and videos could not be
 deleted, so the account stays. Try again." Changing a hidden share: "Somebody looks at it first."
 
+**4.19.0 (D84).** For everything that goes to friends, an activity added by hand does not exist. No **Share with friends**
+under it, it is not among the last activities under +, and saving one shares nothing by itself, not even a badge or a
+reached goal. The numbers friends get are worked out without it: my number in a challenge (minutes, sessions, days in a
+row), the week's percentage, the badges offered, and my result in a challenge by link. My own week, flame, month and
+badges count it, so my number and the one friends see can differ.
+
 ### 7.85 Tablets (4.13, ARCHITECTURE §10 D77)
 
 From 768 px wide and 521 px tall: every iPad and Android tablet, upright or on its side, and a computer's window (§3.3). All
@@ -7408,6 +7454,85 @@ The review of 17 Dec 2026, its fourth release: no new page and no new setting. W
 | A workout that was missed | Is offered once more on a free day, for two days: "From Tuesday" | §7.46 |
 
 **In the Android app** everything comes with the pages; the app stays 1.8.1, and its widgets keep showing the next planned day.
+
+### 7.92 An activity added by hand (4.19.0, ARCHITECTURE §10 D84)
+
+For what was done without the app: a swim, a football match, a run with the phone left at home. It is a record like the
+others, of kind `'cardio'` with `source: 'hand'` and a sport (docs/CONTRACT_CHANGES.md §6.1), and it holds nothing but its
+time: no distance, no calories, no heart rate. What counts it and what leaves it out: ARCHITECTURE §10 D84.
+
+**The sheet "Add an activity"** (js/ui/hand-sheet.js). Under the title one small line, "For what you did without the app.", then:
+
+- **What it was**: seven chips in two rows of four, each an icon over its word: Ride, Walk, Run, Swim, Football, Strength,
+  Other. One is pressed at most. A new entry starts as the newest entry by hand was, the one that started last: its sport
+  and its minutes. The very first time no chip is pressed, and Save answers "Choose what it was." and saves nothing.
+- **How long**: the number stepper, 30 min to begin with, − and + in steps of 5, from 5 to 600. A tap on the number types
+  it, and a whole number in between is kept (47 stays 47). A number past an end is set to that end and said ("That looks
+  high — check it?"); the Save that does it only shows it.
+- **Day** and **Time**: the time is the start. Opened without a day, the start is now less the minutes shown, and it
+  follows the minutes until Day or Time is touched; then it stays. Opened for a day of the calendar, it is that day at
+  the same time of day, and the minutes no longer move it (today's cell: as without a day).
+- **Save**. When an entry is changed (the title is "Change the activity", the sheet is filled in), **Delete** stands
+  below it, and the parts above close up a little (8 px between them, chips of 50 px) so that the sheet still shows whole.
+
+Refused with the message line of the sheet, never put right without a word: a start after now, the day and the time taken
+together ("That time is still to come: choose now or earlier."; the end may lie after now); a day more than 31 days before
+today ("Choose a day in the last 31 days."; the day field offers those days only, and an entry that is older keeps its own
+day when it is changed); an empty day or time ("Choose a day and a time."). When adding, the sheet fits a 320 × 648 px
+phone without scrolling, also with a message of two lines; when changing, it fits without a message, and a message is
+brought into view. When it opens, the focus goes to the pressed sport, else to the first one, never into a field (no
+keyboard comes up). It is a plain sheet: closing it drops what it held.
+
+**Where it opens.** Progress › ⋯, whose button is now named "More": **Add an activity** is its first row, above the
+backup. Progress with no activity yet: a second button, **Add an activity**, under the one to Train. The month's
+calendar: an empty day that is today or one of the 31 days before is a button, "Tue 8 Dec: add an activity", and opens the
+sheet for that day — under the filters All and Workouts, which list such an entry; a day to come, an older day and a day
+with something stay as they were. The search finds **Add an activity**, also by swim, football, by hand and forgot, and
+opens the sheet over the present page. No new button in a page's head, nothing new on Today or on Train.
+
+**Saving.** A new entry: the toast "Football added" with **Undo** (10 s), which deletes it again. A changed one:
+"Activity changed" with **Undo**, which writes the sport, the start and the minutes back as they were. Delete asks as for
+every activity ("Delete this activity? You can undo for 10 seconds."), and its toast has Undo. The page under the sheet
+follows by itself. There is no summary page, no celebration, no badge and no question about a backup. A save that fails
+says "Something went wrong. Try again — your rides and workouts are safe." and stores nothing. A change rewrites the
+sport, the start, the end and the time only: the name given by Rename and the notes stay.
+
+**How it reads.** Its name is the word of its sport, "Activity" for Other, until it is renamed. In the list: the icon of
+the sport in the cardio colour (a swimmer `i-swim` and a ball `i-ball` are new in the sprite), the name, and
+"18:00 · 45 min · by hand"; no number on the right. It is listed under All and under Workouts. Where the month lists
+an activity added by hand, or nothing that counts as a workout, the first cell of the month card is Activities with the
+number of what it lists — not "0 Workouts" above listed activities, not "2 Workouts" above six rows; a month of
+workouts alone says Workouts, as before. Its page (`#/ride/<id>`): the name as the title; under it the day,
+"18:00–18:45" and the sport; one tile, TIME, across the card; Notes; under About this data "Added by hand: only its
+time counts." and "Friends and Health Connect do not get it."; ⋯ holds **Change…** (the sheet, filled in), Rename,
+Copy summary text and Delete. There is no "Add to a session…" and no "Share with friends", on the page and in the
+row's hold menu, which starts with Change…, too: a session can be shared by picture and link, and no other activity's
+"Add to a session…" takes one in.
+
+Words (`hand.*`; FR *tu*, DE *du*). Ride, Walk and Run are `out.sport.*`, Strength is `str.kind.strength`, the name
+"Activity" is `str.kind.other`, the menu button `wt.menu`, Day and Time `wgt.sheet.day` and `wgt.sheet.time`; French
+says "Santé Connect", as everywhere in the app:
+
+| Key | English | French | German |
+|---|---|---|---|
+| `hand.add` | Add an activity | Ajouter une activité | Aktivität hinzufügen |
+| `hand.sub` | For what you did without the app. | Pour ce que tu as fait sans l’appli. | Für das, was du ohne die App gemacht hast. |
+| `hand.edit` | Change the activity | Modifier l’activité | Aktivität ändern |
+| `hand.what` | What it was | Ce que c’était | Was es war |
+| `hand.long` | How long | Durée | Dauer |
+| `hand.sport.swim` | Swim | Natation | Schwimmen |
+| `hand.sport.football` | Football | Football | Fußball |
+| `hand.sport.other` | Other | Autre | Anderes |
+| `hand.pick` | Choose what it was. | Choisis ce que c’était. | Wähle, was es war. |
+| `hand.late` | That time is still to come: choose now or earlier. | Cette heure n’est pas encore passée : choisis maintenant ou plus tôt. | Diese Uhrzeit liegt noch vor dir: Wähle jetzt oder früher. |
+| `hand.old` | Choose a day in the last {n} days. | Choisis un jour parmi les {n} derniers. | Wähle einen Tag aus den letzten {n} Tagen. |
+| `hand.added` | {name} added | Ajouté : {name} | {name} hinzugefügt |
+| `hand.changed` | Activity changed | Activité modifiée | Aktivität geändert |
+| `hand.tag` | by hand | à la main | von Hand |
+| `hand.about.1` | Added by hand: only its time counts. | Ajoutée à la main : seule sa durée compte. | Von Hand hinzugefügt: Nur die Zeit zählt. |
+| `hand.about.2` | Friends and Health Connect do not get it. | Ni tes amis ni Santé Connect ne la reçoivent. | Freunde und Health Connect bekommen sie nicht. |
+| `hand.day` | {day}: add an activity | {day} : ajouter une activité | {day}: Aktivität hinzufügen |
+| `hand.change` | Change… | Modifier… | Ändern… |
 
 ### 7.93 Mobility (4.20.0, ARCHITECTURE §10 D85)
 
@@ -9223,8 +9348,10 @@ sheet (`explain.counting.*`: title, text, how); the rule is `js/train/strength-w
 strength-days goal (`goals.strengthDays`, 0–7, default 2, 0 = Off; its Settings › Goals row is §9.26's) counts the week's
 **strength days**, Monday to Sunday in local time as the weekly minutes: days with at least 3 done sets of strength
 exercises, the day's workouts added up (a timed set ended early with Done counts; stretches, cardio and demo workouts
-never do, so a stretch routine is no strength day). Nothing shows while the goal is Off or before a strength workout is
-saved on this phone (a demo one does not count): a rider who never does strength sees nothing new. `{days}` is the
+never do, so a stretch routine is no strength day), and since 4.19.0 (D84) days with strength added by hand, one entry of
+at least 10 minutes. Nothing shows while the goal is Off or before a strength workout is
+saved on this phone (a demo one does not count) or strength is added by hand (4.19.0, however short): a rider who
+never does strength sees nothing new. `{days}` is the
 week's strength days and `{n}` the goal, both through `format.fmtInt`; the `.one` twin is the goal's ("0 of 1 day").
 The lines say what is done, never what is missing.
 - **Ride home's week card** (§5.1.4): `week.strength.line` under the week's own lines — after "5 days left · …", before
@@ -9385,7 +9512,7 @@ DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: �
 
 ### 9.37 Progress per exercise (2.5.0)
 Keys `sprog.*`: the summary's Next time card (Next time, its lead line, "{sets} × {n}", "{sets} × {time}", "up from
-{was}", 4.18.0 "with {weight}, up from {was}", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
+{was}", 4.18.0 "with {weight}, up from {was}", Use next time, "Saved for next time", "{name} goes up next time.", 4.19.0 "{name} is back as it was."), the player's pace ("{time}
 ahead", "{time} behind", "level with last time") and Progress's Strength records; 2.5.1 History (the exercise sheet) and Strength per week (its chips, "This week:
 {value}", "Week of {date}: {value}"). FR *tu* (« La prochaine fois »,
 « d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.
@@ -11915,6 +12042,17 @@ The words of §7.91 stand beside their neighbours: `sprog.next.leadUp` (shorter)
 | `rel.r4180.1` | A ready-made workout starts with the weight you used last time, also when you changed it on the way. | Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route. | Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast. |
 | `rel.r4180.2` | After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it. | Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde. | Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es. |
 | `rel.r4180.3` | A planned workout you did not get to is offered once more on a free day, for two days. | Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours. | Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang. |
+
+### 9.86 4.19.0: An activity added by hand
+
+The words of the sheet, the row and the record's page stand in §7.92; `sprog.next.back` ("{name} is back as it was.") stands
+beside its neighbours in §9.37. The three lines of What's new; `tests/release-log.test.mjs` checks them against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4190.1` | Did sport without the app? On Progress, tap an empty day, or “Add an activity” in the menu: what it was, how long, when. | Du sport sans l’appli ? Dans Progrès, touche un jour vide, ou « Ajouter une activité » dans le menu : quoi, combien de temps, quand. | Sport ohne die App gemacht? Tippe unter Fortschritt auf einen leeren Tag oder im Menü auf „Aktivität hinzufügen“: was, wie lange, wann. |
+| `rel.r4190.2` | It counts for your week, your flame and your month. Friends and Health Connect do not get it. | Elle compte pour ta semaine, ta flamme et ton mois. Ni tes amis ni Santé Connect ne la reçoivent. | Sie zählt für deine Woche, deine Flamme und deinen Monat. Freunde und Health Connect bekommen sie nicht. |
+| `rel.r4190.3` | “Use next time” in your own workout: rate it “Very hard” later and the weight from before comes back, also after you closed the page. | « Garder pour la prochaine fois » dans ta propre séance : si tu la notes « Très dur » plus tard, le poids d’avant revient, même après avoir fermé la page. | „Fürs nächste Mal übernehmen“ im eigenen Workout: Bewertest du es später mit „Sehr hart“, kommt das Gewicht von vorher zurück, auch nach dem Schließen der Seite. |
 
 ### 9.87 4.20.0: Mobility, 24 exercises
 

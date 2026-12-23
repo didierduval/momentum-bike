@@ -14,7 +14,7 @@ import * as live from '../strength-live.js';
 import { t } from '../strings.js';
 import { fmtDuration, isNum } from '../../core/format.js';
 import { exerciseById } from '../../core/exercises.js';
-import { isDemo, isWorkout } from '../../core/activity.js';
+import { isDemo, isHand, isWorkout } from '../../core/activity.js';
 import { STRENGTH_RULES } from '../../train/strength-run.js';
 import { summarizeStrength } from '../../train/strength-summary.js';
 import { createBackGuard } from '../back-guard.js';
@@ -39,6 +39,17 @@ export const PLAYER_VIEW_RULES = Object.freeze({
   tallMinH: 700,           // the 144 px Done from 700 px tall, 120 px under
   labelMinPx: 10,          // 2.10.7: a control's label shrinks this far to keep a word whole
 });
+
+/**
+ * How many workouts the rider saved before, for the player's first-workout hints ("Keep this screen on" for the first
+ * three, the safety line before the first): every record that is no ride and no demo, and (4.19.0, D84) was not added
+ * by hand: that says nothing about a workout done with the player.
+ * @param {unknown} list every record
+ * @returns {number}
+ */
+export function workoutsBefore(list) {
+  return (Array.isArray(list) ? list : []).filter((r) => isWorkout(r) && !isDemo(r) && !isHand(r)).length;
+}
 
 /** What a tap may ask of the engine (a PlayerModel action → ctx.strength[action](arg)); finish and discard never. */
 export const PLAYER_ACTIONS = Object.freeze(['completeSet', 'go', 'skip', 'back', 'pause', 'resume', 'addRest',
@@ -1451,7 +1462,7 @@ function createPlayer(root, ctx) {
   // the rider's saved workouts: "Keep this screen on" for the first three, the safety line before the first
   Promise.resolve().then(() => ctx.db?.rides?.list?.()).then((list) => {
     if (dead || !Array.isArray(list)) return;
-    strengthCount = list.filter((r) => isWorkout(r) && !isDemo(r)).length;
+    strengthCount = workoutsBefore(list);
     render();
   }).catch(() => { /* the lines stay hidden */ });
 

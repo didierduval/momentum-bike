@@ -2,7 +2,7 @@
 // the streak, when a gentle "that is a lot" is due, and the times of the reminders. Pure: no DOM, no storage, no clock.
 // Amounts are millilitres; the rider's units are js/ui's business (js/ui/water-words.js).
 
-import { activeSec, counted } from './activity.js';
+import { activeSec, counted, isHand } from './activity.js';
 import { byDay, dayKey, dayStreak } from './day.js';
 import { entryBase } from './log-entry.js';
 import { ageOn } from './settings.js';
@@ -84,11 +84,16 @@ export function goalParts(settings, { now = null, sec = 0 } = {}) {
 /** The day's goal (ml): goalParts().total. @param {object|null} settings @param {{ now?: number, sec?: number }} [day] */
 export const waterGoal = (settings, day = {}) => goalParts(settings, day).total;
 
-/** Active seconds of the workouts of each local day. @param {object[]} records @returns {Map<string, number>} */
-export function workoutSecByDay(records) {
+/**
+ * Active seconds of the workouts of each local day. 4.19.0 (D84): without what was added by hand, which would raise the
+ * goal of a day afterwards and so take back a day already reached, and the days in a row; `hand: true` counts it too
+ * (how often somebody trains, js/core/setup.js).
+ * @param {object[]} records @param {{ hand?: boolean }} [opts] @returns {Map<string, number>}
+ */
+export function workoutSecByDay(records, { hand = false } = {}) {
   const out = new Map();
   for (const r of Array.isArray(records) ? records : []) {
-    if (!counted(r)) continue;
+    if (!counted(r) || (!hand && isHand(r))) continue;
     const key = dayKey(r.startedAt);
     if (key !== null) out.set(key, (out.get(key) ?? 0) + activeSec(r));
   }

@@ -22,7 +22,7 @@ import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided worko
 import { canRaceRide, raceResultCard, raceThisRide } from '../race.js';   // 1.4 race your past self (UX §7.28)
 import { challengeHeader, withChallengeCard } from '../challenge.js';   // 1.4 monthly challenge (UX §5.4.1, §7.29)
 import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';   // 1.4 badges (UX §7.30)
-import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-ride kind) have their own pages (D32)
+import { isHand, isRide } from '../../core/activity.js';   // 2.0: workouts (every non-ride kind) have their own pages (D32)
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
 import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
 import { renderMachinePage } from './machine-detail.js';   // 3.13 treadmill, rower, cross-trainer (UX §7.69, D55)
@@ -852,7 +852,8 @@ class DetailView {
     }
     if (!isRide(ride)) {   // 2.0: a workout's summary or detail is views/strength-detail.js's (H10)
       if (typeof this.offKind === 'function') this.offKind();
-      this.offKind = (this.isSummary ? renderStrengthSummary : renderStrengthDetail)(this.root, ride, this.ctx,
+      // 4.19.0 (D84): an activity added by hand has no summary page, whatever the address says
+      this.offKind = (this.isSummary && !isHand(ride) ? renderStrengthSummary : renderStrengthDetail)(this.root, ride, this.ctx,
         { streams: sampleCount(streams) > 0 ? streams : null, records: Array.isArray(rides) ? rides : [] });
       return;
     }
