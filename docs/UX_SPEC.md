@@ -7557,6 +7557,41 @@ leaves the ones out that load it (js/core/setup-week.js). The tips say what to d
 
 **In the Android app** everything comes with the pages; the app stays 1.8.1.
 
+### 7.94 Food and weight in one line, a number from the log (4.21.0, ARCHITECTURE §10 D86)
+
+**The card "Last 7 days" on the Food page.** The bars and their hint stay. The average paragraph and the button "See your weight
+trend" are one row now: the card's last element, over its whole width, with a chevron. A tap opens the weight page (`#/weight`);
+its find key is still `food-weight`. It is always there.
+
+| What there is | Main text | Small text under it |
+|---|---|---|
+| An average and a weight part | `food.back.both`: "1640 kcal a day on average, weight −0.4 kg a week" | `food.back.base`: "Over 22 days logged in the last 4 weeks." |
+| An average only | `food.back.avg`: "1640 kcal a day on average" | `food.back.base` |
+| No food logged in the 4 weeks | `food.back.weight`: "See your weight trend" | none |
+
+The average is over the days with food among the 28 before today. The weight part is the weight page's own pace and shows only
+for an adult whose calorie goal is not switched off, from weigh-ins 14 days apart or more, the latest at most 7 days old. Two
+lines at 320 px. Nothing is coloured and nothing is advised: "+0.3 kg a week" reads as "−0.3" does. A screen reader hears the
+two texts and then "See your weight trend".
+
+**The calorie goal sheet.** Under the segment, in "Worked out" and in "My number", a card shows when the log has enough to say
+(D86: food on 20 of the 28 days, a weigh-in on 8 of them and 21 days apart, an adult, no condition noted in the setup, a goal
+that is on, and a number 100 kcal or more from the one in use):
+
+- one sentence, `food.goal.log.plain`: "Your log suggests about 2300 kcal a day."; when the number was held to 15 % of the
+  worked-out day or to the floor, `food.goal.log.less` or `.more`: "Your log suggests less. A careful step: 1900 kcal a day.";
+- one small line, `food.goal.log.from`: "From 24 days of food and 12 days with a weigh-in in the last 4 weeks. Your workouts
+  are in it.";
+- the button `food.goal.log.use` (find key `goal-log-use`).
+
+"Use it" makes the number the person's own: the segment turns to "My number", the field shows it, and the card reads
+`food.goal.log.used`, "Set from your log: 2300 kcal a day.", with Undo (`goal-log-undo`), which takes the focus. Undo puts back
+what was there, the mode and the number. The card's "used" state ends when the number is typed over, another mode is picked or
+the sheet closes. No card in "No goal", under 18, or while the sheet still asks for a date of birth or a height. Nothing changes
+without the tap.
+
+**In the Android app** both come with the pages; the app stays 1.8.1.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -12193,6 +12228,28 @@ the lines of What's new.
 | `ex.lying-toe-taps.cue.2` | Lower one foot until the toes tap the floor. | Descends un pied jusqu’à toucher le sol des orteils. | Senk einen Fuß, bis die Zehen den Boden antippen. |
 | `ex.lying-toe-taps.cue.3` | Bring it back up, lower back flat on the floor. | Remonte-le, le bas du dos bien au sol. | Heb ihn zurück, der untere Rücken bleibt unten. |
 | `ex.lying-toe-taps.voice` | lying toe taps | touches de pied sur le dos | Zehentippen in Rückenlage |
+
+### 9.88 4.21.0: Food and weight in one line
+
+The words of §7.94. `tests/f-back-4-21-0.test.mjs` and `tests/f-log-goal-sheet-4-21-0.test.mjs` check them in the pages,
+`tests/release-log.test.mjs` the lines of What's new. `food.back.average` and its `.one` are gone with the paragraph they stood in.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4210.1` | Food: the card “Last 7 days” now ends with one line: your average of the last 4 weeks and, beside it, how your weight moved. Tap it for your weight trend. | Repas : la carte « 7 derniers jours » se termine maintenant par une ligne : ta moyenne des 4 dernières semaines et, à côté, l’évolution de ton poids. Touche-la pour voir la tendance de ton poids. | Essen: Die Karte „Letzte 7 Tage“ endet jetzt mit einer Zeile: dein Schnitt der letzten 4 Wochen und daneben, wie sich dein Gewicht bewegt hat. Tippe darauf für deinen Gewichtsverlauf. |
+| `rel.r4210.2` | Calorie goal: with food logged on 20 of the last 28 days and a weigh-in on 8, it offers a number from your own log. Tap “Use it”, or leave it. | Objectif de calories : avec des repas notés 20 jours sur les 28 derniers et une pesée sur 8 jours, il propose un chiffre tiré de ce que tu as noté. Touche « Prendre ce chiffre », ou laisse-le. | Kalorienziel: Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen schlägt es eine Zahl aus deinen Einträgen vor. Tippe auf „Übernehmen“ oder lass es. |
+| `rel.r4210.3` | It is only an offer: for adults, never under 1200 or 1500 kcal, never more than 15% from the worked-out goal. | Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé. | Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel. |
+| `food.back.both` | {kcal} a day on average, weight {pace} | {kcal} par jour en moyenne, poids {pace} | Im Schnitt {kcal} am Tag, Gewicht {pace} |
+| `food.back.avg` | {kcal} a day on average | {kcal} par jour en moyenne | Im Schnitt {kcal} am Tag |
+| `food.back.base` | Over {n} days logged in the last 4 weeks. | Sur {n} jours notés ces 4 dernières semaines. | An {n} eingetragenen Tagen der letzten 4 Wochen. |
+| `food.back.base.one` | On the 1 day logged in the last 4 weeks. | Sur le seul jour noté ces 4 dernières semaines. | An dem einen eingetragenen Tag der letzten 4 Wochen. |
+| `food.back.weight` | See your weight trend | Voir la tendance de ton poids | Deinen Gewichtsverlauf ansehen |
+| `food.goal.log.plain` | Your log suggests about {kcal} a day. | Ce que tu as noté suggère environ {kcal} par jour. | Deine Einträge sprechen für etwa {kcal} am Tag. |
+| `food.goal.log.less` | Your log suggests less. A careful step: {kcal} a day. | Ce que tu as noté suggère moins. Un pas prudent : {kcal} par jour. | Deine Einträge sprechen für weniger. Ein vorsichtiger Schritt: {kcal} am Tag. |
+| `food.goal.log.more` | Your log suggests more. A careful step: {kcal} a day. | Ce que tu as noté suggère plus. Un pas prudent : {kcal} par jour. | Deine Einträge sprechen für mehr. Ein vorsichtiger Schritt: {kcal} am Tag. |
+| `food.goal.log.from` | From {n} days of food and {w} days with a weigh-in in the last 4 weeks. Your workouts are in it. | D’après {n} jours de repas et {w} jours avec pesée ces 4 dernières semaines. Tes séances sont comprises. | Aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen. Deine Workouts sind darin. |
+| `food.goal.log.use` | Use it | Prendre ce chiffre | Übernehmen |
+| `food.goal.log.used` | Set from your log: {kcal} a day. | Fixé d’après ce que tu as noté : {kcal} par jour. | Aus deinen Einträgen gesetzt: {kcal} am Tag. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

@@ -6629,13 +6629,6 @@ export const STRINGS = Object.freeze({
   'food.goal.off': 'No goal',
   'food.goal.off.tap': 'Tap to set one',
   'food.goal.off.text': 'Momentum just adds up what you eat, without a goal.',
-  // 4.21.0: a number from the log in the calorie goal sheet (js/ui/food-goal-sheet.js, js/core/food-log-goal.js)
-  'food.goal.log.plain': 'Your log suggests about {kcal} a day.',
-  'food.goal.log.less': 'Your log suggests less. A careful step: {kcal} a day.',
-  'food.goal.log.more': 'Your log suggests more. A careful step: {kcal} a day.',
-  'food.goal.log.from': 'From {n} days of food and {w} days with a weigh-in in the last 4 weeks. Your workouts are in it.',
-  'food.goal.log.use': 'Use it',
-  'food.goal.log.used': 'Set from your log: {kcal} a day.',
   // the release
   'rel.r490.1': 'New start: a few questions, and your goals, your reminders and your first training week are ready. “Set up my goals” under Settings › Goals does the same for you.',
   'rel.r490.2': 'Your plan shows everything on one page, says why, and lets you change or switch off each part before you save.',
@@ -7207,6 +7200,10 @@ export const STRINGS = Object.freeze({
   'rel.r4200.1': 'New: Mobility. 13 gentle moves loosen your neck, shoulders, back and hips, each with a moving figure and its own place under Train.',
   'rel.r4200.2': 'Morning mobility: nine moves on your feet in about five minutes, no mat and no equipment.',
   'rel.r4200.3': 'Eleven more exercises: easier push-ups on your knees, core moves on the mat and two flowing yoga moves.',
+  // ---- 4.21.0 Food and weight in one line (D86) ----
+  'rel.r4210.1': 'Food: the card “Last 7 days” now ends with one line: your average of the last 4 weeks and, beside it, how your weight moved. Tap it for your weight trend.',
+  'rel.r4210.2': 'Calorie goal: with food logged on 20 of the last 28 days and a weigh-in on 8, it offers a number from your own log. Tap “Use it”, or leave it.',
+  'rel.r4210.3': 'It is only an offer: for adults, never under 1200 or 1500 kcal, never more than 15% from the worked-out goal.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',
@@ -7314,4 +7311,13 @@ export const STRINGS = Object.freeze({
   'hand.day': '{day}: add an activity',
   'hand.change': 'Change…',
   // ---- end 4.19.0 an activity added by hand ----
+
+  // ---- 4.21.0 a number from the log in the calorie goal sheet (js/core/food-log-goal.js, js/ui/food-goal-sheet.js; UX §7.94, §9.88) ----
+  'food.goal.log.plain': 'Your log suggests about {kcal} a day.',
+  'food.goal.log.less': 'Your log suggests less. A careful step: {kcal} a day.',
+  'food.goal.log.more': 'Your log suggests more. A careful step: {kcal} a day.',
+  'food.goal.log.from': 'From {n} days of food and {w} days with a weigh-in in the last 4 weeks. Your workouts are in it.',
+  'food.goal.log.use': 'Use it',
+  'food.goal.log.used': 'Set from your log: {kcal} a day.',
+  // ---- end 4.21.0 a number from the log ----
 });

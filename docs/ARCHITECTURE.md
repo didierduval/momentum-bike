@@ -83,6 +83,8 @@ js/core/log-entry.js, health-logs.js, health-settings.js, health-age.js  4.0: wh
 js/core/{water,food,fasting,supplements,height}*.js  4.0: each tracker's rules and settings (pure, docs/health/)
 js/core/food-{goal,list,search,off}.js  4.0: the day's calorie goal; the foods in the app (made by tools/make-food-list.mjs);
                         the search; what Open Food Facts answers (pure, docs/health/food.md)
+js/core/food-back.js, js/core/food-log-goal.js  4.21.0: the Food card's last row, the average beside the weight's pace; the
+                        number the food log and the weigh-ins suggest for the calorie goal (pure, §10 D86)
 js/core/growth-tables.js  4.0: the CDC growth curves, 2 to 20 years (data, docs/health/height.md)
 js/core/measures.js, body-fat.js  4.7: body measurements, the waists of two logs read as one; body fat worked out from the
                         waist, the weight, the height and the age (pure, §10 D70, docs/health/measures.md)
@@ -2563,6 +2565,41 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **The head bows toward the viewer** (`fwd.neck`, js/figure/rig.js, front view only): neck rolls go over the chest and never back, and
   a flat picture had no way to show a bowed head. Without it every figure is drawn byte for byte as before.
   **Pelvic floor** is a goal, not a kind: such a workout can be made from what is there now. It waits for the rider's wish.
+- **D86 Food and weight in one line, and a number from the log (4.21.0).** The Food page showed the average of what was eaten
+  and, under it, a button to the weight trend: two facts that belong together stood on two pages, and the goal sheet's own note
+  ("Your weight over some weeks shows best whether it fits") left the sum to the person. Two parts, no new page, no new setting,
+  the app stays 1.8.1 (UX §7.94).
+  **One window**: the 28 local days before today, for the line's average, for the suggestion's food and for its weigh-ins (those
+  also take today's). The card's average took 30 days before.
+  **The line** (`lookBack()`, js/core/food-back.js): the card "Last 7 days" ends with one row, "1640 kcal a day on average,
+  weight −0.4 kg a week", and under it the days it counts; the row is the way to the weight page that the button was. Two
+  facts, no advice, no colour. The weight part is the weight page's own pace (`weightPace()`), so two pages never say two
+  numbers, and it shows only for an adult (under 18 the card never puts weight beside food, D60), with the calorie goal not
+  switched off (who wants no goal, or was given none by the setup, gets the average alone), from weigh-ins at least 14 days
+  apart, the latest at most 7 days old: both facts must be about the same weeks, while the weight page keeps a pace for 21
+  days. *Else*: a pace of its own from fewer days, which says 0.2 kg a week or more for a weight that stands still in half
+  of the cases.
+  **The number from the log** (`logGoal()`, js/core/food-log-goal.js; the card in js/ui/food-goal-sheet.js): what was eaten
+  a day, less what the weight's change says was stored or taken (`KCAL_PER_KG`), is what the body used; with the weight
+  goal's gap as the formula path takes it, that is a goal from the person's own numbers. The sheet offers it in one card under
+  the segment. "Use it" writes it as the own number (`goalKcal`), Undo in the same card writes back what was there.
+  **Nothing new is stored**: a device still on 4.20.0 keeps the number, the day's goal keeps its one rule everywhere
+  (docs/health/README.md §4), and the person sees the number and can change it. An own number is the whole day, the same
+  every day, so the sum keeps the workouts in and the card says so. *Else*: a measured everyday need in a field of its own
+  with each day's workouts on top, which a device not yet updated drops on its next save, which needs an end as the weight
+  changes, and with which "At rest" and "Everyday life" in the sheet no longer add up to the goal.
+  **Its guards**, each as strict as what the rider was told or stricter: an adult whose age and height are known (the formula
+  must exist: the number is held to it); not when the setup noted a condition (`setup.gentle`), not with the goal switched
+  off, not under a healthy weight for the height; food on 20 of the 28 days, where a day under half of the middle logged day
+  does not count (most likely not logged to its end); a weigh-in on 8 days, one a day (the first), 21 days or more between
+  the first and the last; never more than 15 % from the formula's day (its base plus an average day's workouts), rounded to
+  50 inside that band; silent when the sum is more than 30 % off (a log that misses half of the food, a weight moved by
+  water); never under the floor (1,200 / 1,500, D60's neighbours in docs/health/README.md §5); shown only when it is 100 kcal
+  or more from the day in use. When the band or the floor held the number the card says "Your log suggests less (more). A
+  careful step: …", never "suggests about". Nothing is written without the tap; no toast, no reminder, no card on another page.
+  **What it is worth** (made-up months, tried before it was built): with a full log and regular weigh-ins the sum is about
+  twice as close as the formula, 9 of 10 within 130 to 200 kcal against 330 to 400; a log that misses food reads low, which
+  is what the band, the careful words and the silence beyond 30 % are for. It stays an offer.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

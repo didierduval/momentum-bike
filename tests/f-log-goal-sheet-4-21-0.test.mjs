@@ -292,14 +292,17 @@ test('the six texts in three languages, word for word, with the French spaces', 
   for (const k of KEYS) assert.doesNotMatch(FR[k], /[^\u00a0\u202f][:;!?%]|\u0020[:;!?%]/, `${k}: a French space before the sign`);
 });
 
-test('the six keys stand in a block of their own right after the 4.9 words of a food without a goal, in the same order in the three files', () => {
+test('the six keys stand in a block of their own, apart from the 4.9 words that UX §9.73 pins, in the same order in the three files', () => {
   for (const lang of ['en', 'fr', 'de']) {
     const lines = read(`js/i18n/${lang}.js`).split('\n');
-    const at = lines.findIndex((l) => l.startsWith("  'food.goal.off.text':"));
+    const at = lines.findIndex((l) => l.startsWith('  // ---- 4.21.0 a number from the log in the calorie goal sheet'));
     assert.ok(at > 0, lang);
-    assert.match(lines[at + 1], /^ {2}\/\/ 4\.21\.0: a number from the log in the calorie goal sheet/, lang);
-    assert.deepEqual(lines.slice(at + 2, at + 8).map((l) => /^ {2}'([^']+)': /.exec(l)?.[1]), KEYS, lang);
+    assert.deepEqual(lines.slice(at + 1, at + 7).map((l) => /^ {2}'([^']+)': /.exec(l)?.[1]), KEYS, lang);
+    assert.equal(lines[at + 7], '  // ---- end 4.21.0 a number from the log ----', lang);
     assert.equal(lines.filter((l) => l.startsWith("  'food.goal.log.")).length, 6, lang);
+    const from = lines.findIndex((l) => l.startsWith('  // ---- 4.9 the setup'));
+    const to = lines.findIndex((l) => l.startsWith('  // ---- end 4.9 the setup'));
+    assert.ok(from > 0 && to > from && (at < from || at > to), `${lang}: not inside the 4.9 block`);
   }
 });
 
