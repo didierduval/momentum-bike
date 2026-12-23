@@ -536,7 +536,7 @@ function fakeDom({ reduced = false } = {}) {
         g = { children: [], set innerHTML(m) { this.children = parse(m); } };
       },
       querySelector: (sel) => (sel === 'svg.fig > g' && /<g><\/g><\/svg>$/.test(html) ? g : null),
-      querySelectorAll: (sel) => (sel === 'svg.fig' ? svgs : []),
+      querySelectorAll: (sel) => (sel === 'svg.fig' || sel === '.fig' ? svgs : []),
       replaceChildren() { html = ''; svgs = []; g = null; },
       get g() { return g; },
       get svgs() { return svgs; },
@@ -694,7 +694,7 @@ test('modules: the rig and pose files are pure (no DOM, no copy); the screen mod
   // the rig, the registry and every pose file (H6's need: each poses-*.js, also the ones a later release adds)
   const poseFiles = readdirSync(new URL('../js/figure/', import.meta.url)).filter((f) => /^poses-[a-z0-9-]+\.js$/.test(f));
   assert.ok(poseFiles.length >= 5, `the pose files: ${poseFiles.join(', ')}`);
-  for (const p of ['../js/figure/rig.js', '../js/figure/poses.js', '../js/figure/move.js', ...poseFiles.map((f) => `../js/figure/${f}`)]) {
+  for (const p of ['../js/figure/rig.js', '../js/figure/poses.js', '../js/figure/move.js', '../js/figure/mo.js', ...poseFiles.map((f) => `../js/figure/${f}`)]) {
     const code = src(p).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(code, /\bdocument\b|\bwindow\b|requestAnimationFrame|\bt\('|strings\.js|i18n\/|Intl\./, p);
     for (const m of code.matchAll(/from '([^']+)'/g)) {
@@ -708,10 +708,10 @@ test('modules: the rig and pose files are pure (no DOM, no copy); the screen mod
   assert.equal(FIGURE_RULES.maxFps, 30);
 });
 
-test('budget (PLAN §8.1): rig ≤ 15 KB gzip, the screen module ≤ 7 KB, a pose file ≤ 0.5 KB + 0.6 KB per figure', async () => {
+test('budget (PLAN §8.1): rig ≤ 15 KB gzip, the screen module ≤ 8.5 KB (4.22: with the person), a pose file ≤ 0.5 KB + 0.6 KB per figure', async () => {
   const gz = (p) => gzipSync(readFileSync(new URL(p, import.meta.url))).length;
   assert.ok(gz('../js/figure/rig.js') <= 15 * 1024, `rig.js ${gz('../js/figure/rig.js')} bytes gzip`);
-  assert.ok(gz('../js/ui/figure.js') <= 7 * 1024, `ui/figure.js ${gz('../js/ui/figure.js')} bytes gzip`);
+  assert.ok(gz('../js/ui/figure.js') <= 8.5 * 1024, `ui/figure.js ${gz('../js/ui/figure.js')} bytes gzip`);
   for (const f of readdirSync(new URL('../js/figure/', import.meta.url)).filter((x) => /^poses-[a-z0-9-]+\.js$/.test(x))) {
     const { POSES } = await import(new URL(`../js/figure/${f}`, import.meta.url));
     assert.ok(gz(`../js/figure/${f}`) <= 512 + 600 * POSES.length, `${f}: ${gz(`../js/figure/${f}`)} bytes gzip for ${POSES.length} figures`);

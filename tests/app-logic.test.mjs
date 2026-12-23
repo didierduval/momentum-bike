@@ -546,6 +546,7 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
           await res?.arrayBuffer?.();   // the cache reads the body, as a browser does
           m.set(keyOf(req), res);
         },
+        async match(req) { return m.get(keyOf(req))?.clone(); },   // 4.22
       };
     },
     async keys() { return [...stores.keys()]; },
@@ -580,7 +581,8 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
     clients: { claim: async () => { self.claimed = true; } },
   };
   const pause = (fn, ms) => { waits.push(ms); setImmediate(fn); };
-  const context = vm.createContext({ self, caches, fetch, Request: FakeRequest, URL, setTimeout: pause, console: { warn() {}, log() {} } });
+  const Response = { error: () => ({ type: 'error', ok: false, status: 0 }) };
+  const context = vm.createContext({ self, caches, fetch, Request: FakeRequest, Response, URL, setTimeout: pause, console: { warn() {}, log() {} } });
   vm.runInContext(SW_SOURCE, context, { filename: 'sw.js' });
   const get = (name) => vm.runInContext(name, context);
   return { listeners, stores, deleted, fetched, waits, self, get };
@@ -858,6 +860,23 @@ test('sw.js: SKIP_WAITING message (string or { type })', () => {
   s.listeners.message({ data: { type: 'OTHER' } });
   s.listeners.message({ data: null });
   assert.equal(s.self.skipped, 2);
+});
+
+test('sw.js: an exercise clip is kept from its first use, in a cache a new version leaves alone (4.22, D87)', async () => {
+  const s = loadSw({ files: { 'assets/mo/push-up.mp4': 'clip', 'assets/mo/plank.webp': '' }, cacheNames: ['momentum-shell-4.21.0'] });
+  const get = async (rel, headers = null) => (await dispatch(s, 'fetch', { request: { url: new URL(rel, SW_LOCATION).href, method: 'GET', mode: 'cors', headers } })).responded;
+  const text = async (r) => new TextDecoder().decode(await r.arrayBuffer());
+  assert.equal(await text(await get('assets/mo/push-up.mp4')), 'clip');
+  assert.equal(await text(await get('assets/mo/push-up.mp4')), 'clip');
+  assert.equal(s.fetched.length, 1, 'the second time from the cache');
+  assert.deepEqual([...s.stores.get('momentum-mo-1').keys()], [new URL('assets/mo/push-up.mp4', SW_LOCATION).href]);
+  assert.equal((await get('assets/mo/plank.webp')).type, 'error', 'an empty file is no picture');
+  assert.equal((await get('assets/mo/none.webp')).status, 404);
+  assert.equal(s.stores.get('momentum-mo-1').size, 1);
+  assert.equal(await get('assets/mo/push-up.mp4', new Map([['range', 'bytes=0-']])), null, 'part of a file: the browser asks itself');
+  await dispatch(s, 'activate');
+  assert.deepEqual(s.deleted, ['momentum-shell-4.21.0']);
+  assert.ok(s.stores.has('momentum-mo-1'));
 });
 
 test('sw.js: navigations get the cached shell, other GETs cache-first, the rest passes through', async () => {

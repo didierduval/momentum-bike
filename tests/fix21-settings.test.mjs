@@ -22,7 +22,7 @@ const NO_GOAL = Object.freeze({ strengthGoalShown: () => false, equipmentRowValu
 
 test('Settings › Strength: one rest row, Rest between sets — no Rest between exercises, which changed nothing', () => {
   assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets',
-    'weightStep', 'figures', 'equipment']);   // 3.4 Switch sides; 3.6 − and + buttons
+    'weightStep', 'figureLook', 'figures', 'equipment']);   // 3.4 Switch sides; 3.6 − and + buttons
   const code = SRC.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert.doesNotMatch(code, /restMove/, 'no row, no sheet branch, no summary part');
   for (const k of ['set.strength.restMove', 'set.strength.restMove.help']) assert.equal(STRINGS[k], undefined, k);

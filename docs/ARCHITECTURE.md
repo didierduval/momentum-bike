@@ -62,6 +62,7 @@ Missing value = `null`. Imperial conversion happens **only** in `js/core/format.
 index.html              app shell (tab bar, view outlet, overlay roots); loads css/app.css + js/app.js
 manifest.webmanifest    PWA manifest (relative start_url/scope)
 sw.js                   service worker: versioned cache-first app shell + update flow
+assets/mo/              4.22: the clips and pictures of the person (§10 D87), made by tools/mo/pack.py; in no precache
 assets/icons/           icon-192.png, icon-512.png, icon-maskable-512.png, icon.svg
 css/app.css             design tokens + components + view styles (sectioned)
 css/tablet.css          4.13: tablets, from 768 × 521 px: the rail, pages in the width, sheets as dialogs; linked last (§10 D77)
@@ -122,6 +123,8 @@ js/train/               2.0: the strength engine, its cues, the run cursor, summ
 js/train/strength-week.js  2.1: strength days — the week's count, when the goal shows, the goal reached (pure, §10 D38)
 js/figure/              2.0: the figure rig and one pose file per figure helper (pure, §10 D37); 4.4: move.js, a filmed
                         movement as a figure, and which figure an exercise has (D67)
+js/figure/mo.js         4.22: which exercises the person shows, and where the files are (pure, §10 D87); js/ui/mo-clip.js loads them
+                        and keeps a clip on the figure's clock
 js/film/                4.4: Film it — from a video to the movement of an exercise (pure but for the video, the model and
                         the pictures for the AI, §10 D67)
 js/core/moves.js        4.4: a filmed movement as data: its format, its check, the copies in workouts (pure, §10 D67)
@@ -1353,7 +1356,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   prototype's size; with the front view and the twist the rig is 38 KB raw (27 KB without comments), 13.6 KB gzip,
   and the rig, the screen module and the five prototyped figures 22 KB gzip; at ≈ 0.4 KB gzip a figure, all 58 will
   be ≈ 44 KB gzip (≈ 1.6 % of the shell) rather than the plan's ≈ 20 KB. Each definition stays ≤ 1 KB (2.1: the burpee's four phases alone may use 1,400 characters), and
-  `tests/figure.test.mjs` holds the rig to 15 KB gzip and the screen module to 7 KB. ExerciseDB, Gym visual, DAREBEE,
+  `tests/figure.test.mjs` holds the rig to 15 KB gzip and the screen module to 8.5 KB (4.22; 7 before the person, D87). ExerciseDB, Gym visual, DAREBEE,
   free-exercise-db images and Lottie are not used. An
   optional Gemini art set (start and end WebP frames cross-faded) may replace the drawing per exercise after a pilot
   the rider approves; it is served from its own cache `momentum-art-<v>` (with `assets/art/` out of the shell's
@@ -2600,6 +2603,32 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **What it is worth** (made-up months, tried before it was built): with a full log and regular weigh-ins the sum is about
   twice as close as the formula, 9 of 10 within 130 to 200 kcal against 330 to 400; a log that misses food reads low, which
   is what the band, the careful words and the silence beyond 30 % are for. It stays an offer.
+- **D87 A person shows the exercises (4.22.0).** The rider compared the simple figures with drawn pictures and clips of a person and chose
+  the person for the whole app. 60 exercises have a moving clip, 28 held ones a picture; those of 4.20 follow. UX §7.95. The
+  app stays 1.8.1, the server as it is.
+  **Where they come from.** The first and the last picture of each movement were made in Google's Gemini from guides drawn by our own
+  rig, so the pose is the figure's; the clip between them too. Each was looked at by eye against the figure. The way back is
+  the same clip backwards, and the loop is cut to the figure's own speed and pauses: **the moment t of a clip that lasts D is the
+  figure's phase u = t / D**. That one rule joins the two worlds; everything else about a figure stays as it was.
+  **One clock** (js/ui/figure.js). The figure's clock goes on driving: tempo, pause, one moving figure at a time, hidden page, off the
+  screen, both sides. For the person it draws nothing but tells the clip where it should be (`steer()`, js/ui/mo-clip.js):
+  the clip plays a little faster or slower to stay with it, jumps when it is more than 0.3 s off, and stands when
+  the clock stands. *Else*: the clip's own pace, which drifts from the beeps and the count within one set.
+  **Played from memory.** A clip is fetched whole (100 KB on average, 216 KB at most) and played as a blob. *Else*: a video element
+  that asks the worker for parts of a file (Range), which a cache does not answer by itself, and a loop that stutters.
+  **A cache of its own** (`momentum-mo-1`, sw.js `kept()`): 10 MB would make every update slow and a first start fail on a weak
+  connection, and none of it changes from release to release. So no file of `assets/mo/` is in PRECACHE; each is kept from
+  its first use on, and the cache stays when a new version comes. The price: **a file made anew needs a new address**, `REV`
+  in js/figure/mo.js. `saveMo()` fills it ahead: a workout's files when it starts, all of them 15 s after the start.
+  **The simple figure stays**, whole: it stands in while a clip loads or when it does not come, for exercises without one, for filmed ones
+  (D67), under "Shown by: Simple figure", and it alone shows the working muscles. So no exercise ever depends on a file that
+  may not come.
+  **A light card in the dark theme.** The clips have a white ground, multiplied onto the card. Cutting the ground out would need a video
+  with transparency, which Safari plays only in another format, or a filter that also eats the white socks.
+  **The setting is an attribute** (`<html data-figures>`), as the accent and the zone colours are: `stillFigure()` is called from
+  twelve places that have no settings at hand.
+  **In the repository** 10 MB of files that never change are cheaper than a second host. `tools/mo/pack.py` makes them from the
+  masters and writes the list in js/figure/mo.js.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2839,6 +2868,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Friends: shares, cheers, challenges (4.12) | yes | same | the page's own on both sides: plain `fetch` to the server, a file field for pictures and videos, the QR code drawn by the page, a link through the share sheet (D76). A cheer's buzz goes through the app there (row "Vibration for cues and alerts"). With the screen off the app keeps the ride's page awake, so cheers still sound; Chrome shows them when the screen is on again. Neither rings while Momentum is closed: that needs push (docs/social/README.md §7) |
 | A short video for friends (4.12) | recorded anew by MediaRecorder from a canvas, without sound | same | the WebView has both. A browser without them (an older iPhone) sends the film itself with its place and date blanked (`cleanMp4`, js/social/media.js); an iPhone's Safari and WKWebView write MP4, Chrome and the WebView MP4 or WebM, and both play each other's MP4; a WebM from an older Chrome plays on newer iPhones only |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
+| The person in the exercises (4.22) | yes | same | the page's own on both sides (D87): a silent video from memory, which the WebView plays without a tap (`mediaPlaybackRequiresUserGesture` is off). Loading ahead asks `navigator.connection` whether this is mobile data; Android's WebView has it too, a browser without it (Safari, Firefox) loads ahead always |
 | An activity added by hand (4.19) | yes | same | the page's own on both sides: a sheet, a record like every other and the counting on the device, so the web release alone brings it (D84). It needs no bridge call of its own: Health Connect gets none of them (the row above), and what goes to friends leaves them out |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for a fast (before it starts, the window's opening, forgotten) and the week | a calendar for the fast's start and the window's opening; none for the rest | its own (app 1.5.0) | by name as in the next row, so the web release brings them (docs/reminders.md). A forgotten fast and the week's summary follow the logs and records, which a calendar cannot know: Chrome has none of them |

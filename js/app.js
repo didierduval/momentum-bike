@@ -88,7 +88,7 @@ import { landingOf, linkHash, linkInUrl, parseLink, sameLaunch } from './core/ap
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.21.0';
+export const APP_VERSION = '4.22.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -2088,16 +2088,16 @@ function applySettings(next, prev) {
   if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
   if (!prev || prev.language !== next.language) mirrorLanguage(next.language ?? 'auto');   // the reload: saveSettings()
   applyAccent(next.display?.accent);   // 3.7 (UX §7.66, ARCHITECTURE §10 D53): <html data-accent> and its mirror
-  // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
-  // because charts.js redraws every live chart when it changes (as for data-theme)
-  const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
-  if (html.dataset.zones !== zones) html.dataset.zones = zones;
   // 4.22 (D87): who shows the exercises; js/ui/figure.js reads it, and a figure on the screen changes at once
   const look = next.display?.figureLook === 'simple' ? 'simple' : 'person';
   if (html.dataset.figures !== look) {
     html.dataset.figures = look;
     globalThis.dispatchEvent?.(new Event('momentum:figures'));
   }
+  // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
+  // because charts.js redraws every live chart when it changes (as for data-theme)
+  const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
+  if (html.dataset.zones !== zones) html.dataset.zones = zones;
   if (!prev) return;
   if (routerOn && friendsTab(prev) !== friendsTab(next)) syncTabs();   // 4.15 (D79): Friends or Progress, by the age
   if (usesBike(prev) !== usesBike(next) && routerOn) {   // 2.3.1: the Ride tab comes and goes with the bike

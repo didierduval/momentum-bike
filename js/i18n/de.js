@@ -2392,7 +2392,7 @@ export const STRINGS = Object.freeze({
   'wopt.figureLook': 'Gezeigt von',   // 4.22 (D87)
   'wopt.figureLook.person': 'Person',
   'wopt.figureLook.simple': 'Einfache Figur',
-  'wopt.figureLook.help': 'Person: die Übung als lebensechter Clip, je etwa 0,1 MB, einmal geladen. Einfache Figur: gezeichnet, mit den arbeitenden Muskeln in Farbe.',
+  'wopt.figureLook.help': 'Person: ein Clip der Übung, mit KI gemacht (Google Gemini), etwa 0,1 MB, einmal geladen. Einfache Figur: gezeichnet, mit den arbeitenden Muskeln in Farbe.',
   'wopt.figures': 'Bewegte Bilder',
   'wopt.figures.animated': 'Bewegt',
   'wopt.figures.still': 'Still',
@@ -7204,6 +7204,10 @@ export const STRINGS = Object.freeze({
   'rel.r4210.1': 'Essen: Die Karte „Letzte 7 Tage“ endet jetzt mit einer Zeile: dein Schnitt der letzten 4 Wochen und daneben, wie sich dein Gewicht bewegt hat. Tippe darauf für deinen Gewichtsverlauf.',
   'rel.r4210.2': 'Kalorienziel: Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen schlägt es eine Zahl aus deinen Einträgen vor. Tippe auf „Übernehmen“ oder lass es.',
   'rel.r4210.3': 'Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel.',
+  // ---- 4.22.0 A person shows the exercises (D87) ----
+  'rel.r4220.1': 'Die Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild.',
+  'rel.r4220.2': 'Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 10 MB.',
+  'rel.r4220.3': 'Lieber die einfache Figur mit den arbeitenden Muskeln in Farbe? Einstellungen › Kraft › Gezeigt von.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

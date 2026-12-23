@@ -37,7 +37,7 @@ const ROWS_1_5 = Object.freeze({
 });
 const MOVED_TO_WORKOUTS = Object.freeze(['myWorkouts', 'trainingPlan']);
 const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', 'prepSec', 'autoNext', 'repSets',
-  'weightStep', 'figures', 'equipment']);
+  'weightStep', 'figureLook', 'figures', 'equipment']);
 const PAGE_TITLES = Object.freeze(['Account', 'Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Appearance',
   'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Walkthrough', 'Help & about']);   // 3.7 Appearance; 3.10 Account; 4.10 Walkthrough
 /** 3.10: a signed-in account for the view (ctx.cloud), so Settings › Account shows all its rows (4.14: five, no consent asked here). */
@@ -106,7 +106,7 @@ test('a row lives on the page of the activity it is about (PLAN §5)', () => {
   const pageOfRow = (id) => S.PAGE_KEYS.find((p) => S.pageRows(p).includes(id));
   const expect = {
     ftp: 'ride', keepAwake: 'ride', beat: 'ride', fullscreen: 'general', units: 'general', theme: 'appearance',
-    zoneColors: 'appearance', accent: 'appearance', figures: 'strength', equipment: 'strength', notListed: 'devices', strap: 'devices',
+    zoneColors: 'appearance', accent: 'appearance', figureLook: 'strength', figures: 'strength', equipment: 'strength', notListed: 'devices', strap: 'devices',
     height: 'profile', strengthDays: 'goals', reminders: 'goals', install: 'about', version: 'about',
   };
   for (const [id, page] of Object.entries(expect)) assert.equal(pageOfRow(id), page, id);
@@ -117,7 +117,7 @@ test('a row lives on the page of the activity it is about (PLAN §5)', () => {
   assert.equal(sound.indexOf('alertTry'), sound.indexOf('alertWith') + 1);
   assert.deepEqual(S.pageRows('data').slice(-2), ['demoDelete', 'deleteAll']);
   assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets',
-    'weightStep', 'figures', 'equipment']);   // 3.4 Switch sides after Get ready, as in the Workout options sheet; 3.6
+    'weightStep', 'figureLook', 'figures', 'equipment']);   // 3.4 Switch sides after Get ready, as in the Workout options sheet; 3.6
   // − and + buttons after it
   assert.deepEqual(S.pageRows('ride').slice(-2), ['beat', 'keepAwake'], 'Keep screen on moved to Bike rides, last');
 });

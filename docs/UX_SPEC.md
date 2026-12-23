@@ -152,6 +152,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   --c-fig: #E9ECF2;                      /* figure body (≥ 7:1 on the stage)                             */
   --c-fig-far: #7A8191;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
   --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-mo: #E9EDF3;                       /* 4.22 the person's stage: light, its clips are drawn on white  */
   --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: Coggan 7, lower-inclusive % of FTP ──────────────────── */
@@ -357,6 +358,7 @@ radii, motion, targets and layers are shared. Design notes:
   --c-fig: #232A36;                      /* figure body (≥ 7:1 on the stage)                             */
   --c-fig-far: #7D8494;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
   --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-mo: var(--c-surface-2);            /* 4.22 the person's stage                                       */
   --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: the same hues, darker where needed (≥ 3.1:1 on the page) ── */
@@ -2670,6 +2672,7 @@ The Settings tab stays current.
 | | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
 | | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Mobility moves, yoga, Pilates and stretches always do." Value: the choice |
 | | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
+| | Shown by | `.seg`, the sheet's row (4.22, §7.95; `display.figureLook`) | Person · Simple figure | Person | "Person: a clip of the exercise, made with AI (Google Gemini), about 0.1 MB, loaded once. Simple figure: drawn, with the working muscles in colour." |
 | | Moving pictures | `.seg`, the sheet's row (`display.figures`: the Exercise pictures of §7.39) | Moving · Still | Moving | "Still: the start and end positions side by side." |
 | | My equipment | row → the My equipment sheet (§5.15, the library's equipment, D33) | | body weight only | Its sub-line is the equipment list, as the sheet's openers say it (§5.15) |
 | General | Language | list sheet (2.2, §7.41) | Phone language (…) · English · Français · Deutsch | Phone language | "Momentum restarts in the language you pick." |
@@ -3443,7 +3446,7 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
 Opened from the get-ready's link, the player's ⋯ (and the paused sheet's), and the Workouts tab's ⋯ (§5.13). Five rows,
 saved at once: **Get ready** (Off · 5 s · 10 s · 15 s) · **Move on by itself** (switch) · **Rep sets** (Wait for Done ·
 End on their own, a radio pair) · **Spoken updates** (switch, the app's one voice setting) · **Moving pictures** (Moving ·
-Still). Each row has its help line. During a workout a lead line says "Changes apply from the next set." and the engine
+Still). 4.22 puts **Shown by** (Person · Simple figure, §7.95) before Moving pictures; it changes the stage at once. Each row has its help line. During a workout a lead line says "Changes apply from the next set." and the engine
 takes Get ready, Move on by itself and Rep sets from the next set (StrengthRecorder setOptions); Moving pictures turns
 the stage still or moving at once. From 2.1 the same rows make Settings › Strength. 3.4 adds **Switch sides** after Get
 ready; 3.6 **− and + buttons** after it (1–60 s, a − · value · + stepper: the seconds the rest's and a timed set's −
@@ -5543,7 +5546,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **87 rows, at most 11 a page:** Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 10 · Appearance 3 · Sound, voice & alerts
+- **88 rows, at most 11 a page:** Account 5 · Profile 8 · Goals 4 · Bike rides 10 · Strength 10 · General 10 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Walkthrough 5 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
@@ -7592,6 +7595,32 @@ without the tap.
 
 **In the Android app** both come with the pages; the app stays 1.8.1.
 
+### 7.95 A person shows the exercises (4.22.0, ARCHITECTURE §10 D87)
+
+Wherever an exercise is shown (§7.39: the player's stage, the exercise page, the next-up card and its large view, the tiles, the
+rows, the search, a shared result), a person shows it: a drawn man in an orange shirt and grey shorts, the same one everywhere.
+
+| Where | What |
+|---|---|
+| The stage, the exercise page, the next-up card and its large view | A clip that loops, one repetition as long as the exercise's tempo; Pause freezes it; a rest shows its first moment |
+| The same for an exercise that is held (plank, most stretches and yoga poses) | One picture of the pose; no pause button |
+| Tiles, rows, the search | The clearest picture, cut to the person, on the row's own ground |
+| Moving pictures: Still, or the phone's reduced motion | The start and the end side by side, as before |
+
+- **The ground.** The clips are drawn on white and stand on a light card (`--c-mo`) in the dark theme too; in the light theme that
+  is the stage's own grey. Tiles, rows and the still pair have a clear ground and stand on the theme's.
+- **Each side.** The person works the side its pill names, mirrored when the picture shows the other one, as the figure is.
+- **While it loads** the start picture stands there; after 1.2 s the simple figure moves in its place until the clip has come. A clip
+  that does not come (no internet, never opened before) leaves the simple figure there; a held exercise then shows the
+  figure in its pose. No spinner, no error text.
+- **Without internet.** A workout loads the clips of all its exercises when it starts, on mobile data too (about 0.1 MB each). Fifteen
+  seconds after the app has started it fills in what is missing, one file after the other, not on mobile data and not
+  with the phone's data saver on.
+- **Shown by** (Settings › Strength and Workout options, `display.figureLook`): Person · Simple figure. The simple figure also shows
+  the working muscles in colour, which the person does not. A figure on the screen changes at once.
+- An exercise without a clip or picture of the person, and your own filmed exercises, keep the simple figure.
+- The help line says that the clips are made with AI. The words "How to" on the exercise page stay the rule.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -9178,7 +9207,7 @@ the idle pause and done (js/ui/strength-audio.js), never a countdown. The player
 **Workout options** (the sheet of §5.16: the get-ready screen's link, the player's ⋯, the Workouts tab's ⋯; the same
 rows in Settings › Strength from 2.1). Get ready is `strength.prepSec` (Off · 5 s · 10 s · 15 s), Move on by itself
 `strength.autoNext`, Rep sets `strength.repSets` (Wait for Done · End on their own), Spoken updates `feedback.voice`,
-Moving pictures `display.figures` (Moving · Still); a change applies from the next set.
+Shown by `display.figureLook` (4.22: Person · Simple figure) · Moving pictures `display.figures` (Moving · Still); a change applies from the next set.
 
 | Key | Text |
 |---|---|
@@ -9188,6 +9217,7 @@ Moving pictures `display.figures` (Moving · Still); a change applies from the n
 | `wopt.repSets` / `wopt.repSets.tap` / `wopt.repSets.auto` | Rep sets / Wait for Done / End on their own |
 | `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Mobility moves, yoga, Pilates and stretches always do. |
 | `wopt.voice` / `wopt.voice.help` | Spoken updates / A voice names each exercise, the rests and what comes next. Reps are never counted aloud. |
+| `wopt.figureLook` / `wopt.figureLook.person` / `wopt.figureLook.simple` / `wopt.figureLook.help` (4.22) | Shown by / Person / Simple figure / Person: a clip of the exercise, made with AI (Google Gemini), about 0.1 MB, loaded once. Simple figure: drawn, with the working muscles in colour. |
 | `wopt.figures` / `wopt.figures.animated` / `wopt.figures.still` / `wopt.figures.help` | Moving pictures / Moving / Still / Still: the start and end positions side by side. |
 
 #### 9.23.1 Recovery and live notices (2.0)
@@ -12250,6 +12280,20 @@ The words of §7.94. `tests/f-back-4-21-0.test.mjs` and `tests/f-log-goal-sheet-
 | `food.goal.log.from` | From {n} days of food and {w} days with a weigh-in in the last 4 weeks. Your workouts are in it. | D’après {n} jours de repas et {w} jours avec pesée ces 4 dernières semaines. Tes séances sont comprises. | Aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen. Deine Workouts sind darin. |
 | `food.goal.log.use` | Use it | Prendre ce chiffre | Übernehmen |
 | `food.goal.log.used` | Set from your log: {kcal} a day. | Fixé d’après ce que tu as noté : {kcal} par jour. | Aus deinen Einträgen gesetzt: {kcal} am Tag. |
+
+### 9.89 4.22.0: A person shows the exercises
+
+The words of §7.95. `tests/release-log.test.mjs` checks the lines of What's new.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4220.1` | The exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture. | Les exercices prennent vie : une personne montre chaque mouvement dans un clip fluide, au rythme de tes répétitions. Les exercices à tenir ont une image claire. | Die Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild. |
+| `rel.r4220.2` | Also without internet: a workout loads its clips when it starts, and the rest comes by itself on Wi-Fi, about 10 MB once. | Même sans internet : une séance charge ses clips au démarrage, et le reste arrive tout seul en Wi-Fi, environ 10 Mo une seule fois. | Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 10 MB. |
+| `rel.r4220.3` | You prefer the simple figure with the working muscles in colour? Settings › Strength › Shown by. | Tu préfères la figure simple, avec les muscles qui travaillent en couleur ? Réglages › Renfo › Montré par. | Lieber die einfache Figur mit den arbeitenden Muskeln in Farbe? Einstellungen › Kraft › Gezeigt von. |
+| `wopt.figureLook` | Shown by | Montré par | Gezeigt von |
+| `wopt.figureLook.person` | Person | Une personne | Person |
+| `wopt.figureLook.simple` | Simple figure | Figure simple | Einfache Figur |
+| `wopt.figureLook.help` | Person: a clip of the exercise, made with AI (Google Gemini), about 0.1 MB, loaded once. Simple figure: drawn, with the working muscles in colour. | Une personne : un clip de l’exercice, fait avec l’IA (Google Gemini), environ 0,1 Mo, chargé une fois. Figure simple : dessinée, avec les muscles qui travaillent en couleur. | Person: ein Clip der Übung, mit KI gemacht (Google Gemini), etwa 0,1 MB, einmal geladen. Einfache Figur: gezeichnet, mit den arbeitenden Muskeln in Farbe. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

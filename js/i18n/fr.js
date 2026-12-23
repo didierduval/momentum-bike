@@ -2392,7 +2392,7 @@ export const STRINGS = Object.freeze({
   'wopt.figureLook': 'Montré par',   // 4.22 (D87)
   'wopt.figureLook.person': 'Une personne',
   'wopt.figureLook.simple': 'Figure simple',
-  'wopt.figureLook.help': 'Une personne : l’exercice dans un clip réaliste, environ 0,1 Mo chacun, chargé une fois. Figure simple : dessinée, avec les muscles qui travaillent en couleur.',
+  'wopt.figureLook.help': 'Une personne : un clip de l’exercice, fait avec l’IA (Google Gemini), environ 0,1 Mo, chargé une fois. Figure simple : dessinée, avec les muscles qui travaillent en couleur.',
   'wopt.figures': 'Images animées',
   'wopt.figures.animated': 'Animées',
   'wopt.figures.still': 'Fixes',
@@ -7204,6 +7204,10 @@ export const STRINGS = Object.freeze({
   'rel.r4210.1': 'Repas : la carte « 7 derniers jours » se termine maintenant par une ligne : ta moyenne des 4 dernières semaines et, à côté, l’évolution de ton poids. Touche-la pour voir la tendance de ton poids.',
   'rel.r4210.2': 'Objectif de calories : avec des repas notés 20 jours sur les 28 derniers et une pesée sur 8 jours, il propose un chiffre tiré de ce que tu as noté. Touche « Prendre ce chiffre », ou laisse-le.',
   'rel.r4210.3': 'Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé.',
+  // ---- 4.22.0 A person shows the exercises (D87) ----
+  'rel.r4220.1': 'Les exercices prennent vie : une personne montre chaque mouvement dans un clip fluide, au rythme de tes répétitions. Les exercices à tenir ont une image claire.',
+  'rel.r4220.2': 'Même sans internet : une séance charge ses clips au démarrage, et le reste arrive tout seul en Wi-Fi, environ 10 Mo une seule fois.',
+  'rel.r4220.3': 'Tu préfères la figure simple, avec les muscles qui travaillent en couleur ? Réglages › Renfo › Montré par.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

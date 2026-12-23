@@ -105,7 +105,9 @@ export const DEFAULT_SETTINGS = {
     zoneColors: 'standard',                     // NEW 1.5 (ARCHITECTURE §10 D31) 'standard' | 'cb' (Colour-blind
                                                 //      friendly); <html data-zones> holds it (UX §7.35)
     figures: 'animated',                        // NEW 2.0 (ARCHITECTURE §10 D37) 'animated' | 'still' (start and end
-                                                //      side by side); 'art' in 2.5 if the Gemini set is adopted
+                                                //      side by side)
+    figureLook: 'person',                       // NEW 4.22 (ARCHITECTURE §10 D87) 'person' | 'simple' (who shows an
+                                                //      exercise); <html data-figures> holds it
     accent: 'sunset',                           // NEW 3.7 (ARCHITECTURE §10 D53) 'sunset' | 'ocean' | 'violet' | 'mint' |
                                                 //      'lime' | 'graphite' (Settings › Appearance); <html data-accent>
     tileStart: {},                              // NEW 3.15 (ARCHITECTURE §10 D58, js/core/screen-config.js) the mode a
@@ -248,6 +250,7 @@ settings key, kv record or ride field.
 | `scenic.recent` (1.5, D30) | array of `{ id, title }` | at most 5 (`SCENIC_LIMITS.recent`), distinct video ids, stored order (newest first); `title` trimmed to 100 characters (code points), or null | an entry that is not a plain object or whose id is no video id is dropped, so is a repeat (the later one) and the sixth and later; '' or a non-string title → null; not an array → []. `patchSettings` replaces it whole. `validateScenic()` |
 | `scenic.refKmh` (1.5, D30) | number | 15–35 km/h (`SCENIC_LIMITS.refKmh`), to the 0.001 (an imperial step is 1.609344 km/h) | clamp; not a number → 25 |
 | `display.figures` (2.0, D37) | enum | animated, still (`OPTIONS.figures`) | 'animated' |
+| `display.figureLook` (4.22, D87) | enum | person, simple (`OPTIONS.figureLook`) | 'person' |
 | `strength.prepSec` (2.0) | enum | 0, 5, 10, 15 (`OPTIONS.prepSec`) | 10 |
 | `strength.autoNext` (2.0) | boolean | true, false | true |
 | `strength.repSets` (2.0) | enum | tap, auto (`OPTIONS.repSets`) | 'tap' |

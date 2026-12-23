@@ -59,6 +59,7 @@ const V2_DEFAULTS = {
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
     zoneColors: 'standard',   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
     figures: 'animated',      // 2.0 exercise pictures (D37)
+    figureLook: 'person',     // 4.22 who shows them (D87)
     accent: 'sunset',         // 3.7 Settings › Appearance › Accent colour (D53; tests/appearance-3-7.test.mjs)
     // 3.15 (D58; tests/screen-config.test.mjs): the ride screen's pages, the floating and notification numbers, the widget
     tileStart: {},
@@ -135,7 +136,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true, timeLap: true, distanceLap: false, hrOn: true, hrBpm: 152 },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
-      zoneColors: 'cb', figures: 'still', accent: 'violet',
+      zoneColors: 'cb', figures: 'still', figureLook: 'simple', accent: 'violet',
       // 3.15 (D58): every choice away from its default
       tileStart: { power: 'avg30', heartRate: 'lap' },
       pages: { off: ['graph'], now: ['heartRate', 'power', 'cadence'], ride: ['avgPower', 'distance', 'timeInZones'],
@@ -380,6 +381,7 @@ test('validation (2.0, PLAN §3.8): the strength workout options and display.fig
   assert.deepEqual(OPTIONS_OF('weightStep'), [0.5, 1, 2.5]);
   assert.deepEqual(OPTIONS_OF('weightStepLb'), [1, 2.5, 5], 'imperial labels, index for index');
   assert.deepEqual(OPTIONS_OF('figures'), ['animated', 'still']);
+  check('display.figureLook', [['person', 'person'], ['simple', 'simple'], ['Mo', 'person'], [null, 'person'], [true, 'person']]);   // 4.22 (D87)
   assert.deepEqual(S.LIMITS.restSetSec, { min: 0, max: 300, step: 15 });
   assert.deepEqual(S.LIMITS.restMoveSec, { min: 0, max: 300, step: 15 });
   assert.equal(S.SETTINGS_VERSION, 2, 'additive keys: no version bump (a one-way door, D32)');

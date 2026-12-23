@@ -58,6 +58,7 @@ const ROW = Object.freeze({
   buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
   friends: 'Friends: shares, cheers, challenges (4.12)',
   clip: 'A short video for friends (4.12)',
+  person: 'The person in the exercises (4.22)',
   buttons: 'Buttons in reminders, Later and quiet hours',   // docs/reminders.md (app 'remindActions')
 });
 
@@ -68,6 +69,7 @@ const NAVIGATOR = Object.freeze({
   clipboard: ROW.copy,
   wakeLock: ROW.screenOn,
   storage: ROW.storage,
+  connection: ROW.person,   // 4.22 (D87): nothing is loaded ahead on mobile data
   permissions: ROW.alerts,
   geolocation: ROW.location,
   vibrate: ROW.rest, serviceWorker: ROW.rest, onLine: ROW.rest, languages: ROW.rest, language: ROW.rest,

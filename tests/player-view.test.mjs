@@ -428,21 +428,21 @@ test('landscape: the figure stands above the card over the stage\'s foot (a rest
 
 test('workout options: the values and their defaults (settings.strength, feedback.voice, display.figures)', () => {
   assert.deepEqual(workoutOptionValues(null), { prepSec: 10, switchSec: 5, adjustSec: 15, autoNext: true, repSets: 'tap',
-    voice: false, figures: 'animated' });
+    voice: false, figureLook: 'person', figures: 'animated' });
   assert.deepEqual(workoutOptionValues({ strength: { prepSec: 0, autoNext: false, repSets: 'auto', switchSec: 15,
     adjustSec: 10 }, feedback: { voice: true }, display: { figures: 'still' } }),
-  { prepSec: 0, switchSec: 15, adjustSec: 10, autoNext: false, repSets: 'auto', voice: true, figures: 'still' });
+  { prepSec: 0, switchSec: 15, adjustSec: 10, autoNext: false, repSets: 'auto', voice: true, figureLook: 'person', figures: 'still' });
   assert.equal(workoutOptionValues({ strength: { prepSec: 7 } }).prepSec, 10, 'Off · 5 · 10 · 15 only');
   assert.equal(workoutOptionValues({ strength: { switchSec: 7 } }).switchSec, 5, '3.4: 5 · 10 · 15 · 20 only');
 });
 
-test('workout options: seven rows in order — Get ready, Switch sides (3.4), − and + buttons (3.6), Move on by itself, Rep sets, Spoken updates, Moving pictures', () => {
+test('workout options: eight rows in order — Get ready, Switch sides (3.4), − and + buttons (3.6), Move on by itself, Rep sets, Spoken updates, Shown by (4.22), Moving pictures', () => {
   const specs = workoutOptionSpecs({ strength: { prepSec: 5, switchSec: 10 }, display: { figures: 'still' } })
     .filter((s) => s.id !== 'adjustSec');   // 3.6: its own test (timed-adjust-3-6)
   assert.deepEqual(specs.map((s) => s.id), WORKOUT_OPTION_IDS.filter((id) => id !== 'adjustSec'));
   assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'voice',
-    'figures']);
-  assert.deepEqual(specs.map((s) => s.kind), ['seg', 'seg', 'switch', 'choice', 'switch', 'seg']);
+    'figureLook', 'figures']);
+  assert.deepEqual(specs.map((s) => s.kind), ['seg', 'seg', 'switch', 'choice', 'switch', 'seg', 'seg']);
   assert.deepEqual(specs[0].options.map((o) => o.value), [0, 5, 10, 15]);
   assert.equal(specs[0].value, 5);
   assert.deepEqual(specs[1].options.map((o) => o.value), [5, 10, 15, 20]);
@@ -450,8 +450,9 @@ test('workout options: seven rows in order — Get ready, Switch sides (3.4), �
   assert.equal(specs[1].value, 10);
   assert.equal(specs[1].title, 'Switch sides');
   assert.deepEqual(specs[3].options.map((o) => o.value), ['tap', 'auto']);
-  assert.deepEqual(specs[5].options.map((o) => o.value), ['animated', 'still']);
-  assert.equal(specs[5].value, 'still');
+  assert.deepEqual(specs[5].options.map((o) => o.label), ['Person', 'Simple figure']);
+  assert.deepEqual(specs[6].options.map((o) => o.value), ['animated', 'still']);
+  assert.equal(specs[6].value, 'still');
   for (const s of specs) {
     assert.ok(s.title && s.sub, `${s.id} has a title and a help line`);
     for (const o of s.options ?? []) assert.ok(o.label, `${s.id} ${o.value}`);
@@ -468,6 +469,8 @@ test('workout options: the settings patch of each change, and what the engine ta
   assert.deepEqual(workoutOptionPatch('voice', true), { feedback: { voice: true } });
   assert.deepEqual(workoutOptionPatch('figures', 'still'), { display: { figures: 'still' } });
   assert.equal(workoutOptionPatch('figures', 'art'), null);
+  assert.deepEqual(workoutOptionPatch('figureLook', 'simple'), { display: { figureLook: 'simple' } });   // 4.22 (D87)
+  assert.equal(workoutOptionPatch('figureLook', 'art'), null);
   assert.equal(workoutOptionPatch('nope', 1), null);
   assert.deepEqual(workoutOptionPatch('switchSec', 15), { strength: { switchSec: 15 } });   // 3.4
   assert.equal(workoutOptionPatch('switchSec', 3), null);

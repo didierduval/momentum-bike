@@ -941,6 +941,6 @@ test('css/workouts.css: every figure box is one track of its own size, so a wide
   assert.match(box[1], /display: grid;/);
   assert.match(box[1], /grid-template: minmax\(0, 1fr\) \/ minmax\(0, 1fr\);/);
   assert.match(box[1], /overflow: hidden;/);
-  assert.match(css, /:is\(\.wt-thumb, [^)]*\) > svg\.fig \{[^}]*width: 100%; height: 100%;/);
+  assert.match(css, /:is\(\.wt-thumb, [^)]*\) > \.fig \{[^}]*width: 100%; height: 100%;/);
   assert.match(css, /\.exc-tile__fig \{[^}]*height: 120px/);
 });

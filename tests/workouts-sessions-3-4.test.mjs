@@ -74,7 +74,7 @@ test('switch sides: settings.strength.switchSec 5 · 10 · 15 · 20 s (5), the e
 
 test('switch sides: Workout options and Settings › Strength have the row; the engine gets it during a workout', () => {
   assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'voice',
-    'figures']);   // 3.6 adjustSec: the − and + buttons
+    'figureLook', 'figures']);   // 3.6 adjustSec: the − and + buttons
   const spec = workoutOptionSpecs({ strength: { switchSec: 15 } }).find((s) => s.id === 'switchSec');
   assert.deepEqual([spec.kind, spec.title, spec.value], ['seg', 'Switch sides', 15]);
   assert.equal(spec.sub, 'The pause between the left and the right side of an exercise done on each side.');
