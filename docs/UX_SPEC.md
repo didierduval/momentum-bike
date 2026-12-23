@@ -7575,11 +7575,14 @@ lines at 320 px. Nothing is coloured and nothing is advised: "+0.3 kg a week" re
 two texts and then "See your weight trend".
 
 **The calorie goal sheet.** Under the segment, in "Worked out" and in "My number", a card shows when the log has enough to say
-(D86: food on 20 of the 28 days, a weigh-in on 8 of them and 21 days apart, an adult, no condition noted in the setup, a goal
-that is on, and a number 100 kcal or more from the one in use):
+(D86: food on 20 of the 28 days before today, a weigh-in on 8 of them and 21 days apart, an adult, no condition noted in the
+setup, a goal that is on, the 4 weeks that ended two weeks earlier saying the same when they can be asked, and a number
+200 kcal or more from the one in use):
 
-- one sentence, `food.goal.log.plain`: "Your log suggests about 2300 kcal a day."; when the number was held to 15 % of the
-  worked-out day or to the floor, `food.goal.log.less` or `.more`: "Your log suggests less. A careful step: 1900 kcal a day.";
+- one sentence, `food.goal.log.plain`: "Your log suggests about 2300 kcal a day." when the number is within 50 kcal of what
+  the log asks for; when the log asks for less or for more than the rule gives (15 % around the worked-out day, the floor),
+  `food.goal.log.less` or `.more`: "Your log suggests less. A careful step: 1900 kcal a day.". "Less" comes only with a
+  number under the goal in use, "more" only with one over it;
 - one small line, `food.goal.log.from`: "From 24 days of food and 12 days with a weigh-in in the last 4 weeks. Your workouts
   are in it.";
 - the button `food.goal.log.use` (find key `goal-log-use`).

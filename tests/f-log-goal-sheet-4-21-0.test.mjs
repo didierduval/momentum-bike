@@ -21,7 +21,7 @@ const day = (n, h = 12, m = 0) => new Date(2026, 11, 17 + n, h, m).getTime();
 const NOW = day(0, 18, 42);
 const ALL = Array.from({ length: 28 }, (_, i) => i - 28);
 const meals = (days, kcal) => days.map((d) => ({ id: `f${d}`, at: day(d), meal: 'lunch', name: 'Made-up meal', n: { kcal } }));
-const weighed = (days = [-28, -24, -20, -16, -12, -8, -4, 0], kg = 80) => ({ entries: days.map((d) => ({ id: `w${d}`, at: day(d, 7), kg })) });
+const weighed = (days = [-28, -24, -20, -16, -12, -8, -4, -1], kg = 80) => ({ entries: days.map((d) => ({ id: `w${d}`, at: day(d, 7), kg })) });
 
 /**
  * The sheet open on a fake page for a man of 40, 180 cm, 80 kg, some walking (the formula's day: 2380 kcal, its band
@@ -118,7 +118,7 @@ test('the three sentences: about, less and more; the number is the rule\'s', asy
   await onSheet(c, { kcal: 3090 }, async (app) => {
     assert.deepEqual(app.lines(), ['Your log suggests more. A careful step: 2700 kcal a day.', FROM, 'Use it']);
   });
-  await onSheet(c, { kcal: 2300, days: ALL.slice(4), food: { goalKcal: 2600 }, weights: weighed([-27, -24, -21, -18, -15, -12, -9, -6, -3, 0]) }, async (app) => {
+  await onSheet(c, { kcal: 2300, days: ALL.slice(4), food: { goalKcal: 2600 }, weights: weighed([-28, -25, -22, -19, -16, -13, -10, -7, -4, -1]) }, async (app) => {
     assert.deepEqual(app.mode(), ['My number']);
     assert.deepEqual(app.lines(), ['Your log suggests about 2300 kcal a day.',
       'From 24 days of food and 10 days with a weigh-in in the last 4 weeks. Your workouts are in it.', 'Use it']);
@@ -127,7 +127,7 @@ test('the three sentences: about, less and more; the number is the rule\'s', asy
   });
 });
 
-test('no card: "No goal", under 18, something missing, a condition noted by the setup, 19 days of food, 7 weigh-ins, nothing to say', async (c) => {
+test('no card: "No goal", under 18, something missing, a condition noted by the setup, 19 days of food, 7 days with a weigh-in, nothing to say', async (c) => {
   await onSheet(c, { food: { goalOff: true } }, async (app) => {
     assert.deepEqual([app.mode(), app.lines()], [['No goal'], null]);
     assert.equal(app.card().childElementCount, 0);
@@ -149,8 +149,10 @@ test('no card: "No goal", under 18, something missing, a condition noted by the 
   });
   await onSheet(c, { setup: { gentle: true } }, async (app) => assert.equal(app.lines(), null));
   await onSheet(c, { days: ALL.slice(9) }, async (app) => assert.equal(app.lines(), null));
-  await onSheet(c, { weights: weighed([-28, -24, -20, -16, -12, -8, 0]) }, async (app) => assert.equal(app.lines(), null));
+  await onSheet(c, { weights: weighed([-28, -24, -20, -16, -12, -8, -4]) }, async (app) => assert.equal(app.lines(), null));
+  await onSheet(c, { weights: weighed([-28, -24, -20, -16, -12, -8, -4, 0]) }, async (app) => assert.equal(app.lines(), null, 'today\'s weigh-in is not one of the 8'));
   await onSheet(c, { kcal: 2350 }, async (app) => assert.equal(app.lines(), null, '2350 is 30 from the goal in use'));
+  await onSheet(c, { kcal: 2200 }, async (app) => assert.equal(app.lines(), null, '2200 is 180 from it: under 200, nothing to say'));
   // in every one of them nothing was written
   await onSheet(c, { food: { goalOff: true } }, async (app) => {
     await tick(20);

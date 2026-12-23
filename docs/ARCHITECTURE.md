@@ -2569,8 +2569,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   and, under it, a button to the weight trend: two facts that belong together stood on two pages, and the goal sheet's own note
   ("Your weight over some weeks shows best whether it fits") left the sum to the person. Two parts, no new page, no new setting,
   the app stays 1.8.1 (UX §7.94).
-  **One window**: the 28 local days before today, for the line's average, for the suggestion's food and for its weigh-ins (those
-  also take today's). The card's average took 30 days before.
+  **One window**: the 28 local days before today, for the line's average, for the suggestion's food and for its weigh-ins
+  (today's food and today's weigh-in are not in the sum). The card's average took 30 days before.
   **The line** (`lookBack()`, js/core/food-back.js): the card "Last 7 days" ends with one row, "1640 kcal a day on average,
   weight −0.4 kg a week", and under it the days it counts; the row is the way to the weight page that the button was. Two
   facts, no advice, no colour. The weight part is the weight page's own pace (`weightPace()`), so two pages never say two
@@ -2591,15 +2591,32 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Its guards**, each as strict as what the rider was told or stricter: an adult whose age and height are known (the formula
   must exist: the number is held to it); not when the setup noted a condition (`setup.gentle`), not with the goal switched
   off, not under a healthy weight for the height; food on 20 of the 28 days, where a day under half of the middle logged day
-  does not count (most likely not logged to its end); a weigh-in on 8 days, one a day (the first), 21 days or more between
-  the first and the last; never more than 15 % from the formula's day (its base plus an average day's workouts), rounded to
-  50 inside that band; silent when the sum is more than 30 % off (a log that misses half of the food, a weight moved by
-  water); never under the floor (1,200 / 1,500, D60's neighbours in docs/health/README.md §5); shown only when it is 100 kcal
-  or more from the day in use. When the band or the floor held the number the card says "Your log suggests less (more). A
-  careful step: …", never "suggests about". Nothing is written without the tap; no toast, no reminder, no card on another page.
-  **What it is worth** (made-up months, tried before it was built): with a full log and regular weigh-ins the sum is about
-  twice as close as the formula, 9 of 10 within 130 to 200 kcal against 330 to 400; a log that misses food reads low, which
-  is what the band, the careful words and the silence beyond 30 % are for. It stays an offer.
+  is not one of the 20; a weigh-in on 8 of the 28 days, one a day (the first), 21 days or more between the first and the
+  last; never more than 15 % from the formula's day (its base plus an average day's workouts), rounded to 50 inside that
+  band; silent when the sum is more than 30 % off (a log that misses half of the food, a weight moved by water); never under
+  the floor (1,200 / 1,500, D60's neighbours in docs/health/README.md §5) with an average day's workouts on top, which is
+  where the formula's own day stops too.
+  **What a sceptic's numbers changed before the release** (a made-up world of 62 kinds of people and tens of thousands
+  of random months, run against the first rule; `LOG_GOAL` holds every number): (1) *Two readings of a day with little food.*
+  A day under half of the middle day may be a day not logged to its end or a fast day, and leaving such days out told
+  somebody who fasts two days a week to eat 500 kcal more. Both means are kept, and the one that asks for the smaller change
+  from the goal in use counts; with the goal in use between them the card is silent. (2) *A look two weeks back.* The same
+  sum on the 28 days that ended 14 days earlier, brought to today's workouts, must have asked for the same side by 100 kcal
+  or more, when those days have enough food and weigh-ins; nothing is stored for it. A new scale, another weigh-in time and
+  water bend the weight's line for some weeks only: cards 300 kcal or more too low after a scale that shows 1 kg more fell
+  from 44 to under 2 of 100 months, noise cards for somebody whose goal is exactly right from 18 of 100 months to none, and somebody
+  who taps "Use it" every time is offered a new number about once in 90 days, not ten times. (3) *200 kcal, not 100,* from
+  the day in use before there is a word: the sum itself is not surer than that. (4) *The words follow the step.* "About"
+  within 50 kcal of what the log asks for; "less" only for a step down from the day in use and "more" only for a step up, so
+  the card never names a number on the other side of the goal in use than the log points to. (5) *Today's weigh-in is not
+  in it*, as today's food is not: the small line never counts 29 days in 4 weeks.
+  *Else*: one mean and a limit on the days left out, which silences every log with a weekly fast day; a stored "last
+  offer" to stop the card from returning, which is a new field that older versions drop.
+  **What it is worth** (the same made-up months): with a full log and a weigh-in every morning the card is within about
+  150 kcal of the right number in 9 of 10 months, and closer than the goal in use in 99 of 100 cards. What stays: a log
+  that misses a fifth of the food every day reads 360 kcal low (and fits that log as long as the person keeps logging that
+  way), and weight that rises for weeks without being fat reads as eating too much; both stop at the band. Nothing is
+  written without the tap; no toast, no reminder, no card on another page. It stays an offer.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
