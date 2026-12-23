@@ -112,10 +112,11 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
     shows only when all five hold. (1) There is an average. (2) The profile is an adult's: under 18 the card never puts
     weight beside food. (3) The calorie goal is not switched off: who wants no goal, and whom the setup gave none, gets
     the average alone. (4) At least 14 days lie between the first and the last weigh-in of the pace: a pace of fewer
-    days is too unsure to stand beside food (the weight page shows its own from 7 days on). (5) The latest weigh-in is at most 7 days old,
-    so that both facts are about the same weeks (the weight page keeps a pace for 21 days). Without an average the row
-    only says "See your weight trend"; it always leads to the weight page. A pace that rounds to zero reads "0.0 kg a
-    week", as on the weight page. *Also possible:* a word such as "steady"; it would be the app's opinion.
+    days is too unsure to stand beside food (the weight page shows its own from 7 days on). (5) The latest weigh-in is
+    at most 7 days old, so that both facts are about the same weeks (the weight page keeps a pace for 21 days). Without
+    an average the row only says "See your weight trend"; it always leads to the weight page. A pace that rounds to
+    zero reads "0.0 kg a week", as on the weight page. *Also possible:* a word such as "steady"; it would be the app's
+    opinion.
 
 **Your other health apps**
 

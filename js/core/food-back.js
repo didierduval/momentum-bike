@@ -19,8 +19,9 @@ export const BACK = Object.freeze({ days: 28, paceSpanDays: 14, paceFreshDays: 7
  * `average`: the days with food among the BACK.days before today, { kcal, days }, or null when none has any.
  * `pace`: weightPace() of the weight log, or null unless there is an average, the profile is an adult's (under 18 the
  * card never puts weight beside food), the calorie goal is not switched off (who wants no goal, and whom the setup gave
- * none, gets the average alone), the pace spans at least BACK.paceSpanDays days (one of fewer days is too unsure to stand beside food) and
- * its latest weigh-in is at most BACK.paceFreshDays days old (so both facts are about the same weeks).
+ * none, gets the average alone), the pace spans at least BACK.paceSpanDays days (one of fewer days is too unsure to
+ * stand beside food) and its latest weigh-in is at most BACK.paceFreshDays days old (so both facts are about the same
+ * weeks).
  * @param {{ entries: object[], weights: unknown, settings: object|null|undefined, now: number }} input
  * @returns {{ average: { kcal: number, days: number }|null, pace: ReturnType<typeof weightPace> }}
  */
