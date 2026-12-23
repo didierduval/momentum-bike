@@ -70,31 +70,50 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    2. *The formula's own answer* must exist, whatever is chosen in the sheet: an age, a height and a weight (decision 7).
       Its base (decision 1 without the day's workouts, floored), its weight-goal part and its floor are taken from it.
    3. *Not under a healthy weight* for the height (BMI 18.5).
-   4. *Food*: the days with food among the 28 days before today (today is not over). A day counts only from half of the
-      middle day (the median; of an even count, the mean of the two middle ones): a day far under the others was most
-      likely not logged to its end. At least **20 days** must count. The intake is their mean.
-   5. *Weigh-ins*: those from the first of the 28 days up to now, one a day (the first of that day), through the weight
-      page's own line (`weightPace()`). At least **8 days with a weigh-in**, at least **21 days** from the first to the last.
-   6. *What the body used a day* = intake − the weight's change a day × 7,700 kcal per kg. The workouts are in it.
-   7. *An average day's workouts* = the counted workouts of the same 28 days / 28 (decision 1's rule: no demo rides,
-      nothing for an activity added by hand).
-   8. *The formula's day* = its base + that average. *Wanted* = what the body used + the weight-goal part exactly as the
-      formula takes it (its switch, the safe pace, the 750 / 500 kcal limits, decisions 2 and 3).
-   9. *Too far to believe*: wanted more than **30 %** under or over the formula's day means the log misses food or the
-      weight moved by water. The app stays silent.
-   10. *The band*: wanted is held to **15 %** around the formula's day. When it was held, the card says so: "Your log
-       suggests less. A careful step: 1900 kcal a day." (or "more").
-   11. *Rounded to 50 kcal*, towards the inside when the rounding would leave the band.
-   12. *Never under the floor* (decision 4) *and never over 6,000 kcal*, the most a number of one's own can be; held there,
-       the card says "less" or "more" too.
-   13. *Already there*: less than **100 kcal** from the goal in use (your own number; else the formula's base, plus the
-       average day's workouts when they are added) is nothing to say.
-   14. The answer: the number, whether it was held, and what it was made of (days of food, days with a weigh-in).
+   4. *Food*: the days with food among the 28 days before today (today is not over). A day under half of the middle
+      day (the median; of an even count, the mean of the two middle ones) was most likely not logged to its end: at
+      least **20 days** must be left without those. Two means are kept: of the days logged to their end, and of every
+      day with food as it stands (step 8).
+   5. *Weigh-ins*: those of the same 28 days (today's is not one of them), one a day (the first of that day), through
+      the weight page's own line (`weightPace()`). At least **8 days with a weigh-in**, at least **21 days** from the
+      first to the last.
+   6. *What went into the weight a day* = the weight's change a day × 7,700 kcal per kg. *An average day's workouts* =
+      the counted workouts of the same 28 days / 28 (decision 1's rule: no demo rides, nothing for an activity added
+      by hand).
+   7. *The formula's day* = its base + that average. *The goal in use* = your own number; else the formula's base,
+      plus the average day's workouts when they are added.
+   8. *What the log asks for* = what was eaten − what went into the weight + the weight-goal part exactly as the
+      formula takes it (its switch, the safe pace, the 750 / 500 kcal limits, decisions 2 and 3). The workouts are in
+      it. Nobody can tell a day not logged to its end from a day with little food (a fast day, a day in bed), so there
+      are two answers, one from each mean of step 4, and the one that asks for the **smaller change** from the goal
+      in use counts. With the goal in use between the two: nothing to say.
+   9. *Two weeks earlier.* The same sum is made for the 28 days that ended 14 days before today, when they have enough
+      food and weigh-ins (steps 4 and 5), and brought to today's workouts. It must have asked for the same side, at
+      least **100 kcal** from the goal in use. A new scale, a weigh-in at another time of day and water that comes and
+      goes (with the monthly cycle too) bend the weight's line for some weeks and then no more; a real difference stays.
+   10. *Too far to believe*: more than **30 %** under or over the formula's day means the log misses food or the
+       weight moved by water. The app stays silent.
+   11. *The band*: the number is held to **15 %** around the formula's day.
+   12. *Rounded to 50 kcal*, towards the inside when the rounding would leave the band.
+   13. *Never under the floor* (decision 4) *with the average day's workouts on top* (rounded up to 50), as the
+       formula's own day never is, *and never over 6,000 kcal*, the most a number of one's own can be.
+   14. *The words.* Within 50 kcal of what the log asks for: "Your log suggests about 2100 kcal a day." Else the log
+       asks for less, or for more, than the rule gives: "Your log suggests less. A careful step: 1900 kcal a day." (or
+       "more"). "Less" is only said for a step down from the goal in use, "more" only for a step up: a number on the
+       other side of the goal in use is never shown.
+   15. *Already there*: less than **200 kcal** from the goal in use is nothing to say; the sum is not surer than that.
+   16. The answer: the number, its words, and what it was made of (days of food, days with a weigh-in).
    Why your own number: nothing new is stored, so a device not yet updated keeps it, a day's goal still has one rule
    everywhere (`dayGoal()`), and you see the number and can change it. A number of one's own is the whole day, the same
    every day, with no workouts added: that is why the sum keeps the workouts in and the small line says so.
    Why so careful: with a full log the sum is about twice as close as the formula, but a log that misses food always
-   reads low. The half-day rule, the 30 % silence, the band and the words "a careful step" are there for that.
+   reads low, and a scale's line bends for reasons that are not fat. The rule was tried on many thousand made-up months
+   before the release, and steps 8, 9, 13, 14 and the 200 kcal of step 15 came from that: after a new scale that shows
+   1 kg more, the card was 300 kcal or more too low in 44 of 100 months before them and in fewer than 2 after. What stays: somebody who
+   logs only a part of their food, the same way every day, is offered a number in their own way of logging (it fits
+   the log it is compared with, and is too low once they log everything); and a body that gains weight for weeks
+   without it being fat reads as eating too much. Both can be 300 kcal a day off, never further than the band, so it
+   stays an offer.
    *Also possible:* a new setting "everyday need from the log" with each day's workouts on top; a device still on an
    older version would drop it without a word, and the stored number would go stale as the weight changes.
 

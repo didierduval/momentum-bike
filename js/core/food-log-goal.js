@@ -4,8 +4,10 @@
 //
 // It is a number about how much somebody eats, so every doubt ends in no answer at all: adults only, never when the setup
 // noted a condition, never with the goal switched off, never under a healthy weight, only from 20 days of food and 8 days
-// with a weigh-in over 3 weeks, never more than 15 % from the formula's own number, never under the floor, and silent when
-// the log and the formula are too far apart to believe the log. Pure: `now` is given, nothing given is changed.
+// with a weigh-in over 3 weeks, never against one of the two ways to read the days with little food, never when the 4
+// weeks that ended two weeks earlier said something else, never more than 15 % from the formula's own number, never
+// under the floor with an average day's workouts on top, and silent when the log and the formula are too far apart to
+// believe the log. Pure: `now` is given, nothing given is changed.
 
 import { dayKey, keyStart, shiftDay } from './day.js';
 import { foodDays } from './food.js';
@@ -17,10 +19,12 @@ import { KCAL_PER_KG, healthyRange, weighIns, weightPace } from './weight.js';
  * The numbers of the rule: the days looked at (the 28 before today), the days of food it takes at least, from which
  * share of the middle day a day counts as logged to its end, the days with a weigh-in and the days they must span, how
  * far from the formula's number the answer may lie (the band), from where the log is not believed at all (far), what the
- * answer is rounded to, and how far from the goal in use it must be to be worth a word.
+ * answer is rounded to, how far from the goal in use it must be to be worth a word (apart), how many days earlier the
+ * same sum is made once more (back), and how far from the goal in use that earlier sum must lie, on the same side
+ * (backApart).
  */
 export const LOG_GOAL = Object.freeze({ days: 28, foodDays: 20, half: 0.5, weighDays: 8, spanDays: 21,
-  band: 0.15, far: 0.30, step: 50, apart: 100 });
+  band: 0.15, far: 0.30, step: 50, apart: 200, back: 14, backApart: 100 });
 /** The most a number of one's own can be (js/core/food-settings.js). */
 const KCAL_MAX = 6000;
 
@@ -34,8 +38,43 @@ function median(list) {
 }
 
 /**
+ * What the 28 days before the day `end` say (steps 4 to 6), or null when they say too little. `end` itself is not in
+ * it: neither its food nor its weigh-ins.
+ * @param {{ weights?: unknown, entries?: object[], records?: object[] }} log
+ * @param {string} end a day key
+ * @returns {null | { whole: { kcal: number, days: number }, all: { kcal: number, days: number },
+ *   pace: NonNullable<ReturnType<typeof weightPace>>, went: number, workouts: number }}
+ */
+function monthBefore({ weights, entries, records }, end) {
+  // 4. the food: the mean of the days logged to their end, and the mean of every day with food as it stands
+  const days = Array.from({ length: LOG_GOAL.days }, (_, i) => shiftDay(end, i - LOG_GOAL.days));
+  const eaten = foodDays(entries, days).filter((d) => d.sum).map((d) => d.sum.kcal);
+  if (!eaten.length) return null;
+  const mid = median(eaten);
+  const whole = eaten.filter((kcal) => kcal >= LOG_GOAL.half * mid);
+  if (whole.length < LOG_GOAL.foodDays) return null;
+
+  // 5. the weigh-ins of the same days, one a day: the first of that day
+  const from = keyStart(days[0]);
+  const to = keyStart(end);
+  const seen = new Set();
+  const first = weighIns(weights).filter((e) => e.at >= from && e.at < to).sort((a, b) => a.at - b.at).filter((e) => {
+    const day = dayKey(e.at);
+    return seen.has(day) ? false : !!seen.add(day);
+  });
+  const pace = weightPace({ entries: first });
+  if (!pace || pace.n < LOG_GOAL.weighDays || pace.days < LOG_GOAL.spanDays) return null;
+
+  // 6. what went into the weight a day, and an average day's workouts of the same days
+  const workouts = days.reduce((sum, day) => sum + workoutKcalOn(records, day), 0) / LOG_GOAL.days;
+  return { whole: { kcal: mean(whole), days: whole.length }, all: { kcal: mean(eaten), days: eaten.length },
+    pace, went: pace.perDay * KCAL_PER_KG, workouts };
+}
+
+/**
  * The calorie number the log suggests for a day, workouts in it, or null: no number to give.
- * `held`: the log asked for less ('less') or more ('more') than the answer, which stays in the band or at a limit.
+ * `held`: null when the number is what the log asks for, to the 50; 'less' or 'more' when the log asks for less or for
+ * more than the number, which then is the furthest the rule goes: a step down ('less') or up ('more') from the goal in use.
  * @param {{ settings: object, weights?: unknown, entries?: object[], records?: object[], now: number }} o the settings,
  *   the weight log, the food log's entries, every activity record, and the moment
  * @returns {null | { kcal: number, held: null|'less'|'more', need: number, food: { kcal: number, days: number },
@@ -60,65 +99,64 @@ export function logGoal({ settings, weights, entries, records = [], now }) {
   const low = healthyRange(knownHeight(settings?.profile))?.minKg;
   if (!isNum(kg) || !isNum(low) || kg < low) return null;
 
-  // 4. the food of the 28 days before today (today is not over); a day far under the others was not logged to its end
+  // 4 to 6. the 28 days before today (today is not over)
   const today = dayKey(now);
-  const days = Array.from({ length: LOG_GOAL.days }, (_, i) => shiftDay(today, i - LOG_GOAL.days));
-  const eaten = foodDays(entries, days).filter((d) => d.sum).map((d) => d.sum.kcal);
-  if (!eaten.length) return null;
-  const mid = median(eaten);
-  const whole = eaten.filter((kcal) => kcal >= LOG_GOAL.half * mid);
-  if (whole.length < LOG_GOAL.foodDays) return null;
-  const intake = mean(whole);
+  const log = { weights, entries, records };
+  const month = monthBefore(log, today);
+  if (!month) return null;
 
-  // 5. the weigh-ins of the same days and of today up to now, one a day: the first of that day
-  const from = keyStart(days[0]);
-  const seen = new Set();
-  const first = weighIns(weights).filter((e) => e.at >= from && e.at <= now).sort((a, b) => a.at - b.at).filter((e) => {
-    const day = dayKey(e.at);
-    return seen.has(day) ? false : !!seen.add(day);
-  });
-  const pace = weightPace({ entries: first });
-  if (!pace || pace.n < LOG_GOAL.weighDays || pace.days < LOG_GOAL.spanDays) return null;
+  // 7. the formula's day and the day in use, both with an average day's workouts
+  const formula = base + month.workouts;
+  const inUse = goal.kind === 'own' ? goal.kcal : base + (food.addWorkouts === false ? 0 : month.workouts);
+  if (!isNum(formula) || !isNum(inUse)) return null;
 
-  // 6. what the body used a day: what was eaten, less what went into the weight (the workouts are in it)
-  const need = intake - pace.perDay * KCAL_PER_KG;
-  // 7. an average day's workouts of the same days
-  const avgW = days.reduce((sum, day) => sum + workoutKcalOn(records, day), 0) / LOG_GOAL.days;
-  // 8. the formula's day, and the day the log asks for: the weight goal as the formula takes it (switch, safe pace, caps)
-  const formula = base + avgW;
-  const wanted = need + gap;
-  if (!isNum(formula) || !isNum(wanted)) return null;
+  // 8. the day the log asks for: what was eaten, less what went into the weight, with the weight goal as the formula takes
+  //    it. A day far under the others was not logged to its end, or little was eaten: nobody can tell, so there are two
+  //    answers, and the one that asks for the smaller change counts. With the goal in use between them: nothing to say.
+  const asks = (m, part) => m[part].kcal - m.went + gap;
+  const down = inUse > asks(month, 'whole');
+  const up = inUse < asks(month, 'all');
+  if (!down && !up) return null;
+  const part = down ? 'whole' : 'all';
+  const wanted = asks(month, part);
+  if (!isNum(wanted)) return null;
 
-  // 9. too far to believe: a log that misses half of the food, a weight moved by water
+  // 9. the 28 days that ended two weeks earlier, when they say enough: they must have asked for the same side, with
+  //    today's workouts. A new scale, a weigh-in at another time of day, water that comes and goes do not last that long.
+  const earlier = monthBefore(log, shiftDay(today, -LOG_GOAL.back));
+  if (earlier) {
+    const then = asks(earlier, part) - earlier.workouts + month.workouts;
+    if (down ? !(then <= inUse - LOG_GOAL.backApart) : !(then >= inUse + LOG_GOAL.backApart)) return null;
+  }
+
+  // 10. too far to believe: a log that misses half of the food, a weight moved by water
   if (wanted < formula * (1 - LOG_GOAL.far) || wanted > formula * (1 + LOG_GOAL.far)) return null;
 
-  // 10. the band around the formula's day
+  // 11. the band around the formula's day
   const lo = formula * (1 - LOG_GOAL.band);
   const hi = formula * (1 + LOG_GOAL.band);
-  let held = wanted < lo ? 'less' : wanted > hi ? 'more' : null;
   const x = Math.min(hi, Math.max(lo, wanted));
 
-  // 11. rounded to 50, never out of the band
+  // 12. rounded to 50, never out of the band
   const { step } = LOG_GOAL;
   let kcal = Math.round(x / step) * step;
   if (kcal < lo) kcal = Math.ceil(lo / step) * step;
   if (kcal > hi) kcal = Math.floor(hi / step) * step;
 
-  // 12. never under the floor, never over what a number of one's own can be
-  if (kcal < floor) {
-    kcal = floor;
-    held = 'less';
-  }
-  if (kcal > KCAL_MAX) {
-    kcal = KCAL_MAX;
-    held = 'more';
-  }
+  // 13. never under the floor with an average day's workouts on top (the formula holds its day there too), never over
+  //     what a number of one's own can be
+  kcal = Math.min(KCAL_MAX, Math.max(kcal, Math.ceil((floor + month.workouts) / step) * step));
 
-  // 13. already there: the goal in use is this number, near enough
-  const inUse = goal.kind === 'own' ? goal.kcal : base + (food.addWorkouts === false ? 0 : avgW);
+  // 14. the words: "about" when the number is what the log asks for, to the 50; else the log asks for less or for more
+  //     than the rule gives, and the number is a step from the goal in use towards it, never away from it
+  const held = Math.abs(wanted - kcal) < step ? null : wanted < kcal ? 'less' : 'more';
+  if ((held === 'less' && kcal >= inUse) || (held === 'more' && kcal <= inUse)) return null;
+
+  // 15. already there: the goal in use is this number, near enough
   if (Math.abs(kcal - inUse) < LOG_GOAL.apart) return null;
 
-  // 14. the answer, with what it was made of
-  return { kcal, held, need: Math.round(need), food: { kcal: Math.round(intake), days: whole.length },
-    weigh: { days: pace.n, span: pace.days }, perWeek: pace.perWeek, formula: Math.round(formula), inUse: Math.round(inUse), floor };
+  // 16. the answer, with what it was made of
+  return { kcal, held, need: Math.round(wanted - gap), food: { kcal: Math.round(month[part].kcal), days: month[part].days },
+    weigh: { days: month.pace.n, span: month.pace.days }, perWeek: month.pace.perWeek, formula: Math.round(formula),
+    inUse: Math.round(inUse), floor };
 }
