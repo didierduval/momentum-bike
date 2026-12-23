@@ -881,7 +881,8 @@ class StrengthPage {
     const { h } = this;
     const items = strengthBig3(this.record);
     const caption = strengthCaption(this.record, this.units);
-    return h('div', { class: ['big3', items.length === 2 && 'big3--two'] },
+    // 4.19.0 (D84): one tile alone (an activity added by hand has its time only) takes the whole width
+    return h('div', { class: ['big3', items.length === 2 && 'big3--two', items.length === 1 && 'big3--one'] },
       items.map((it) => h('div', { class: 'big3__item', role: 'group',
         'aria-label': t('sr.tile', { label: it.label, value: it.value, unit: null, est: it.est ? true : null }) },
       h('div', { class: 'big3__val', 'aria-hidden': 'true' }, it.value),

@@ -7426,13 +7426,16 @@ time: no distance, no calories, no heart rate. What counts it and what leaves it
 - **Day** and **Time**: the time is the start. Opened without a day, the start is now less the minutes shown, and it
   follows the minutes until Day or Time is touched; then it stays. Opened for a day of the calendar, it is that day at
   the same time of day, and the minutes no longer move it (today's cell: as without a day).
-- **Save**. When an entry is changed (the title is "Change the activity", the sheet is filled in), **Delete** stands below it.
+- **Save**. When an entry is changed (the title is "Change the activity", the sheet is filled in), **Delete** stands
+  below it, and the parts above close up a little (8 px between them, chips of 50 px) so that the sheet still shows whole.
 
 Refused with the message line of the sheet, never put right without a word: a start after now, the day and the time taken
 together ("That time is still to come: choose now or earlier."; the end may lie after now); a day more than 31 days before
 today ("Choose a day in the last 31 days."; the day field offers those days only, and an entry that is older keeps its own
 day when it is changed); an empty day or time ("Choose a day and a time."). When adding, the sheet fits a 320 × 648 px
-phone without scrolling. It is a plain sheet: closing it drops what it held.
+phone without scrolling, also with a message of two lines; when changing, it fits without a message, and a message is
+brought into view. When it opens, the focus goes to the pressed sport, else to the first one, never into a field (no
+keyboard comes up). It is a plain sheet: closing it drops what it held.
 
 **Where it opens.** Progress › ⋯, whose button is now named "More": **Add an activity** is its first row, above the
 backup. Progress with no activity yet: a second button, **Add an activity**, under the one to Train. The month's
@@ -7450,13 +7453,15 @@ sport, the start, the end and the time only: the name given by Rename and the no
 
 **How it reads.** Its name is the word of its sport, "Activity" for Other, until it is renamed. In the list: the icon of
 the sport in the cardio colour (a swimmer `i-swim` and a ball `i-ball` are new in the sprite), the name, and
-"18:00 · 45 min · by hand"; no number on the right. It is listed under All and under Workouts. The month card never counts
-fewer things than the rows show: where it would say "0 Workouts" above listed activities, its first cell is Activities,
-with their number. Its page (`#/ride/<id>`): the name as the title; under it the day, "18:00–18:45" and the sport; one
-tile, TIME; Notes; under About this data "Added by hand: only its time counts." and "Friends and Health Connect do not get
-it."; ⋯ holds **Change…** (the sheet, filled in), Rename, Copy summary text and Delete. There is no "Add to a session…"
-and no "Share with friends", on the page and in the row's hold menu, which starts with Change…, too: a session can be
-shared by picture and link, and no other activity's "Add to a session…" takes one in.
+"18:00 · 45 min · by hand"; no number on the right. It is listed under All and under Workouts. Where the month lists
+an activity added by hand, or nothing that counts as a workout, the first cell of the month card is Activities with the
+number of what it lists — not "0 Workouts" above listed activities, not "2 Workouts" above six rows; a month of
+workouts alone says Workouts, as before. Its page (`#/ride/<id>`): the name as the title; under it the day,
+"18:00–18:45" and the sport; one tile, TIME, across the card; Notes; under About this data "Added by hand: only its
+time counts." and "Friends and Health Connect do not get it."; ⋯ holds **Change…** (the sheet, filled in), Rename,
+Copy summary text and Delete. There is no "Add to a session…" and no "Share with friends", on the page and in the
+row's hold menu, which starts with Change…, too: a session can be shared by picture and link, and no other activity's
+"Add to a session…" takes one in.
 
 Words (`hand.*`; FR *tu*, DE *du*). Ride, Walk and Run are `out.sport.*`, Strength is `str.kind.strength`, the name
 "Activity" is `str.kind.other`, the menu button `wt.menu`, Day and Time `wgt.sheet.day` and `wgt.sheet.time`; French

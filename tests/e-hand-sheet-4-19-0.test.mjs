@@ -27,7 +27,9 @@ import { addHand, changeHand, openHandSheet } from '../js/ui/hand-sheet.js';
 import { HAND_ICON, handAboutLines, handChipWord, handIcon, handRowLine, handWord } from '../js/ui/hand-words.js';
 import { RUN } from '../js/ui/search.js';
 import { PLACES, findIn, searchIndex } from '../js/ui/search-index.js';
-import { addsByHand, calendarCells, filterByType, historyType, monthCells, recordName, workoutRowModel } from '../js/ui/views/history.js';
+import {
+  addsByHand, calendarCells, filterByType, historyType, listsByHand, monthCells, recordName, workoutRowModel,
+} from '../js/ui/views/history.js';
 import { strengthAboutLines, strengthBig3, strengthHeadLine, strengthName } from '../js/ui/views/strength-detail.js';
 import { fakeDocument, fakeEvents, tick } from './fakes/fake-dom.mjs';
 import { fakeIndexedDB } from './fakes/fake-idb.mjs';
@@ -212,6 +214,7 @@ test('the first time: no sport is pressed and Save asks for one; then 47 typed m
     assert.deepEqual(HAND_SPORTS.map((x) => app.chip(x).textContent), ['Ride', 'Walk', 'Run', 'Swim', 'Football', 'Strength', 'Other']);
     assert.deepEqual([app.pressed(), app.minutes(), app.day().value, app.time().value, s.actions.length], [[], '30min', '2026-12-17', '18:12', 1]);
     assert.deepEqual([app.day().getAttribute('min'), app.day().getAttribute('max')], ['2026-11-16', '2026-12-17']);
+    assert.deepEqual([s.el.className, s.initialFocus === app.chip('ride')], ['hand-sheet', true], 'the focus on the first sport: no field, no keyboard');
     await app.save();
     assert.deepEqual([app.message(), s.open, app.said.length, app.sent.length, (await app.stored()).length], ['Choose what it was.', true, 0, 0, 0]);
     app.chip('football').click();
@@ -231,6 +234,7 @@ test('the second time it starts as the last one was; Undo after adding deletes i
   await onApp(c, { records: [hand('h1', at(12, 16), 90, 'football'), hand('h2', at(5, 10), 45, 'swim'), lift('s1', at(16, 7))] }, async (app) => {
     await openHandSheet(app.ctx);
     assert.deepEqual([app.pressed(), app.minutes(), app.time().value], [['football'], '90min', '17:12']);
+    assert.equal(app.sheet().initialFocus, app.chip('football'), 'the focus on the pressed sport');
     await app.save();
     assert.deepEqual((await app.stored()).map((r) => r.id), ['h2', 'h1', 's1', `h${NOW}`]);
     assert.equal(app.said[0].text, 'Football added');
@@ -286,11 +290,16 @@ test('refused in the sheet, nothing stored: a start later today, a day 40 days b
     await openHandSheet(app.ctx);
     app.chip('run').click();
     app.touch(app.time(), '19:30');
+    const line = app.sheet().el.querySelector('.field__error');
+    const shown = [];
+    line.scrollIntoView = (how) => shown.push(how);
     await app.save();
     assert.equal(app.message(), 'That time is still to come: choose now or earlier.');
+    assert.deepEqual(shown, [{ block: 'nearest' }], 'the message is brought into view: a sheet that scrolls would hide it under Save');
     app.touch(app.time(), '18:30');   // the end lies after now, the start does not
     app.touch(app.day(), '2026-11-07');
     assert.equal(app.message(), null, 'a change takes the message away');
+    assert.equal(shown.length, 1, 'nothing to bring into view when the message goes');
     await app.save();
     assert.equal(app.message(), 'Choose a day in the last 31 days.');
     app.touch(app.day(), '2026-12-17');
@@ -301,6 +310,7 @@ test('refused in the sheet, nothing stored: a start later today, a day 40 days b
     app.type('784');
     await app.save();
     assert.deepEqual([app.minutes(), app.message()], ['600min', 'That looks high — check it?'], 'said, and not saved at once');
+    assert.equal(shown.length, 4, 'each of the four messages was brought into view');
     assert.deepEqual([app.sheet().open, app.said.length, app.sent.length, (await app.stored()).length], [true, 0, 0, 0]);
     app.step(-1);
     app.type('60');
@@ -319,6 +329,7 @@ test('changing: the sheet filled in, Delete beside Save; only the four things ar
     assert.equal(s.title, 'Change the activity');
     assert.deepEqual([app.pressed(), app.minutes(), app.day().value, app.time().value], [['football'], '90min', '2026-12-12', '16:00']);
     assert.deepEqual(s.actions.map((b) => [b.textContent, b.dataset.fk]), [['Save', 'hand-save'], ['Delete', 'hand-delete']]);
+    assert.deepEqual([s.el.className, s.initialFocus === app.chip('football')], ['hand-sheet hand-sheet--edit', true]);
     app.chip('swim').click();
     app.step(-1);
     assert.equal(app.time().value, '16:00', 'the minutes never move the start of an entry');
@@ -407,9 +418,13 @@ test('its page: the day, the time span and the sport under the name; one TIME ti
   assert.equal(strengthHeadLine(swim, NOW), 'Sat 12 Dec · 18:00–18:45 · Swim');
   assert.equal(strengthHeadLine(hand('h1', at(12, 18), 45, 'other'), NOW), 'Sat 12 Dec · 18:00–18:45 · Activity');
   assert.deepEqual(strengthBig3(swim).map((x) => [x.key, x.value]), [['time', '45:00']]);
+  assert.deepEqual(strengthBig3(hand('h2', at(12, 16), 90, 'football')).map((x) => x.value), ['1:30:00'], 'wider than a third of the card');
   assert.deepEqual(strengthAboutLines(swim), ['Added by hand: only its time counts.', 'Friends and Health Connect do not get it.']);
   assert.deepEqual(strengthAboutLines({ id: 'x', kind: 'cardio', startedAt: at(2), summary: {} }), [EN['str.newer']]);
   const page = read('js/ui/views/strength-detail.js');
+  // the one tile takes the whole width: in a third of the card "1:30:00" ran over its column (tools/look/check.mjs)
+  assert.match(page, /class: \['big3', items\.length === 2 && 'big3--two', items\.length === 1 && 'big3--one'\]/);
+  assert.match(read('css/strength-log.css'), /\n\.big3--one \{ grid-template-columns: minmax\(0, 1fr\); \}\n/);
   assert.match(page, /isHand\(r\) \? null : friendsRow\(this\.ctx, r\)/, 'no Share with friends on its page');
   const menu = page.slice(page.indexOf('  openMenu() {'), page.indexOf('  openRename() {'));
   assert.match(menu, /isHand\(this\.record\) && \['edit', t\('hand\.change'\), \(\) => openHandSheet\(this\.ctx, \{ entry: this\.record,\n\s*openSheet: \(content, opts\) => this\.openSheet\(content, opts\), remove: \(\) => this\.deleteRecord\(\) \}\)/);
@@ -426,7 +441,7 @@ test('no "Add to a session…" for an entry by hand, and no other activity\'s sh
   assert.deepEqual(joinPlan([h1, a, b], { ids: ['h1', 's1', 'r1'], name: 'Saturday' }).map(([id]) => id), ['s1', 'r1']);
 });
 
-test('the filters: listed under All and Workouts; the month card never says "0 WORKOUTS" above listed activities', () => {
+test('the filters: listed under All and Workouts; the month card never counts fewer than the rows of a month with one by hand', () => {
   const swim = hand('h1', at(12, 16), 45, 'swim');
   const all = [swim, lift('s1', at(15, 7)), ride('r1', at(16, 18))];
   assert.deepEqual(['all', 'workouts', 'rides', 'outdoor'].map((type) => filterByType(all, type).includes(swim)), [true, true, false, false]);
@@ -435,8 +450,18 @@ test('the filters: listed under All and Workouts; the month card never says "0 W
   const only = { mixed: true, rides: false };
   assert.deepEqual(month([swim, hand('h2', at(8, 16), 60, 'football')], 'all', only), { value: '2', label: 'Activities' });
   assert.deepEqual(month([swim], 'workouts', { mixed: true, rides: true }), { value: '1', label: 'Activities' });
-  assert.deepEqual(month([swim, lift('s1', at(15, 7))], 'workouts', only), { value: '1', label: 'Workouts' }, 'a counted workout: as before');
-  assert.deepEqual(month([], 'workouts', only), { value: '0', label: 'Workouts' }, 'an empty month: as before');
+  // beside counted workouts: the card of a month that lists one by hand counts all it lists, not "2 WORKOUTS" above three rows
+  const two = [lift('s1', at(15, 7)), lift('s2', at(9, 7))];
+  const mixed = [swim, ...two];
+  const byHand = (list) => ({ ...only, hand: listsByHand(list, at(1), at(32)) });
+  assert.deepEqual(month(mixed, 'workouts', byHand(mixed)), { value: '3', label: 'Activities' });
+  assert.deepEqual(month(mixed, 'all', byHand(mixed)), { value: '3', label: 'Activities' }, 'All, in a history without a ride');
+  assert.deepEqual(month(two, 'workouts', byHand(two)), { value: '2', label: 'Workouts' }, 'workouts alone: as before');
+  assert.deepEqual(month([], 'workouts', byHand([])), { value: '0', label: 'Workouts' }, 'an empty month: as before');
+  assert.deepEqual([listsByHand(mixed, at(1), at(32)), listsByHand(two, at(1), at(32)), listsByHand([swim], at(1), at(12)),
+    listsByHand([swim], at(13), at(32)), listsByHand(null, at(1), at(32))], [true, false, false, false, false], 'the month\'s own records only');
+  assert.equal(monthCells(rideTotals(mixed, { from: at(1), to: at(32) }), 'workouts', byHand(mixed)).third, 'reps', 'no new cells');
+  assert.match(read('js/ui/views/history.js'), /hand: listsByHand\(this\.list, m0, next\)/, 'the card asks for its own month');
   assert.deepEqual(month(all, 'all', { mixed: true, rides: true }), { value: '3', label: 'Activities' });
 });
 
@@ -452,7 +477,7 @@ test('the calendar: an empty day, today or one of the 31 days before, adds an ac
   assert.deepEqual(days(new Date(2026, 9, 1).getTime()), []);
   assert.deepEqual([days(at(1), 'rides'), days(at(1), 'outdoor')], [[], []], 'a filter that would not list the entry');
   const view = read('js/ui/views/history.js');
-  assert.match(view, /if \(addsByHand\(c, this\.type, now\)\) \{[^\n]*\n\s*return h\('button', \{ class: cls, type: 'button', 'aria-label': t\('hand\.day', \{ day: dayLabel\(c\.ms, now\) \}\),\n\s*dataset: \{ add: c\.key \}, onClick: \(\) => this\.openHand\(\{ day: c\.ms \}\) \}, String\(c\.day\)\);/);
+  assert.match(view, /if \(addsByHand\(c, this\.type, now\)\) \{[^\n]*\n\s*return h\('button', \{ class: cls, type: 'button', 'aria-label': t\('hand\.day', \{ day: dayLabel\(c\.ms, now\) \}\),\n\s*dataset: \{ add: c\.key, fk: `hand-day-\$\{c\.key\}` \}, onClick: \(\) => this\.openHand\(\{ day: c\.ms \}\) \}, String\(c\.day\)\);/);
 });
 
 test('Progress: "Add an activity" first in the menu, which is named More; a second button on the empty page; Change… in the hold menu', () => {
@@ -600,6 +625,8 @@ test('the sheet\'s styles: two rows of four sports that never scroll sideways, a
   assert.match(css, /\.hand-chips \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, auto\)\); gap: 8px 6px; \}/);
   assert.match(css, /\.hand-chips \.chip \{ flex-direction: column; [^}]*min-width: 0; height: 54px; [^}]*font-size: 12px;[^}]*\}/);
   assert.match(css, /\.hand-sheet__lead \{ margin: 0; font-size: 13px; line-height: 1\.35; color: var\(--c-text-2\); \}/);
+  // changing: Delete stands under Save, the rest closes up so that the sheet still shows whole on the 320 x 648 px phone
+  assert.match(css, /\.hand-sheet--edit \{ gap: 8px; \}\n\.hand-sheet--edit \.hand-chips \.chip \{ height: 50px; \}/);
   const sheet = read('js/ui/hand-sheet.js');
   assert.match(sheet, /h\('div', \{ class: 'hand-chips', role: 'group', 'aria-labelledby': ids\.what \}, chips\)/);
   const code = sheet.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');

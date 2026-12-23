@@ -136,19 +136,21 @@ export function recordName(record) {
  * every listed kind's; the view draws TIME and KM.
  * @param {ReturnType<typeof rideTotals>} cur the month's rideTotals() of the listed records
  * @param {'all'|'rides'|'outdoor'|'workouts'} type
- * @param {{ mixed?: boolean, rides?: boolean, machines?: boolean }} [opts] mixed: the history holds a record that is
- *   not a ride; rides: it holds one with a distance, a ride, a walk, a machine session (a history of workouts only
- *   shows the Workouts cells: no "0.0 KM"); machines: it holds a machine session
+ * @param {{ mixed?: boolean, rides?: boolean, machines?: boolean, hand?: boolean }} [opts] mixed: the history holds a
+ *   record that is not a ride; rides: it holds one with a distance, a ride, a walk, a machine session (a history of
+ *   workouts only shows the Workouts cells: no "0.0 KM"); machines: it holds a machine session; hand (4.19.0): the
+ *   month lists an activity added by hand (listsByHand)
  * @returns {{ count: { value: string, label: string }, third: 'distance'|'reps', reps: string }}
  */
-export function monthCells(cur, type, { mixed = false, rides = true, machines = false } = {}) {
+export function monthCells(cur, type, { mixed = false, rides = true, machines = false, hand = false } = {}) {
   if (type === 'outdoor' || (type === 'rides' && machines)) {   // 3.0: outdoor activities, with their distance
     return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
   }
   if (type === 'workouts' || (type === 'all' && mixed && !rides)) {
-    // 4.19.0 (D84): never fewer than the rows show — a month whose activities are no counted workout (added by hand)
-    // says how many activities it lists, not "0 WORKOUTS"
-    const listed = !(cur?.workouts > 0) && cur?.activities > 0;
+    // 4.19.0 (D84): never fewer than the rows show — a month that lists an activity added by hand, or nothing that
+    // counts as a workout, says how many activities it lists: not "0 WORKOUTS" above them, not "2 WORKOUTS" above
+    // six rows. Workouts alone stay WORKOUTS and their number.
+    const listed = cur?.activities > 0 && (hand || !(cur.workouts > 0));
     return { count: listed ? { value: fmtInt(cur.activities), label: t('hist.month.activities') }
       : { value: fmtInt(cur?.workouts ?? 0), label: t('hist.month.workouts') }, third: 'reps', reps: fmtInt(cur?.reps ?? 0) };
   }
@@ -156,6 +158,18 @@ export function monthCells(cur, type, { mixed = false, rides = true, machines = 
     return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
   }
   return { count: { value: String(cur?.rides ?? 0), label: t('hist.month.rides') }, third: 'distance', reps: '' };
+}
+
+/**
+ * 4.19.0 (D84): whether the records listed in [from, to) hold an activity added by hand — then the month card counts
+ * activities, not workouts (monthCells).
+ * @param {object[]} list the listed records
+ * @param {number} from
+ * @param {number} to
+ * @returns {boolean}
+ */
+export function listsByHand(list, from, to) {
+  return (Array.isArray(list) ? list : []).some((r) => isHand(r) && r.startedAt >= from && r.startedAt < to);
 }
 
 /**
@@ -882,7 +896,7 @@ class HistoryView {
     // 2.0: the cells follow the filter (ACTIVITIES · TIME · KM · KCAL, RIDES …, WORKOUTS · TIME · REPS · KCAL)
     const kinds = kindsPresent(this.rides);
     const cells = monthCells(cur, this.type, { mixed: kinds.workouts || kinds.outdoor || kinds.machines,
-      rides: kinds.rides || kinds.outdoor, machines: kinds.machines });
+      rides: kinds.rides || kinds.outdoor, machines: kinds.machines, hand: listsByHand(this.list, m0, next) });
     const third = cells.third === 'reps' ? stat(cells.reps, t('hist.month.reps')) : stat(dist.value, t(`unit.${dist.unit}`));
     const navBtn = (dir, ok, target, ic) => h('button', {
       class: 'icon-btn', type: 'button', disabled: !ok, dataset: { dir },
@@ -926,7 +940,7 @@ class HistoryView {
           c.today && 'is-today', c.future && 'is-future'];
         if (addsByHand(c, this.type, now)) {   // 4.19.0 (D84): an empty day adds an activity for that day
           return h('button', { class: cls, type: 'button', 'aria-label': t('hand.day', { day: dayLabel(c.ms, now) }),
-            dataset: { add: c.key }, onClick: () => this.openHand({ day: c.ms }) }, String(c.day));
+            dataset: { add: c.key, fk: `hand-day-${c.key}` }, onClick: () => this.openHand({ day: c.ms }) }, String(c.day));
         }
         if (!c.rideIds.length) return h('span', { class: cls, 'aria-hidden': 'true' }, String(c.day));
         const label = [dayLabel(c.ms, now), c.rides > 0 && t('unit.rides', { n: c.rides }),

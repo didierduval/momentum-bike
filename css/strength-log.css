@@ -100,3 +100,8 @@ button.ssum-ex__row:focus-visible { outline-offset: -2px; border-radius: var(--r
 .hand-chips .chip { flex-direction: column; gap: 3px; min-width: 0; height: 54px; padding: 4px 3px; font-size: 12px; line-height: 1.2; }
 .hand-chips .chip::before { inset: 0 -1px; }
 .hand-chips__word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* its page has one tile, TIME: across the whole card ("1:30:00" is wider than a third of it) */
+.big3--one { grid-template-columns: minmax(0, 1fr); }
+/* changing one: Delete stands under Save, so the rest closes up a little and the sheet still shows whole */
+.hand-sheet--edit { gap: 8px; }
+.hand-sheet--edit .hand-chips .chip { height: 50px; }

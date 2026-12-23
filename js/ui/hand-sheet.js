@@ -116,7 +116,13 @@ export async function openHandSheet(ctx, { entry = null, day = null, records = n
   let close = null;
   const guard = rangeGuard();
   const err = fieldError();
-  const say = (key) => err.show(key, key ? { n: HAND.backDays } : null);
+  // the sheet's message line: once it says something it is brought into view (while changing, with Delete under
+  // Save, the sheet may scroll)
+  const tell = (key, params = null) => {
+    err.show(key, params);
+    if (key) err.el.scrollIntoView?.({ block: 'nearest' });
+  };
+  const say = (key) => tell(key, key ? { n: HAND.backDays } : null);
 
   const ids = { what: uid('hand-what'), long: uid('hand-long') };
   const chips = HAND_SPORTS.map((s) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(s === sport),
@@ -144,7 +150,7 @@ export async function openHandSheet(ctx, { entry = null, day = null, records = n
     },
     onMessage: (key, params) => {
       guard.watch('minutes')(key);
-      err.show(key, params);
+      tell(key, params);
     } });
 
   const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'hand-save' }, onClick: async () => {
@@ -164,14 +170,15 @@ export async function openHandSheet(ctx, { entry = null, day = null, records = n
   // deleted (its Delete was confirmed, or it went elsewhere): there is nothing left to change
   const offDeleted = old ? ctx.events?.on?.('ride-deleted', (e) => { if (e?.id === entry.id) close?.(); }) : null;
 
-  const content = h('div', { class: 'hand-sheet' },
+  const content = h('div', { class: old ? 'hand-sheet hand-sheet--edit' : 'hand-sheet' },
     h('p', { class: 'hand-sheet__lead' }, t('hand.sub')),
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: ids.what }, t('hand.what')),
       h('div', { class: 'hand-chips', role: 'group', 'aria-labelledby': ids.what }, chips)),
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: ids.long }, t('hand.long')), stepper.el),
     when.el, err.el);
+  // the focus goes to the sport that is pressed, else to the first: never to a field, which would raise the keyboard
   close = openSheet(content, { title: t(old ? 'hand.edit' : 'hand.add'), actions: [save, del].filter(Boolean),
-    initialFocus: '.sheet__title, .chip', onClose: () => {
+    initialFocus: chips[HAND_SPORTS.indexOf(sport)] ?? chips[0], onClose: () => {
       offDeleted?.();
       stepper.destroy();
     } });
