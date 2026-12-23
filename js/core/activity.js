@@ -119,6 +119,23 @@ export const isOutdoor = (r) => kindOf(r) === 'outdoor';
 /** A treadmill, rowing machine or cross-trainer session (kind 'machine', 3.13, D55: FTMS). @param {unknown} r */
 export const isMachine = (r) => kindOf(r) === 'machine';
 
+/** 4.19.0 (D84): what an activity added by hand can be. */
+export const HAND_SPORTS = Object.freeze(['ride', 'walk', 'run', 'swim', 'football', 'strength', 'other']);
+
+/**
+ * 4.19.0 (D84): a record the rider added by hand (source 'hand'): kind 'cardio', its time only, `sport` says what it
+ * was. It counts where minutes and days count; friends and Health Connect never get it. Only the source is asked, so
+ * that a kind a newer app writes by hand is kept in as well.
+ * @param {unknown} r
+ */
+export const isHand = (r) => isObj(r) && r.source === 'hand';
+
+/**
+ * 4.19.0 (D84): the sport of a record added by hand, 'other' for one this app does not know; null for every other
+ * record. @param {unknown} r @returns {string|null}
+ */
+export const handSport = (r) => (isHand(r) ? (HAND_SPORTS.includes(r.sport) ? r.sport : 'other') : null);
+
 /** Every record that is not a ride — strength, cardio, unknown kinds: the "Workouts" filter. @param {unknown} r */
 export const isWorkout = (r) => kindOf(r) !== null && !isRide(r);
 
