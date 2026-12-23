@@ -1,11 +1,12 @@
 // Every file of the published app, byte for byte against the commit it should be. Only reads.
 //   node tools/release/verify-live.mjs [commit]    (default: HEAD)
-import { SITE, each, insist, published, say, shownAll } from './site.mjs';
+import { SITE, each, insist, people, published, say, shownAll } from './site.mjs';
 
 const commit = process.argv[2] ?? 'HEAD';
 const { version, files } = published(commit);
-// the offline copy's files as the app asks for them, and the three a browser asks for by itself
-const asked = [...files.map((f) => [f, `${f}?v=${version}`]), ['sw.js', 'sw.js'], ['index.html', ''], ['manifest.webmanifest', 'manifest.webmanifest']];
+// the offline copy's files as the app asks for them, the three a browser asks for by itself, and the clips and pictures of the exercises
+const asked = [...files.map((f) => [f, `${f}?v=${version}`]), ['sw.js', 'sw.js'], ['index.html', ''], ['manifest.webmanifest', 'manifest.webmanifest'],
+  ...people(commit).map((f) => [f, f])];
 const commits = shownAll(commit, [...new Set(asked.map(([f]) => f))]);
 const bad = [];
 let same = 0, again = 0;

@@ -25,7 +25,7 @@ empty Chrome. They only read, and they sign in nowhere. Needs Chrome, Node 22 an
 |---|---|
 | `hashes.mjs [--check]` | writes the list of hashes in `sw.js` (`--check`: only says whether it fits) |
 | `wait-live.mjs [version]` | waits until the site shows the version three times in a row, 14 minutes at most |
-| `verify-live.mjs [commit]` | every file of the app, byte for byte against the commit |
+| `verify-live.mjs [commit]` | every file of the app and every clip and picture of the exercises, byte for byte against the commit |
 | `empties.mjs [commit]` | no file comes empty when it is asked for compressed, as a browser does (GitHub sent some on 13 Dec 2026) |
 | `first-start.mjs [version] [--pics folder]` | the whole setup, Today, the offline copy, then a start without a network |
 | `update-user.mjs [--to version] [--minutes 40] [--pics folder]` | the update with the app's own button; the entries are still there |

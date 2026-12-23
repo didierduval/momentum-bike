@@ -26,6 +26,9 @@ export function published(commit = 'HEAD') {
   return { version, files: [...new Set([...list.matchAll(/'([^']+)'/g)].map((m) => m[1].replace(/^\.\//, '') || 'index.html'))] };
 }
 
+/** The people who show the exercises (4.22.0): clips and pictures the app keeps on first use, in no offline copy. None before 4.22.0. */
+export const people = (commit = 'HEAD') => execFileSync('git', ['ls-tree', '-r', '--name-only', commit, 'assets/mo/'], { cwd: ROOT }).toString('utf8').split('\n').filter(Boolean);
+
 /** Many files of a commit at once: name → bytes. */
 export function shownAll(commit, files) {
   const out = execFileSync('git', ['cat-file', '--batch'], { cwd: ROOT, maxBuffer: 256 << 20, input: files.map((f) => `${commit}:${f}\n`).join('') });
