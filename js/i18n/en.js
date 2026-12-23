@@ -5958,8 +5958,6 @@ export const STRINGS = Object.freeze({
   'ai.err.aborted': 'Stopped.',
   // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
   'ai.sum.hand': '{x} (added by hand)',
-  'ai.sum.sport.swim': 'Swim',
-  'ai.sum.sport.football': 'Football',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
@@ -7049,6 +7047,10 @@ export const STRINGS = Object.freeze({
   'rel.r4180.1': 'A ready-made workout starts with the weight you used last time, also when you changed it on the way.',
   'rel.r4180.2': 'After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it.',
   'rel.r4180.3': 'A planned workout you did not get to is offered once more on a free day, for two days.',
+  // ---- 4.19.0 An activity added by hand (D84) ----
+  'rel.r4190.1': 'Did sport without the app? On Progress, tap an empty day, or “Add an activity” in the menu: what it was, how long, when.',
+  'rel.r4190.2': 'It counts for your week, your flame and your month. Friends and Health Connect do not get it.',
+  'rel.r4190.3': '“Use next time” in your own workout: rate it “Very hard” later and the weight from before comes back, also after you closed the page.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

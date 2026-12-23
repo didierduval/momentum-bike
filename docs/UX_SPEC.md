@@ -9326,7 +9326,8 @@ strength-days goal (`goals.strengthDays`, 0–7, default 2, 0 = Off; its Setting
 exercises, the day's workouts added up (a timed set ended early with Done counts; stretches, cardio and demo workouts
 never do, so a stretch routine is no strength day), and since 4.19.0 (D84) days with strength added by hand, one entry of
 at least 10 minutes. Nothing shows while the goal is Off or before a strength workout is
-saved on this phone (a demo one does not count): a rider who never does strength sees nothing new. `{days}` is the
+saved on this phone (a demo one does not count) or strength is added by hand (4.19.0, however short): a rider who
+never does strength sees nothing new. `{days}` is the
 week's strength days and `{n}` the goal, both through `format.fmtInt`; the `.one` twin is the goal's ("0 of 1 day").
 The lines say what is done, never what is missing.
 - **Ride home's week card** (§5.1.4): `week.strength.line` under the week's own lines — after "5 days left · …", before
@@ -12012,6 +12013,17 @@ The words of §7.91 stand beside their neighbours: `sprog.next.leadUp` (shorter)
 | `rel.r4180.1` | A ready-made workout starts with the weight you used last time, also when you changed it on the way. | Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route. | Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast. |
 | `rel.r4180.2` | After a workout, “Next time” says when a heavier one of your weights is due. One tap keeps it. | Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde. | Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es. |
 | `rel.r4180.3` | A planned workout you did not get to is offered once more on a free day, for two days. | Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours. | Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang. |
+
+### 9.86 4.19.0: An activity added by hand
+
+The words of the sheet, the row and the record's page stand in §7.92; `sprog.next.back` ("{name} is back as it was.") stands
+beside its neighbours in §9.37. The three lines of What's new; `tests/release-log.test.mjs` checks them against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4190.1` | Did sport without the app? On Progress, tap an empty day, or “Add an activity” in the menu: what it was, how long, when. | Du sport sans l’appli ? Dans Progrès, touche un jour vide, ou « Ajouter une activité » dans le menu : quoi, combien de temps, quand. | Sport ohne die App gemacht? Tippe unter Fortschritt auf einen leeren Tag oder im Menü auf „Aktivität hinzufügen“: was, wie lange, wann. |
+| `rel.r4190.2` | It counts for your week, your flame and your month. Friends and Health Connect do not get it. | Elle compte pour ta semaine, ta flamme et ton mois. Ni tes amis ni Santé Connect ne la reçoivent. | Sie zählt für deine Woche, deine Flamme und deinen Monat. Freunde und Health Connect bekommen sie nicht. |
+| `rel.r4190.3` | “Use next time” in your own workout: rate it “Very hard” later and the weight from before comes back, also after you closed the page. | « Garder pour la prochaine fois » dans ta propre séance : si tu la notes « Très dur » plus tard, le poids d’avant revient, même après avoir fermé la page. | „Fürs nächste Mal übernehmen“ im eigenen Workout: Bewertest du es später mit „Sehr hart“, kommt das Gewicht von vorher zurück, auch nach dem Schließen der Seite. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

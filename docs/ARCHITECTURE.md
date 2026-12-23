@@ -1403,7 +1403,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `STRENGTH_DAY_RULE`, `isStrengthDay(dayRecords)`, `strengthDaysThisWeek(records, { now, goal })` → `{ days, goal,
   met, dayKeys }` over the ride week (`insights.isoWeekStart`: Monday to Sunday, local, DST-safe; records started after
   `now` left out; never `met` with the goal off), `strengthGoalShown(records, goal)` (a goal above 0 and a non-demo
-  strength record: the rule of the week card, Progress and the summary — Settings › Goals' row shows once a strength
+  strength record or, 4.19.0, strength added by hand: the rule of the week card, Progress and the summary — Settings › Goals' row shows once a strength
   workout exists whatever the goal, so Off stays reachable) and `reachedStrengthGoal(records, record, { goal })`: the
   record's own week as it stood when the record started (the records started before it, a tie on the start to the
   smaller id, and the record as passed rather than its stored copy) has the goal with it and one day fewer without it.
@@ -2519,6 +2519,35 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A missed workout is offered once more** (`upNext().open`, js/core/my-plans.js; UX §7.46) on a day with nothing planned and nothing
   done, for two days, not when it comes again tomorrow, when the plan was changed since or when that workout was begun at all. It is worked out each time and
   stored nowhere; the widgets, the search's line and the reminders keep to the plan. "A missed day moves nothing" and "Never guilt" stay.
+- **D84 An activity added by hand (4.19.0).** Sport the app cannot see (a swim, a football match, a walk without the phone) left
+  the week, the flame and the month saying less than was done. One sheet adds it: what it was, how long, when (UX §7.92). No new
+  page, no new setting, the app stays 1.8.1.
+  **An ordinary record**: kind `cardio` with `source: 'hand'` and a `sport` (ride, walk, run, swim, football, strength,
+  other), its minutes in `summary.movingSec`, an id of its own from the moment it was made (`isHand()`, `handSport()`,
+  js/core/activity.js; js/core/hand.js). Every version since 2.0 knows the kind and counts its minutes, and sync, the backup and a
+  restore keep it whole. *Else*: a kind of its own, which a device not yet updated counts as nothing; kind `strength`, which
+  counts the work time of sets it does not have; kind `outdoor`, which opens the page of a route.
+  **It counts where minutes and days count**: the week, the flame, days in a row, the month and its medal, the calendar, the year,
+  the rider's own streak badges. It adds nothing to rides, kilometres, records, counted workouts and calories. Two things on
+  purpose. Strength of 10 minutes or more makes its day a strength day (`strengthDayKeys()`), and any strength by hand shows
+  the strength-days goal as a recorded workout does (`strengthGoalShown()`). And an entry answers what was planned for its
+  day, by its sport and however long (`handAnswers()`, js/core/my-plans.js): a ride a planned ride, a bike workout or an outdoor
+  ride, a walk or a run an outdoor workout of that sport, strength a strength workout; a swim, football and "other" nothing,
+  and nothing a session. So Up next stops offering what was done without the phone. An entry of the day before belongs first to
+  what that day had planned for its sport; an entry of a later day closes an earlier missed item of its sport, as any later ride
+  closes a missed planned ride.
+  **It stays out of what is sent**: never to Health Connect, where it would arrive as an indoor bike session
+  (`healthSession()` answers null, js/native/health.js), and never to friends: `countsForFriends()` (js/core/activity.js) is
+  the one rule for cards, challenge numbers, the week's share, the badges offered and challenges by link, so every number that
+  goes to friends is worked out as if the entry were not there, and the rider's own numbers may differ from them. A typed hour
+  cannot be checked by anybody. It joins no session (js/core/combo.js): a session can be shared by picture and link. It does not
+  raise the day's water goal either: added afterwards it would take back a day already reached (`workoutSecByDay()`,
+  js/core/water.js). It is no "workout done before" for the player's first hints, and the coach is told the sport and that it
+  was added by hand. *Else*: counting it among friends, which turns a challenge into typing.
+  **Limits**: a start not after now and at most 31 days back (`HAND.backDays`), 5 to 600 minutes. An entry in the month before
+  changes that month's medal and the targets after it, as the challenge's rule says. A device not yet updated calls it
+  "Activity", counts it for friends and, when it is renamed there, writes it to Health Connect; when two devices change one
+  entry the newer one wins (§12.4).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

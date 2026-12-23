@@ -336,7 +336,7 @@ test('8a: strength by hand of 10 minutes or more makes its day a strength day, a
   assert.equal(countsIn(workout('w1', at(18, 8)), 'strengthDays'), true);
 });
 
-test('8a: the week\'s strength days, the workout that reaches the goal and the coach follow; the goal shows as before', () => {
+test('8a: the week\'s strength days, the workout that reaches the goal and the coach follow; the goal shows for strength by hand, too', () => {
   const h = hand('strength', at(18, 18), 30);
   const week = (list) => without(strengthDaysThisWeek(list, { now: NOW, goal: 2 }), 'goal');
   assert.deepEqual(week(BASE), { days: 1, met: false, dayKeys: [dayKey(15)] });
@@ -344,9 +344,14 @@ test('8a: the week\'s strength days, the workout that reaches the goal and the c
   assert.deepEqual(week([...BASE, hand('strength', at(18, 18), 9)]), week(BASE));
   assert.deepEqual(week([...BASE, hand('football', at(18, 18), 90)]), week(BASE));
 
-  // strengthGoalShown() stays as it is: the goal shows once a strength workout was recorded
-  assert.equal(strengthGoalShown([h], 2), false);
-  assert.equal(strengthGoalShown([h, workout('w1', at(15, 18))], 2), true);
+  // the goal shows once a strength workout was recorded or strength was added by hand: who adds strength does strength
+  assert.equal(strengthGoalShown([h], 2), true);
+  assert.equal(strengthGoalShown([hand('strength', at(18, 18), 5)], 2), true, 'however short, as a workout of one set');
+  assert.equal(strengthGoalShown([h], 0), false, 'never with the goal off');
+  for (const sport of HAND_SPORTS.filter((s) => s !== 'strength')) assert.equal(strengthGoalShown([hand(sport, at(18, 18), 60)], 2), false, sport);
+  assert.equal(strengthGoalShown([{ ...h, source: 'sim' }], 2), false, 'only what was added by hand');
+  assert.equal(strengthGoalShown([{ ...h, demo: true }], 2), strengthGoalShown([{ ...workout('w1', at(15, 18)), demo: true }], 2), 'a demo as a demo workout');
+  assert.equal(strengthGoalShown([hand('football', at(18, 18), 60), workout('w1', at(15, 18))], 2), true);
   assert.equal(strengthGoalShown([h, workout('w1', at(15, 18))], 0), false);
 
   // "2 of 2 days" is said on a recorded workout: after Monday's strength by hand, Tuesday's workout reaches the goal
@@ -815,13 +820,14 @@ test('9e: the coach reads the sport and that it was added by hand, never "Cardio
   const text = summaryText(summaryLines(summarize({ settings: SETTINGS, records: day }, { now: NOW })));
   assert.ok(text.includes('Fri: Bike 30 min 12.00 km; Cardio 15 min; Football 45 min (added by hand); Activity 20 min (added by hand)'), text);
   for (const d of [en, fr, de]) {
-    for (const key of ['ai.sum.hand', 'ai.sum.sport.swim', 'ai.sum.sport.football']) assert.ok(d[key], key);
+    for (const key of ['ai.sum.hand', 'hand.sport.swim', 'hand.sport.football']) assert.ok(d[key], key);
+    for (const key of ['ai.sum.sport.swim', 'ai.sum.sport.football']) assert.equal(key in d, false, `${key}: Swim and Football are the sheet's words`);
     assert.match(d['ai.sum.hand'], /^\{x\} \(.+\)$/);
   }
   assert.deepEqual([fr['ai.sum.hand'], de['ai.sum.hand']], ['{x} (ajout à la main)', '{x} (von Hand hinzugefügt)']);
-  // they are the last three of the coach's block, where the joiner finds them
-  const block = read('js/i18n/en.js').split('// ---- end 4.0 coach ----')[0].trimEnd().split('\n').slice(-3).map((line) => line.trim().split(':')[0]);
-  assert.deepEqual(block, ['\'ai.sum.hand\'', '\'ai.sum.sport.swim\'', '\'ai.sum.sport.football\'']);
+  // it is the last of the coach's block; Swim and Football are the sheet's own words (hand.sport.*), said once
+  const block = read('js/i18n/en.js').split('// ---- end 4.0 coach ----')[0].trimEnd().split('\n').slice(-1).map((line) => line.trim().split(':')[0]);
+  assert.deepEqual(block, ['\'ai.sum.hand\'']);
 });
 
 // ---- the documents ---------------------------------------------------------------------------------------------------------

@@ -5955,8 +5955,6 @@ export const STRINGS = Object.freeze({
   'ai.err.aborted': 'Arrêté.',
   // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
   'ai.sum.hand': '{x} (ajout à la main)',
-  'ai.sum.sport.swim': 'Natation',
-  'ai.sum.sport.football': 'Football',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
@@ -7045,6 +7043,10 @@ export const STRINGS = Object.freeze({
   'rel.r4180.1': 'Une séance toute prête démarre avec le poids de la dernière fois, même si tu l’as changé en route.',
   'rel.r4180.2': 'Après une séance, « La prochaine fois » dit quand passer à un poids plus lourd parmi les tiens. Un toucher le garde.',
   'rel.r4180.3': 'Une séance prévue que tu n’as pas pu faire t’est proposée encore une fois, un jour libre, pendant deux jours.',
+  // ---- 4.19.0 An activity added by hand (D84) ----
+  'rel.r4190.1': 'Du sport sans l’appli ? Dans Progrès, touche un jour vide, ou « Ajouter une activité » dans le menu : quoi, combien de temps, quand.',
+  'rel.r4190.2': 'Elle compte pour ta semaine, ta flamme et ton mois. Ni tes amis ni Santé Connect ne la reçoivent.',
+  'rel.r4190.3': '« Garder pour la prochaine fois » dans ta propre séance : si tu la notes « Très dur » plus tard, le poids d’avant revient, même après avoir fermé la page.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

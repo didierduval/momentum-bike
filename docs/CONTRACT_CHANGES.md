@@ -1620,7 +1620,8 @@ reachedStrengthGoal(records, record, { goal = 2, patternOf }) → StrengthWeek |
 - **The week** holds `now`: Monday 00:00 to the next Monday 00:00, local (`insights.isoWeekStart`; calendar days, so a
   clock change moves nothing); records started after `now` are left out. `met` needs a goal above 0. A goal is read as
   `mergeSettings` stores `goals.strengthDays` (§1.7): a number rounded and kept in 0–7, anything else 2.
-- **`strengthGoalShown`**: a goal above 0 and at least one non-demo strength record — the rule of the week card,
+- **`strengthGoalShown`**: a goal above 0 and at least one non-demo strength record (4.19.0, D84: or strength added
+  by hand) — the rule of the week card,
   Progress and the summary. Settings › Goals' Strength days row asks it with a goal of 1 (`strengthDaysRowShown`), so it
   shows once a strength workout exists whatever the goal and Off stays reachable.
 - **`reachedStrengthGoal`**: the record's own week as it stood when the record started — the records started before

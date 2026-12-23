@@ -9,7 +9,7 @@
 // Goals (2.1 H6: that row shows once a strength workout exists, whatever the goal). Pure: no DOM, no clock (`now` is
 // passed in), no copy.
 
-import { COUNTING, NON_STRENGTH_PATTERNS, counted, dayKeyOf, isStrength, strengthDayKeys } from '../core/activity.js';
+import { COUNTING, NON_STRENGTH_PATTERNS, counted, dayKeyOf, handSport, isStrength, strengthDayKeys } from '../core/activity.js';
 import { DEFAULT_SETTINGS, LIMITS } from '../core/settings.js';
 import { isoWeekStart } from '../ride/metrics.js';
 
@@ -91,13 +91,15 @@ export function strengthDaysThisWeek(records, { now, goal = DEFAULT_GOAL, patter
  * Whether the strength-days goal shows (D38) on the week card, in Progress and in the summary: a goal above 0 and at
  * least one strength workout on this phone (not a demo) — a rider who never does strength sees nothing new. (Settings
  * › Goals' Strength days row is another rule: it shows once a strength workout exists whatever the goal, since its
- * Off must stay reachable — PLAN §5.)
+ * Off must stay reachable — PLAN §5.) 4.19.0 (D84): strength added by hand shows it as well, however short, as a
+ * workout of one set does: who adds strength does strength, and a strength day by hand would count unseen without it.
  * @param {readonly object[]} records
  * @param {number} goal settings.goals.strengthDays
  * @returns {boolean}
  */
 export function strengthGoalShown(records, goal) {
-  return goalOf(goal) > 0 && Array.isArray(records) && records.some((r) => counted(r) && isStrength(r));
+  return goalOf(goal) > 0 && Array.isArray(records)
+    && records.some((r) => counted(r) && (isStrength(r) || handSport(r) === 'strength'));
 }
 
 /**

@@ -11,8 +11,8 @@ const dots = (list) => list.filter(Boolean).join(' · ');
 const KIND = Object.freeze({ ride: 'act.bike', strength: 'act.strength', stretch: 'act.stretch', yoga: 'act.yoga', pilates: 'act.pilates',
   machine: 'act.machines', cardio: 'exc.area.cardio' });
 /** 4.19.0 (D84): the word for what an activity added by hand was (activity.HAND_SPORTS), never "Cardio". */
-const HAND = Object.freeze({ ride: 'out.sport.ride', walk: 'out.sport.walk', run: 'out.sport.run', swim: 'ai.sum.sport.swim',
-  football: 'ai.sum.sport.football', strength: 'act.strength', other: 'str.kind.other' });
+const HAND = Object.freeze({ ride: 'out.sport.ride', walk: 'out.sport.walk', run: 'out.sport.run', swim: 'hand.sport.swim',
+  football: 'hand.sport.football', strength: 'act.strength', other: 'str.kind.other' });
 
 const g = (n) => `${fmtInt(n)} g`;
 const ml = (n) => `${fmtInt(n)} ${t('unit.ml')}`;

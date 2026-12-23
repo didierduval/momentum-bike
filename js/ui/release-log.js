@@ -7,6 +7,7 @@ import { fmtDate } from '../core/format.js';
 
 /** Every release, newest first: its version, its day (UTC) and how many lines it has. */
 export const RELEASES = Object.freeze([
+  Object.freeze({ v: '4.19.0', day: '2026-12-23', lines: 3 }),   // an activity added by hand (D84), four small points of the weights
   Object.freeze({ v: '4.18.0', day: '2026-12-17', lines: 3 }),   // weights remembered, a missed workout once more (the review's fourth release, D83)
   Object.freeze({ v: '4.17.1', day: '2026-12-17', lines: 3 }),   // solid underneath (the review's third release, D82), app 1.8.1
   Object.freeze({ v: '4.17.0', day: '2026-12-17', lines: 3 }),   // every day easier (the review's second release, D81)

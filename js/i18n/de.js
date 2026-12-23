@@ -5955,8 +5955,6 @@ export const STRINGS = Object.freeze({
   'ai.err.aborted': 'Gestoppt.',
   // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
   'ai.sum.hand': '{x} (von Hand hinzugefügt)',
-  'ai.sum.sport.swim': 'Schwimmen',
-  'ai.sum.sport.football': 'Fußball',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
@@ -7045,6 +7043,10 @@ export const STRINGS = Object.freeze({
   'rel.r4180.1': 'Ein fertiges Workout startet mit dem Gewicht vom letzten Mal, auch wenn du es unterwegs geändert hast.',
   'rel.r4180.2': 'Nach einem Workout sagt „Nächstes Mal“, wann ein schwereres deiner Gewichte dran ist. Ein Tipp übernimmt es.',
   'rel.r4180.3': 'Ein geplantes Workout, zu dem du nicht gekommen bist, wird an einem freien Tag noch einmal angeboten, zwei Tage lang.',
+  // ---- 4.19.0 An activity added by hand (D84) ----
+  'rel.r4190.1': 'Sport ohne die App gemacht? Tippe unter Fortschritt auf einen leeren Tag oder im Menü auf „Aktivität hinzufügen“: was, wie lange, wann.',
+  'rel.r4190.2': 'Sie zählt für deine Woche, deine Flamme und deinen Monat. Freunde und Health Connect bekommen sie nicht.',
+  'rel.r4190.3': '„Fürs nächste Mal übernehmen“ im eigenen Workout: Bewertest du es später mit „Sehr hart“, kommt das Gewicht von vorher zurück, auch nach dem Schließen der Seite.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',
