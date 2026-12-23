@@ -2389,6 +2389,10 @@ export const STRINGS = Object.freeze({
   'wopt.repSets.help': '„Enden von selbst“: Ein Satz endet nach etwa der Zeit, die deine Wiederholungen brauchen. Mobilität, Yoga, Pilates und Dehnen enden immer so.',
   'wopt.voice': 'Sprachansagen',
   'wopt.voice.help': 'Eine Stimme nennt jede Übung, die Pausen und was als Nächstes kommt. Wiederholungen werden nie laut gezählt.',
+  'wopt.figureLook': 'Gezeigt von',   // 4.22 (D87)
+  'wopt.figureLook.person': 'Person',
+  'wopt.figureLook.simple': 'Einfache Figur',
+  'wopt.figureLook.help': 'Person: die Übung als lebensechter Clip, je etwa 0,1 MB, einmal geladen. Einfache Figur: gezeichnet, mit den arbeitenden Muskeln in Farbe.',
   'wopt.figures': 'Bewegte Bilder',
   'wopt.figures.animated': 'Bewegt',
   'wopt.figures.still': 'Still',

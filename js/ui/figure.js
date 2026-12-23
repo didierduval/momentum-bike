@@ -5,10 +5,15 @@
 // settings.display.figures 'still'. Theme tokens --c-fig, --c-fig-far, --c-stage and the brand gradient
 // (css/figure.css); no text and no arrows in a picture. The clock (createFigureLoop) and the rep timeline
 // (repTimeline) are DOM-free and Node-tested; copy is looked up when a figure mounts, never at import.
+// 4.22 (D87, UX §7.95): with <html data-figures="person"> (js/app.js, settings.display.figureLook) a person shows the exercise
+// in a clip or, held, in a picture (js/figure/mo.js, js/ui/mo-clip.js), on the same clock. The simple figure stands in
+// until it has loaded, where it does not come, and for every exercise that has none.
 
 import { t } from './strings.js';
 import { figureById } from '../figure/poses.js';
+import { moFile, moKind } from '../figure/mo.js';
 import { defs, fit, frame, keyPhases, markup } from '../figure/rig.js';
+import { openMo } from './mo-clip.js';
 
 /** Frame pacing: at most 30 drawings a second (a 60 Hz screen draws every other frame); the loop of a figure
  * without a tempo lasts its definition's `dur` (else 3 s). */
@@ -27,8 +32,16 @@ function info(fig) {
   return c;
 }
 
+/** 4.22: how long a clip may take before the simple figure moves in its place, until it is there. */
+const PATIENCE_MS = 1200;
+/** The event js/app.js sends when the setting (Person · Simple figure) changes. */
+export const LOOK_EVENT = 'momentum:figures';
+
+/** What the person has for a figure, if the rider wants the person: 'clip', 'held' or null. */
+const personFor = (figId, doc = globalThis.document) => (doc?.documentElement?.dataset?.figures === 'person' ? moKind(figId) : null);
+
 /**
- * The figure phases of a figure, its view box, and whether it holds still (one pose).
+ * The figure phases of a figure, its view box, and whether it holds still (one pose; 4.22: or the person shows it held).
  * @param {string} figId
  * @returns {{ start: number, end: number, clear: number, hold: boolean, first: 'down'|'up',
  *   vb: number[] }|null}
@@ -37,7 +50,7 @@ export function figureInfo(figId) {
   const fig = figureById(figId);
   if (!fig) return null;
   const c = info(fig);
-  return { ...c.phases, vb: c.vb };
+  return { ...c.phases, hold: c.phases.hold || personFor(figId) === 'held', vb: c.vb };
 }
 
 /**
@@ -104,12 +117,13 @@ export function repTimeline(fig, tempo = null) {
  * playing, the page visible, the figure on screen, not suspended by another moving figure, not in still mode and not
  * a one-pose figure — it draws on animation frames, at most `maxFps` times a second; otherwise it cancels its frame
  * request and keeps the rep phase where it stopped.
- * @param {{ timeline: ReturnType<typeof repTimeline>, draw: (u: number) => void, now?: () => number,
- *   raf?: (cb: (t: number) => void) => number, caf?: (id: number) => void, maxFps?: number }} opts
+ * @param {{ timeline: ReturnType<typeof repTimeline>, draw: (u: number, w: number) => void, now?: () => number,
+ *   raf?: (cb: (t: number) => void) => number, caf?: (id: number) => void, maxFps?: number, onStop?: () => void }} opts
+ *   draw also gets the rep phase w (4.22); onStop: it stands still now (4.22: a clip has to be told)
  */
 export function createFigureLoop({ timeline, draw, now = () => globalThis.performance.now(),
   raf = (cb) => globalThis.requestAnimationFrame(cb), caf = (id) => globalThis.cancelAnimationFrame(id),
-  maxFps = FIGURE_RULES.maxFps }) {
+  maxFps = FIGURE_RULES.maxFps, onStop = null }) {
   const gap = 1000 / maxFps - FIGURE_RULES.slackMs;
   const st = { playing: false, visible: true, onScreen: true, suspended: false, still: false };
   let tl = timeline, w = 0, t0 = 0, running = false, req = 0, last = -Infinity, dead = false;
@@ -117,7 +131,7 @@ export function createFigureLoop({ timeline, draw, now = () => globalThis.perfor
   const at = (time) => (running && tl.periodMs > 0 ? w + (time - t0) / tl.periodMs : w);
   const paint = (time) => {
     last = time;
-    draw(tl.hold ? 0 : tl.uAt(at(time)));
+    draw(tl.uAt(tl.hold ? 0 : at(time)), at(time));
   };
   const tick = (stamp) => {
     req = 0;
@@ -139,6 +153,7 @@ export function createFigureLoop({ timeline, draw, now = () => globalThis.perfor
       running = false;
       if (req) caf(req);
       req = 0;
+      onStop?.();
     }
   };
   return {
@@ -251,10 +266,21 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
   const { vb, phases } = info(fig), uid = nextUid();
   const aria = ariaOf(label || (name ? t('fig.aria', { name }) : ''));
   let still = mode === 'still' || reducedMotion(win), wantPlay = false, flipped = !!mirror, g = null, kids = null;
-  let tl = repTimeline(fig, tempo);
+  // 4.22 the person: what there is for this figure, and the clip or picture once it has loaded (mo). `turn` counts what was
+  // asked for, so a clip that comes after the figure has gone or changed is put away again.
+  let person = personFor(figId, doc), mo = null, turn = 0, gone = false, pace = tempo;
+  const held = { hold: true, reps: 1, periodMs: 0, uAt: () => phases.end };
+  const lineOf = () => (person === 'held' ? held : repTimeline(fig, pace));
+  let tl = lineOf();
 
-  const draw = (u) => {
-    if (still || !g) return;
+  const draw = (u, w) => {
+    if (still) return;
+    if (mo) {
+      const du = loop.running && tl.periodMs > 0 ? mod1(tl.uAt(w + 0.02) - u) / (0.02 * tl.periodMs / 1000) : 0;
+      mo.draw(u, du, loop.running);
+      return;
+    }
+    if (!g) return;
     try {
       const els = frame(fig, u, uid, vb);
       if (!kids || kids.length !== els.length) {
@@ -272,23 +298,80 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
       loop.stop(); // a broken pose draws nothing more rather than throwing on every frame
     }
   };
-  const loop = createFigureLoop({ timeline: tl, draw });
-  const flip = () => el.querySelectorAll('svg.fig').forEach((s) => s.classList.toggle('is-mirrored', flipped));
+  const loop = createFigureLoop({ timeline: tl, draw, onStop: () => mo?.pause() });
+  const flip = () => el.querySelectorAll('.fig').forEach((s) => s.classList.toggle('is-mirrored', flipped));
+  const drawn = () => {   // the simple figure, moving
+    el.innerHTML = svgOpen(vb, 'fig', aria) + defs(uid, vb) + '<g></g></svg>';
+    g = el.querySelector('svg.fig > g');
+    loop.redraw();
+  };
+  /** The person's box in the figure's place. */
+  const stand = (...inside) => {
+    g = null;
+    kids = null;
+    el.innerHTML = `<div class="fig fig-mo" ${aria}></div>`;
+    el.firstElementChild.append(...inside);
+    flip();
+  };
+  const askPerson = () => {
+    const mine = (turn += 1);
+    const out = () => gone || mine !== turn;
+    const first = doc.createElement('img');   // the start pose while the clip loads
+    first.alt = '';
+    first.addEventListener('error', () => first.remove());
+    if (person === 'clip') first.src = moFile(figId, 'start');
+    stand(...(person === 'clip' ? [first] : []));
+    const late = setTimeout(() => {
+      if (out() || mo) return;
+      drawn();
+      flip();
+    }, PATIENCE_MS);
+    openMo(doc, figId, person).then((ready) => {
+      clearTimeout(late);
+      if (out()) {
+        ready.stop();
+        return;
+      }
+      mo = ready;
+      mo.onRefused = () => { if (!out()) noPerson(); };
+      stand(mo.el);
+      loop.redraw();
+    }).catch(() => {
+      clearTimeout(late);
+      if (!out()) noPerson();
+    });
+  };
+  /** It does not come, or may not play: the simple figure (a held one in its pose), until this figure is mounted again. */
+  const noPerson = () => {
+    putAway();
+    if (person === 'clip') person = null;
+    drawn();
+    flip();
+  };
+  const putAway = () => {
+    turn += 1;
+    mo?.stop();
+    mo = null;
+  };
   const render = () => {
     g = null;
     kids = null;
+    putAway();
     if (still) {
       const poses = phases.hold ? [[0, 'fig.hold']] : [[phases.start, 'fig.start'], [phases.end, 'fig.end']];
       const items = poses.map(([u, key]) => `<div class="fig-still__pose">${stillMarkup(fig, u, 'fig', 'aria-hidden="true"')}` +
         `<span class="fig-still__cap">${t(key)}</span></div>`);
       const chev = `<svg xmlns="${SVG_NS}" class="fig-still__chev" viewBox="0 0 16 16" focusable="false" aria-hidden="true">` +
         '<path d="M6 3.5 10.5 8 6 12.5"/></svg>';
-      el.innerHTML = `<div class="fig-still${phases.hold ? ' fig-still--hold' : ''}" ${aria}>${items.join(chev)}</div>`;
-    } else {
-      el.innerHTML = svgOpen(vb, 'fig', aria) + defs(uid, vb) + '<g></g></svg>';
-      g = el.querySelector('svg.fig > g');
-      loop.redraw();
-    }
+      const one = person ? person === 'held' : phases.hold;
+      if (person === 'held' && items.length > 1) items.shift();
+      el.innerHTML = `<div class="fig-still${one ? ' fig-still--hold' : ''}" ${aria}>${items.join(chev)}</div>`;
+      if (person) {
+        el.querySelectorAll('svg.fig').forEach((svg, i) => svg.replaceWith(photo(figId, i || one ? 'end' : 'start', svg)));
+        if (one) el.querySelector('.fig-still__cap').textContent = t('fig.hold');
+      }
+    } else if (person) askPerson();
+    else drawn();
     flip();
   };
 
@@ -316,9 +399,20 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
   }
   const moves = () => wantPlay && !still && !tl.hold;
 
+  const onLook = () => {   // Person · Simple figure, changed while this one is on the screen
+    if (personFor(figId, doc) === person) return;
+    person = personFor(figId, doc);
+    tl = lineOf();
+    loop.setTimeline(tl);
+    render();
+    if (exclusive) { if (moves()) claim(loop, el); else release(loop); }
+  };
+  win?.addEventListener?.(LOOK_EVENT, onLook);
+
   const handle = {
     setTempo(next) {
-      tl = repTimeline(fig, next);
+      pace = next;
+      tl = lineOf();
       loop.setTimeline(tl);
       if (exclusive) { if (moves()) claim(loop, el); else release(loop); }
     },
@@ -348,8 +442,11 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
     },
     destroy() {
       wantPlay = false;
+      gone = true;
       loop.stop();
+      putAway();
       release(loop);
+      win?.removeEventListener?.(LOOK_EVENT, onLook);
       doc.removeEventListener('visibilitychange', onVisibility);
       io?.disconnect();
       mql?.removeEventListener?.('change', onMotion);
@@ -363,6 +460,22 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
   return handle;
 }
 
+/** 4.22: one of the person's pictures; `drawn`, the simple figure, takes its place when it does not come. */
+function photo(figId, what, drawn, label = '') {
+  const img = drawn.ownerDocument.createElement('img');
+  img.className = drawn.getAttribute('class');
+  img.classList.add('fig--photo');
+  img.alt = label;
+  img.decoding = 'async';
+  img.draggable = false;
+  img.addEventListener('error', () => {
+    drawn.classList.toggle('is-mirrored', img.classList.contains('is-mirrored'));
+    img.replaceWith(drawn);
+  }, { once: true });
+  img.src = moFile(figId, what);
+  return img;
+}
+
 const thumbs = new Map(); // `${figId}|${u}` → markup with UID placeholders
 
 /**
@@ -372,7 +485,7 @@ const thumbs = new Map(); // `${figId}|${u}` → markup with UID placeholders
  * @param {string} figId
  * @param {{ pose?: 'start'|'end'|'clear'|number, size?: number, label?: string, mirror?: boolean }} [opts]
  *   pose: the start pose (what a rest shows), the end pose, the clearest one (the end, or the hold) or a phase u
- * @returns {SVGElement|null}
+ * @returns {Element|null} an SVG, or (4.22) the person's picture
  */
 export function stillFigure(figId, { pose = 'clear', size, label = '', mirror = false } = {}) {
   const fig = figureById(figId), doc = globalThis.document;
@@ -391,5 +504,9 @@ export function stillFigure(figId, { pose = 'clear', size, label = '', mirror = 
     svg.setAttribute('height', String(size));
   }
   if (mirror) svg.classList.add('is-mirrored');
-  return svg;
+  const person = typeof pose === 'number' ? null : personFor(figId, doc);
+  if (!person) return svg;
+  const img = photo(figId, pose === 'clear' ? 'tile' : pose === 'start' && person === 'clip' ? 'start' : 'end', svg, label);
+  if (size > 0) img.width = img.height = size;
+  return img;
 }

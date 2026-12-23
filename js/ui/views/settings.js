@@ -2524,6 +2524,7 @@ function createSettings(root, ctx, params, deps) {
       render: () => ({ value: S().strength.weightStep, sub: t('set.strength.weightStep.help'),
         labels: Object.fromEntries(OPTIONS.weightStep.map((kg) => [kg, weightStepLabel(kg, units())])) }),
       onPick: (kg) => save({ strength: { weightStep: kg } }) }),
+    figureLook: () => optionSegRow('figureLook'),   // 4.22 (D87)
     figures: () => optionSegRow('figures'),
     equipment: () => navRow({ onClick: openEquipment, render: () => {
       let line = '';

@@ -63,6 +63,7 @@
   --c-fig: #E9ECF2;                      /* figure body (≥ 7:1 on the stage)                             */
   --c-fig-far: #7A8191;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
   --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-mo: #E9EDF3;                       /* 4.22 the person's stage: light, its clips are drawn on white  */
   --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: Coggan 7, lower-inclusive % of FTP ──────────────────── */
@@ -236,6 +237,7 @@ body { font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); -webki
   --c-fig: #232A36;                      /* figure body (≥ 7:1 on the stage)                             */
   --c-fig-far: #7D8494;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
   --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-mo: var(--c-surface-2);            /* 4.22 the person's stage                                       */
   --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: the same hues, darker where needed (≥ 3.1:1 on the page) ── */

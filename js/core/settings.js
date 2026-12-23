@@ -89,12 +89,13 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
   // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette).
   // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
+  // 4.22 (D87): figureLook 'person' | 'simple' — who shows an exercise: the person in clips, or the simple figure
   // 3.15 (D58, js/core/screen-config.js): tileStart — how each Main tile that averages starts a ride; pages — the
   // pages after Main and their numbers; float — the floating numbers (null: automatic); notify — the numbers in the
   // phone's notifications; widget — the Android home-screen widget's parts; 4.16 shortcuts — the app icon's
   // shortcuts (js/core/app-links.js; null: the default)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
-    zoneColors: 'standard', figures: 'animated', accent: 'sunset',   // 3.7 accent: Settings › Appearance (D53)
+    zoneColors: 'standard', figures: 'animated', figureLook: 'person', accent: 'sunset',   // 3.7 accent: Settings › Appearance (D53)
     tileStart: {}, pages: DEFAULT_PAGES, float: null, notify: NOTE_DEFAULT, widget: WIDGET_DEFAULT, shortcuts: null },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
@@ -204,7 +205,8 @@ export const OPTIONS = deepFreeze({
   repSets: ['tap', 'auto'],                        // strength.repSets: Wait for Done · End on their own
   weightStep: [0.5, 1, 2.5],                       // strength.weightStep, stored in kg…
   weightStepLb: [1, 2.5, 5],                       // …and what imperial shows for each, index for index
-  figures: ['animated', 'still'],                  // display.figures: Moving · Still (+ 'art' in 2.5 if adopted)
+  figures: ['animated', 'still'],                  // display.figures: Moving · Still
+  figureLook: ['person', 'simple'],                // 4.22 display.figureLook: Person · Simple figure (D87)
   // 2.4 goals.week (My week, UX §7.46): a strength workout, a ride goal (minutes) or a bike workout
   weekItem: ['strength', 'ride', 'bike'],
 });
@@ -623,6 +625,7 @@ function buildDisplay(d) {
     theme: oneOf(d.theme, OPTIONS.theme, D.theme),
     zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
     figures: oneOf(d.figures, OPTIONS.figures, D.figures),               // 2.0 (D37): anything else → animated
+    figureLook: oneOf(d.figureLook, OPTIONS.figureLook, D.figureLook),   // 4.22 (D87): anything else → person
     accent: oneOf(d.accent, OPTIONS.accent, D.accent),                   // 3.7 (D53): anything else → sunset
     tileStart: validateTileStart(d.tileStart),                           // 3.15 (D58)
     pages: validatePages(d.pages),

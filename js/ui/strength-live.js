@@ -150,7 +150,7 @@ function voiceName(ex, opts) {
 
 /** An exercise's figure, tempo, usual dose and its mode: the catalogue's, else your own exercise's (the movement you
  * filmed, else the catalogue figure it "Looks like"). */
-function exerciseInfo(ex, workout) {
+export function exerciseInfo(ex, workout) {
   const src = exerciseById(ex) ?? ownExercise(ex, workout);
   const tempo = paceOf(src);
   return {

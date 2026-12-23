@@ -11,7 +11,7 @@
 /* One track the size of the box: the still's height: 100% is the box's own, so a wide box (a tile on a landscape
    phone or a tablet) scales the picture down. With an auto track the SVG grew to its width ÷ aspect ratio and the
    box cut its feet, hands and floor off. */
-:is(.wt-thumb, .wt-figs__one, .exc-tile__fig, .wp-ex__fig, .exs-variant__thumb) > svg.fig {
+:is(.wt-thumb, .wt-figs__one, .exc-tile__fig, .wp-ex__fig, .exs-variant__thumb) > .fig {
   display: block; width: 100%; height: 100%; }
 :is(.wt-thumb, .wt-figs__one, .exc-tile__fig, .wp-ex__fig, .exs-variant__thumb) {
   display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; flex: none; overflow: hidden;

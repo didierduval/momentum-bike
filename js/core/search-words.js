@@ -273,6 +273,7 @@ export const SETTING_WORDS = Object.freeze({
   autoNext: ['next exercise automatically, hands free, without tapping', 'exercice suivant automatiquement, sans toucher', 'nächste Übung automatisch, ohne Tippen'],
   repSets: ['repetitions, count reps, timed reps', 'compter les répétitions', 'Wiederholungen zählen'],
   weightStep: ['weight increments, plates, dumbbell steps', 'incréments de poids, disques', 'Gewicht erhöhen, Scheiben, Hantelschritte'],
+  figureLook: ['video, clip, person, man, mo, pictures, exercise videos, simple figure', 'vidéo, clip, personne, homme, images, vidéos d’exercices, figure simple', 'Video, Clip, Person, Mann, Bilder, Übungsvideos, einfache Figur'],
   figures: ['animation, animated figures, still pictures, drawings', 'animation, dessins, images fixes', 'Animation, Figuren, Standbilder, Zeichnungen'],
   equipment: ['my dumbbells, my bands, my kettlebells, what I have at home, gear', 'mes haltères, mes élastiques, mes kettlebells, ce que j’ai à la maison, équipement',
     'meine Hanteln, meine Bänder, meine Kettlebells, was ich zu Hause habe, Equipment, Ausrüstung'],

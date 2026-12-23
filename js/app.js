@@ -167,6 +167,8 @@ const VIEW_MODULES = Object.freeze({
   plan: './ui/views/plan.js',   // 4.11 the plans (D75)
   friends: './ui/views/friends.js',   // 4.12 (D76)
 });
+/** 4.22: this long after the start the exercises' clips are loaded ahead. */
+const PICTURES_AFTER_MS = 15_000;
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
@@ -2090,6 +2092,12 @@ function applySettings(next, prev) {
   // because charts.js redraws every live chart when it changes (as for data-theme)
   const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
   if (html.dataset.zones !== zones) html.dataset.zones = zones;
+  // 4.22 (D87): who shows the exercises; js/ui/figure.js reads it, and a figure on the screen changes at once
+  const look = next.display?.figureLook === 'simple' ? 'simple' : 'person';
+  if (html.dataset.figures !== look) {
+    html.dataset.figures = look;
+    globalThis.dispatchEvent?.(new Event('momentum:figures'));
+  }
   if (!prev) return;
   if (routerOn && friendsTab(prev) !== friendsTab(next)) syncTabs();   // 4.15 (D79): Friends or Progress, by the age
   if (usesBike(prev) !== usesBike(next) && routerOn) {   // 2.3.1: the Ride tab comes and goes with the bike
@@ -3251,6 +3259,7 @@ function loadView(view) {
  * is let go, so that the keyboard opens with the tap.
  */
 function loadOverlays() {
+  setTimeout(() => { void fillPictures(); }, PICTURES_AFTER_MS);
   let ran = false;
   const run = () => {
     if (ran) return;
@@ -3262,6 +3271,13 @@ function loadOverlays() {
   // its module is there already (loadView at the start), so this is the moment after the first page is drawn
   Promise.resolve(current && loadView(current.view)).then(() => { requestAnimationFrame(() => setTimeout(run, 0)); });
   setTimeout(run, 1000);   // a page that is not drawn (a window in the background) still gets them
+}
+
+/** 4.22 (D87): the exercises' clips and pictures one by one, long after the start and not on mobile data: there offline too. */
+async function fillPictures() {
+  if (ctx.settings?.display?.figureLook === 'simple') return;
+  const mo = await importModule('mo', './ui/mo-clip.js', (m) => typeof m?.saveMo === 'function');
+  if (mo?.mayFill()) await mo.saveMo();
 }
 
 /** Lazy modules (sheets, live sheets, the setup); a failure resolves to null. */

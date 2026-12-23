@@ -1,0 +1,60 @@
+// The person who shows the exercises (4.22, ARCHITECTURE §10 D87): which exercises have a moving clip or a held picture, and
+// where their files are (assets/mo/, written by tools/mo/pack.py together with the list below; made with Google's Gemini and
+// checked against our own figures). The loop of a clip runs as evenly as the figure's: the moment t of a clip that lasts D
+// is the figure's phase u = t / D. An exercise that is not in the list keeps its simple figure. DOM-free, Node-tested.
+
+// <list> written by tools/mo/pack.py
+const MOVING = `
+  band-bicep-curl band-chest-press band-overhead-press band-pull-apart band-triceps-extension banded-face-pull
+  banded-glute-bridge banded-lat-pulldown banded-lateral-walk banded-pallof-press banded-row banded-squat bench-dip bicep-curl
+  bicycle-crunch bird-dog bodyweight-squat burpee calf-raise cat-cow-stretch crunch dead-bug donkey-kick double-leg-stretch
+  dumbbell-floor-press dumbbell-overhead-tricep-extension dumbbell-romanian-deadlift dumbbell-thruster farmer-carry glute-bridge
+  goblet-squat high-knees incline-push-up jump-squat jumping-jack kettlebell-deadlift kettlebell-swing knee-push-up
+  knee-to-wall-stretch lateral-lunge lateral-raise lying-leg-raise mountain-climber one-arm-dumbbell-row pike-push-up
+  prone-y-raise push-up reverse-lunge roll-up russian-twist side-lying-leg-lift single-leg-glute-bridge
+  single-leg-romanian-deadlift single-leg-stretch split-squat standing-dumbbell-press superman swimming the-hundred
+  worlds-greatest-stretch`;
+const HELD = `
+  bent-knee-calf-stretch chair-pose childs-pose cobra downward-dog figure-four-stretch hamstring-stretch it-band-stretch
+  kneeling-hip-flexor-stretch kneeling-shin-stretch knees-to-chest lying-spinal-twist neck-side-stretch plank seated-forward-fold
+  seated-hamstring-stretch side-lunge-stretch side-plank spine-stretch-forward standing-quad-stretch teaser tree-pose
+  triangle-pose upper-back-stretch wall-calf-stretch wall-chest-stretch wall-sit warrior-two`;
+// </list>
+
+/** A file made anew: exercise → 2, 3 …; the new address passes the copy a phone keeps for good. */
+const REV = Object.freeze({});
+
+/** The folder, under the app's address (sw.js MO_DIR keeps it in a cache of its own). */
+export const MO_DIR = 'assets/mo/';
+
+const words = (s) => s.split(/\s+/).filter(Boolean);
+const moving = new Set(words(MOVING));
+const held = new Set(words(HELD));
+
+/**
+ * How the person shows a figure: 'clip' (moving), 'held' (one picture), or null (not drawn: the simple figure).
+ * @param {unknown} figId a figure id (the catalogue's `fig`)
+ * @returns {'clip'|'held'|null}
+ */
+export const moKind = (figId) => (moving.has(figId) ? 'clip' : held.has(figId) ? 'held' : null);
+
+/**
+ * The address of a figure's file.
+ * @param {string} figId
+ * @param {'clip'|'start'|'end'|'tile'} what a held exercise has 'end' and 'tile' only
+ * @returns {string}
+ */
+export function moFile(figId, what) {
+  const name = { clip: '.mp4', start: '-a.webp', end: '-b.webp', tile: '.webp' }[what];
+  return `./${MO_DIR}${figId}${name}${REV[figId] ? `?r=${REV[figId]}` : ''}`;
+}
+
+/** Every file of these exercises that a workout shows: the clip or the held picture, and the tile. @param {Iterable<string>} [figs] */
+export function moFiles(figs = [...moving, ...held]) {
+  const out = [];
+  for (const id of new Set(figs)) {
+    const kind = moKind(id);
+    if (kind) out.push(moFile(id, 'tile'), moFile(id, kind === 'clip' ? 'clip' : 'end'));
+  }
+  return out;
+}

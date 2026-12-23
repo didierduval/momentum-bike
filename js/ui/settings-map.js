@@ -46,8 +46,8 @@ export const PAGE_LISTS = Object.freeze({
   // 3.15 (D58): Floating numbers, under Ride screen
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'float', 'numberSize', 'autoLock', 'beat',
     'keepAwake']]],
-  strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
-    'equipment']]],   // 3.6 adjustSec: − and + buttons
+  strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figureLook',
+    'figures', 'equipment']]],   // 3.6 adjustSec: − and + buttons
   // 3.2 (E8) Activities; health: the app (§11.7), healthMore (4.3, D66): what it could share too; 3.15 (D58):
   // Notifications, and the app's Home-screen widget
   general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'allReminders', 'widget', 'shortcuts', 'health', 'healthMore']]],   // allReminders: docs/reminders.md
@@ -115,7 +115,8 @@ export const ROW_TITLES = Object.freeze({
   layout: 'set.riding.layout', float: 'scr.float.title', numberSize: 'set.riding.numberSize', autoLock: 'set.riding.autoLock',
   beat: 'set.riding.beat', keepAwake: 'set.riding.keepAwake',
   restSet: 'set.strength.restSet', prepSec: 'wopt.prep', switchSec: 'play.switch', adjustSec: 'play.adjust',
-  autoNext: 'wopt.autoNext', repSets: 'wopt.repSets', weightStep: 'set.strength.weightStep', figures: 'wopt.figures',
+  autoNext: 'wopt.autoNext', repSets: 'wopt.repSets', weightStep: 'set.strength.weightStep', figureLook: 'wopt.figureLook',
+  figures: 'wopt.figures',
   equipment: 'set.strength.equipment',
   language: 'set.lang.title', units: 'set.you.units', fullscreen: 'set.general.fullscreen', activities: 'set.activities',
   notices: 'scr.notify.title', allReminders: 'rem.title', widget: 'scr.widget.title', shortcuts: 'sc.title', health: 'set.data.health', healthMore: 'health.more',

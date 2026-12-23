@@ -10,7 +10,7 @@ import { numStepper } from './controls.js';   // 3.6 the − and + buttons row
 
 /** The options in the order the sheet shows them. */
 export const WORKOUT_OPTION_IDS = Object.freeze(['prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'voice',
-  'figures']);   // 3.6 adjustSec: the seconds of − and +
+  'figureLook', 'figures']);   // 3.6 adjustSec: the seconds of − and +
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const live = (engine) => engine?.state === 'running' || engine?.state === 'paused';
@@ -21,7 +21,7 @@ const uid = (p) => `${p}-${Date.now().toString(36)}-${++seq}`;
  * The six values now, from the settings (each with its default when missing).
  * @param {object|null} settings
  * @returns {{ prepSec: number, switchSec: number, autoNext: boolean, repSets: 'tap'|'auto', voice: boolean,
- *   figures: 'animated'|'still' }}
+ *   figureLook: 'person'|'simple', figures: 'animated'|'still' }}
  */
 export function workoutOptionValues(settings) {
   const s = isObj(settings?.strength) ? settings.strength : {};
@@ -32,6 +32,7 @@ export function workoutOptionValues(settings) {
     autoNext: s.autoNext !== false,
     repSets: s.repSets === 'auto' ? 'auto' : 'tap',
     voice: settings?.feedback?.voice === true,
+    figureLook: settings?.display?.figureLook === 'simple' ? 'simple' : 'person',   // 4.22 (D87)
     figures: settings?.display?.figures === 'still' ? 'still' : 'animated',
   };
 }
@@ -66,6 +67,10 @@ export function workoutOptionSpecs(settings) {
     },
     { id: 'voice', kind: 'switch', title: t('wopt.voice'), sub: t('wopt.voice.help'), value: v.voice },
     {
+      id: 'figureLook', kind: 'seg', title: t('wopt.figureLook'), sub: t('wopt.figureLook.help'), value: v.figureLook,
+      options: OPTIONS.figureLook.map((f) => ({ value: f, label: t(`wopt.figureLook.${f}`) })),   // 4.22 (D87)
+    },
+    {
       id: 'figures', kind: 'seg', title: t('wopt.figures'), sub: t('wopt.figures.help'), value: v.figures,
       options: OPTIONS.figures.map((f) => ({ value: f, label: t(`wopt.figures.${f}`) })),
     },
@@ -87,6 +92,7 @@ export function workoutOptionPatch(id, value) {
     case 'autoNext': return typeof value === 'boolean' ? { strength: { autoNext: value } } : null;
     case 'repSets': return OPTIONS.repSets.includes(value) ? { strength: { repSets: value } } : null;
     case 'voice': return typeof value === 'boolean' ? { feedback: { voice: value } } : null;
+    case 'figureLook': return OPTIONS.figureLook.includes(value) ? { display: { figureLook: value } } : null;   // 4.22
     case 'figures': return OPTIONS.figures.includes(value) ? { display: { figures: value } } : null;
     default: return null;
   }

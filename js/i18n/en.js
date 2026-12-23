@@ -2391,6 +2391,10 @@ export const STRINGS = Object.freeze({
   'wopt.repSets.help': 'End on their own: a set ends after about the time your reps take. Mobility moves, yoga, Pilates and stretches always do.',
   'wopt.voice': 'Spoken updates',
   'wopt.voice.help': 'A voice names each exercise, the rests and what comes next. Reps are never counted aloud.',
+  'wopt.figureLook': 'Shown by',   // 4.22 (D87)
+  'wopt.figureLook.person': 'Person',
+  'wopt.figureLook.simple': 'Simple figure',
+  'wopt.figureLook.help': 'Person: the exercise in a real-looking clip, about 0.1 MB each, loaded once. Simple figure: drawn, with the working muscles in colour.',
   'wopt.figures': 'Moving pictures',
   'wopt.figures.animated': 'Moving',
   'wopt.figures.still': 'Still',

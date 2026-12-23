@@ -187,6 +187,7 @@ const PRECACHE = [
   './js/train/strength-cues.js',
   './js/train/run-cursor.js',
   './js/figure/rig.js',
+  './js/figure/mo.js',             // 4.22 which exercises the person shows (D87)
   './js/figure/move.js',           // 4.4 a movement the rider filmed, as a figure (D67)
   './js/figure/poses.js',
   './js/figure/poses-proto.js',
@@ -196,6 +197,7 @@ const PRECACHE = [
   './js/figure/poses-front.js',
   './js/data/strength-repair.js',
   './js/ui/figure.js',
+  './js/ui/mo-clip.js',            // 4.22 the person's clips (D87)
   './js/ui/back-guard.js',
   './js/ui/train-controller.js',
   './js/ui/workout-options-sheet.js',
@@ -538,6 +540,13 @@ const OTHER_PAGES = ['admin', 'site'];
 const FRESH_DIR = 'config/';
 const FRESH_MS = 3000;
 
+/**
+ * 4.22 (D87): the clips and pictures of the exercises (js/figure/mo.js). They are many and change hardly ever, so they are no
+ * part of the shell: each is kept from its first use on, in a cache that stays when a new version comes.
+ */
+const MO_DIR = 'assets/mo/';
+const MO_CACHE = 'momentum-mo-1';
+
 /** Whether a path under the scope belongs to another page. */
 const isOther = (rel) => OTHER_PAGES.some((dir) => rel === dir || rel.startsWith(`${dir}/`));
 
@@ -754,6 +763,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
+  if (rel.startsWith(MO_DIR)) {
+    if (!request.headers?.has?.('range')) event.respondWith(kept(request));   // the app asks for whole files
+    return;
+  }
   if (request.mode === 'navigate') {
     event.respondWith(navigation(request, rel));
     return;
@@ -787,6 +800,19 @@ async function networkFirst(request) {
   if (!cached) return fresh;
   const late = new Promise((resolve) => setTimeout(resolve, FRESH_MS, cached));
   return Promise.race([fresh.catch(() => cached), late]);
+}
+
+/** 4.22: a clip or picture of an exercise, from its own cache; the first time from the network, kept if it is whole. */
+async function kept(request) {
+  const cache = await caches.open(MO_CACHE).catch(() => null);
+  const here = await cache?.match(request).catch(() => null);
+  if (here) return here;
+  const response = await fetch(request);
+  if (!response?.ok || !cache) return response;
+  const body = await response.clone().arrayBuffer();
+  if (!body.byteLength) return Response.error();   // 4.3.1: never an empty one
+  await cache.put(request, response.clone()).catch(() => {});   // no room: shown, not kept
+  return response;
 }
 
 async function cachedShell() {

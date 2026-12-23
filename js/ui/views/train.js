@@ -20,6 +20,7 @@ import { summarizeStrength } from '../../train/strength-summary.js';
 import { createBackGuard } from '../back-guard.js';
 import { ringSvg } from '../charts.js';
 import { figureInfo, isHoldTempo, mountFigure, stillFigure } from '../figure.js';
+import { saveMo } from '../mo-clip.js';
 import { openExerciseSheet } from '../exercise-sheet.js';
 import { workoutName } from '../train-controller.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
@@ -1417,6 +1418,10 @@ function createPlayer(root, ctx) {
   const guard = createBackGuard({ href: '#/train', onBack });
   if (isLive(engine?.state)) guard.arm();
   offs.push(() => guard.dispose());
+  // 4.22 (D87): the clips of the whole workout now, so that a lost connection in the middle of it takes no picture away
+  if (isLive(engine?.state) && ctx.settings?.display?.figureLook !== 'simple') {
+    void saveMo(steps.map((s) => (s?.ex ? live.exerciseInfo(s.ex, workout).fig : null)).filter(Boolean));
+  }
 
   // ---- keyboard (desktop): Space Pause / Resume, Enter Done, → Skip, ← Back (keyAction) ----
   const overlayOpen = () => globalThis.document?.getElementById('view')?.inert === true || root.inert === true;

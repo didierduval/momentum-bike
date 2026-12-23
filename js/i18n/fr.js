@@ -2389,6 +2389,10 @@ export const STRINGS = Object.freeze({
   'wopt.repSets.help': 'Finir toutes seules : une série s’arrête après le temps que prennent environ tes répétitions. Mobilité, yoga, Pilates et étirements finissent toujours ainsi.',
   'wopt.voice': 'Annonces vocales',
   'wopt.voice.help': 'Une voix annonce chaque exercice, les repos et la suite. Les répétitions ne sont jamais comptées à voix haute.',
+  'wopt.figureLook': 'Montré par',   // 4.22 (D87)
+  'wopt.figureLook.person': 'Une personne',
+  'wopt.figureLook.simple': 'Figure simple',
+  'wopt.figureLook.help': 'Une personne : l’exercice dans un clip réaliste, environ 0,1 Mo chacun, chargé une fois. Figure simple : dessinée, avec les muscles qui travaillent en couleur.',
   'wopt.figures': 'Images animées',
   'wopt.figures.animated': 'Animées',
   'wopt.figures.still': 'Fixes',
