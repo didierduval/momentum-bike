@@ -3380,7 +3380,11 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
   your kettlebells for a kettlebell exercise, and for one that takes either when its workout holds the kettlebell
   (Kettlebell 15's goblet squat) — and a stepper in the weight step, kept also when the sheet closes by Back, a swipe
   or a tap outside (4.16.1). A changed load carries to the later sets of that
-  exercise.
+  exercise. 4.19.0: for an exercise that takes either, the chips follow the weight in use: first the kind, among those
+  switched on in My equipment, whose list holds the weight of the set (within 0.01 kg, so pounds too) — the 20 kg
+  kettlebell you took for a goblet squat in a workout of dumbbells shows your kettlebells with 20 kg pressed, a dumbbell
+  in a workout of kettlebells your dumbbells; a weight in neither list keeps the kind above. The next heavier weight of
+  Next time is found by the same rule (`kindOfWeight` in `js/core/strength.js`).
 - **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
   · Light band").
 - The right control reads **Skip rest**; `count` beeps at 3, 2, 1 before the next set.
@@ -5798,6 +5802,34 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
     asks afresh. Your own workout gets back what it had before Use next time when the card then says something else,
     unless you changed the workout in between; opened again later, a row without a weight means the weight of that run.
     "Saved for next time" stands only when the workout holds the dose and the weight the card says.
+  - **Taken back later, too** (4.19.0). Use next time on one of your own workouts is remembered in that workout's record
+    (`strength.used`: the rows it applied, the workout as it was before and as it was written), so the summary opened
+    again and the record's page in the history, which has no Next time card but the rating and the sets, take it back
+    just the same. When a rating or a corrected set makes the card say something else than those rows and the workout in
+    your library still is what Use next time wrote (compared value by value, whatever the order a server gives it back
+    in), the workout gets back what it had, the record lets go of what it remembered, and a message says so:
+    "{name} is back as it was." A workout changed in between, by hand, on another device, or deleted, is left alone:
+    nothing is put back, nothing is said, and the record lets go of it all the same. A rating that changes no row leaves
+    everything as it is; Use next time tapped again remembers anew.
+    - A workout is never heavier after a rating or a corrected set than before it: an exercise that Use next time
+      brought down to the weight of that run (you had raised the workout by hand since) stays as it is, and only what
+      was raised goes back. Heavier comes from your own tap on Use next time alone.
+    - "{name} goes up next time." never stands while that is no longer so: it leaves the screen the moment a rating or
+      a corrected set takes the workout, or a ready-made workout's accepted weights, back. Use next time and Very hard
+      tapped in the same moment: no "goes up" at all (your own workout is raised and put back at once, and the message
+      is the one above; a ready-made workout says nothing). Nor when there was no workout to raise (deleted in another
+      window): the tap says nothing and the button goes.
+    - "Saved for next time" stands only while it is true: the workout in your library still is what Use next time wrote
+      for the rows the card shows, or holds their dose and weight. The card follows the library while the page is open
+      (the workout changed on another device, in another window, or deleted: Use next time again, or no button); the
+      rest of the page is not drawn again.
+    - A save that fails leaves the card, the record and the workout saying the same. The record cannot be written after
+      Use next time: the workout gets back what it had and the button stays. The library cannot be written when a rating
+      or a corrected set wants the workout back: that rating or those sets are not saved either, the app says why, the
+      record goes on remembering, and the next try takes it back. The workout is back and the rating then cannot be
+      written: it stays back, and the card offers Use next time afresh.
+    - Nothing else reads `strength.used`: the next start of a workout reads the sets and the accepted weights of a
+      ready-made one, as before, and a ready-made workout never gets it.
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
   set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
   time" (within 3 s) in place of "about 11 min left": the clock second the set ended, against the same step last time.
@@ -9361,7 +9393,7 @@ DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: �
 
 ### 9.37 Progress per exercise (2.5.0)
 Keys `sprog.*`: the summary's Next time card (Next time, its lead line, "{sets} × {n}", "{sets} × {time}", "up from
-{was}", 4.18.0 "with {weight}, up from {was}", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
+{was}", 4.18.0 "with {weight}, up from {was}", Use next time, "Saved for next time", "{name} goes up next time.", 4.19.0 "{name} is back as it was."), the player's pace ("{time}
 ahead", "{time} behind", "level with last time") and Progress's Strength records; 2.5.1 History (the exercise sheet) and Strength per week (its chips, "This week:
 {value}", "Week of {date}: {value}"). FR *tu* (« La prochaine fois »,
 « d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.

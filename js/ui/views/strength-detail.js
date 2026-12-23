@@ -19,7 +19,9 @@ import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the
 import { streakShown } from '../../ride/insights.js';   // 4.17.0 the flame counts weeks (D81)
 import { STRINGS, t } from '../strings.js';
 import { createComboCard, createDoneButton, leaveSession, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
-import { PROGRESS_RULES, amrapScores, applyNext, holdsNext, nextRows } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
+import {
+  PROGRESS_RULES, amrapScores, applyNext, backFrom, holdsNext, nextRows, sameData,
+} from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import { strengthBadgeCards } from '../badges.js';   // 2.7.0 strength rewards (UX §7.50)
 import { withChallengeCard, workoutChallengeAchievement } from '../challenge.js';   // monthly challenges (UX §7.29, §7.50)
 import {
@@ -652,12 +654,19 @@ function withoutNext(strength) {
   return rest;
 }
 
+/** 4.19.0: a record's strength part without what "Use next time" wrote into your own workout (`used`). */
+function withoutUsed(strength) {
+  const { used, ...rest } = strength ?? {};
+  return rest;
+}
+
 /**
  * The record after the set editor (UX §5.17): each changed set's reps, seconds, weight or band level, its status
  * following them (0 → skipped; a timed set short of its target → partial), the summary rebuilt with the rider's
  * profile and the record's streams (the rating kept), and the exercise bests worked out again against the earlier
  * workouts (the week and streak achievements stay). 4.18.0: weights accepted for next time are dropped, the card asks
- * afresh. Pure: returns a new record.
+ * afresh. 4.19.0: what "Use next time" wrote into your own workout (`used`) stays, the page takes it back
+ * (recheckNext). Pure: returns a new record.
  * @param {object} record
  * @param {Map<number, object>|Record<number, object>} edits set index (in strength.sets) → { reps, sec, kg, band }
  * @param {{ profile?: object|null, streams?: object|null, records?: object[] }} [opts]
@@ -766,6 +775,8 @@ class StrengthPage {
       this.saveNotes();
       this.writes.then(() => this.reload());
     });
+    // 4.19.0: Next time follows the library (your workout changed or deleted elsewhere): the card alone
+    this.offLibrary = ctx.events?.on?.('library', () => { if (this.alive) this.syncNext(); });
     this.render();
   }
 
@@ -910,12 +921,15 @@ class StrengthPage {
     const before = this.record;
     const patch = strengthRpePatch(before, before.rpe === value ? null : value);
     // 4.18.0: after a workout rated Very hard nothing gets heavier, so a weight accepted before the rating goes too
-    if (patch.rpe >= PROGRESS_RULES.hardRpe && before.strength?.next) patch.strength = withoutNext(before.strength);
+    if (patch.rpe >= PROGRESS_RULES.hardRpe && before.strength?.next) {
+      patch.strength = withoutNext(before.strength);
+      this.unsayUp();
+    }
     this.record = { ...before, ...patch };
     this.syncRpe();
-    this.recheckNext();
+    const back = this.recheckNext();
     this.syncNext();
-    this.writeRecord(patch).catch(() => {
+    this.writeRecord(this.after(back, patch)).catch(() => {
       if (!this.alive) return;
       this.record = { ...this.record, rpe: before.rpe, summary: before.summary, ...(patch.strength && { strength: before.strength }) };
       this.syncRpe();
@@ -1014,9 +1028,11 @@ class StrengthPage {
       : t('sprog.next.reps', { sets: d.sets, n: v }));
     const load = (d, kg) => fmtLoad(kg, this.units, { pair: d.pair });
     // already saved (this summary again, after a reload): the own workout, or this record, holds it all
+    // 4.19.0: only while it is true: your workout still is what Use next time wrote for these rows, or holds them
     const next = this.record.strength?.next;
+    const used = this.nextUsed;
     const saved = ask ? Object.keys(ask).every((ex) => next?.[ex] === ask[ex])
-      : own && (this.nextUsed?.rows === JSON.stringify(doses) || holdsNext(own, doses));
+      : own && ((used && sameData(used.rows, doses) && sameData(used.now, own)) || holdsNext(own, doses));
     let btn = null;
     if (ask || (own && !isReadyMade(workout))) {
       btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: saved ? true : null,
@@ -1042,61 +1058,147 @@ class StrengthPage {
     this.syncNext();
     try {
       await this.writeRecord({ strength });   // a failure says so itself
-      this.ctx.ui?.toast?.(t('sprog.next.saved', { name: strengthName(this.record) }), { icon: 'check' });
+      if (this.record.strength?.next === next) this.sayUp(strengthName(this.record));   // 4.19.0: not when rated hard meanwhile
     } catch {
       this.record = { ...this.record, strength: before.strength };
       if (this.alive) this.syncNext();
     }
   }
 
-  /** "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). */
+  /** "{name} goes up next time."; 4.19.0: kept in hand, to take it off the screen when that is no longer so. */
+  sayUp(name) {
+    this.upSaid = this.ctx.ui?.toast?.(t('sprog.next.saved', { name }), { icon: 'check' });
+  }
+
+  unsayUp() {
+    if (typeof this.upSaid === 'function') this.upSaid();
+    this.upSaid = null;
+  }
+
+  /**
+   * 4.19.0: what "Use next time" wrote into your own workout, as this record remembers it (strength.used): the rows
+   * applied, the workout as it was before (`was`) and as it was written (`now`). Null without it.
+   */
+  get nextUsed() {
+    const used = this.record?.strength?.used;
+    return isObj(used) && Array.isArray(used.rows) && isObj(used.was) && isObj(used.now) ? used : null;
+  }
+
+  /**
+   * "Use next time": the own workout goes up in the library (each exercise that went up, to the dose shown). 4.19.0: the
+   * record remembers it (strength.used), so that a rating or a corrected set gives the workout back what it had after a
+   * reload and from the history, too. What the record cannot remember is not raised.
+   */
   async useNext(own, doses) {
     if (this.nextBusy) return;   // 4.18.0: a double tap would remember the raised workout as the one before
     this.nextBusy = true;
     const ctx = this.ctx;
-    let was = null;
-    let now = null;
     try {
+      let was = null;
       const saved = await ctx.library.update((lib) => {
         const i = (lib.workouts ?? []).findIndex((w) => w?.id === own.id);
         const next = i >= 0 ? applyNext(lib.workouts[i], doses) : null;
         if (!next) return;
         was = lib.workouts[i];
         lib.workouts = lib.workouts.map((w, j) => (j === i ? { ...next, updatedAt: Date.now() } : w));
+      }).catch((err) => {
+        console.warn('[summary] next time not saved', err);
+        ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+        return null;
       });
-      now = JSON.stringify(saved?.workouts?.find((w) => w?.id === own.id));
-    } catch (err) {
-      console.warn('[summary] next time not saved', err);
-      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
-      return;
+      if (!saved) return;
+      const now = was ? saved.workouts?.find((w) => w?.id === own.id) : null;
+      if (now) {   // 4.19.0: nothing said when there was no workout to change
+        const used = { rows: doses, was, now };
+        this.record = { ...this.record, strength: { ...this.record.strength, used } };
+        try {
+          await this.writeRecord({ strength: this.record.strength });   // a failure says so itself
+        } catch {
+          this.dropUsed(used);
+          await this.giveBack(used).catch(() => {});
+        }
+        if (sameData(this.record.strength?.used, used)) {
+          // rated while it was being saved: taken back at once, and nothing "goes up"
+          const back = this.recheckNext();
+          if (back) back.catch((err) => this.fail(err));
+          else this.sayUp(now.name || strengthName(this.record));
+        }
+      }
     } finally {
       this.nextBusy = false;
     }
-    this.nextUsed = { rows: JSON.stringify(doses), was, now };
-    this.recheckNext();   // rated while it was being saved
-    ctx.ui?.toast?.(t('sprog.next.saved', { name: own.name || strengthName(this.record) }), { icon: 'check' });
     if (this.alive) this.render();
   }
 
   /**
    * 4.18.0: the rating or the sets changed after "Use next time" on an own workout. Does the card say something else
-   * now, the workout gets back what it had (unless it was changed since), and the card asks afresh.
+   * now, the workout gets back what it had (unless it was changed since), and the card asks afresh. 4.19.0: from what
+   * the record remembers (strength.used), so also after a reload and on its page in the history, and it says so
+   * ("{name} is back as it was."). Then the record lets go of it.
+   * @returns {Promise<boolean>|null} null: nothing to take back. Else whether the workout was put back (and it was
+   *   said); rejected when the library could not be written: the record keeps what it remembers, and the rating or the
+   *   sets that asked for it are not saved either (setRpe, saveSets).
    */
   recheckNext() {
     const used = this.nextUsed;
-    if (!used || used.rows === JSON.stringify(this.nextNews().rows)) return;
-    this.nextUsed = null;
-    if (!used.was) return;
-    const ctx = this.ctx;
-    ctx.library.update((lib) => {
-      lib.workouts = (lib.workouts ?? []).map((w) => (w?.id === used.was.id && JSON.stringify(w) === used.now
-        ? { ...used.was, updatedAt: Date.now() } : w));
-    }).then(() => {
+    if (!used || sameData(used.rows, this.nextNews().rows)) return null;
+    this.unsayUp();
+    this.dropUsed(used);   // at once: a second tap does not take it back twice
+    return this.giveBack(used).then((put) => {
+      this.dropUsed(used);
+      this.forgetUsed(used);
+      if (put) this.ctx.ui?.toast?.(t('sprog.next.back', { name: used.was.name || strengthName(this.record) }));
       if (this.alive) this.syncNext();
+      return put;
     }, (err) => {
-      console.warn('[summary] next time not taken back', err);
-      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      if (isObj(this.record.strength) && !this.record.strength.used) {
+        this.record = { ...this.record, strength: { ...this.record.strength, used } };
+      }
+      if (this.alive) this.syncNext();
+      throw err;
     });
+  }
+
+  /**
+   * 4.19.0: your workout gets back what it had before "Use next time", when it still is what that wrote (whatever the
+   * order of its keys); never a heavier weight by it (strength-progress.backFrom).
+   * @returns {Promise<boolean>} whether it did
+   */
+  async giveBack(used) {
+    const back = backFrom(used.was, used.now);
+    if (!back) return false;
+    const changed = new Error('changed since');   // stops a write that would change nothing
+    try {
+      await this.ctx.library.update((lib) => {
+        const i = (lib.workouts ?? []).findIndex((w) => w?.id === used.was.id && sameData(w, used.now));
+        if (i < 0) throw changed;
+        lib.workouts = lib.workouts.map((w, j) => (j === i ? { ...back, updatedAt: Date.now() } : w));
+      });
+    } catch (err) {
+      if (err !== changed) throw err;
+      return false;
+    }
+    return true;
+  }
+
+  /** 4.19.0: this page's record without strength.used, while it is `used` (another "Use next time" since stays). */
+  dropUsed(used) {
+    if (sameData(this.record.strength?.used, used)) this.record = { ...this.record, strength: withoutUsed(this.record.strength) };
+  }
+
+  /**
+   * 4.19.0: the stored record lets go of strength.used. It is read again, after this page's other writes: sets that
+   * could not be saved are not saved with it. Quietly: what stays remembered by mishap no longer fits the workout.
+   */
+  forgetUsed(used) {
+    const { db, events } = this.ctx;
+    const id = this.record.id;
+    this.writes = this.writes.then(async () => {
+      const stored = await db.rides.get?.(id);
+      if (!sameData(stored?.strength?.used, used)) return;
+      const saved = await db.rides.update(id, { strength: withoutUsed(stored.strength) });
+      if (saved) events?.emit('ride-updated', { id, ride: saved });
+    }).catch((err) => console.warn('[strength-detail] next time still remembered', err));
   }
 
   /** 2.4.2 (UX §7.47): a session's part — "Next: Core 10 · Start", or "Session done" (one card, kept across renders). */
@@ -1409,10 +1511,12 @@ class StrengthPage {
       records: this.records });
     const patch = { strength: next.strength, summary: next.summary, sources: next.sources, achievements: next.achievements };
     this.record = next;
-    this.recheckNext();
+    if (before.strength?.next && !next.strength?.next) this.unsayUp();   // 4.19.0: with the weights it spoke of
+    const back = this.recheckNext();
     this.render();
-    this.writeRecord(patch).then(() => {
-      if (this.alive) this.ctx.ui.toast(t('ssum.sets.saved'));
+    this.writeRecord(this.after(back, patch)).then(async () => {
+      const said = await back;   // 4.19.0: "{name} is back as it was." says more
+      if (this.alive && !said) this.ctx.ui.toast(t('ssum.sets.saved'));
     }, () => {
       if (!this.alive) return;
       this.record = before;
@@ -1465,11 +1569,14 @@ class StrengthPage {
 
   // ---- plumbing ---------------------------------------------------------------------------------------------------
 
-  /** Queue a rides.update() (one write at a time) and announce it; rejects (after a toast) when it fails. */
+  /**
+   * Queue a rides.update() (one write at a time) and announce it; rejects (after a toast) when it fails. 4.19.0: or a
+   * job in its place that resolves to the record it wrote (after()).
+   */
   writeRecord(patch) {
     const ctx = this.ctx;
     const id = this.record.id;
-    const run = this.writes.then(() => ctx.db.rides.update(id, patch));
+    const run = this.writes.then(() => (typeof patch === 'function' ? patch() : ctx.db.rides.update(id, patch)));
     this.writes = run.catch(() => {});
     return run.then((saved) => {
       if (saved) ctx.events?.emit('ride-updated', { id, ride: saved });
@@ -1480,9 +1587,21 @@ class StrengthPage {
     });
   }
 
+  /**
+   * 4.19.0: what writeRecord() takes for a rating or corrected sets that take "Use next time" back (recheckNext): the
+   * workout first, then the record, in its turn among the writes. A workout that could not be put back fails the write,
+   * so the rating or the sets go back with it, and all still say the same.
+   */
+  after(back, patch) {
+    if (!back) return patch;
+    back.catch(() => {});   // said where the write fails
+    const id = this.record.id;
+    return () => back.then(() => this.ctx.db.rides.update(id, patch));
+  }
+
   fail(err) {
     if (err) console.warn('[strength-detail]', err);
-    this.ctx.ui.toast(t('err.generic'), { kind: 'error' });
+    this.ctx.ui.toast(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
   }
 
   destroy() {
@@ -1491,6 +1610,7 @@ class StrengthPage {
     this.alive = false;
     document.removeEventListener('visibilitychange', this.onHidden);
     if (typeof this.offUpdated === 'function') this.offUpdated();
+    if (typeof this.offLibrary === 'function') this.offLibrary();
     for (const close of [...this.closers]) {
       try { close('close'); } catch { /* already closed */ }
     }

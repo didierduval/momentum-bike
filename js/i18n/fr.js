@@ -3568,6 +3568,7 @@ export const STRINGS = Object.freeze({
   'sprog.next.use': 'Garder pour la prochaine fois',
   'sprog.next.used': 'Gardé pour la prochaine fois',
   'sprog.next.saved': '{name} monte d’un cran la prochaine fois.',
+  'sprog.next.back': '{name} reprend ses valeurs d’avant.',
   'sprog.ahead': '{time} d’avance',
   'sprog.behind': '{time} de retard',
   'sprog.level': 'comme la dernière fois',

@@ -3570,6 +3570,7 @@ export const STRINGS = Object.freeze({
   'sprog.next.use': 'Use next time',
   'sprog.next.used': 'Saved for next time',
   'sprog.next.saved': '{name} goes up next time.',
+  'sprog.next.back': '{name} is back as it was.',
   'sprog.ahead': '{time} ahead',
   'sprog.behind': '{time} behind',
   'sprog.level': 'level with last time',

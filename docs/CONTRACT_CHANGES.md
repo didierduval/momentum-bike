@@ -1035,6 +1035,7 @@ itemTarget(item, { equipment, workout }) → SetTarget
 resolveLoads(workout, { equipment, used /* 4.18.0 */ }) → StrengthWorkout | null
 isReadyMade(workout) · weightKinds(ex, workout) → kinds, in the order tried · resolveKg(item, kg, equipment, workout)   // 4.18.0
 heavierWeight(ex, kg, { equipment, workout }) → kg | null      // 4.18.0: the next one he owns, at most 1.5 times as heavy
+kindOfWeight(ex, kg, { equipment, workout }) → kind | null     // 4.19.0: of the exercise's kinds switched on, the first whose list holds kg (0.01 kg); heavierWeight and the rest's chips use it
 estimateSec(workout, { defaults, tempoOf }) → s     estimateMinutes(sec) → whole minutes (nearest; 0 = "under 1 min")
 workoutTotals(workout, { tempoOf }) → { exercises, sets, workSec, restSec, switchSec }
 newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
@@ -1687,7 +1688,14 @@ and counted in the all-kinds numbers only (§5.10). No version bump anywhere (DB
       /* 2.0 I1: the clock's, the summary rebuilt from them (§5.11) */,
     next? /* 4.18.0: { [ex]: kg }, heavier weights accepted for the next start ("Use next time" on a ready-made workout).
       Only finite numbers above 0 are read; dropped when the sets are edited or the workout is rated Very hard; never in a
-      shared link; an older app ignores it */ },
+      shared link; an older app ignores it */,
+    used? /* 4.19.0: { rows, was, now }, what "Use next time" did to one of your OWN workouts: the card's rows it applied
+      (strength-progress.nextRows), the library's workout as it was before and as it was written. Read by the record's
+      own page alone (the summary and the history): a rating or corrected sets that change the rows put `was` back where
+      the library's workout still equals `now` (strength-progress.sameData: by value, whatever the key order; backFrom:
+      never a heavier weight), then the field leaves the record; it leaves, too, when the workout was changed since.
+      Kept by a set edit, never read for the next start (lastLoads reads `next` only), never written for a ready-made
+      workout, never in a shared link; an older app ignores it */ },
   goal: null /* never a bike workout goal */, combo: null /* 2.4 */, plan: null /* 2.4 */,
   laps: [], achievements: [ /* { type: 'pr', key: 'ex:<id>:reps|hold|kg|band', value, prev }, week, streak */ ],
   autoFinished: false }

@@ -13,7 +13,7 @@ import { exerciseById } from '../core/exercises.js';
 import { paceOf } from '../core/moves.js';
 import { figureOf, moveSide } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { BAND_LEVELS } from '../core/library.js';
-import { weightKinds } from '../core/strength.js';
+import { kindOfWeight, weightKinds } from '../core/strength.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { PROGRESS_RULES, paceAhead } from '../train/strength-progress.js';   // 2.5.0 the pace
 import { STRINGS, speech, t, tParts } from './strings.js';
@@ -953,12 +953,14 @@ function bandKind(entry, workout) {
   return equipOf(entry.ex, workout) === 'miniband' ? 'miniband' : 'band';
 }
 
-/** A set's kind of weight as strength.js itemTarget() resolves it: of the exercise's kinds (a goblet squat takes a
- * dumbbell or a kettlebell), those the workout's other exercises use first (Kettlebell 15: the kettlebell of its
- * swings), the first the rider lists any of — else the first. */
+/** A set's kind of weight. 4.19.0: the kind whose list holds the weight of the set (the kettlebell in use, also beside
+ * dumbbells; strength.js kindOfWeight, as the next heavier weight is found). Else as strength.js itemTarget() resolves
+ * it: of the exercise's kinds (a goblet squat takes a dumbbell or a kettlebell), those the workout's other exercises use
+ * first (Kettlebell 15: the kettlebell of its swings), the first the rider lists any of — else the first. */
 function weightKind(entry, equipment, workout) {
   const kinds = weightKinds(entry.ex, workout);   // 4.18.0: one rule, in core
-  return kinds.find((k) => listOf(equipment, k).length > 0) ?? kinds[0];
+  return kindOfWeight(entry.ex, entry.kg, { equipment, workout })
+    ?? kinds.find((k) => listOf(equipment, k).length > 0) ?? kinds[0];
 }
 
 /**
@@ -966,8 +968,9 @@ function weightKind(entry, equipment, workout) {
  * set holds. A band: his mini-bands for a mini-band exercise, else his bands ("Red · Medium"), then the five levels;
  * a pick logs `{ band: { level, colour } }`, as records copy a band (PLAN §3.3; never its id). A weight: his
  * kettlebells for a kettlebell exercise, else his dumbbells — one that takes either holds the kind its workout
- * resolved (Kettlebell 15's goblet squat: the kettlebell) — a pick logs `{ kg }`, and `kg` and `pair` start the
- * stepper. Each `what` is the argument of ctx.strength.fixLast(); one chip at most is pressed, the logged load's.
+ * resolved (Kettlebell 15's goblet squat: the kettlebell), 4.19.0: or first the kind whose list holds the weight of the
+ * set — a pick logs `{ kg }`, and `kg` and `pair` start the stepper. Each `what` is the argument of
+ * ctx.strength.fixLast(); one chip at most is pressed, the logged load's.
  * @param {object|null} entry the set logged last (stats().last)
  * @param {{ equipment?: object|null, workout?: object|null, units?: 'metric'|'imperial' }} [opts] equipment: My
  *   equipment; workout: ctx.strength.workout (the plan as run, your own exercises)
