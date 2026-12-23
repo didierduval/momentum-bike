@@ -7287,6 +7287,14 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Dein Startbildschirm nimmt keine Verknüpfungen von Apps an. Halte das Symbol von Momentum gedrückt und zieh eine heraus.',
   'sc.old': 'Eine Verknüpfung „Fahrt starten“, die du früher auf den Startbildschirm gelegt hast, ist jetzt grau: Entferne sie und füge sie hier neu hinzu.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.21.0 a number from the log in the calorie goal sheet (js/core/food-log-goal.js, js/ui/food-goal-sheet.js; UX §7.94, §9.88) ----
+  'food.goal.log.plain': 'Deine Einträge sprechen für etwa {kcal} am Tag.',
+  'food.goal.log.less': 'Deine Einträge sprechen für weniger. Ein vorsichtiger Schritt: {kcal} am Tag.',
+  'food.goal.log.more': 'Deine Einträge sprechen für mehr. Ein vorsichtiger Schritt: {kcal} am Tag.',
+  'food.goal.log.from': 'Aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen. Deine Workouts sind darin.',
+  'food.goal.log.use': 'Übernehmen',
+  'food.goal.log.used': 'Aus deinen Einträgen gesetzt: {kcal} am Tag.',
+  // ---- end 4.21.0 a number from the log ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Aktivität hinzufügen',
   'hand.sub': 'Für das, was du ohne die App gemacht hast.',
@@ -7307,13 +7315,4 @@ export const STRINGS = Object.freeze({
   'hand.day': '{day}: Aktivität hinzufügen',
   'hand.change': 'Ändern…',
   // ---- end 4.19.0 an activity added by hand ----
-
-  // ---- 4.21.0 a number from the log in the calorie goal sheet (js/core/food-log-goal.js, js/ui/food-goal-sheet.js; UX §7.94, §9.88) ----
-  'food.goal.log.plain': 'Deine Einträge sprechen für etwa {kcal} am Tag.',
-  'food.goal.log.less': 'Deine Einträge sprechen für weniger. Ein vorsichtiger Schritt: {kcal} am Tag.',
-  'food.goal.log.more': 'Deine Einträge sprechen für mehr. Ein vorsichtiger Schritt: {kcal} am Tag.',
-  'food.goal.log.from': 'Aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen. Deine Workouts sind darin.',
-  'food.goal.log.use': 'Übernehmen',
-  'food.goal.log.used': 'Aus deinen Einträgen gesetzt: {kcal} am Tag.',
-  // ---- end 4.21.0 a number from the log ----
 });
