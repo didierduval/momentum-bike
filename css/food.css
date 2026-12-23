@@ -47,9 +47,12 @@
 .food-again > span { display: flex; flex-direction: column; min-width: 0; }
 .food-again small { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Looking back. */
+/* Looking back. Its last row (4.21.0: the 4 weeks' average, the weight, the way to the weight page) is the house's list row
+   over the card's whole width, down to its lower edge. */
 .food-back { display: flex; flex-direction: column; gap: 10px; }
-.food-back__avg { margin: 0; font-size: 15px; line-height: 1.4; }
+.food-back__row { width: calc(100% + 32px); margin: 2px -16px -16px; border-top: 1px solid var(--c-line);
+                  border-radius: 0 0 calc(var(--r-4) - 1px) calc(var(--r-4) - 1px); }
+.food-back__row .list-row__title { font-size: 15px; text-wrap: pretty; }   /* no last word alone on a wide card */
 
 /* The sheets. */
 .food-sheet--tall { min-height: min(86dvh, 640px); }
