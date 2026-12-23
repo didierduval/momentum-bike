@@ -8,7 +8,7 @@
 // overwritten, at most 20 friends. A challenge made without sharing works alone (a personal goal). Pure: no DOM, no
 // storage, no clock (callers pass `now`).
 
-import { counted, dayKeyOf, goalSec, isCountedWorkout, isStrength, DONE_STATUSES } from './activity.js';
+import { counted, countsForFriends, dayKeyOf, goalSec, isCountedWorkout, isStrength, DONE_STATUSES } from './activity.js';
 import { exerciseById } from './exercises.js';
 import { LIBRARY_LIMITS } from './library.js';
 
@@ -146,13 +146,14 @@ export function createDefinition({ n, x, mv = null, v = null, md, f, days }, { t
 // ---- progress -----------------------------------------------------------------------------------------------------
 
 /**
- * What one record adds to a challenge's measure (0 when it does not count: demo, broken, another kind).
+ * What one record adds to a challenge's measure (0 when it does not count: demo, broken, another kind; 4.19.0, D84:
+ * an activity added by hand, as the result goes to friends).
  * @param {object} def
  * @param {unknown} r
  * @returns {number} seconds for 'min', else a count
  */
 export function recordValue(def, r) {
-  if (!counted(r)) return 0;
+  if (!countsForFriends(r)) return 0;
   if (def.x === 'min') return goalSec(r);
   if (def.x === 'workouts') return isCountedWorkout(r) ? 1 : 0;
   if (def.x === 'reps') {

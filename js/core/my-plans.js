@@ -10,7 +10,8 @@
 // days; the rules count them as UTC day numbers (no clock, no time zone), and today is the local day of `now`.
 // Pure: no DOM, no storage, no clock, no copy.
 
-import { counted, dayKeyOf, isCountedWorkout, isOutdoor, isRide, strengthDayKeys } from './activity.js';
+import { counted, dayKeyOf, handSport, isCountedWorkout, isHand, isOutdoor, isRide, strengthDayKeys } from './activity.js';
+import { styleOfWorkout } from './exercises.js';   // 4.19.0: strength by hand answers a strength workout, never yoga
 import { workoutSec } from './workouts.js';
 import { OPTIONS, validateWeekItem } from './settings.js';
 import { oneMoreRound } from './strength.js';   // 2.9.0: a ready-made plan's later weeks
@@ -419,9 +420,30 @@ export function liveItem(item, { strength, bike, session, outdoor, bikeOn = true
 }
 
 /**
+ * 4.19.0 (D84, UX §7.46): whether an activity added by hand answers a planned item, by its sport alone and however
+ * long it was: a ride answers a planned ride, a bike workout and an outdoor workout that is a ride; a walk or a run an
+ * outdoor workout of that sport; strength a workout that is strength (never stretching, yoga or Pilates). A swim,
+ * football and "other" answer nothing, and nothing by hand answers a session. Any other record: false.
+ * @param {LiveItem|null} item
+ * @param {unknown} r a record
+ * @returns {boolean}
+ */
+export function handAnswers(item, r) {
+  const sport = handSport(r);
+  if (!sport || !isObj(item)) return false;
+  switch (item.type) {
+    case 'ride': case 'bike': return sport === 'ride';
+    case 'outdoor': return (sport === 'ride' || sport === 'walk' || sport === 'run') && item.workout?.sport === sport;
+    case 'strength': return sport === 'strength' && styleOfWorkout(item.workout) === 'strength';
+    default: return false;
+  }
+}
+
+/**
  * Whether an item was done on the local day of `now`: a strength workout by a counted workout of that id (≥ 3 done
  * sets, not a demo); a ride goal by rides adding up to 90 % of its time; a bike workout by a ride with that workout as
- * its goal and 90 % of its time ridden. Records started after `now` are left out.
+ * its goal and 90 % of its time ridden; 4.19.0: any of them by an activity added by hand that day (handAnswers).
+ * Records started after `now` are left out.
  * @param {LiveItem|null} item
  * @param {readonly object[]} records
  * @param {number} now
@@ -431,6 +453,7 @@ export function itemDone(item, records, now) {
   const day = dayKeyOf(now);
   const today = (Array.isArray(records) ? records : [])
     .filter((r) => counted(r) && r.startedAt <= now && dayKeyOf(r.startedAt) === day);
+  if (today.some((r) => handAnswers(item, r))) return true;
   const moving = (r) => (isNum(r.summary?.movingSec) && r.summary.movingSec > 0 ? r.summary.movingSec : 0);
   if (item.type === 'strength') return today.some((r) => isCountedWorkout(r) && r.strength?.workout?.id === item.id);
   // 3.1: an outdoor workout by a walk, run or ride outside that followed it
@@ -511,9 +534,10 @@ export function comingUp(plan, fromKey, lookups, { limit = 7 } = {}) {
 /**
  * 4.18.0: whether a record answers a planned item, however little of it was done (who began it is not asked again): a
  * strength or outdoor workout by its id, a bike workout by a ride with it as its goal, a session by any part of it, a
- * planned ride by any ride, outside too.
+ * planned ride by any ride, outside too. 4.19.0: an activity added by hand by its sport (handAnswers).
  */
 function answers(item, r) {
+  if (isHand(r)) return handAnswers(item, r);
   switch (item.type) {
     case 'strength': return r.strength?.workout?.id === item.id;
     case 'outdoor': return r.outdoor?.workout?.id === item.id;
@@ -529,6 +553,7 @@ function answers(item, r) {
  * before, and not done since: the first such item, as { key, plan, entry, item }, else null. Done the day before its
  * day counts too, unless that activity belongs to that day's own plan. Left out: what is planned for tomorrow anyway,
  * and a plan changed after that day (its past days may never have been planned). Nothing is stored: it goes by itself.
+ * 4.19.0: an activity added by hand goes by its sport, so it belongs to whatever its own day had planned for it.
  */
 function openItem(plans, records, now, lookups) {
   const today = dayKeyOf(now);
@@ -543,10 +568,10 @@ function openItem(plans, records, now, lookups) {
     for (const x of itemsOn(plans, key, lookups)) {
       const value = itemValue(x.entry.what);
       if (tomorrow.has(value) || (x.plan.updatedAt !== null && dayKeyOf(x.plan.updatedAt) > key)) continue;
-      // any ride does a planned ride, so the day before's goes to whatever it did there
+      // any ride does a planned ride, so the day before's goes to whatever it did there; so does one added by hand
       const own = x.item.type === 'ride' ? before : before.filter((b) => itemValue(b.entry.what) === value);
       const done = past.some(({ r, key: on }) => answers(x.item, r)
-        && (on >= key || (on === early && !own.some((b) => answers(b.item, r)))));
+        && (on >= key || (on === early && !(isHand(r) ? before : own).some((b) => answers(b.item, r)))));
       if (!done) return { key, ...x };
     }
   }

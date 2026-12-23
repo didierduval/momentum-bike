@@ -12,6 +12,7 @@
 // kv 'activeCombo'. Also here: which saved record is the running part, the totals of "Session done", and History's
 // grouping. Pure: no DOM, no storage, no clock, no copy.
 
+import { isHand } from './activity.js';   // 4.19.0 (D84): an activity added by hand is never a part of a session
 import { GOAL_LIMITS, validateWeekItem } from './settings.js';
 import { cleanPlanName, uniquePlanName } from './my-plans.js';
 import { estimateSec, validateStrengthWorkout } from './strength.js';
@@ -452,6 +453,8 @@ const isLoose = (r, runs) => {
 /**
  * What "Add to a session" offers for a record (pure): the sessions done near it, nearest first, and the activities on
  * their own near it, in time order. Never the session running now, a full session (8 parts) or the record's own.
+ * 4.19.0 (D84): nothing for an activity added by hand, and none of them among the others: a session can be shared by
+ * picture and link, and what was added by hand is shared with nobody.
  * @param {readonly object[]} records every record
  * @param {object} record the one to add
  * @param {{ activeRunId?: string|null, nearMs?: number }} [opts]
@@ -459,7 +462,7 @@ const isLoose = (r, runs) => {
  */
 export function joinOptions(records, record, { activeRunId = null, nearMs = JOIN_NEAR_MS } = {}) {
   const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && isNum(r.startedAt));
-  if (!isObj(record) || !isNum(record.startedAt)) return { runs: [], loose: [] };
+  if (!isObj(record) || !isNum(record.startedAt) || isHand(record)) return { runs: [], loose: [] };
   const gap = (r) => Math.abs(r.startedAt - record.startedAt);
   const near = (r) => gap(r) <= nearMs;
   const runs = runsOf(list);
@@ -473,7 +476,7 @@ export function joinOptions(records, record, { activeRunId = null, nearMs = JOIN
       gap: Math.min(...sorted.map(gap)) });
   }
   out.sort((a, b) => a.gap - b.gap);
-  const loose = list.filter((r) => r.id !== record.id && near(r) && isLoose(r, runs)
+  const loose = list.filter((r) => r.id !== record.id && near(r) && isLoose(r, runs) && !isHand(r)
     && linkOf(r)?.id !== activeRunId).sort(byStart);
   return { runs: out.map(({ gap: _, ...run }) => run), loose };
 }
@@ -488,7 +491,7 @@ function freshRunId(startedAt, runs) {
 /**
  * The patches that join records into a session (pure): `runId` an existing session (its name and plan id kept), else a
  * new one named `name`. Every part numbered by start time, `count` the parts there are; at most 8, at least 2. Only
- * records on their own join; nothing when the result would not be a session.
+ * records on their own join, never one added by hand (4.19.0); nothing when the result would not be a session.
  * @param {readonly object[]} records every record
  * @param {{ ids: string[], runId?: string|null, name?: string }} opts
  * @returns {Array<[string, { combo: object }]>} [record id, patch] for every part whose link changes
@@ -497,7 +500,7 @@ export function joinPlan(records, { ids = [], runId = null, name = '' } = {}) {
   const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && typeof r.id === 'string' && isNum(r.startedAt));
   const runs = runsOf(list);
   const byId = new Map(list.map((r) => [r.id, r]));
-  const adding = [...new Set(ids)].map((id) => byId.get(id)).filter((r) => r && isLoose(r, runs));
+  const adding = [...new Set(ids)].map((id) => byId.get(id)).filter((r) => r && isLoose(r, runs) && !isHand(r));
   const members = runId ? (runs.get(runId) ?? []) : [];
   if (!adding.length || (runId && members.length < 2)) return [];
   const all = [...members, ...adding.filter((r) => !members.includes(r))].sort(byStart);

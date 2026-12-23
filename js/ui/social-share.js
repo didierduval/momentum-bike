@@ -1,23 +1,25 @@
 // Sharing from where things happen (4.12.0, ARCHITECTURE §10 D76, UX §7.84): the row "Share with friends" on a result, what the
 // feed's + offers (the last activities, this week's goal, the newest badges), and what is shared by itself when somebody chose
 // that for a kind — said in a toast with Undo, never silently. The row stands only where somebody takes part already.
+// 4.19.0 (D84): every list of records made here leaves out what was added by hand (activity.countsForFriends), and saving
+// such an activity shares nothing by itself.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
-import { counted, dayKeyOf, goalSec, isDemo } from '../core/activity.js';
+import { countsForFriends, dayKeyOf, goalSec, isDemo, isHand } from '../core/activity.js';
 import { AUDIENCE_ICON, challengeTime, challengeValue, sessionCard } from '../core/social.js';
 import { activityOn } from '../core/settings.js';
 import { badgeBoard, badgesOfRide } from '../ride/badges.js';
 import { failed } from './social-parts.js';
 
-/** This week's goal as a percentage, never the minutes. */
+/** This week's goal as a percentage, never the minutes; 4.19.0: of what friends may count (nothing added by hand). */
 export function goalShare(records, settings, now = Date.now()) {
   const target = settings?.goals?.weeklyMinutes;
   if (!(target > 0)) return null;
   const monday = new Date(now);
   monday.setHours(0, 0, 0, 0);
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const sec = records.filter((r) => counted(r) && r.startedAt >= monday.getTime() && r.startedAt <= now).reduce((n, r) => n + goalSec(r), 0);
+  const sec = records.filter((r) => countsForFriends(r) && r.startedAt >= monday.getTime() && r.startedAt <= now).reduce((n, r) => n + goalSec(r), 0);
   const pct = Math.min(100, Math.floor((sec / 60 / target) * 100));
   return pct > 0 ? { kind: 'goal', card: { goal: 'week', pct, done: pct >= 100 }, ref: `goal:week:${dayKeyOf(monday.getTime())}`, happened: now } : null;
 }
@@ -27,7 +29,7 @@ const badgeShare = (group, threshold, date) => ({ kind: 'achievement', card: { b
 /** What the feed's + offers, newest first. @param {object} ctx @param {number} [now] @returns {Promise<object[]>} */
 export async function shareable(ctx, now = Date.now()) {
   const [{ recordName }, { recordShare }] = await Promise.all([import('./views/history.js'), import('./social-sheets.js')]);
-  const records = (await ctx.db.rides.list()).filter((r) => counted(r) && !isDemo(r));
+  const records = (await ctx.db.rides.list()).filter(countsForFriends);   // the badges and the goal are worked out from these
   const last = records.filter((r) => sessionCard(r)?.sec >= 60).slice(0, 3).map((r) => recordShare(ctx, r, recordName(r)));
   const badges = badgeBoard(records, { units: ctx.settings.units, now, bike: activityOn(ctx.settings, 'bike') }).groups
     .flatMap((g) => g.earned.map((b) => badgeShare(g.id, b.threshold, b.date))).sort((a, b) => b.happened - a.happened).slice(0, 2);
@@ -69,7 +71,7 @@ export function friendsRow(ctx, record) {
 export async function sendValues(ctx, list = null, now = Date.now()) {
   const mine = (list ?? await ctx.social.challenges()).filter((c) => c.state === 'in' && challengeTime(c, now).state === 'on');
   if (!mine.length) return;
-  const records = await ctx.db.rides.list();
+  const records = (await ctx.db.rides.list()).filter(countsForFriends);
   for (const c of mine) {
     const v = challengeValue(c, records, now);
     const row = c.rows.find((r) => r.me);
@@ -80,10 +82,13 @@ export async function sendValues(ctx, list = null, now = Date.now()) {
   }
 }
 
-/** After an activity: what its owner chose to share by itself, with one toast that can take it back. */
+/**
+ * After an activity: what its owner chose to share by itself, with one toast that can take it back. 4.19.0: nothing after
+ * one added by hand, not even a badge or a reached goal.
+ */
 export async function shareByItself(ctx, record) {
   const soc = ctx.social;
-  if (!soc || soc.mode === 'off' || isDemo(record)) return;
+  if (!soc || soc.mode === 'off' || isDemo(record) || isHand(record)) return;
   sendValues(ctx).catch((err) => console.warn('[social] value', err));
   const prefs = soc.prefs();
   const done = [];
@@ -96,7 +101,7 @@ export async function shareByItself(ctx, record) {
     const session = await soc.finished(record);
     if (session) done.push(session);
     if (prefs.achievement !== 'me' || prefs.goal !== 'me') {
-      const records = await ctx.db.rides.list();
+      const records = (await ctx.db.rides.list()).filter(countsForFriends);
       if (prefs.achievement !== 'me') {
         for (const b of badgesOfRide(records, record.id, { units: ctx.settings.units })) await put(badgeShare(b.group, b.threshold, b.date), prefs.achievement);
       }

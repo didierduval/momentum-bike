@@ -2,9 +2,11 @@
 // word, by the server (supabase/social-1.sql — tests/social-server.test.mjs compares the two): who sees a share, what a
 // share may hold, how old one must be. A share is a small card made for sharing, never a log: a kind, a title, a time, a
 // distance, a badge, a goal as a percentage. Weight, food, fasting, vitamins, blood values, measurements and what hurts
-// have no field here, so they cannot be shared. Pure: no DOM, no storage, no clock (callers pass `now`).
+// have no field here, so they cannot be shared. 4.19.0 (D84): for everything that goes to friends, an activity added by
+// hand does not exist (no card, no part of a number): activity.countsForFriends() is that one rule. Pure: no DOM, no
+// storage, no clock (callers pass `now`).
 
-import { activityCount, counted, dayKeyOf, goalSec, isDemo, kindOf, streakDayKeys } from './activity.js';
+import { activityCount, countsForFriends, dayKeyOf, goalSec, kindOf, streakDayKeys } from './activity.js';
 import { styleOfWorkout } from './exercises.js';
 import { addDays, cleanText, daysBetween } from './friend-challenge.js';
 import { DEFAULT_AUDIENCES, SHARED_KINDS, SOCIAL_DEFAULTS, validateSocial } from './social-settings.js';
@@ -156,11 +158,11 @@ export function kindOfRecord(r) {
 
 /**
  * The card of a finished activity: its kind, time, distance, its name only when asked for. No heart rate, no calories, no
- * power, no place, no body value. Null for a demo or a broken record.
+ * power, no place, no body value. Null for a demo or a broken record, and for an activity added by hand (4.19.0).
  * @param {object} r @param {{ name?: string|null, pts?: number[]|null }} [opts] name: as the rider sees it
  */
 export function sessionCard(r, { name = null, pts = null } = {}) {
-  if (!counted(r) || isDemo(r)) return null;
+  if (!countsForFriends(r)) return null;
   const card = { t: kindOfRecord(r), sec: Math.round(r.summary?.movingSec ?? 0) };
   const m = r.summary?.distanceM;
   if (isNum(m) && m >= 100) card.m = Math.round(m);
@@ -207,12 +209,12 @@ export function routeDrawing(lat, lon, { cutM = SOCIAL_LIMITS.routeCutM, points 
 
 /**
  * Your own number in a challenge, from this device's history: minutes (the weekly-goal rule), sessions, kilometres, or the
- * longest run of days with 10 minutes or more. Only this number is ever sent.
+ * longest run of days with 10 minutes or more. Only this number is ever sent. 4.19.0: without what was added by hand.
  * @param {{ metric: string, first: string, last: string }} c @param {object[]} records @param {number} now
  */
 export function challengeValue(c, records, now) {
   const mine = (Array.isArray(records) ? records : []).filter((r) => {
-    if (!counted(r) || r.startedAt > now) return false;
+    if (!countsForFriends(r) || r.startedAt > now) return false;
     const day = dayKeyOf(r.startedAt);
     return day >= c.first && day <= c.last;
   });
