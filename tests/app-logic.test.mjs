@@ -863,16 +863,24 @@ test('sw.js: SKIP_WAITING message (string or { type })', () => {
 });
 
 test('sw.js: an exercise clip is kept from its first use, in a cache a new version leaves alone (4.22, D87)', async () => {
-  const s = loadSw({ files: { 'assets/mo/push-up.mp4': 'clip', 'assets/mo/plank.webp': '' }, cacheNames: ['momentum-shell-4.21.0'] });
+  const CLIP = '\0\0\0\x0cftypisom\0\0\0\x09mdat!', PICTURE = 'RIFF\x04\0\0\0WEBP';   // both say how long they are
+  let cut = 1;
+  const s = loadSw({ files: { 'assets/mo/push-up.mp4': CLIP, 'assets/mo/squat.webp': PICTURE, 'assets/mo/plank.webp': '', 'assets/mo/superman.mp4': CLIP.slice(0, -1),
+    'assets/mo/cobra-b.webp': `${PICTURE.slice(0, -1)}` }, cacheNames: ['momentum-shell-4.21.0'],
+  serve: (url) => (url.pathname.endsWith('squat.webp') && cut-- > 0 ? PICTURE.slice(0, -2) : undefined) });
   const get = async (rel, headers = null) => (await dispatch(s, 'fetch', { request: { url: new URL(rel, SW_LOCATION).href, method: 'GET', mode: 'cors', headers } })).responded;
   const text = async (r) => new TextDecoder().decode(await r.arrayBuffer());
-  assert.equal(await text(await get('assets/mo/push-up.mp4')), 'clip');
-  assert.equal(await text(await get('assets/mo/push-up.mp4')), 'clip');
+  assert.equal(await text(await get('assets/mo/push-up.mp4')), CLIP);
+  assert.equal(await text(await get('assets/mo/push-up.mp4')), CLIP);
   assert.equal(s.fetched.length, 1, 'the second time from the cache');
   assert.deepEqual([...s.stores.get('momentum-mo-1').keys()], [new URL('assets/mo/push-up.mp4', SW_LOCATION).href]);
-  assert.equal((await get('assets/mo/plank.webp')).type, 'error', 'an empty file is no picture');
+  for (const file of ['plank.webp', 'superman.mp4', 'cobra-b.webp']) assert.equal((await get(`assets/mo/${file}`)).type, 'error', `${file} is empty or cut`);
   assert.equal((await get('assets/mo/none.webp')).status, 404);
   assert.equal(s.stores.get('momentum-mo-1').size, 1);
+  const before = s.fetched.length;
+  assert.equal(await text(await get('assets/mo/squat.webp')), PICTURE, 'cut the first time: asked again, past the browser\'s copy');
+  assert.deepEqual(s.fetched.slice(before).map((f) => f.cache), [undefined, 'reload']);
+  assert.equal(s.stores.get('momentum-mo-1').size, 2);
   assert.equal(await get('assets/mo/push-up.mp4', new Map([['range', 'bytes=0-']])), null, 'part of a file: the browser asks itself');
   await dispatch(s, 'activate');
   assert.deepEqual(s.deleted, ['momentum-shell-4.21.0']);

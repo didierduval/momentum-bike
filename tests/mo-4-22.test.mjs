@@ -9,7 +9,7 @@ import { CATALOGUE } from '../js/core/exercises.js';
 import { MO_DIR, moFile, moFiles, moKind } from '../js/figure/mo.js';
 import { figureById } from '../js/figure/poses.js';
 import { figureInfo, isHoldTempo, repTimeline } from '../js/ui/figure.js';
-import { MO_CACHE, MO_RULES, mayFill, steer } from '../js/ui/mo-clip.js';
+import { MO_CACHE, MO_RULES, mayFill, saveMo, steer } from '../js/ui/mo-clip.js';
 
 const ROOT = new URL('../', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, ROOT));
@@ -27,7 +27,7 @@ function mp4(buf) {
 
 test('the list: catalogue figures only, each once; 60 clips and 28 held pictures at least', () => {
   const figs = new Set(CATALOGUE.map((x) => x.fig));
-  const listed = moFiles().filter((f) => !/\.mp4|-b\./.test(f)).map((f) => bare(f).replace('.webp', ''));
+  const listed = moFiles().filter((f) => !/\.mp4|-[ab]\./.test(f)).map((f) => bare(f).replace('.webp', ''));
   assert.deepEqual(listed.filter((id) => !figs.has(id)), []);
   assert.equal(new Set(listed).size, listed.length);
   assert.ok(byKind('clip').length >= 60 && byKind('held').length >= 28, `${byKind('clip').length} clips, ${byKind('held').length} held`);
@@ -121,11 +121,47 @@ test('a figure the person holds counts as held only while the person is shown', 
 });
 
 test('loading ahead: not on mobile data, not with the data saver; the cache has sw.js\'s name', () => {
-  assert.equal(mayFill(undefined), true);
+  assert.equal(mayFill(null), false, 'Safari and Firefox do not say: no 10 MB on a guess');
   assert.equal(mayFill({ type: 'wifi', saveData: false }), true);
   assert.equal(mayFill({ type: 'cellular' }), false);
   assert.equal(mayFill({ type: 'wifi', saveData: true }), false);
   const sw = String(read('sw.js'));
   assert.ok(sw.includes(`const MO_CACHE = '${MO_CACHE}';`) && sw.includes(`const MO_DIR = '${MO_DIR}';`));
   assert.ok(!sw.includes(`'./${MO_DIR}`), 'no clip in PRECACHE: an update would download them all');
+});
+
+test('loading ahead: what the rider sees, still or moving; a lost file comes last, no room ends it at the first', async () => {
+  assert.deepEqual(moFiles(['push-up', 'cobra', 'cx-filmed', 'push-up']).map(bare), ['push-up.webp', 'push-up-a.webp', 'push-up.mp4', 'cobra.webp', 'cobra-b.webp']);
+  assert.deepEqual(moFiles(['push-up', 'cobra'], true).map(bare), ['push-up.webp', 'push-up-a.webp', 'push-up-b.webp', 'cobra.webp', 'cobra-b.webp']);
+  const names = ['caches', 'navigator', 'location', 'fetch', 'setTimeout'];
+  const keep = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  const put = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  let asked, stored, room, lost;
+  const start = (more) => { asked = []; stored = new Set(); room = true; lost = {}; more?.(); };
+  put('caches', { open: async () => ({ keys: async () => [...stored].map((url) => ({ url })), match: async (f) => stored.has(new URL(f, location.href).href) || undefined }) });
+  put('navigator', { serviceWorker: { controller: {} } });
+  put('location', { href: 'https://example.test/' });
+  put('setTimeout', (go) => { queueMicrotask(go); return 0; });
+  put('fetch', async (file) => {
+    asked.push(bare(file));
+    if (lost[bare(file)]-- > 0) return { ok: false, status: 404 };
+    if (room) stored.add(new URL(file, location.href).href);
+    return { ok: true, blob: async () => ({ size: 9 }) };
+  });
+  try {
+    start(() => { lost = { 'push-up-a.webp': 1 }; });
+    assert.equal(await saveMo(['push-up', 'cobra']), 5);
+    assert.deepEqual(asked, ['push-up.webp', 'push-up-a.webp', 'push-up.mp4', 'cobra.webp', 'cobra-b.webp', 'push-up-a.webp']);
+    asked = [];
+    assert.equal(await saveMo(['push-up', 'cobra']), 0);
+    assert.deepEqual(asked, [], 'all there');
+    start(() => { lost = { 'push-up.webp': 99 }; });
+    assert.equal(await saveMo(['push-up', 'cobra']), 4, 'one file nobody has takes the others nothing');
+    assert.equal(asked.filter((f) => f === 'push-up.webp').length, 1 + MO_RULES.misses);
+    start(() => { room = false; });
+    assert.equal(await saveMo(), 0);
+    assert.equal(asked.length, 1, 'nothing is kept: no second download at every start');
+  } finally {
+    for (const [name, was] of keep) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name];
+  }
 });

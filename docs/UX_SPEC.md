@@ -7617,8 +7617,9 @@ rows, the search, a shared result), a person shows it: a drawn man in an orange 
   that does not come (no internet, never opened before) leaves the simple figure there; a held exercise then shows the
   figure in its pose. No spinner, no error text.
 - **Without internet.** A workout loads the clips of all its exercises when it starts, on mobile data too (about 0.1 MB each). Fifteen
-  seconds after the app has started it fills in what is missing, one file after the other, not on mobile data and not
-  with the phone's data saver on.
+  seconds after the app has started it fills in what is missing, one file after the other, not on mobile data, not
+  with the phone's data saver on, and not in a browser that does not say which it is (Safari, Firefox: there each workout loads
+  its own). Whoever sees still pictures gets the start and end pictures, not the clips.
 - **Shown by** (Settings › Strength and Workout options, `display.figureLook`): Person · Simple figure. The simple figure also shows
   the working muscles in colour, which the person does not. A figure on the screen changes at once.
 - An exercise without a clip or picture of the person, and your own filmed exercises, keep the simple figure.

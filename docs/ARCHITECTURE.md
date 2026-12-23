@@ -2636,7 +2636,13 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A cache of its own** (`momentum-mo-1`, sw.js `kept()`): 10 MB would make every update slow and a first start fail on a weak
   connection, and none of it changes from release to release. So no file of `assets/mo/` is in PRECACHE; each is kept from
   its first use on, and the cache stays when a new version comes. The price: **a file made anew needs a new address**, `REV`
-  in js/figure/mo.js. `saveMo()` fills it ahead: a workout's files when it starts, all of them 15 s after the start.
+  in js/figure/mo.js. And because a file stays for good, only a whole one is kept: a webp says its length, an mp4's boxes add
+  up to theirs (GitHub Pages has sent cut files). A cut one is asked for again past the browser's own copy.
+  `saveMo()` fills it ahead: a workout's files when it starts, all of them 15 s after the start, the start and end pictures
+  instead of the clips when the rider sees still ones. A lost file comes last, four misses in a row end it, and so does the first
+  file that is not kept (no room), so nothing is downloaded anew at every start.
+  **A clip plays for a moment before it is shown**, then stands at 0: an iPhone loads no picture of a video before it plays,
+  and Android's WebView shows a play sign of its own until then.
   **The simple figure stays**, whole: it stands in while a clip loads or when it does not come, for exercises without one, for filmed ones
   (D67), under "Shown by: Simple figure", and it alone shows the working muscles. So no exercise ever depends on a file that
   may not come.
@@ -2885,7 +2891,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Friends: shares, cheers, challenges (4.12) | yes | same | the page's own on both sides: plain `fetch` to the server, a file field for pictures and videos, the QR code drawn by the page, a link through the share sheet (D76). A cheer's buzz goes through the app there (row "Vibration for cues and alerts"). With the screen off the app keeps the ride's page awake, so cheers still sound; Chrome shows them when the screen is on again. Neither rings while Momentum is closed: that needs push (docs/social/README.md §7) |
 | A short video for friends (4.12) | recorded anew by MediaRecorder from a canvas, without sound | same | the WebView has both. A browser without them (an older iPhone) sends the film itself with its place and date blanked (`cleanMp4`, js/social/media.js); an iPhone's Safari and WKWebView write MP4, Chrome and the WebView MP4 or WebM, and both play each other's MP4; a WebM from an older Chrome plays on newer iPhones only |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
-| The person in the exercises (4.22) | yes | same | the page's own on both sides (D87): a silent video from memory, which the WebView plays without a tap (`mediaPlaybackRequiresUserGesture` is off). Loading ahead asks `navigator.connection` whether this is mobile data; Android's WebView has it too, a browser without it (Safari, Firefox) loads ahead always |
+| The person in the exercises (4.22) | yes | same | the page's own on both sides (D87): a silent video from memory, which the WebView plays without a tap (`mediaPlaybackRequiresUserGesture` is off). Loading ahead asks `navigator.connection` whether this is mobile data; Android's WebView has it too, a browser without it (Safari, Firefox) loads only each workout's own clips |
 | An activity added by hand (4.19) | yes | same | the page's own on both sides: a sheet, a record like every other and the counting on the device, so the web release alone brings it (D84). It needs no bridge call of its own: Health Connect gets none of them (the row above), and what goes to friends leaves them out |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for a fast (before it starts, the window's opening, forgotten) and the week | a calendar for the fast's start and the window's opening; none for the rest | its own (app 1.5.0) | by name as in the next row, so the web release brings them (docs/reminders.md). A forgotten fast and the week's summary follow the logs and records, which a calendar cannot know: Chrome has none of them |

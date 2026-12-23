@@ -49,12 +49,17 @@ export function moFile(figId, what) {
   return `./${MO_DIR}${figId}${name}${REV[figId] ? `?r=${REV[figId]}` : ''}`;
 }
 
-/** Every file of these exercises that a workout shows: the clip or the held picture, and the tile. @param {Iterable<string>} [figs] */
-export function moFiles(figs = [...moving, ...held]) {
+/**
+ * Every file of these exercises that a workout shows: the tile, and the held picture, or the start pose and the clip.
+ * @param {Iterable<string>} [figs]
+ * @param {boolean} [still] start and end, no clip (Moving pictures: Still, or the phone's reduced motion)
+ */
+export function moFiles(figs = [...moving, ...held], still = false) {
   const out = [];
   for (const id of new Set(figs)) {
     const kind = moKind(id);
-    if (kind) out.push(moFile(id, 'tile'), moFile(id, kind === 'clip' ? 'clip' : 'end'));
+    const shown = kind === 'held' ? ['end'] : ['start', still ? 'end' : 'clip'];
+    if (kind) out.push(...['tile', ...shown].map((what) => moFile(id, what)));
   }
   return out;
 }

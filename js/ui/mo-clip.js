@@ -13,6 +13,7 @@ export const MO_RULES = Object.freeze({
   jumpS: 0.3,        // further off than this: jump there; closer: a little faster or slower
   stillS: 0.04,      // a clip that stands still may be this far off
   againMs: 700,      // a clip that did not come is asked for once more after this
+  showMs: 6000,      // a clip that is here and shows nothing after this never will
   misses: 4,         // loading ahead gives up after so many lost files in a row, each after a longer wait
   missMs: 3000,
 });
@@ -86,17 +87,25 @@ export async function openMo(doc, figId, kind) {
   video.muted = true;
   for (const [k, v] of [['muted', ''], ['playsinline', ''], ['loop', ''], ['disablepictureinpicture', ''], ['disableremoteplayback', ''],
     ['preload', 'auto'], ['tabindex', '-1'], ['aria-hidden', 'true']]) video.setAttribute(k, v);
+  let late = null;
   try {
     await new Promise((resolve, reject) => {
+      late = setTimeout(() => reject(new Error('the clip shows nothing')), MO_RULES.showMs);
       video.addEventListener('loadeddata', resolve, { once: true });
       video.addEventListener('error', () => reject(new Error('the clip cannot be shown')), { once: true });
       video.src = url;
       video.load();
+      // an iPhone loads no picture before a clip plays, and Android's WebView shows a play sign of its own until then
+      video.play()?.catch((err) => { if (err?.name === 'NotAllowedError') reject(err); });
     });
+    video.pause();
+    video.currentTime = 0;
     if (!(video.duration > 0)) throw new Error('the clip has no length');
   } catch (err) {
     stop();
     throw err;
+  } finally {
+    clearTimeout(late);
   }
   const mo = {
     el: video,
@@ -118,34 +127,41 @@ export async function openMo(doc, figId, kind) {
   return mo;
 }
 
-/** Whether loading ahead is welcome: not on mobile data and not with the phone's data saver on. @param {any} [net] */
-export const mayFill = (net = globalThis.navigator?.connection) => !net || (net.saveData !== true && net.type !== 'cellular');
+/**
+ * Whether loading every exercise ahead is welcome: not on mobile data, not with the phone's data saver on, and not where the
+ * browser does not say (Safari, Firefox): there each workout loads its own. @param {any} [net]
+ */
+export const mayFill = (net = globalThis.navigator?.connection) => !!net && net.saveData !== true && net.type !== 'cellular';
 
 /** The cache sw.js keeps the files in (its MO_CACHE). */
 export const MO_CACHE = 'momentum-mo-1';
 
 /**
  * Load files ahead, one after the other, so that they are there without internet: a workout's when it starts, all of them after
- * the app has started. What is there already is not asked for again.
+ * the app has started. What is there already is not asked for again; a lost file comes last, and where nothing is kept (no
+ * room) the first one ends it.
  * @param {Iterable<string>} [figs] figure ids; all when left out
+ * @param {{ still?: boolean }} [opts] still: the rider sees still pictures, so these instead of the clips
  * @returns {Promise<number>} how many came
  */
-export async function saveMo(figs) {
+export async function saveMo(figs, { still = false } = {}) {
   let n = 0;
   try {
     if (!globalThis.caches || !globalThis.navigator?.serviceWorker?.controller) return 0;   // nobody there who keeps them
-    const here = new Set((await (await caches.open(MO_CACHE)).keys()).map((r) => r.url));
-    const files = moFiles(figs).filter((file) => !here.has(new URL(file, globalThis.location.href).href));
+    const cache = await caches.open(MO_CACHE);
+    const here = new Set((await cache.keys()).map((r) => r.url));
+    const files = moFiles(figs, still).filter((file) => !here.has(new URL(file, globalThis.location.href).href));
     for (let i = 0, misses = 0; i < files.length; i += 1) {
       try {
         await fetchWhole(files[i]);
+        if (!(await cache.match(files[i]))) break;
         n += 1;
         misses = 0;
       } catch {
         misses += 1;
         if (misses >= MO_RULES.misses) break;   // no internet: at the next start
         await wait(MO_RULES.missMs * misses);
-        i -= 1;
+        files.push(files[i]);
       }
     }
   } catch (err) {

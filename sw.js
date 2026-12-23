@@ -472,10 +472,10 @@ const PRECACHE = [
  */
 // hashes: begin
 const HASHES = `
-aXBC9bPzklwp aXBC9bPzklwp +WUN9XoJI3A2 Z7yqOB4TfUCc rOQDPnALJWeN UiH/FZ7J7UJk rVeD4J19wkzS bTQQTB8ysm7K
+aXBC9bPzklwp aXBC9bPzklwp +WUN9XoJI3A2 Z7yqOB4TfUCc rOQDPnALJWeN J+6HF0JFHmPm rVeD4J19wkzS bTQQTB8ysm7K
 1Q4c/E9zotie YU8AdD9jr9EF 1xhyfIwDPV5P eeU6aPolPotU G6JPdxedeFCo lxYGVrpYfvPZ q2LzR+k+Pv6n 6E1KocUrYq05
 5jljjhoMENlZ gl3reK37a9uZ krKw/fZdofA5 UKAqYP1uoCUy FxnHtgUCTznw qq42aSVTX5C6 cWgGNdBG6sMJ 6GoAvG9Tcu/7
-XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO C7LGDgsVjXft 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
+XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO 4hdpQ8yfBjRT 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
 hdIQPavSSMd9 GD5FqV7bVU3x FssrQWjuqW+b dLZLhTLWT/xS xwCuJy9kHCkS tJ4lty1lvbeZ kqjsbYCkEIKS pM8v9TQwB4Rc
 rG7qg109VTjm AmmmqobEMmIL +iIhte5z2MUJ sHJQIghMTyjL VJ3BPDU1+8j8 YGIFGay+HQ9W QE2Oy+jJ73kq mVWSyWitO+Bd
 lTr8j9UqnfAn 0eFKhg5hcHT2 ZIdebsC36nrv l7SQEmp7bX+D 52c4JCMS2sVB WvNJc5SYJncr nbTCGMdIBtK/ EAXHOEvZms3z
@@ -492,9 +492,9 @@ NHck8m+iCdSL a7/y8o8DEDs/ wFksPFk3cybV 88CSLSC+ML8M SYyhCsk8Lvez q2aoqXEyPBGO dk
 7gjOIo9SgoHe rW6ghcv5xdgy H22JTiKwUJ+K St/KpD5wJVHU KUd1jaMqX9Ho gTHLCYPoQa18 3PzGsWLnE8L7 lTacrBpuiQoo
 JK409n5qiVgX F15eZTl6h9Lu lQWpdsVBl4Q8 zooqKizjfTlW NK1sBqjX2h9N Gy/jt7EAZ5yI FPEILoX5n2vS IO8D0WZurgXs
 chNNS+ekNajw xEn3vUKFxsuM V5B/g9jPOVPs ftxHGTzHfM4M v40Zc5t8i/7K XcuAIJ9pIzM0 Ex24dzOtn4L9 eTklGUidX3Hk
-P52CRyav7/t+ 9b1qkQUry4hp dbVxXJp+bbDG NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod
-2pTctIMjMv7H GZkWtutY/v/A Dwj73akmkfR7 RD0CrJALBc4S +0Xk/0LZPrU7 HAA/xtKz6eqA hKVPwXlhjX+S bfky+iOJo550
-bTyZ/ONFg22h l95AWwATYnx4 xAjMwENCz8oG ozAU5nDCiF6o fmUxpc22xgz5 BoCn+pDRdoxx XH84Q7gpyZdh JXDIPKi4cybC
+NtQOXfkYM4hd 9b1qkQUry4hp dbVxXJp+bbDG NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod
+2pTctIMjMv7H GZkWtutY/v/A 3NEN+mdA1A5W RD0CrJALBc4S +0Xk/0LZPrU7 HAA/xtKz6eqA hKVPwXlhjX+S bfky+iOJo550
+bTyZ/ONFg22h l95AWwATYnx4 xAjMwENCz8oG ozAU5nDCiF6o fmUxpc22xgz5 BoCn+pDRdoxx XH84Q7gpyZdh Gbe5/ObKld0c
 aWmsky4vEUBx GEn1Mnq7KLxD jjp1YqRVKXfY 7eIPgNmq26Ob mJrV1HcA6OTb eKQ1ZdHQqkKS 7CY/dGL9OdbP VpM0DIV04cwD
 //6fi53HJZk7 ZquYOjuhwe4Y IG8oOIggesAz E9ztLC1uDPjP jMN25/Q9+KaQ pVn06HnheYuZ YZZTXytH/YLC /uo4L1VQi3Dm
 1v94Bu2CyCTi /8QVOI4D3hm4 Uatzjxwb4tlI CcZAWJqohCnH dYXOgq/PSnTy 9Tq80Ip/8P4q jbPwaLKSXWPZ kZXjT8dGtffF
@@ -810,12 +810,22 @@ async function kept(request) {
   const cache = await caches.open(MO_CACHE).catch(() => null);
   const here = await cache?.match(request).catch(() => null);
   if (here) return here;
-  const response = await fetch(request);
-  if (!response?.ok || !cache) return response;
-  const body = await response.clone().arrayBuffer();
-  if (!body.byteLength) return Response.error();   // 4.3.1: never an empty one
-  await cache.put(request, response.clone()).catch(() => {});   // no room: shown, not kept
+  let response = await fetch(request);
+  if (response?.ok && !await isWhole(response)) response = await fetch(new Request(request.url, { cache: 'reload' }));   // past the browser's own copy
+  if (!response?.ok) return response;
+  if (!await isWhole(response)) return Response.error();   // never an empty or a cut one: it would stay for good
+  await cache?.put(request, response.clone()).catch(() => {});   // no room: shown, not kept
   return response;
+}
+
+/** A webp says its length at its start; the boxes of an mp4 say theirs, and together they are the file. */
+async function isWhole(response) {
+  const body = await response.clone().arrayBuffer(), n = body.byteLength, view = new DataView(body);
+  if (n < 12) return false;
+  if (view.getUint32(0) === 0x52494646) return view.getUint32(4, true) + 8 === n;   // "RIFF"
+  let at = 0;
+  for (let size; at + 8 <= n; at += size) if ((size = view.getUint32(at)) < 8) return false;
+  return at === n;
 }
 
 async function cachedShell() {

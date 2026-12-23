@@ -1420,7 +1420,8 @@ function createPlayer(root, ctx) {
   offs.push(() => guard.dispose());
   // 4.22 (D87): the clips of the whole workout now, so that a lost connection in the middle of it takes no picture away
   if (isLive(engine?.state) && ctx.settings?.display?.figureLook !== 'simple') {
-    void saveMo(steps.map((s) => (s?.ex ? live.exerciseInfo(s.ex, workout).fig : null)).filter(Boolean));
+    void saveMo(steps.map((s) => (s?.ex ? live.exerciseInfo(s.ex, workout).fig : null)).filter(Boolean),
+      { still: stillMode() || reducedMotion() });
   }
 
   // ---- keyboard (desktop): Space Pause / Resume, Enter Done, → Skip, ← Back (keyAction) ----

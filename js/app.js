@@ -3277,7 +3277,8 @@ function loadOverlays() {
 async function fillPictures() {
   if (ctx.settings?.display?.figureLook === 'simple') return;
   const mo = await importModule('mo', './ui/mo-clip.js', (m) => typeof m?.saveMo === 'function');
-  if (mo?.mayFill()) await mo.saveMo();
+  const still = ctx.settings?.display?.figures === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (mo?.mayFill()) await mo.saveMo(undefined, { still });
 }
 
 /** Lazy modules (sheets, live sheets, the setup); a failure resolves to null. */
