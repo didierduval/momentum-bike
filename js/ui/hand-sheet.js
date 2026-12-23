@@ -122,7 +122,12 @@ export async function openHandSheet(ctx, { entry = null, day = null, records = n
     err.show(key, params);
     if (key) err.el.scrollIntoView?.({ block: 'nearest' });
   };
-  const say = (key) => tell(key, key ? { n: HAND.backDays } : null);
+  // a sport, the day or the time takes the message away: with it goes what Save held back for a typed number past
+  // the limits (the limit stands in the field by then), or the next Save would do nothing, without a word
+  const say = (key) => {
+    if (!key) guard.watch('minutes')(null);
+    tell(key, key ? { n: HAND.backDays } : null);
+  };
 
   const ids = { what: uid('hand-what'), long: uid('hand-long') };
   const chips = HAND_SPORTS.map((s) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(s === sport),

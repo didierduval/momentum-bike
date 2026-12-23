@@ -320,6 +320,30 @@ test('refused in the sheet, nothing stored: a start later today, a day 40 days b
   });
 });
 
+test('a typed number past the limits, then a sport or the time: its message goes, and the very next Save stores the limit', async (c) => {
+  await onApp(c, {}, async (app) => {
+    await openHandSheet(app.ctx);
+    app.type('784');
+    app.sheet().el.querySelector('input[type="text"]').fire('blur');
+    assert.deepEqual([app.minutes(), app.message()], ['600min', 'That looks high — check it?']);
+    app.chip('swim').click();
+    assert.equal(app.message(), null, 'the sport takes the message away');
+    await app.save();
+    assert.deepEqual([app.sheet().open, app.said.map((s) => s.text), (await app.stored()).map((r) => [r.sport, r.summary.movingSec])],
+      [false, ['Swim added'], [['swim', 36000]]], 'one Save, not a dead one first');
+
+    await openHandSheet(app.ctx);
+    app.type('2');
+    app.sheet().el.querySelector('input[type="text"]').fire('blur');
+    assert.deepEqual([app.minutes(), app.message()], ['5min', 'That looks low — check it?']);
+    app.touch(app.time(), '07:00');
+    assert.equal(app.message(), null, 'the time takes the message away');
+    await app.save();
+    assert.deepEqual([app.sheet().open, (await app.stored()).map((r) => [r.startedAt, r.summary.movingSec])],
+      [false, [[at(17, 7), 300], [at(17, 8, 42), 36000]]]);
+  });
+});
+
 test('changing: the sheet filled in, Delete beside Save; only the four things are rewritten; Undo puts them back', async (c) => {
   const old = { ...hand('h1', at(12, 16), 90, 'football'), name: 'Five-a-side', notes: 'Won 4–2', updatedAt: 7 };
   await onApp(c, { records: [old, lift('s1', at(16, 7))] }, async (app) => {
