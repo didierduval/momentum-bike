@@ -16,7 +16,8 @@ You log what you eat; Momentum shows the day's calories against your goal, with 
 - **My foods**: foods you create, and whole meals kept as one food.
 - **Photo or words** and **Read a label**: only once AI is set up. You see the guess and can change it before it is saved.
 - **The goal**: worked out for you, or a number of your own.
-- **Looking back**: the last 7 days, your 30-day average, and a link to your weight trend.
+- **Looking back**: the last 7 days, and one row with your average of the last 4 weeks and, beside it, how your weight
+  moved in those weeks (4.21); a tap on the row opens the weight page.
 
 ## 2. How to reach it
 
@@ -103,7 +104,18 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 
 25. **The line in the 7 days is your goal without workouts**; a bar has its full colour within 10 % of that day's own goal.
     Earlier days use today's goal settings: the app does not keep old goals.
-26. **The average uses only days with food**, and not today. A day without food was most likely not logged.
+26. **The average uses only days with food** among the 28 before today (4.21: the last 4 weeks; it was 30 days), and not
+    today, which is not over. A day without food was most likely not logged. The row says on how many days it stands:
+    "Over 23 days logged in the last 4 weeks."
+26a. **The weight beside the average** (4.21, D86): the same row adds "weight −0.4 kg a week", the very pace the weight
+    page shows. Two facts about the same weeks and no advice: what they mean together is yours to see. The weight part
+    shows only when all five hold. (1) There is an average. (2) The profile is an adult's: under 18 the card never puts
+    weight beside food. (3) The calorie goal is not switched off: who wants no goal, and whom the setup gave none, gets
+    the average alone. (4) At least 14 days lie between the first and the last weigh-in of the pace: a pace of fewer
+    days is too unsure to stand beside food (the weight page shows its own from 7 days on). (5) The latest weigh-in is at most 7 days old,
+    so that both facts are about the same weeks (the weight page keeps a pace for 21 days). Without an average the row
+    only says "See your weight trend"; it always leads to the weight page. A pace that rounds to zero reads "0.0 kg a
+    week", as on the weight page. *Also possible:* a word such as "steady"; it would be the app's opinion.
 
 **Your other health apps**
 
@@ -146,6 +158,8 @@ of 40 % is above EFSA's range; it is there for people who eat that way on purpos
 - Pure: `js/core/food.js` (entries, amounts, meals), `food-goal.js`, `food-search.js`, `food-off.js`, `food-list.js`.
 - Screens: `js/ui/views/food.js` (page), `food-sheets.js` (add, amount, quick, meal, day), `food-mine.js`, `food-scan.js`,
   `food-ai.js`, `food-goal-sheet.js`, `food-words.js` (shared words and rows), `food-online.js` (the only network door).
+- 4.21, the last row of "Last 7 days": the rule is `lookBack()` in `js/core/food-back.js` (pure), the page draws it with
+  `backWords()` and `backRow()`; its tests are in `tests/f-back-4-21-0.test.mjs`.
 - `food-list.js` is made by `tools/make-food-list.mjs` from `tools/food-picks.txt`; do not edit it by hand.
 - `js/native/health-logs.js` sends the foods to Health Connect (the Android app).
 - Tests: `tests/food-4-0.test.mjs`; Health Connect's in `tests/app-release-4-3-0.test.mjs`.
