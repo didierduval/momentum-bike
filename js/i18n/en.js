@@ -6627,6 +6627,13 @@ export const STRINGS = Object.freeze({
   'food.goal.off': 'No goal',
   'food.goal.off.tap': 'Tap to set one',
   'food.goal.off.text': 'Momentum just adds up what you eat, without a goal.',
+  // 4.21.0: a number from the log in the calorie goal sheet (js/ui/food-goal-sheet.js, js/core/food-log-goal.js)
+  'food.goal.log.plain': 'Your log suggests about {kcal} a day.',
+  'food.goal.log.less': 'Your log suggests less. A careful step: {kcal} a day.',
+  'food.goal.log.more': 'Your log suggests more. A careful step: {kcal} a day.',
+  'food.goal.log.from': 'From {n} days of food and {w} days with a weigh-in in the last 4 weeks. Your workouts are in it.',
+  'food.goal.log.use': 'Use it',
+  'food.goal.log.used': 'Set from your log: {kcal} a day.',
   // the release
   'rel.r490.1': 'New start: a few questions, and your goals, your reminders and your first training week are ready. “Set up my goals” under Settings › Goals does the same for you.',
   'rel.r490.2': 'Your plan shows everything on one page, says why, and lets you change or switch off each part before you save.',

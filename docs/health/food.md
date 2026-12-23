@@ -55,6 +55,47 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 8. **Protein 1.4 g per kg, 1.6 while losing weight; fat 30 % of the energy; carbs the rest.** All editable.
    Protein counts body weight up to a BMI of 30 and stops at 35 % of the energy, so the target stays reachable.
 9. **Calories over the goal are said plainly** ("171 kcal over"), never in red and without a comment.
+9a. **A number from your log, offered and never set by itself** (4.21.0, `logGoal()` in `js/core/food-log-goal.js`). What
+   you ate and how your weight moved in the same 4 weeks say what your body really used; the formula only estimates it
+   (real needs differ by 10 % or more). When there is such a number, a small card stands in the goal sheet directly under
+   "Worked out / My number / No goal": "Your log suggests about 2100 kcal a day.", a small line "From 24 days of food and
+   10 days with a weigh-in in the last 4 weeks. Your workouts are in it.", and one button, **Use it**. The tap makes it
+   your own number (decision 5) and nothing else; the card then reads "Set from your log: 2100 kcal a day." with **Undo**,
+   which writes back exactly the goal and the choice you had. Typing another number, picking another way or closing the
+   sheet ends that state. Nothing is ever written without the tap: no toast, no reminder, no card anywhere else.
+   The rule, in this order; any step that fails means no card at all:
+   1. *As you have it.* An adult (decision 6), the goal not switched off (decision 29), and the setup noted no health
+      condition (`settings.health.setup.gentle`).
+   2. *The formula's own answer* must exist, whatever is chosen in the sheet: an age, a height and a weight (decision 7).
+      Its base (decision 1 without the day's workouts, floored), its weight-goal part and its floor are taken from it.
+   3. *Not under a healthy weight* for the height (BMI 18.5).
+   4. *Food*: the days with food among the 28 days before today (today is not over). A day counts only from half of the
+      middle day (the median; of an even count, the mean of the two middle ones): a day far under the others was most
+      likely not logged to its end. At least **20 days** must count. The intake is their mean.
+   5. *Weigh-ins*: those from the first of the 28 days up to now, one a day (the first of that day), through the weight
+      page's own line (`weightPace()`). At least **8 days with a weigh-in**, at least **21 days** from the first to the last.
+   6. *What the body used a day* = intake − the weight's change a day × 7,700 kcal per kg. The workouts are in it.
+   7. *An average day's workouts* = the counted workouts of the same 28 days / 28 (decision 1's rule: no demo rides,
+      nothing for an activity added by hand).
+   8. *The formula's day* = its base + that average. *Wanted* = what the body used + the weight-goal part exactly as the
+      formula takes it (its switch, the safe pace, the 750 / 500 kcal limits, decisions 2 and 3).
+   9. *Too far to believe*: wanted more than **30 %** under or over the formula's day means the log misses food or the
+      weight moved by water. The app stays silent.
+   10. *The band*: wanted is held to **15 %** around the formula's day. When it was held, the card says so: "Your log
+       suggests less. A careful step: 1900 kcal a day." (or "more").
+   11. *Rounded to 50 kcal*, towards the inside when the rounding would leave the band.
+   12. *Never under the floor* (decision 4) *and never over 6,000 kcal*, the most a number of one's own can be; held there,
+       the card says "less" or "more" too.
+   13. *Already there*: less than **100 kcal** from the goal in use (your own number; else the formula's base, plus the
+       average day's workouts when they are added) is nothing to say.
+   14. The answer: the number, whether it was held, and what it was made of (days of food, days with a weigh-in).
+   Why your own number: nothing new is stored, so a device not yet updated keeps it, a day's goal still has one rule
+   everywhere (`dayGoal()`), and you see the number and can change it. A number of one's own is the whole day, the same
+   every day, with no workouts added: that is why the sum keeps the workouts in and the small line says so.
+   Why so careful: with a full log the sum is about twice as close as the formula, but a log that misses food always
+   reads low. The half-day rule, the 30 % silence, the band and the words "a careful step" are there for that.
+   *Also possible:* a new setting "everyday need from the log" with each day's workouts on top; a device still on an
+   older version would drop it without a word, and the stored number would go stale as the weight changes.
 
 **Logging**
 
@@ -149,6 +190,8 @@ of 40 % is above EFSA's range; it is there for people who eat that way on purpos
 - `food-list.js` is made by `tools/make-food-list.mjs` from `tools/food-picks.txt`; do not edit it by hand.
 - `js/native/health-logs.js` sends the foods to Health Connect (the Android app).
 - Tests: `tests/food-4-0.test.mjs`; Health Connect's in `tests/app-release-4-3-0.test.mjs`.
+- 4.21.0, a number from the log (decision 9a): pure `js/core/food-log-goal.js`, its card in `food-goal-sheet.js`; tests
+  `tests/f-log-goal-4-21-0.test.mjs` (the rule, step by step) and `tests/f-log-goal-sheet-4-21-0.test.mjs` (the card).
 
 ## 6. Checked, and not checked
 
@@ -161,6 +204,11 @@ keyboard, Back, a meal estimate by a stand-in for the AI, and both photo buttons
 
 Checked for 4.1 in the browser, on a page that stood in for the app 1.5.0: the barcode sheet with a barcode read, gone back,
 still fetching the scanner, not working, a wrong number and an unknown product; both photo buttons.
+
+Checked for 4.21.0 in the browser at 320×648 with made-up logs, in English, French and German, dark and light: the card
+of decision 9a with each of its three sentences, "Use it" and Undo from "Worked out" and from "My number", a number typed
+over, and no card in "No goal", under 18, without a height, with a condition noted by the setup and with 19 days of food.
+Not on a phone.
 
 **Not checked:** a barcode in front of the live camera or Google's scanner, a real photo, real AI answers, and the
 sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then 1.4.0, on 13 December: good.)
