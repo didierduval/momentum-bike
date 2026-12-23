@@ -1708,6 +1708,27 @@ leaves behind), and emits `'ride-updated' { ids: null, all: true, count, reason:
 any. A record of a newer strength format (`strength.v` > 1) is shown from its summary and never rewritten.
 `'ride-saved'`, `'ride-deleted'` and `'ride-updated'` fire for every kind, with `kind` in the payload.
 
+**4.19.0 — an activity added by hand (ARCHITECTURE §10 D84, UX §7.92).** A record of kind `'cardio'` that the sheet
+"Add an activity" makes (`js/ui/hand-sheet.js`), not a recorder:
+```js
+{ id: 'h<ms at the moment it is saved>',   // never from the chosen day and time; taken already: one more, until free
+  kind: 'cardio', sport: 'ride' | 'walk' | 'run' | 'swim' | 'football' | 'strength' | 'other', source: 'hand',
+  startedAt, endedAt /* startedAt + minutes × 60 000 */, name: null /* Rename gives one */, laps: [],
+  summary: { movingSec, elapsedSec /* both: minutes × 60 */ } }
+```
+Nothing else: no `strength`, no sets, no streams, no calories, no heart rate, no `achievements`, no `combo`. A name and
+notes come later through `rides.update`, as for every record. `js/core/activity.js`: `HAND_SPORTS`, `isHand(record)`
+(`source === 'hand'`) and `handSport(record)` (a sport this app does not know reads as `'other'`). `js/core/hand.js`
+(pure) holds its rules: `HAND` `{ min: 5, max: 600, step: 5, start: 30 /* minutes */, backDays: 31 }`,
+`handId(now, records)`, `handRecord(fields, { now, records })`, `handPatch(record, fields)` — a change rewrites `sport`,
+`startedAt`, `endedAt`, `summary.movingSec` and `summary.elapsedSec`, and nothing else —, `handUndo(stored, before)`,
+`handFields(record)`, `lastHand(records)`, `handStart({ now, minutes, day })`, `handFirstDay(now)` and
+`handProblem(fields, { now, own })`, the key of the message to show or null; `fields` is `{ sport, minutes, at }`.
+Events: a new one sends `'ride-saved' { id, ride, kind: 'cardio' }`; a change and its Undo
+`'ride-updated' { id, ride, reason: 'hand' }` (the reason makes its open page read it again); Undo of a new one, and
+Delete, `'ride-deleted' { id, ride }`; Undo of Delete `'ride-saved' { id, ride, restored: true }`. `js/core/combo.js`:
+`sessionMenuRow()` gives null for it, and `joinOptions()` and `joinPlan()` leave it out: it joins no session.
+
 ### 6.2 `js/data/db.js`
 ```js
 rides.update(id, patch) → Ride              // NEW shallow merge for name, notes, rpe (and recompute results).

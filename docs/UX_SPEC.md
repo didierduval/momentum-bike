@@ -7455,6 +7455,85 @@ The review of 17 Dec 2026, its fourth release: no new page and no new setting. W
 
 **In the Android app** everything comes with the pages; the app stays 1.8.1, and its widgets keep showing the next planned day.
 
+### 7.92 An activity added by hand (4.19.0, ARCHITECTURE §10 D84)
+
+For what was done without the app: a swim, a football match, a run with the phone left at home. It is a record like the
+others, of kind `'cardio'` with `source: 'hand'` and a sport (docs/CONTRACT_CHANGES.md §6.1), and it holds nothing but its
+time: no distance, no calories, no heart rate. What counts it and what leaves it out: ARCHITECTURE §10 D84.
+
+**The sheet "Add an activity"** (js/ui/hand-sheet.js). Under the title one small line, "For what you did without the app.", then:
+
+- **What it was**: seven chips in two rows of four, each an icon over its word: Ride, Walk, Run, Swim, Football, Strength,
+  Other. One is pressed at most. A new entry starts as the newest entry by hand was, the one that started last: its sport
+  and its minutes. The very first time no chip is pressed, and Save answers "Choose what it was." and saves nothing.
+- **How long**: the number stepper, 30 min to begin with, − and + in steps of 5, from 5 to 600. A tap on the number types
+  it, and a whole number in between is kept (47 stays 47). A number past an end is set to that end and said ("That looks
+  high — check it?"); the Save that does it only shows it.
+- **Day** and **Time**: the time is the start. Opened without a day, the start is now less the minutes shown, and it
+  follows the minutes until Day or Time is touched; then it stays. Opened for a day of the calendar, it is that day at
+  the same time of day, and the minutes no longer move it (today's cell: as without a day).
+- **Save**. When an entry is changed (the title is "Change the activity", the sheet is filled in), **Delete** stands
+  below it, and the parts above close up a little (8 px between them, chips of 50 px) so that the sheet still shows whole.
+
+Refused with the message line of the sheet, never put right without a word: a start after now, the day and the time taken
+together ("That time is still to come: choose now or earlier."; the end may lie after now); a day more than 31 days before
+today ("Choose a day in the last 31 days."; the day field offers those days only, and an entry that is older keeps its own
+day when it is changed); an empty day or time ("Choose a day and a time."). When adding, the sheet fits a 320 × 648 px
+phone without scrolling, also with a message of two lines; when changing, it fits without a message, and a message is
+brought into view. When it opens, the focus goes to the pressed sport, else to the first one, never into a field (no
+keyboard comes up). It is a plain sheet: closing it drops what it held.
+
+**Where it opens.** Progress › ⋯, whose button is now named "More": **Add an activity** is its first row, above the
+backup. Progress with no activity yet: a second button, **Add an activity**, under the one to Train. The month's
+calendar: an empty day that is today or one of the 31 days before is a button, "Tue 8 Dec: add an activity", and opens the
+sheet for that day — under the filters All and Workouts, which list such an entry; a day to come, an older day and a day
+with something stay as they were. The search finds **Add an activity**, also by swim, football, by hand and forgot, and
+opens the sheet over the present page. No new button in a page's head, nothing new on Today or on Train.
+
+**Saving.** A new entry: the toast "Football added" with **Undo** (10 s), which deletes it again. A changed one:
+"Activity changed" with **Undo**, which writes the sport, the start and the minutes back as they were. Delete asks as for
+every activity ("Delete this activity? You can undo for 10 seconds."), and its toast has Undo. The page under the sheet
+follows by itself. There is no summary page, no celebration, no badge and no question about a backup. A save that fails
+says "Something went wrong. Try again — your rides and workouts are safe." and stores nothing. A change rewrites the
+sport, the start, the end and the time only: the name given by Rename and the notes stay.
+
+**How it reads.** Its name is the word of its sport, "Activity" for Other, until it is renamed. In the list: the icon of
+the sport in the cardio colour (a swimmer `i-swim` and a ball `i-ball` are new in the sprite), the name, and
+"18:00 · 45 min · by hand"; no number on the right. It is listed under All and under Workouts. Where the month lists
+an activity added by hand, or nothing that counts as a workout, the first cell of the month card is Activities with the
+number of what it lists — not "0 Workouts" above listed activities, not "2 Workouts" above six rows; a month of
+workouts alone says Workouts, as before. Its page (`#/ride/<id>`): the name as the title; under it the day,
+"18:00–18:45" and the sport; one tile, TIME, across the card; Notes; under About this data "Added by hand: only its
+time counts." and "Friends and Health Connect do not get it."; ⋯ holds **Change…** (the sheet, filled in), Rename,
+Copy summary text and Delete. There is no "Add to a session…" and no "Share with friends", on the page and in the
+row's hold menu, which starts with Change…, too: a session can be shared by picture and link, and no other activity's
+"Add to a session…" takes one in.
+
+Words (`hand.*`; FR *tu*, DE *du*). Ride, Walk and Run are `out.sport.*`, Strength is `str.kind.strength`, the name
+"Activity" is `str.kind.other`, the menu button `wt.menu`, Day and Time `wgt.sheet.day` and `wgt.sheet.time`; French
+says "Santé Connect", as everywhere in the app:
+
+| Key | English | French | German |
+|---|---|---|---|
+| `hand.add` | Add an activity | Ajouter une activité | Aktivität hinzufügen |
+| `hand.sub` | For what you did without the app. | Pour ce que tu as fait sans l’appli. | Für das, was du ohne die App gemacht hast. |
+| `hand.edit` | Change the activity | Modifier l’activité | Aktivität ändern |
+| `hand.what` | What it was | Ce que c’était | Was es war |
+| `hand.long` | How long | Durée | Dauer |
+| `hand.sport.swim` | Swim | Natation | Schwimmen |
+| `hand.sport.football` | Football | Football | Fußball |
+| `hand.sport.other` | Other | Autre | Anderes |
+| `hand.pick` | Choose what it was. | Choisis ce que c’était. | Wähle, was es war. |
+| `hand.late` | That time is still to come: choose now or earlier. | Cette heure n’est pas encore passée : choisis maintenant ou plus tôt. | Diese Uhrzeit liegt noch vor dir: Wähle jetzt oder früher. |
+| `hand.old` | Choose a day in the last {n} days. | Choisis un jour parmi les {n} derniers. | Wähle einen Tag aus den letzten {n} Tagen. |
+| `hand.added` | {name} added | Ajouté : {name} | {name} hinzugefügt |
+| `hand.changed` | Activity changed | Activité modifiée | Aktivität geändert |
+| `hand.tag` | by hand | à la main | von Hand |
+| `hand.about.1` | Added by hand: only its time counts. | Ajoutée à la main : seule sa durée compte. | Von Hand hinzugefügt: Nur die Zeit zählt. |
+| `hand.about.2` | Friends and Health Connect do not get it. | Ni tes amis ni Santé Connect ne la reçoivent. | Freunde und Health Connect bekommen sie nicht. |
+| `hand.day` | {day}: add an activity | {day} : ajouter une activité | {day}: Aktivität hinzufügen |
+| `hand.change` | Change… | Modifier… | Ändern… |
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.

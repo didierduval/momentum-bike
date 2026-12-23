@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { clock } from '../media/app.mjs';
 import { launch, sleep } from '../media/chrome.mjs';
 import { measure } from './measure.mjs';
+import { BY_HAND } from './pages.mjs';
 
 export { sleep };
 
@@ -123,7 +124,14 @@ async function open(chrome, base, { lang = 'en', theme = 'dark', size = 'rider',
     if (data === 'bare') {
       await run(`window.__momentum.saveSettings({ onboarded: true, profileSkipped: false, language: '${lang}', display: { theme: '${theme}' }, data: { lastBackupAt: Date.now() },
         profile: { name: '', weightKg: 76, heightCm: 178, birthDate: '1990-05-20', sex: 'male', heightSet: true } })`);
-    } else await run(`import('/tools/media/day.js').then((m) => m.fill({ lang: '${lang}', theme: '${theme}' }))`);
+    } else {
+      await run(`import('/tools/media/day.js').then((m) => m.fill({ lang: '${lang}', theme: '${theme}' }))`);
+      // 4.19.0: a few activities added by hand, as the app's sheet stores them (pages.mjs says which)
+      await run(`(async () => { const day = new Date(); for (const [ago, hour, min, sport] of ${JSON.stringify(BY_HAND)}) {
+        const startedAt = new Date(day.getFullYear(), day.getMonth(), day.getDate() - ago, hour).getTime();
+        await window.__momentum.db.rides.put({ id: 'm-h' + ago, kind: 'cardio', sport, source: 'hand', startedAt, endedAt: startedAt + min * 60000,
+          name: null, laps: [], summary: { movingSec: min * 60, elapsedSec: min * 60 } }, null); } })()`);
+    }
     if (data === 'rides') {
       await run(`(async () => { const { generateRides } = await import('/dev/seed.js');
         for (const x of generateRides({ seed: 7, count: 40, weeks: 14, now: Date.now() }).rides) { const { ride, streams } = x.ride ? x : { ride: x, streams: x.streams }; await window.__momentum.db.rides.put(ride, streams ?? null); } })()`);

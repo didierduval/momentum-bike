@@ -46,6 +46,7 @@ try {
 } finally { await look.stop(); }
 ```
 
-`data`: `month`, `rides` (40 more, with every second), `bare` (set up, empty), `new` (the first start). `query: '&demo=1'` is
+`data`: `month` (the made-up month of tools/media and four activities added by hand, `BY_HAND` in `pages.mjs`), `rides` (40
+more, with every second), `bare` (set up, empty), `new` (the first start). `query: '&demo=1'` is
 the demo bike. `app.speed(8)` runs the page's clock eight times as fast; `app.run('…')` is JavaScript in the page, where
 `__momentum` is the app's ctx, `__jump(ms)` moves the clock and `__pos(52.52, 13.405)` the GPS.

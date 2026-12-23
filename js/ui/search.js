@@ -34,6 +34,7 @@ export const RUN = Object.freeze({
   exercise: { open: (ctx, id, keep) => openExerciseSheet(ctx, id, { over: true, onAddTo: (exId) => keep(openAddTo(ctx, exId)) }) },
   ownExercises: { open: (ctx) => import('./my-exercise-sheet.js').then((m) => m.openMyExercises(ctx)) },
   tiles: { open: (ctx) => import('./views/today.js').then((m) => m.openTilesSheet(ctx)) },
+  addActivity: { open: (ctx) => import('./hand-sheet.js').then((m) => m.openHandSheet(ctx)) },   // 4.19.0 (D84)
   readySessions: { open: (ctx) => import('./views/workouts.js').then((m) => m.openReadySessions(ctx)) },
   newPlan: { page: true, open: (ctx) => import('./up-next.js').then((m) => m.createPlan(ctx)) },
   newChallenge: { open: (ctx) => import('./friend-challenge.js').then((m) => m.openCreateSheet(ctx)) },

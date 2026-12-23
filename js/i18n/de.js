@@ -7132,4 +7132,24 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Dein Startbildschirm nimmt keine Verknüpfungen von Apps an. Halte das Symbol von Momentum gedrückt und zieh eine heraus.',
   'sc.old': 'Eine Verknüpfung „Fahrt starten“, die du früher auf den Startbildschirm gelegt hast, ist jetzt grau: Entferne sie und füge sie hier neu hinzu.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
+  'hand.add': 'Aktivität hinzufügen',
+  'hand.sub': 'Für das, was du ohne die App gemacht hast.',
+  'hand.edit': 'Aktivität ändern',
+  'hand.what': 'Was es war',
+  'hand.long': 'Dauer',
+  'hand.sport.swim': 'Schwimmen',
+  'hand.sport.football': 'Fußball',
+  'hand.sport.other': 'Anderes',
+  'hand.pick': 'Wähle, was es war.',
+  'hand.late': 'Diese Uhrzeit liegt noch vor dir: Wähle jetzt oder früher.',
+  'hand.old': 'Wähle einen Tag aus den letzten {n} Tagen.',
+  'hand.added': '{name} hinzugefügt',
+  'hand.changed': 'Aktivität geändert',
+  'hand.tag': 'von Hand',
+  'hand.about.1': 'Von Hand hinzugefügt: Nur die Zeit zählt.',
+  'hand.about.2': 'Freunde und Health Connect bekommen sie nicht.',
+  'hand.day': '{day}: Aktivität hinzufügen',
+  'hand.change': 'Ändern…',
+  // ---- end 4.19.0 an activity added by hand ----
 });

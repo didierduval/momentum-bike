@@ -90,3 +90,18 @@ button.ssum-ex__row:focus-visible { outline-offset: -2px; border-radius: var(--r
    portrait it takes two lines, broken between its parts (charts.volumeReadout keeps each part together), instead of
    an ellipsis over the strength minutes; max-content keeps the box as wide as the chart allows before it wraps */
 .chart[data-chart="volume"] .chart__readout { width: max-content; white-space: normal; text-align: center; }
+
+/* ---- 5. An activity added by hand (js/ui/hand-sheet.js, UX §7.92) -----------------------------------------
+   Its sheet fits a 320 px phone without scrolling: the line under the title is small, and the seven sports stand
+   in two rows of four, each an icon over its word; a column is as wide as its longer word ("Schwimmen"). */
+.hand-sheet { display: flex; flex-direction: column; gap: 12px; }
+.hand-sheet__lead { margin: 0; font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.hand-chips { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); gap: 8px 6px; }
+.hand-chips .chip { flex-direction: column; gap: 3px; min-width: 0; height: 54px; padding: 4px 3px; font-size: 12px; line-height: 1.2; }
+.hand-chips .chip::before { inset: 0 -1px; }
+.hand-chips__word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* its page has one tile, TIME: across the whole card ("1:30:00" is wider than a third of it) */
+.big3--one { grid-template-columns: minmax(0, 1fr); }
+/* changing one: Delete stands under Save, so the rest closes up a little and the sheet still shows whole */
+.hand-sheet--edit { gap: 8px; }
+.hand-sheet--edit .hand-chips .chip { height: 50px; }
