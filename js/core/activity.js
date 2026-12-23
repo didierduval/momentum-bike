@@ -14,7 +14,8 @@ export const KINDS = Object.freeze(['ride', 'strength', 'cardio', 'outdoor', 'ma
 export const COUNTING = Object.freeze({
   workoutSets: 3,        // a counted workout: a non-demo strength record with ≥ 3 done sets, any pattern
   strengthDaySets: 3,    // a strength day: ≥ 3 done sets of strength patterns on one local day (2.1 goal, 2.4 Up next)
-  streakDaySec: 600,     // a day streak day: ≥ 10 min of weekly-goal time, summed, or a counted workout
+  streakDaySec: 600,     // a day streak day: ≥ 10 min of weekly-goal time, summed, or a counted workout; 4.19.0 (D84):
+                         // also how long strength added by hand must be to make a strength day
 });
 
 /** Exercise patterns that never make a strength day (WHO's advice is muscle-strengthening). */
@@ -35,8 +36,8 @@ export const WEEKLY_RULE = 'work';
 /**
  * Where each number of PLAN §3.10 takes its records from: 'goal' (weekly-goal time through goalSec: rides and
  * workouts as R2 says) · 'all' (every counted record, unknown kinds included) · 'rides' · 'strength' · 'workouts'
- * (every non-ride kind: the History and Progress "Workouts" filter) · 'strengthDay' (strength records; the day rule
- * of strengthDayKeys on top).
+ * (every non-ride kind: the History and Progress "Workouts" filter) · 'strengthDay' (strength records, and 4.19.0
+ * strength added by hand; the day rule of strengthDayKeys on top).
  */
 export const SCOPES = Object.freeze({
   // the weekly goal and everything that follows it (week card, live ring, Progress goal, History week bars and goal
@@ -119,6 +120,23 @@ export const isOutdoor = (r) => kindOf(r) === 'outdoor';
 /** A treadmill, rowing machine or cross-trainer session (kind 'machine', 3.13, D55: FTMS). @param {unknown} r */
 export const isMachine = (r) => kindOf(r) === 'machine';
 
+/** 4.19.0 (D84): what an activity added by hand can be. */
+export const HAND_SPORTS = Object.freeze(['ride', 'walk', 'run', 'swim', 'football', 'strength', 'other']);
+
+/**
+ * 4.19.0 (D84): a record the rider added by hand (source 'hand'): kind 'cardio', its time only, `sport` says what it
+ * was. It counts where minutes and days count; friends and Health Connect never get it. Only the source is asked, so
+ * that a kind a newer app writes by hand is kept in as well.
+ * @param {unknown} r
+ */
+export const isHand = (r) => isObj(r) && r.source === 'hand';
+
+/**
+ * 4.19.0 (D84): the sport of a record added by hand, 'other' for one this app does not know; null for every other
+ * record. @param {unknown} r @returns {string|null}
+ */
+export const handSport = (r) => (isHand(r) ? (HAND_SPORTS.includes(r.sport) ? r.sport : 'other') : null);
+
 /** Every record that is not a ride — strength, cardio, unknown kinds: the "Workouts" filter. @param {unknown} r */
 export const isWorkout = (r) => kindOf(r) !== null && !isRide(r);
 
@@ -135,6 +153,17 @@ export const isDemo = (r) => isObj(r) && r.source === 'sim';
  */
 export function counted(r) {
   return isObj(r) && !isDemo(r) && isNum(r.startedAt);
+}
+
+/**
+ * 4.19.0 (D84): THE rule for everything that goes to friends, as a card or inside a number (js/core/social.js,
+ * js/core/friend-challenge.js, js/ui/social-share.js): a counted record that was not added by hand. The rider's own
+ * week, flame, month and badges count an activity added by hand; what friends get never does, so the two may differ.
+ * @param {unknown} r
+ * @returns {boolean}
+ */
+export function countsForFriends(r) {
+  return counted(r) && !isHand(r);
 }
 
 // ---- time -------------------------------------------------------------------------------------------------------
@@ -261,7 +290,7 @@ export function countsIn(r, what, { rule = WEEKLY_RULE } = {}) {
     case 'all': return true;
     case 'rides': return isRide(r);
     case 'strength': return isStrength(r);
-    case 'strengthDay': return isStrength(r);
+    case 'strengthDay': return isStrength(r) || handSport(r) === 'strength';
     case 'workouts': return isWorkout(r);
     case 'goal': return goalSec(r, { rule }) > 0 || (rule !== 'rides' && isCountedWorkout(r));
     default: return false;
@@ -340,17 +369,24 @@ export function streakDayKeys(records, { minSec = COUNTING.streakDaySec, rule = 
 
 /**
  * The local days that are strength days (PLAN §3.10, §2-A #31): ≥ 3 done sets of strength exercises (patterns other
- * than stretch and cardio), summed over the day's non-demo strength records. Records started after `now` are left out.
+ * than stretch and cardio), summed over the day's non-demo strength records. 4.19.0 (D84): strength added by hand has
+ * no sets, so one such entry of at least 10 minutes (COUNTING.streakDaySec) makes its day one as well; it stays no
+ * counted workout. Records started after `now` are left out.
  * @param {unknown} records
  * @param {{ minSets?: number, now?: number, patternOf?: (id: string, record: object) => string|null }} [opts]
  * @returns {Set<string>}
  */
 export function strengthDayKeys(records, { minSets = COUNTING.strengthDaySets, now = Infinity, patternOf: pattern } = {}) {
   const sets = new Map();
+  const byHand = [];
   for (const r of Array.isArray(records) ? records : []) {
-    if (!counted(r) || !isStrength(r) || r.startedAt > now) continue;
+    if (!counted(r) || r.startedAt > now) continue;
     const key = dayKeyOf(r.startedAt);
+    if (handSport(r) === 'strength' && activeSec(r) >= COUNTING.streakDaySec) byHand.push(key);
+    if (!isStrength(r)) continue;
     sets.set(key, (sets.get(key) ?? 0) + strengthSetCount(r, pattern ? { patternOf: pattern } : {}));
   }
-  return new Set([...sets].filter(([, n]) => n >= minSets).map(([key]) => key));
+  const days = new Set([...sets].filter(([, n]) => n >= minSets).map(([key]) => key));
+  for (const key of byHand) days.add(key);
+  return days;
 }

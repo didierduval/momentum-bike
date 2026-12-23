@@ -3,9 +3,11 @@
 // rider picks what to share). Then each finished ride or workout goes to Health Connect as an exercise session with
 // its heart rate, power, active calories and distance (healthSession() says what, HealthConnect.kt writes it); a
 // ride deleted in Momentum leaves it again. Weight and height go both ways (read / write / remove) for the weight and the
-// height log, drinks and foods go there only (writeLog, app 1.6.0: health-logs.js). Demo rides never go. Pure helpers
-// first; createHealth() talks to the app (a no-op in a browser).
+// height log, drinks and foods go there only (writeLog, app 1.6.0: health-logs.js). Demo rides never go, and (4.19.0,
+// D84) no activity added by hand: it is the rider's word, not a measurement. Pure helpers first; createHealth() talks
+// to the app (a no-op in a browser).
 
+import { isHand } from '../core/activity.js';
 import { styleOfWorkout } from '../core/exercises.js';
 import { isNum } from '../core/format.js';
 
@@ -46,7 +48,8 @@ function series(streams, key) {
 
 /**
  * What Health Connect gets for a saved record: the session and its parts; null for a demo record, an unknown kind,
- * or one without a start and an end.
+ * or one without a start and an end, and (4.19.0) for an activity added by hand: its kind 'cardio' would write a swim
+ * as an indoor bike session, on save, on Undo and on every rename.
  * @param {object} record a saved record of any kind (js/core/activity.js kindOf)
  * @param {object|null} streams its streams (t in seconds from the start; hr, power per recorded second)
  * @param {{ version?: number }} [opts] version: a later write of the same record wins (its save time)
@@ -55,7 +58,7 @@ function series(streams, key) {
  *   distanceM: number|null }|null}
  */
 export function healthSession(record, streams, { version = 0 } = {}) {
-  if (!record || typeof record !== 'object' || typeof record.id !== 'string' || record.source === 'sim') return null;
+  if (!record || typeof record !== 'object' || typeof record.id !== 'string' || record.source === 'sim' || isHand(record)) return null;
   const kind = record.kind ?? 'ride';
   let sport = null;
   if (kind === 'ride') sport = 'bike';

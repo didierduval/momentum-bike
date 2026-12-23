@@ -10,6 +10,9 @@ const weekday = (key, style = 'short') => new Intl.DateTimeFormat(DATE_LOCALE, {
 const dots = (list) => list.filter(Boolean).join(' · ');
 const KIND = Object.freeze({ ride: 'act.bike', strength: 'act.strength', stretch: 'act.stretch', yoga: 'act.yoga', pilates: 'act.pilates',
   machine: 'act.machines', cardio: 'exc.area.cardio' });
+/** 4.19.0 (D84): the word for what an activity added by hand was (activity.HAND_SPORTS), never "Cardio". */
+const HAND = Object.freeze({ ride: 'out.sport.ride', walk: 'out.sport.walk', run: 'out.sport.run', swim: 'ai.sum.sport.swim',
+  football: 'ai.sum.sport.football', strength: 'act.strength', other: 'str.kind.other' });
 
 const g = (n) => `${fmtInt(n)} g`;
 const ml = (n) => `${fmtInt(n)} ${t('unit.ml')}`;
@@ -21,10 +24,12 @@ const food = (n) => dots([`${fmtInt(n.kcal)} ${t('unit.kcal')}`, ...['protein', 
 
 function workout(x, units) {
   const dist = x.distanceM ? distance(x.distanceM, units) : null;
-  return [t(x.sport ? `out.sport.${x.sport}` : KIND[x.kind] ?? 'ai.sum.other'), `${fmtInt(x.min)} ${t('unit.min')}`,
+  const what = x.hand ? HAND[x.hand] ?? HAND.other : x.sport ? `out.sport.${x.sport}` : KIND[x.kind] ?? 'ai.sum.other';
+  const line = [t(what), `${fmtInt(x.min)} ${t('unit.min')}`,
     dist && `${dist.value} ${dist.unit}`, x.avgHr && `${fmtInt(x.avgHr)} ${t('unit.bpm')}`,
     x.sets !== null && t('ai.sum.sets', { n: x.sets }), x.areas.length > 0 && `(${x.areas.map((a) => t(`exc.area.${a}`)).join(', ')})`]
     .filter(Boolean).join(' ');
+  return x.hand ? t('ai.sum.hand', { x: line }) : line;   // "Football 45 min (added by hand)"
 }
 
 const LINES = {

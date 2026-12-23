@@ -5953,6 +5953,10 @@ export const STRINGS = Object.freeze({
   'ai.err.unreadable.content': 'Rien d’utilisable n’a été trouvé. Essaie une photo plus proche et plus nette, ou d’autres mots.',
   'ai.err.unreadable.workout': 'Cela n’a pas donné de séance utilisable. Dis-le autrement, par exemple « 20 minutes, jambes et dos, sans sauts ».',
   'ai.err.aborted': 'Arrêté.',
+  // 4.19.0 (D84): an activity added by hand in the summary, "Football 45 min (added by hand)" ({x}: its sport and minutes)
+  'ai.sum.hand': '{x} (ajout à la main)',
+  'ai.sum.sport.swim': 'Natation',
+  'ai.sum.sport.football': 'Football',
   // ---- end 4.0 coach ----
 
   // ---- 4.4 film it (js/ui/film-sheet.js, js/ui/my-exercise-sheet.js; UX_SPEC §9.69) ----
