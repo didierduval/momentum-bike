@@ -7131,4 +7131,24 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Your home screen does not take shortcuts from apps. Touch and hold Momentum\u2019s icon and drag one out.',
   'sc.old': 'A Start ride shortcut you put on the home screen before is grey now: remove it and add it again here.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
+  'hand.add': 'Add an activity',
+  'hand.sub': 'For what you did without the app.',
+  'hand.edit': 'Change the activity',
+  'hand.what': 'What it was',
+  'hand.long': 'How long',
+  'hand.sport.swim': 'Swim',
+  'hand.sport.football': 'Football',
+  'hand.sport.other': 'Other',
+  'hand.pick': 'Choose what it was.',
+  'hand.late': 'That time is still to come: choose now or earlier.',
+  'hand.old': 'Choose a day in the last {n} days.',
+  'hand.added': '{name} added',
+  'hand.changed': 'Activity changed',
+  'hand.tag': 'by hand',
+  'hand.about.1': 'Added by hand: only its time counts.',
+  'hand.about.2': 'Friends and Health Connect do not get it.',
+  'hand.day': '{day}: add an activity',
+  'hand.change': 'Change…',
+  // ---- end 4.19.0 an activity added by hand ----
 });

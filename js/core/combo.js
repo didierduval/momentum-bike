@@ -18,6 +18,7 @@ import { estimateSec, validateStrengthWorkout } from './strength.js';
 import { RIDE_AFTER, exerciseById, gatherStretches, stretchesAfter } from './exercises.js';
 import { workoutGoal, workoutSec } from './workouts.js';
 import { SPORTS } from '../outdoor/geo.js';
+import { isHand } from './activity.js';   // 4.19.0 (D84): an activity added by hand joins no session
 
 /** Caps and ranges. */
 export const COMBO_LIMITS = Object.freeze({
@@ -450,6 +451,12 @@ const isLoose = (r, runs) => {
 };
 
 /**
+ * 4.19.0 (D84): what may join a session — a record on its own that was not added by hand (a session can be shared by
+ * picture and link, and an activity added by hand goes to nobody).
+ */
+const canJoin = (r, runs) => isLoose(r, runs) && !isHand(r);
+
+/**
  * What "Add to a session" offers for a record (pure): the sessions done near it, nearest first, and the activities on
  * their own near it, in time order. Never the session running now, a full session (8 parts) or the record's own.
  * @param {readonly object[]} records every record
@@ -473,7 +480,7 @@ export function joinOptions(records, record, { activeRunId = null, nearMs = JOIN
       gap: Math.min(...sorted.map(gap)) });
   }
   out.sort((a, b) => a.gap - b.gap);
-  const loose = list.filter((r) => r.id !== record.id && near(r) && isLoose(r, runs)
+  const loose = list.filter((r) => r.id !== record.id && near(r) && canJoin(r, runs)
     && linkOf(r)?.id !== activeRunId).sort(byStart);
   return { runs: out.map(({ gap: _, ...run }) => run), loose };
 }
@@ -497,7 +504,7 @@ export function joinPlan(records, { ids = [], runId = null, name = '' } = {}) {
   const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && typeof r.id === 'string' && isNum(r.startedAt));
   const runs = runsOf(list);
   const byId = new Map(list.map((r) => [r.id, r]));
-  const adding = [...new Set(ids)].map((id) => byId.get(id)).filter((r) => r && isLoose(r, runs));
+  const adding = [...new Set(ids)].map((id) => byId.get(id)).filter((r) => r && canJoin(r, runs));
   const members = runId ? (runs.get(runId) ?? []) : [];
   if (!adding.length || (runId && members.length < 2)) return [];
   const all = [...members, ...adding.filter((r) => !members.includes(r))].sort(byStart);
@@ -537,7 +544,7 @@ export function leavePlan(records, id) {
 
 /**
  * Which session row a finished record's menu shows (pure): 'out' for a part of a session, 'add' for an activity on its
- * own, null for a part of the session running now (its parts never move).
+ * own, null for a part of the session running now (its parts never move) and, 4.19.0, for an activity added by hand.
  * @param {object} record
  * @param {string|null} [activeRunId]
  * @returns {'add'|'out'|null}
@@ -546,5 +553,6 @@ export function sessionMenuRow(record, activeRunId = null) {
   if (!isObj(record)) return null;
   const link = linkOf(record);
   if (link && link.id === activeRunId) return null;
-  return link && link.count >= COMBO_LIMITS.minParts ? 'out' : 'add';
+  if (link && link.count >= COMBO_LIMITS.minParts) return 'out';
+  return isHand(record) ? null : 'add';
 }

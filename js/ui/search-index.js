@@ -78,6 +78,7 @@ export const PLACES = Object.freeze([
   { id: 'race', tab: 'train', on: 'train.kind.bike', icon: 'flag', label: 'race.title', href: '#/ride?open=race', shown: bike },
   { id: 'video', tab: 'train', on: 'train.kind.bike', icon: 'play-circle', label: 'video.title', href: '#/ride?open=video', shown: bike },
   { id: 'tiles', tab: 'today', icon: 'edit', label: 'today.edit', run: 'tiles' },
+  { id: 'addActivity', tab: 'progress', icon: 'plus', label: 'hand.add', run: 'addActivity' },   // 4.19.0 (D84): its sheet, from anywhere
 ].map(Object.freeze));
 
 /** What Create's "+ New" makes (views/workouts.js openNew()), and a link from a friend. */

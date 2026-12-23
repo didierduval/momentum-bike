@@ -155,6 +155,10 @@ export const PLACE_WORDS = Object.freeze({
   year: ['year in review, my year, year so far, wrapped', 'bilan de l’année, mon année, rétrospective', 'Jahresrückblick, mein Jahr, Jahr bisher'],
   tiles: ['customise the start page, hide tiles, home tiles, reorder', 'personnaliser l’accueil, masquer des tuiles, ordre des tuiles',
     'Startseite anpassen, Kacheln ausblenden, Reihenfolge'],
+  // 4.19.0 (D84): what was done without the app — the sports of its sheet, and a few that go under "Other"
+  addActivity: ['by hand, enter by hand, log an activity, manual entry, manually, forgot, forgot to record, afterwards, without the app, swim, swimming, pool, football, soccer, tennis, basketball, dance, skiing, climbing',
+    'à la main, saisir à la main, saisie manuelle, manuellement, oublié, oublié d’enregistrer, après coup, sans l’appli, natation, nager, piscine, football, foot, tennis, basket, danse, ski, escalade',
+    'von Hand, von Hand eintragen, nachtragen, manuell, vergessen, vergessen aufzuzeichnen, nachträglich, ohne App, Schwimmen, Schwimmbad, Fußball, Tennis, Basketball, Tanzen, Skifahren, Klettern'],
 });
 
 /** What Create makes (js/ui/search-index.js MAKE). @type {WordTable} */

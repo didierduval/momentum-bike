@@ -28,6 +28,9 @@ import {
 } from './detail.js';
 import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 import { friendsRow } from '../social-share.js';   // 4.12 (D76)
+import { isHand } from '../../core/activity.js';   // 4.19.0 an activity added by hand (D84, UX §7.92)
+import { openHandSheet } from '../hand-sheet.js';
+import { handAboutLines, handWord } from '../hand-words.js';
 
 const NOTES_MAX = 2000;
 const SEG_MAX = 300;                       // the workout card's bar: one segment per planned set, at most this many
@@ -46,14 +49,15 @@ const SLOT_OF = (h) => (h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 14 ? 'lunc
 /**
  * A record's name as History, the summary and the detail show it (PLAN §3.1): the typed name; for a strength workout
  * its workout's — an own workout's typed name, a library one's `sw.<id>.name` — else the automatic "Evening workout"
- * by the local start hour (`str.autoName.<slot>`, the ride names' hours); any other kind "Activity".
+ * by the local start hour (`str.autoName.<slot>`, the ride names' hours); any other kind "Activity" — 4.19.0: one
+ * added by hand its sport ("Swim", "Football").
  * @param {object} record
  * @returns {string}
  */
 export function strengthName(record) {
   const typed = typeof record?.name === 'string' ? record.name.replace(/\s+/g, ' ').trim() : '';
   if (typed) return typed;
-  if (!isStrength(record)) return t('str.kind.other');
+  if (!isStrength(record)) return handWord(record) ?? t('str.kind.other');
   return workoutTitle(record.strength?.workout) ?? autoName(record.startedAt);
 }
 
@@ -570,7 +574,7 @@ export function strengthInsight(record, records = []) {
  */
 export function strengthAboutLines(record, units = 'metric') {
   const s = isObj(record?.summary) ? record.summary : {};
-  if (!isStrength(record)) return [t('str.newer')];
+  if (!isStrength(record)) return handAboutLines(record) ?? [t('str.newer')];   // 4.19.0: added by hand, its two lines
   const out = [];
   if (s.kcalSource === 'hr' && isNum(s.kcal)) out.push(t('ssum.kcal.hr'));
   else if (isNum(s.kcal) && isNum(s.weightKg)) out.push(t('ssum.kcal.met', { weight: fmtLoad(s.weightKg, units) }));
@@ -583,10 +587,10 @@ export function strengthAboutLines(record, units = 'metric') {
   return out;
 }
 
-/** "Tue 24 Nov · 21:40–22:04 · Strength" (the detail's head line). */
+/** "Tue 24 Nov · 21:40–22:04 · Strength" (the detail's head line); 4.19.0: the sport of one added by hand. */
 export function strengthHeadLine(record, now = Date.now()) {
   const span = timeSpanLabel(record?.startedAt, record?.endedAt, now);
-  return t('ssum.head', { span, kind: t(isStrength(record) ? 'str.kind.strength' : 'str.kind.other') });
+  return t('ssum.head', { span, kind: handWord(record) ?? t(isStrength(record) ? 'str.kind.strength' : 'str.kind.other') });
 }
 
 /**
@@ -806,7 +810,7 @@ class StrengthPage {
       this.isSummary ? this.celebrate() : this.head(),
       this.isSummary ? this.comboSlot() : null,
       this.big3(),
-      friendsRow(this.ctx, r),
+      isHand(r) ? null : friendsRow(this.ctx, r),   // 4.19.0 (D84): friends do not get an activity added by hand
       this.strength ? this.amrapCard() : null,   // 2.6.1: an AMRAP's score
       this.strength ? this.rpeCard() : null,
       // 4.17.0: every set done is the header's own news; the card says what is missing
@@ -1309,6 +1313,9 @@ class StrengthPage {
   openMenu() {
     const session = sessionMenuItem(this.ctx, this.record);   // 3.14 (D57): its page reloads on the 'ride-updated'
     this.openMenuSheet(strengthName(this.record), [
+      // 4.19.0 (D84): an activity added by hand is changed in its sheet, filled in; its Delete is this page's
+      isHand(this.record) && ['edit', t('hand.change'), () => openHandSheet(this.ctx, { entry: this.record,
+        openSheet: (content, opts) => this.openSheet(content, opts), remove: () => this.deleteRecord() }).catch((err) => this.fail(err))],
       this.canShareDone() && ['image', t('done.action'), () => this.shareDone()],   // 2.10.2
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
       session && [session.icon, session.label, session.run],

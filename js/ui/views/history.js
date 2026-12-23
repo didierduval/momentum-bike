@@ -17,11 +17,14 @@
 import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
-import { isCardio, isDemo, isMachine, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { isCardio, isDemo, isHand, isMachine, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { handFirstDay } from '../../core/hand.js';   // 4.19.0 an activity added by hand (D84)
 import { statLinks } from '../../core/feature-map.js';
 import { styleOfWorkout } from '../../core/exercises.js';   // 3.2 (E12) a workout's kind, for its icon
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session, take out of it (D57)
+import { openHandSheet } from '../hand-sheet.js';   // 4.19.0 (D84)
+import { handIcon, handRowLine } from '../hand-words.js';
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
 import { barActions, searchButton, settingsButton, tourButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69), 4.10 (D74)
@@ -143,8 +146,11 @@ export function monthCells(cur, type, { mixed = false, rides = true, machines = 
     return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
   }
   if (type === 'workouts' || (type === 'all' && mixed && !rides)) {
-    return { count: { value: fmtInt(cur?.workouts ?? 0), label: t('hist.month.workouts') }, third: 'reps',
-      reps: fmtInt(cur?.reps ?? 0) };
+    // 4.19.0 (D84): never fewer than the rows show — a month whose activities are no counted workout (added by hand)
+    // says how many activities it lists, not "0 WORKOUTS"
+    const listed = !(cur?.workouts > 0) && cur?.activities > 0;
+    return { count: listed ? { value: fmtInt(cur.activities), label: t('hist.month.activities') }
+      : { value: fmtInt(cur?.workouts ?? 0), label: t('hist.month.workouts') }, third: 'reps', reps: fmtInt(cur?.reps ?? 0) };
   }
   if (type === 'all' && mixed) {
     return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
@@ -197,16 +203,31 @@ export function workoutRowModel(record, units = 'metric') {
     name: strengthName(record),
     kind: t(strength ? 'hist.row.kind.strength' : 'hist.row.kind.other'),
     meta: strength ? t('hist.row.strength', { clock, time, n: exercisesIn(sets) })
-      : t('hist.row.other', { clock, time }),
+      : handRowLine(record) ?? t('hist.row.other', { clock, time }),   // 4.19.0 (D84): "18:00 · 45 min · by hand"
     kpi: kpi ?? kcal,
     sub: kpi ? kcal : null,
     // a completed workout is the usual case: its GOAL badge shows on the detail, never in the list (UX §5.5)
     badges: strengthBadges(record).filter((b) => b !== 'goal'),
     strength,
     // 3.2 (E12): its kind's icon (strength, stretch, yoga, Pilates) in the body family's colour; timed cardio: cardio
-    icon: strength ? FAM_STYLE_ICON[styleOfWorkout(record?.strength?.workout)] : null,
+    // 4.19.0 (D84): an activity added by hand takes its sport's icon
+    icon: strength ? FAM_STYLE_ICON[styleOfWorkout(record?.strength?.workout)] : handIcon(record),
     fam: strength ? 'body' : isCardio(record) ? 'cardio' : null,
   };
+}
+
+/**
+ * 4.19.0 (D84, UX §7.92): whether a day of the calendar is a button that adds an activity by hand for that day — an
+ * empty day, today or one of the days before that an entry may lie on (HAND.backDays), under a filter that lists such
+ * an entry (All, Workouts). A day to come, an older day and a day with something stay as they are.
+ * @param {{ ms: number, out: boolean, future: boolean, rideIds: string[] }} cell a calendarCells() cell
+ * @param {string} type the filter (historyType)
+ * @param {number} now
+ * @returns {boolean}
+ */
+export function addsByHand(cell, type, now) {
+  if (!cell || cell.out || cell.future || cell.rideIds.length > 0) return false;
+  return (type === 'all' || type === 'workouts') && cell.ms >= handFirstDay(now);
 }
 
 // ---- pure helpers -----------------------------------------------------------------------------------------
@@ -674,7 +695,7 @@ class HistoryView {
     const { h } = this;
     this.menuBtn = h('button', {
       class: 'icon-btn', type: 'button', 'aria-haspopup': 'dialog',
-      'aria-label': t('hist.menu'), onClick: () => this.openMenu(),
+      'aria-label': t('wt.menu'), onClick: () => this.openMenu(),   // 4.19.0 (D84): "More", its menu also adds an activity
     }, this.icon('more'));
     this.body = h('div', { class: 'page__body prog' });   // 4.13 (D77): .prog, .prog-weeks: two columns on a tablet
     // 3.0 (D46): the Progress tab — its title is Progress, its menu still backs up and restores
@@ -826,7 +847,19 @@ class HistoryView {
       actions && h('div', { class: 'empty__actions' },
         // 4.0.1 (D63): Train, where every kind starts (until then "Start a ride" and "Try a demo ride")
         h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'empty-train' },
-          onClick: () => this.ctx.router.go('#/workouts') }, t('hist.empty.start'))));
+          onClick: () => this.ctx.router.go('#/workouts') }, t('hist.empty.start')),
+        // 4.19.0 (D84): or what was done without the app
+        h('button', { class: 'btn btn--xl', type: 'button', dataset: { fk: 'empty-hand' },
+          onClick: () => this.openHand() }, this.icon('plus'), t('hand.add'))));
+  }
+
+  /**
+   * 4.19.0 (D84, UX §7.92): the sheet of an activity added by hand — a new one (`day`: for that day of the calendar),
+   * or `entry` to change. Its Delete is this page's own.
+   */
+  openHand({ entry = null, day = null } = {}) {
+    openHandSheet(this.ctx, { entry, day, records: this.rides, openSheet: (content, opts) => this.sheet(content, opts),
+      remove: (ride) => this.deleteRide(ride) }).catch((err) => this.fail(err));
   }
 
   monthCard() {
@@ -891,6 +924,10 @@ class HistoryView {
         if (c.out) return h('span', { class: 'cal__day is-out', 'aria-hidden': 'true' });
         const cls = ['cal__day', c.ride && 'has-ride', c.cardio && 'has-cardio', c.workout && 'has-workout', c.demo && 'has-demo',
           c.today && 'is-today', c.future && 'is-future'];
+        if (addsByHand(c, this.type, now)) {   // 4.19.0 (D84): an empty day adds an activity for that day
+          return h('button', { class: cls, type: 'button', 'aria-label': t('hand.day', { day: dayLabel(c.ms, now) }),
+            dataset: { add: c.key }, onClick: () => this.openHand({ day: c.ms }) }, String(c.day));
+        }
         if (!c.rideIds.length) return h('span', { class: cls, 'aria-hidden': 'true' }, String(c.day));
         const label = [dayLabel(c.ms, now), c.rides > 0 && t('unit.rides', { n: c.rides }),
           c.workouts > 0 && t('hist.count.workouts', { n: c.workouts }),
@@ -1136,6 +1173,7 @@ class HistoryView {
     }, this.icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(key))));
     const session = sessionMenuItem(this.ctx, ride);   // 3.14 (D57, UX §7.71)
     const list = h('div', { class: 'list' },
+      isHand(ride) && item('edit', 'hand.change', () => this.openHand({ entry: ride })),   // 4.19.0 (D84)
       item('edit', 'hist.row.sheet.rename', () => this.later(() => this.openRename(ride), 250)),
       session && h('button', { class: 'list-row', type: 'button', dataset: { fk: 'row-session' },
         onClick: () => { close(); this.later(session.run, 250); } },
@@ -1241,7 +1279,9 @@ class HistoryView {
       this.icon('download', 'list-row__ic'),
       h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('hist.backup')),
         h('span', { class: 'list-row__sub' }, isNum(last) ? t('set.backup.last', { date: dayLabel(last) }) : t('set.backup.never'))));
-    const list = h('div', { class: 'list' }, backupRow, item('upload', 'hist.restore', () => this.pickFile()));
+    const add = item('plus', 'hand.add', () => this.openHand());   // 4.19.0 (D84): what was done without the app
+    add.dataset.fk = 'hand-add';
+    const list = h('div', { class: 'list' }, add, backupRow, item('upload', 'hist.restore', () => this.pickFile()));
     close = this.sheet(list, { label: t('hist.title'), cls: 'sheet--menu' });
   }
 

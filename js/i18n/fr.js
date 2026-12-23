@@ -7127,4 +7127,24 @@ export const STRINGS = Object.freeze({
   'sc.pin.no': 'Ton écran d\u2019accueil n\u2019accepte pas les raccourcis des applis. Appuie longuement sur l\u2019icône de Momentum et fais-en glisser un.',
   'sc.old': 'Un raccourci Démarrer mis avant sur l\u2019écran d\u2019accueil est gris maintenant\u00A0: retire-le et ajoute-le à nouveau ici.',
   // ---- end 4.16 widgets and shortcuts ----
+  // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
+  'hand.add': 'Ajouter une activité',
+  'hand.sub': 'Pour ce que tu as fait sans l’appli.',
+  'hand.edit': 'Modifier l’activité',
+  'hand.what': 'Ce que c’était',
+  'hand.long': 'Durée',
+  'hand.sport.swim': 'Natation',
+  'hand.sport.football': 'Football',
+  'hand.sport.other': 'Autre',
+  'hand.pick': 'Choisis ce que c’était.',
+  'hand.late': 'Cette heure n’est pas encore passée\u00A0: choisis maintenant ou plus tôt.',
+  'hand.old': 'Choisis un jour parmi les {n} derniers.',
+  'hand.added': 'Ajouté\u00A0: {name}',
+  'hand.changed': 'Activité modifiée',
+  'hand.tag': 'à la main',
+  'hand.about.1': 'Ajoutée à la main\u00A0: seule sa durée compte.',
+  'hand.about.2': 'Ni tes amis ni Santé Connect ne la reçoivent.',
+  'hand.day': '{day}\u00A0: ajouter une activité',
+  'hand.change': 'Modifier…',
+  // ---- end 4.19.0 an activity added by hand ----
 });
