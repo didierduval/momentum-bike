@@ -46,7 +46,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   "move"). *Session*: several parts in a row, such as a ride and then a workout (a word of the copy only; in code a
   multi-part run is a *combo*). *Counted workout*: a strength workout with at least 3 done sets — what "Workouts"
   counts, and it keeps your day streak. *Strength day*: a day with at least 3 done sets of strength exercises
-  (stretches and cardio don't count). *Day streak* (not "ride streak"): days in a row with at least 10 minutes or a
+  (stretches and cardio don't count), or (4.19.0) with strength added by hand of at least 10 minutes. *Day streak* (not "ride streak"): days in a row with at least 10 minutes or a
   counted workout. The weekly minutes count your riding plus the time you spend exercising in workouts — rests never
   count — and no text calls those mixed minutes WHO's.
 
@@ -5446,7 +5446,8 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
 - **Two words, defined once.** A **counted workout** is a non-demo strength workout with at least 3 done sets (a set
   ended early with Done counts), any exercise, stretches included: what "Workouts" counts and what keeps a day streak.
   A **strength day** is a day with at least 3 done sets of strength exercises (not stretches or cardio): only the
-  strength-days goal (2.1) and Up next (2.4) use it.
+  strength-days goal (2.1) and Up next (2.4) use it. 4.19.0 (D84): a day with strength added by hand of at least 10
+  minutes is one too; such an entry is never a counted workout.
 - **Weekly minutes** — the week card and its ring, the live ride's ring, Progress's goal card, History's week bars and
   goal bar, the Monday recap, the live "week" cue and the weekly-goal celebration: a ride's moving time plus a workout's
   work time (its work steps only: never get-ready, side switches, rests or pauses); timed cardio (2.4) its moving time.
@@ -5664,13 +5665,18 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
   name, its line and Start, and below "Then tomorrow: Core 10" (`upnext.then`) when a next day is planned ("Then Tue 22 Dec: …"
   when it is the same weekday again). A tap opens it, Start starts it, as on its day. Any activity with that workout answers
   it, one cut short and one part of a session too, from its day on or the day before (not when that belongs to the day
-  before's own plan); a planned ride any ride, outside too. Not offered: what is planned for tomorrow anyway, and a plan changed after
+  before's own plan); a planned ride any ride, outside too. 4.19.0: an activity added by hand answers it by its sport, as
+  under Done below; added on the day before, it belongs first to whatever that day had planned for its sport. Not offered: what is planned for tomorrow anyway, and a plan changed after
   that day. It goes by itself after two days: nothing is stored, nothing reminds of it, the plan, its calendar, the
   week's dashed days and the Android widgets stay as they are, and "Do it again" stays on Train.
 - **Start:** a strength workout starts at once (as its play button); a ride or a bike workout becomes the next ride's
   goal, and from the Workouts tab the app goes to Ride. During another activity it says "Another activity is running".
 - **Done:** a matching activity saved today, local time: the same strength workout with 3 or more done sets; rides
-  adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. A missed day moves
+  adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. 4.19.0 (D84): or an
+  activity added by hand that day, by its sport and however long it was: a ride for a planned ride, a bike workout and an
+  outdoor workout that is a ride; a walk or a run for an outdoor workout of that sport; strength for a strength workout
+  (not stretching, yoga or Pilates). A swim, football and "other" answer nothing, and nothing added by hand answers a
+  session. Up next, Today, Train, what auto-start offers (§7.70) and the widget's next line follow. A missed day moves
   nothing (4.18.0: a free day in the next two offers it, above); a workout deleted later shows "Workout not found" in the plan and drops out of Up next; ride and bike
   entries show "Needs the bike" and drop out without the bike.
 - **Sharing** (share kind `m`): the plan's name and entries travel with their rules; built-in workouts by id, your own
@@ -6811,7 +6817,7 @@ start, and Bike and Machines should be one category.
 - **Every reminder speaks the app's language**, the workouts' one too: after a change of language the app, starting again in
   it, sends them anew.
 - **Quiet when there is nothing to do**: water until tomorrow once the day's goal is reached (a workout afterwards raises the
-  goal, so it can ring again); a time of the vitamins when nothing is open at it; the next start while a fast still runs.
+  goal, so it can ring again; an activity added by hand never does, 4.19.0); a time of the vitamins when nothing is open at it; the next start while a fast still runs.
 - **Chrome** cannot remind with Momentum closed: its sheets keep the calendar, and `trk.remind.calendar` says what the app
   can do. The app offers the calendar too, while the switch is off.
 - **Scan a barcode** (Food's barcode button). In the app the sheet opens Google's scanner at once, over everything. A
@@ -7229,6 +7235,12 @@ with the chosen one's word. Tap areas are 48 px.
 the app cannot read shows its card plain, the rest of the page as ever. A link whose code names nothing: "It is no longer there."
 Settings › Account › Delete account deletes the pictures and videos first; when that fails: "Your pictures and videos could not be
 deleted, so the account stays. Try again." Changing a hidden share: "Somebody looks at it first."
+
+**4.19.0 (D84).** For everything that goes to friends, an activity added by hand does not exist. No **Share with friends**
+under it, it is not among the last activities under +, and saving one shares nothing by itself, not even a badge or a
+reached goal. The numbers friends get are worked out without it: my number in a challenge (minutes, sessions, days in a
+row), the week's percentage, the badges offered, and my result in a challenge by link. My own week, flame, month and
+badges count it, so my number and the one friends see can differ.
 
 ### 7.85 Tablets (4.13, ARCHITECTURE §10 D77)
 
@@ -9199,7 +9211,8 @@ sheet (`explain.counting.*`: title, text, how); the rule is `js/train/strength-w
 strength-days goal (`goals.strengthDays`, 0–7, default 2, 0 = Off; its Settings › Goals row is §9.26's) counts the week's
 **strength days**, Monday to Sunday in local time as the weekly minutes: days with at least 3 done sets of strength
 exercises, the day's workouts added up (a timed set ended early with Done counts; stretches, cardio and demo workouts
-never do, so a stretch routine is no strength day). Nothing shows while the goal is Off or before a strength workout is
+never do, so a stretch routine is no strength day), and since 4.19.0 (D84) days with strength added by hand, one entry of
+at least 10 minutes. Nothing shows while the goal is Off or before a strength workout is
 saved on this phone (a demo one does not count): a rider who never does strength sees nothing new. `{days}` is the
 week's strength days and `{n}` the goal, both through `format.fmtInt`; the `.one` twin is the goal's ("0 of 1 day").
 The lines say what is done, never what is missing.

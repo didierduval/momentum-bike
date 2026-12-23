@@ -95,6 +95,7 @@ app's file list.
    name, the date of birth, places, routes, or the names of foods, supplements and workouts. "What I send" shows the very
    lines that go out, made by the same function. Up to four earlier questions with their answers go along, and that page
    says so. What the rider types goes as typed. Yoga, stretching and Pilates go by their own name, not as strength.
+   An activity added by hand (4.19.0) goes by its sport and says so: "Football 45 min (added by hand)", never "Cardio".
 6. **Photos** are drawn anew at 1,200 px at most as JPEG, which leaves out the place and the camera's notes. If that
    fails, the photo is not sent.
 7. **An answer is data.** It must fit its schema and possible limits (no food above about 950 kcal per 100 g), else the
