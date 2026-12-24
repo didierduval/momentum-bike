@@ -7198,8 +7198,8 @@ export const STRINGS = Object.freeze({
   'rel.r4200.3': 'Onze autres exercices : des pompes plus faciles sur les genoux, des mouvements au tapis pour le tronc et deux enchaînements de yoga.',
   // ---- 4.21.0 Food and weight in one line (D86) ----
   'rel.r4210.1': 'Repas : la carte « 7 derniers jours » se termine maintenant par une ligne : ta moyenne des 4 dernières semaines et, à côté, l’évolution de ton poids. Touche-la pour voir la tendance de ton poids.',
-  'rel.r4210.2': 'Objectif de calories : avec des repas notés 20 jours sur les 28 derniers et une pesée sur 8 jours, il propose un chiffre tiré de ce que tu as noté. Touche « Prendre ce chiffre », ou laisse-le.',
-  'rel.r4210.3': 'Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé.',
+  'rel.r4210.2': 'Objectif de calories : il peut maintenant proposer un chiffre tiré de ce que tu as noté, dès qu’il y a des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur 3 semaines. Il ne dit rien tant que ton objectif convient ou que tes données ne sont pas assez claires. Touche « Prendre ce chiffre », ou laisse-le.',
+  'rel.r4210.3': 'Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé avec tes séances habituelles.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

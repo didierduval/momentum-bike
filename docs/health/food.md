@@ -64,19 +64,22 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    your own number (decision 5) and nothing else; the card then reads "Set from your log: 2100 kcal a day." with **Undo**,
    which writes back exactly the goal and the choice you had. Typing another number, picking another way or closing the
    sheet ends that state. Nothing is ever written without the tap: no toast, no reminder, no card anywhere else.
+   The card needs the rides and workouts, since the number counts them: while the sheet does not know them (the page
+   has not read them yet, or cannot), it shows no card, and opened by its link (the search's "Calorie goal") it waits
+   for them. "Use it" asks the rule once more and takes the number only if the log still gives it.
    The rule, in this order; any step that fails means no card at all:
    1. *As you have it.* An adult (decision 6), the goal not switched off (decision 29), and the setup noted no health
       condition (`settings.health.setup.gentle`).
    2. *The formula's own answer* must exist, whatever is chosen in the sheet: an age, a height and a weight (decision 7).
       Its base (decision 1 without the day's workouts, floored), its weight-goal part and its floor are taken from it.
-   3. *Not under a healthy weight* for the height (BMI 18.5).
+   3. *Not under a healthy weight* for the height (the weight page's lowest healthy weight: BMI 18.5, to 0.1 kg).
    4. *Food*: the days with food among the 28 days before today (today is not over). A day under half of the middle
       day (the median; of an even count, the mean of the two middle ones) was most likely not logged to its end: at
       least **20 days** must be left without those. Two means are kept: of the days logged to their end, and of every
       day with food as it stands (step 8).
    5. *Weigh-ins*: those of the same 28 days (today's is not one of them), one a day (the first of that day), through
       the weight page's own line (`weightPace()`). At least **8 days with a weigh-in**, at least **21 days** from the
-      first to the last.
+      first to the last (that line's whole days: 20 days and a half count as 21).
    6. *What went into the weight a day* = the weight's change a day × 7,700 kcal per kg. *An average day's workouts* =
       the counted workouts of the same 28 days / 28 (decision 1's rule: no demo rides, nothing for an activity added
       by hand).
@@ -96,8 +99,9 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    11. *The band*: the number is held to **15 %** around the formula's day.
    12. *Rounded to 50 kcal*, towards the inside when the rounding would leave the band.
    13. *Never under the floor* (decision 4) *with the average day's workouts on top* (rounded up to 50), as the
-       formula's own day never is, *and never over 6,000 kcal*, the most a number of one's own can be.
-   14. *The words.* Within 50 kcal of what the log asks for: "Your log suggests about 2100 kcal a day." Else the log
+       formula's own day never is, *and never over 6,000 kcal*, the most a number of one's own can be (the one case
+       in which the band can be left: a formula's day above 7,059 kcal, which nobody has).
+   14. *The words.* Less than 50 kcal from what the log asks for: "Your log suggests about 2100 kcal a day." Else the log
        asks for less, or for more, than the rule gives: "Your log suggests less. A careful step: 1900 kcal a day." (or
        "more"). "Less" is only said for a step down from the goal in use, "more" only for a step up: a number on the
        other side of the goal in use is never shown.
@@ -106,14 +110,18 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    Why your own number: nothing new is stored, so a device not yet updated keeps it, a day's goal still has one rule
    everywhere (`dayGoal()`), and you see the number and can change it. A number of one's own is the whole day, the same
    every day, with no workouts added: that is why the sum keeps the workouts in and the small line says so.
-   Why so careful: with a full log the sum is about twice as close as the formula, but a log that misses food always
-   reads low, and a scale's line bends for reasons that are not fat. The rule was tried on many thousand made-up months
-   before the release, and steps 8, 9, 13, 14 and the 200 kcal of step 15 came from that: after a new scale that shows
-   1 kg more, the card was 300 kcal or more too low in 44 of 100 months before them and in fewer than 2 after. What stays: somebody who
-   logs only a part of their food, the same way every day, is offered a number in their own way of logging (it fits
-   the log it is compared with, and is too low once they log everything); and a body that gains weight for weeks
-   without it being fat reads as eating too much. Both can be 300 kcal a day off, never further than the band, so it
-   stays an offer.
+   Why so careful: with a full log the sum is about three times as close as the formula, but a log that misses food
+   always reads low, and a scale's line bends for reasons that are not fat. The rule was tried on many thousand made-up
+   months before the release, and steps 8, 9, 13, 14 and the 200 kcal of step 15 came from that. What the look two
+   weeks back (step 9) does, and what it does not: after a new scale that shows 1 kg more, the card was 300 kcal or more
+   too low in 44 of 100 months without it. With 6 weeks of logs and the change in the last two weeks it is under 2 of
+   100; with the change about three weeks back it is about 15 of 100, because the change then lies in both sums; and in
+   the first 5 weeks of logging, when there is no earlier sum to ask, it is still about a third. What stays: somebody
+   who logs only a part of their food, the same way every day, is offered a number in their own way of logging (it
+   fits the log it is compared with, and is too low once they log everything): with a fifth missing about 360 kcal a
+   day low, in the worst months 600. And a body that gains weight for weeks without it being fat (water that stays,
+   muscle, a pregnancy) reads as eating too much: about 320 kcal low in 4 of 10 months while it lasts. Neither goes
+   further than the band and the floor, and nothing is written without the tap, so it stays an offer.
    *Also possible:* a new setting "everyday need from the log" with each day's workouts on top; a device still on an
    older version would drop it without a word, and the stored number would go stale as the weight changes.
 

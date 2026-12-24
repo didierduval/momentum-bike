@@ -1,6 +1,7 @@
 // 4.21.0 "a number from the log", the card in the calorie goal sheet (docs/health/food.md decision 9a,
 // js/ui/food-goal-sheet.js): its three sentences, where it never shows, what "Use it" writes and what Undo writes back,
-// when the "just set" state ends, its texts in three languages and its styles. The rule itself:
+// when the "just set" state ends, its texts in three languages and its styles; and the sheet opened by the search's link
+// on the Food page, which must wait for the rides and workouts (the card counts them). The rule itself:
 // tests/f-log-goal-4-21-0.test.mjs. Every value here is made up.
 // Run: node --test tests/f-log-goal-sheet-4-21-0.test.mjs
 process.env.TZ = 'Europe/Paris';
@@ -14,6 +15,7 @@ import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
 import { openFoodGoalSheet } from '../js/ui/food-goal-sheet.js';
+import foodView from '../js/ui/views/food.js';
 import { fakeDocument, tick } from './fakes/fake-dom.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -22,30 +24,45 @@ const NOW = day(0, 18, 42);
 const ALL = Array.from({ length: 28 }, (_, i) => i - 28);
 const meals = (days, kcal) => days.map((d) => ({ id: `f${d}`, at: day(d), meal: 'lunch', name: 'Made-up meal', n: { kcal } }));
 const weighed = (days = [-28, -24, -20, -16, -12, -8, -4, -1], kg = 80) => ({ entries: days.map((d) => ({ id: `w${d}`, at: day(d, 7), kg })) });
+/** A made-up workout of an hour on day `d` that used `kcal`. */
+const ride = (d, kcal) => ({ id: `r${d}`, startedAt: day(d, 9), endedAt: day(d, 10), summary: { movingSec: 3600, kcal } });
 
 /**
  * The sheet open on a fake page for a man of 40, 180 cm, 80 kg, some walking (the formula's day: 2380 kcal, its band
  * 2023 to 2737), who ate `kcal` on each of `days` and weighed in on 8 days: `run(app)` with what was saved.
+ * `records`: the rides and workouts the sheet is told (null: not known). `open`: another way to open it; the Food page
+ * then reads `rides` from the store (null: the read fails).
  */
-async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, setup = {}, weights = weighed() }, run) {
+async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, setup = {}, weights = weighed(), records = [], rides = [], open = null }, run) {
   const keep = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), CSS: Object.getOwnPropertyDescriptor(globalThis, 'CSS') };
   globalThis.document = fakeDocument();
   globalThis.CSS = { escape: (s) => String(s) };
   c.mock.timers.enable({ apis: ['Date'], now: NOW });
   const entries = meals(days, kcal);
-  const app = { saved: [], said: [], sheets: [], went: [] };
+  const app = { saved: [], said: [], sheets: [], went: [], busy: 0 };
   app.ctx = {
     settings: patchSettings(DEFAULT_SETTINGS, { profile: { weightKg: 80, heightCm: 180, heightSet: true, birthDate: '1986-06-15', birthYear: 1986,
       sex: 'male', lifestyle: 'mixed', ...profile }, health: { food, setup } }),
     saveSettings: async (patch) => {
       app.saved.push(structuredClone(patch));
+      app.busy += 1;
       await tick(1);   // the write takes a moment, as the real one does
+      app.busy -= 1;
       app.ctx.settings = patchSettings(app.ctx.settings, patch);
       return app.ctx.settings;
     },
-    weights: { get: () => weights }, health: { food: { entries: () => entries } },
-    router: { go: (hash) => app.went.push(hash) },
-    ui: { toast: (text) => app.said.push(text),
+    weights: { get: () => weights },
+    health: { food: { entries: () => entries }, fasts: { entries: () => [] }, myfoods: { entries: () => [] } },
+    router: { go: (hash) => app.went.push(hash), current: 'food' },
+    events: { on: () => () => {} },
+    db: { rides: { list: async () => {
+      app.busy += 1;
+      await tick(2);   // the read takes a moment too
+      app.busy -= 1;
+      if (rides === null) throw new Error('made-up: the rides cannot be read');
+      return rides;
+    } } },
+    ui: { toast: (text) => app.said.push(text), search: () => {},
       sheet: (el, o) => {
         const s = { el, ...o, open: true };
         app.sheets.push(s);
@@ -65,24 +82,38 @@ async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, se
   /** The card's lines, or null when it is not shown. */
   app.lines = () => (app.card() && !app.card().hidden ? app.card().children.map((x) => x.textContent) : null);
   app.mode = () => app.body().querySelectorAll('.seg__btn').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+  /**
+   * Waits until the page has done what a tap or its opening began: no write and no read on its way at three looks in a
+   * row. A fixed wait is not enough: picking another way makes two writes, one after the other, and on a busy computer
+   * it can end between them.
+   */
+  app.settle = async () => {
+    let calm = 0;
+    while (calm < 3) {
+      await tick(2);
+      calm = app.busy === 0 ? calm + 1 : 0;
+    }
+  };
   app.pick = async (label) => {
     app.body().querySelectorAll('.seg__btn').find((b) => b.textContent === label).click();
-    await tick(20);
+    await app.settle();
   };
   app.tap = async (key) => {
     app.fk(key).click();
-    await tick(20);
+    await app.settle();
   };
   app.type = async (text) => {
     const input = app.fk('goal-number');
     input.value = text;
     input.fire('change');
-    await tick(20);
+    await app.settle();
   };
   try {
-    openFoodGoalSheet(app.ctx, { records: [] });
+    if (open) open(app);
+    else openFoodGoalSheet(app.ctx, { records });
     await run(app);
   } finally {
+    foodView.unmount();
     c.mock.timers.reset();
     for (const [name, was] of Object.entries(keep)) {
       if (was) Object.defineProperty(globalThis, name, was);
@@ -90,6 +121,12 @@ async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, se
     }
   }
 }
+
+/** The Food page mounted on the fake page by the search's link (#/food?open=settings). */
+const byLink = (c, o, run) => onSheet(c, { ...o, open: (app) => {
+  app.root = document.createElement('div');
+  foodView.mount(app.root, app.ctx, { query: { open: 'settings' } });
+} }, run);
 
 const FROM = 'From 28 days of food and 8 days with a weigh-in in the last 4 weeks. Your workouts are in it.';
 
@@ -209,12 +246,12 @@ test('two fast taps on "Use it" are one write, and Undo still leads back to what
     const use = app.fk('goal-log-use');
     use.click();
     use.click();
-    await tick(30);
+    await app.settle();
     assert.equal(app.saved.length, 1);
     const undo = app.fk('goal-log-undo');
     undo.click();
     undo.click();
-    await tick(30);
+    await app.settle();
     assert.deepEqual([app.saved.length, app.food().goalKcal, app.mode()], [2, null, ['Worked out']]);
   });
 });
@@ -253,6 +290,75 @@ test('"just set" ends when another way is picked, and does not come back', async
     assert.deepEqual([app.food().fatPct, app.lines()], [35, ['Set from your log: 2100 kcal a day.', 'Undo']]);
     await app.tap('goal-log-undo');
     assert.deepEqual([app.food().goalKcal, app.food().goalOff, app.food().fatPct, app.mode()], [null, false, 35, ['Worked out']], 'Undo takes back the two fields only');
+  });
+});
+
+test('a card that stood for days: "Use it" takes the number only if the log still gives it', async (c) => {
+  await onSheet(c, {}, async (app) => {
+    assert.equal(app.lines()[0], 'Your log suggests about 2100 kcal a day.');
+    c.mock.timers.setTime(day(9, 18, 42));   // nine days on and nothing logged since: 19 days of food left in the 4 weeks
+    await app.tap('goal-log-use');
+    assert.deepEqual([app.saved, app.lines(), app.mode()], [[], null, ['Worked out']], 'nothing written, the card is gone');
+  });
+  // the same tap in time takes it
+  await onSheet(c, {}, async (app) => {
+    c.mock.timers.setTime(day(0, 23, 59));
+    await app.tap('goal-log-use');
+    assert.deepEqual(app.saved.map((p) => p.health.food.goalKcal), [2100]);
+  });
+});
+
+test('the rides and workouts not known: the sheet works the day out without them and offers no number, since the number counts them', async (c) => {
+  await onSheet(c, { records: null }, async (app) => {
+    assert.equal(app.lines(), null, 'the log alone would say 2100 (the first test)');
+    assert.deepEqual(app.mode(), ['Worked out']);
+    assert.match(app.body().querySelector('.food-goal__total').textContent, /2380/);
+    await tick(20);
+    assert.deepEqual(app.saved, []);
+  });
+  await onSheet(c, { open: (app) => openFoodGoalSheet(app.ctx) }, async (app) => assert.equal(app.lines(), null, 'not told at all: the same'));
+  await onSheet(c, { food: { goalKcal: 2600 }, records: null }, async (app) => assert.deepEqual([app.mode(), app.lines()], [['My number'], null]));
+  // an empty list is known: nobody trained
+  await onSheet(c, { records: [] }, async (app) => assert.equal(app.lines()[0], 'Your log suggests about 2100 kcal a day.'));
+});
+
+test('opened by the search\'s link the sheet waits for the rides and workouts: its card is the rule\'s with them, as from the page\'s own button', async (c) => {
+  const rule = (app, records) => logGoal({ settings: app.ctx.settings, weights: app.ctx.weights.get(), entries: app.ctx.health.food.entries(), records, now: NOW });
+  // a workout of 400 kcal on each of the 28 days and 2780 kcal eaten: the day in use is 2380 + 400, what the log asks for
+  const daily = ALL.map((d) => ride(d, 400));
+  await byLink(c, { kcal: 2780, rides: daily }, async (app) => {
+    assert.equal(app.sheets.length, 0, 'no sheet before the rides are read');
+    await app.settle();
+    assert.equal(app.sheets.length, 1);
+    assert.deepEqual([rule(app, daily), app.lines()], [null, null], 'nothing to say');
+    const blind = rule(app, []);
+    assert.deepEqual([blind.kcal, blind.held], [2700, 'more'], 'without the workouts the rule would name a number 80 under the day in use');
+    assert.match(app.body().querySelector('.food-goal__total').textContent, /2380/, 'today itself has no workout');
+  });
+  // 600 kcal every other day (300 a day) and 3200 eaten: a step up, held by the band around 2380 + 300
+  const some = ALL.filter((d) => d % 2 === 0).map((d) => ride(d, 600));
+  await byLink(c, { kcal: 3200, rides: some }, async (app) => {
+    await app.settle();
+    const got = rule(app, some);
+    assert.deepEqual([got.kcal, got.held, got.formula], [3050, 'more', 2680]);
+    const card = ['Your log suggests more. A careful step: 3050 kcal a day.', FROM, 'Use it'];
+    assert.deepEqual(app.lines(), card);
+    app.root.querySelector('[data-fk="food-target"]').click();
+    assert.equal(app.sheets.length, 2);
+    assert.deepEqual(app.lines(), card, 'the page\'s own button: the same card');
+    await app.tap('goal-log-use');
+    assert.deepEqual(app.saved.map((p) => p.health.food.goalKcal), [3050]);
+  });
+  // the rides cannot be read: the sheet still opens, without a number from the log
+  await byLink(c, { rides: null }, async (app) => {
+    await app.settle();
+    assert.deepEqual([app.sheets.length, app.lines(), app.mode()], [1, null, ['Worked out']]);
+  });
+  // the page left before the rides are read: no sheet opens behind the next page
+  await byLink(c, { rides: daily }, async (app) => {
+    foodView.unmount();
+    await app.settle();
+    assert.equal(app.sheets.length, 0);
   });
 });
 
@@ -312,7 +418,10 @@ test('the six keys stand in a block of their own, apart from the 4.9 words that 
 
 test('the sheet: the rule is asked with the food log, the weight log and the day\'s records; only the two taps write', () => {
   const src = read('js/ui/food-goal-sheet.js');
-  assert.match(src, /logGoal\(\{ settings: ctx\.settings, weights: ctx\.weights\?\.get\?\.\(\), entries: ctx\.health\.food\.entries\(\), records,\n\s*now: Date\.now\(\) \}\)/);
+  assert.match(src, /known \? logGoal\(\{ settings: ctx\.settings, weights: ctx\.weights\?\.get\?\.\(\), entries: ctx\.health\.food\.entries\(\), records: list,\n\s*now: Date\.now\(\) \}\) : null/,
+    'only with the rides and workouts known');
+  assert.match(read('js/ui/views/food.js'), /else if \(view\.query\.open === 'settings'\) read\.then\(\(\) => \{ if \(view\.alive\) openGoal\(view\); \}\);/,
+    'by its link the sheet opens once the rides are read');
   assert.match(src, /await change\(\{ goalOff: false, goalKcal: kcal \}\);/);
   assert.match(src, /await change\(before\);/);
   assert.match(src, /save\(\{ goalKcal: v \}\)\.then\(\(\) => \{ drawSplit\(\); drawLog\(\); \}\)/, 'after a change in the number field the card is drawn again');
@@ -328,7 +437,7 @@ test('the card\'s styles stand beside the goal sheet\'s own, on the tokens: text
   const css = read('css/food.css');
   const at = (text) => css.indexOf(text);
   assert.ok(at('.food-goal__total .list-row__title') < at('.food-log {') && at('.food-log {') < at('.food-split {'));
-  assert.ok(at('.food-log {') > at('.food-back__avg') + 200, 'not near the Food page\'s "looking back"');
+  assert.ok(at('.food-back {') > -1 && at('.food-log {') > at('.food-back {') + 200, 'not near the Food page\'s "looking back"');
   assert.match(css, /\.food-log \{ display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 14px; border-radius: var\(--r-3\);\n\s*background: var\(--fam-bg\); \}/);
   assert.match(css, /\.food-log__text \{ margin: 0; font-size: 15px; [^}]*overflow-wrap: anywhere; \}/);
   assert.match(css, /\.food-log__from \{ margin: 0; font-size: 13px; [^}]*color: var\(--c-text-2\); [^}]*\}/);
