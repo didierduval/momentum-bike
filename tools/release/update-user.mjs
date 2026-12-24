@@ -66,7 +66,8 @@ try {
   const runs = await app.js(RUNS);
   say('after', runs, JSON.stringify(caches));
   if (pics) writeFileSync(join(pics, 'update-after.png'), await app.png());
-  expect(runs === to && Object.keys(caches).length === 1 && Object.values(caches).every((c) => c.files && !c.empty), 'not the new version alone, or an empty file in it');
+  // beside the version: the clips of the exercises, in a cache of their own that stays (D87)
+  expect(runs === to && Object.keys(caches).filter((name) => !name.startsWith('momentum-mo-')).length === 1 && Object.values(caches).every((c) => c.files && !c.empty), 'not the new version alone, or an empty file in it');
   await sleep(3000);
   const opened = await app.js(`return document.querySelector('#setup') ? 'the setup' : document.querySelector('.tour__bubble') ? 'a tour' : '';`);
   if (opened) say(`(${opened} opened by itself)`);
