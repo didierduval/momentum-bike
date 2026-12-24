@@ -5,20 +5,22 @@
 
 // <list> written by tools/mo/pack.py
 const MOVING = `
-  band-bicep-curl band-chest-press band-overhead-press band-pull-apart band-triceps-extension banded-face-pull
+  arm-swing band-bicep-curl band-chest-press band-overhead-press band-pull-apart band-triceps-extension banded-face-pull
   banded-glute-bridge banded-lat-pulldown banded-lateral-walk banded-pallof-press banded-row banded-squat bench-dip bicep-curl
-  bicycle-crunch bird-dog bodyweight-squat burpee calf-raise cat-cow-stretch crunch dead-bug donkey-kick double-leg-stretch
+  bicycle-crunch bird-dog body-bounce body-wave bodyweight-squat burpee calf-raise cat-cow-stretch childs-pose-to-cobra
+  close-knee-push-up crab-hip-lift crunch dead-bug deep-squat-reach donkey-kick double-leg-stretch down-dog-to-up-dog
   dumbbell-floor-press dumbbell-overhead-tricep-extension dumbbell-romanian-deadlift dumbbell-thruster farmer-carry glute-bridge
-  goblet-squat high-knees incline-push-up jump-squat jumping-jack kettlebell-deadlift kettlebell-swing knee-push-up
-  knee-to-wall-stretch lateral-lunge lateral-raise lying-leg-raise mountain-climber one-arm-dumbbell-row pike-push-up
-  prone-y-raise push-up reverse-lunge roll-up russian-twist side-lying-leg-lift single-leg-glute-bridge
-  single-leg-romanian-deadlift single-leg-stretch split-squat standing-dumbbell-press superman swimming the-hundred
-  worlds-greatest-stretch`;
+  goblet-squat golf-swing high-knees incline-push-up jump-squat jumping-jack kettlebell-deadlift kettlebell-swing
+  knee-dive-push-up knee-opener knee-pike-push-up knee-push-up knee-to-wall-stretch kneeling-sit-back kneeling-triceps-press
+  lateral-lunge lateral-raise loose-arm-twist lying-leg-raise lying-toe-taps march-and-clap mountain-climber neck-roll
+  one-arm-dumbbell-row pike-push-up plank-hip-dip prone-y-raise push-up reverse-lunge roll-up russian-twist seated-knee-tuck
+  side-lunge-sweep side-lying-leg-lift single-leg-glute-bridge single-leg-romanian-deadlift single-leg-stretch split-squat
+  squat-arm-circle standing-dumbbell-press superman swimming the-hundred trunk-twist worlds-greatest-stretch`;
 const HELD = `
-  bent-knee-calf-stretch chair-pose childs-pose cobra downward-dog figure-four-stretch hamstring-stretch it-band-stretch
-  kneeling-hip-flexor-stretch kneeling-shin-stretch knees-to-chest lying-spinal-twist neck-side-stretch plank seated-forward-fold
-  seated-hamstring-stretch side-lunge-stretch side-plank spine-stretch-forward standing-quad-stretch teaser tree-pose
-  triangle-pose upper-back-stretch wall-calf-stretch wall-chest-stretch wall-sit warrior-two`;
+  bent-knee-calf-stretch chair-pose childs-pose cobra downward-dog figure-four-stretch hamstring-stretch horse-stance
+  it-band-stretch kneeling-hip-flexor-stretch kneeling-shin-stretch knees-to-chest lying-spinal-twist neck-side-stretch plank
+  seated-forward-fold seated-hamstring-stretch side-lunge-stretch side-plank spine-stretch-forward standing-quad-stretch teaser
+  tree-pose triangle-pose upper-back-stretch wall-calf-stretch wall-chest-stretch wall-sit warrior-two`;
 // </list>
 
 /** A file made anew: exercise → 2, 3 …; the new address passes the copy a phone keeps for good. */

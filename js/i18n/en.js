@@ -7209,8 +7209,8 @@ export const STRINGS = Object.freeze({
   'rel.r4210.2': 'Calorie goal: with food logged on 20 of the last 28 days and a weigh-in on 8, it offers a number from your own log. Tap “Use it”, or leave it.',
   'rel.r4210.3': 'It is only an offer: for adults, never under 1200 or 1500 kcal, never more than 15% from the worked-out goal.',
   // ---- 4.22.0 A person shows the exercises (D87) ----
-  'rel.r4220.1': 'The exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture.',
-  'rel.r4220.2': 'Also without internet: a workout loads its clips when it starts, and the rest comes by itself on Wi-Fi, about 10 MB once.',
+  'rel.r4220.1': 'All 112 exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture.',
+  'rel.r4220.2': 'Also without internet: a workout loads its clips when it starts, and the rest comes by itself on Wi-Fi, about 12 MB once.',
   'rel.r4220.3': 'You prefer the simple figure with the working muscles in colour? Settings › Strength › Shown by.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
