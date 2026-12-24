@@ -12330,6 +12330,16 @@ held pictures drawn anew or repaired. The cues stay as they were. `tests/release
 |---|---|---|---|
 | `rel.r4223.1` | 31 exercises are shown more exactly: new clips, among them for the crunch, the lunges and the jump squat, and new pictures for 13 stretches and poses. | 31 exercices sont montrés plus exactement : de nouveaux clips, entre autres pour le crunch, les fentes et le squat sauté, et de nouvelles images pour 13 étirements et postures. | 31 Übungen sind genauer gezeigt: neue Clips, unter anderem für Crunch, Ausfallschritte und Sprungkniebeugen, und neue Bilder für 13 Dehnungen und Haltungen. |
 
+### 9.93 4.22.4: Four clearer pictures
+
+Held pictures drawn anew: `tree-pose` (the whole sole on the inner thigh, clear of the knee), `warrior-two` (the back foot turned in),
+`seated-forward-fold` (folded from the hips, the face over the shins) and `upper-back-stretch` (the style of the others). The cues stay as they were.
+`tests/release-log.test.mjs` checks the line.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4224.1` | Clearer pictures for “Tree pose”, “Warrior II”, “Seated forward fold” and “Upper-back stretch”. | Des images plus claires pour « Posture de l’arbre », « Guerrier II », « Pince assise » et « Étirement du haut du dos ». | Klarere Bilder für „Baum“, „Krieger II“, „Vorbeuge im Sitzen“ und „Dehnung des oberen Rückens“. |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with

@@ -7,6 +7,7 @@ import { fmtDate } from '../core/format.js';
 
 /** Every release, newest first: its version, its day (UTC) and how many lines it has. */
 export const RELEASES = Object.freeze([
+  Object.freeze({ v: '4.22.4', day: '2026-12-24', lines: 1 }),   // four held pictures drawn anew
   Object.freeze({ v: '4.22.3', day: '2026-12-24', lines: 1 }),   // ten clips made anew, six repaired, fifteen pictures
   Object.freeze({ v: '4.22.2', day: '2026-12-24', lines: 1 }),   // eight of the 4.20 exercises shown and explained as in their videos
   Object.freeze({ v: '4.22.1', day: '2026-12-24', lines: 1 }),   // two clips made anew: body bounce, loose-arm twists

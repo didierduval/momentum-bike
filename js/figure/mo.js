@@ -31,8 +31,9 @@ const REV = Object.freeze({
   'it-band-stretch': 2, 'jump-squat': 2, 'kettlebell-deadlift': 2, 'knee-pike-push-up': 2, 'kneeling-hip-flexor-stretch': 2,
   'kneeling-shin-stretch': 2, 'kneeling-sit-back': 2, 'kneeling-triceps-press': 2, 'knees-to-chest': 2, 'lateral-lunge': 2,
   'loose-arm-twist': 2, 'march-and-clap': 2, 'neck-side-stretch': 2, 'pike-push-up': 2, 'reverse-lunge': 2,
-  'seated-hamstring-stretch': 2, 'side-lunge-stretch': 2, 'spine-stretch-forward': 2, 'split-squat': 2, 'the-hundred': 2,
-  'tree-pose': 2, 'triangle-pose': 2, 'wall-chest-stretch': 2, 'wall-sit': 2, 'warrior-two': 2,
+  'seated-forward-fold': 2, 'seated-hamstring-stretch': 2, 'side-lunge-stretch': 2, 'spine-stretch-forward': 2,
+  'split-squat': 2, 'the-hundred': 2, 'tree-pose': 3, 'triangle-pose': 2, 'upper-back-stretch': 2, 'wall-chest-stretch': 2,
+  'wall-sit': 2, 'warrior-two': 3,
 });
 
 /** The folder, under the app's address (sw.js MO_DIR keeps it in a cache of its own). */

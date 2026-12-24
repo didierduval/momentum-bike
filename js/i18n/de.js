@@ -7214,6 +7214,8 @@ export const STRINGS = Object.freeze({
   'rel.r4222.1': 'Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien.',
   // ---- 4.22.3 31 exercises shown more exactly ----
   'rel.r4223.1': '31 Übungen sind genauer gezeigt: neue Clips, unter anderem für Crunch, Ausfallschritte und Sprungkniebeugen, und neue Bilder für 13 Dehnungen und Haltungen.',
+  // ---- 4.22.4 Four clearer pictures ----
+  'rel.r4224.1': 'Klarere Bilder für „Baum“, „Krieger II“, „Vorbeuge im Sitzen“ und „Dehnung des oberen Rückens“.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

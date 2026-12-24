@@ -7214,6 +7214,8 @@ export const STRINGS = Object.freeze({
   'rel.r4222.1': 'Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux.',
   // ---- 4.22.3 31 exercises shown more exactly ----
   'rel.r4223.1': '31 exercices sont montrés plus exactement : de nouveaux clips, entre autres pour le crunch, les fentes et le squat sauté, et de nouvelles images pour 13 étirements et postures.',
+  // ---- 4.22.4 Four clearer pictures ----
+  'rel.r4224.1': 'Des images plus claires pour « Posture de l’arbre », « Guerrier II », « Pince assise » et « Étirement du haut du dos ».',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',
