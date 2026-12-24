@@ -7202,7 +7202,7 @@ export const STRINGS = Object.freeze({
   'rel.r4200.3': 'Onze autres exercices : des pompes plus faciles sur les genoux, des mouvements au tapis pour le tronc et deux enchaînements de yoga.',
   // ---- 4.21.0 Food and weight in one line (D86) ----
   'rel.r4210.1': 'Repas : la carte « 7 derniers jours » se termine maintenant par une ligne : ta moyenne des 4 dernières semaines et, à côté, l’évolution de ton poids. Touche-la pour voir la tendance de ton poids.',
-  'rel.r4210.2': 'Objectif de calories : il peut maintenant proposer un chiffre tiré de ce que tu as noté, dès qu’il y a des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur 3 semaines. Il ne dit rien tant que ton objectif convient ou que tes données ne sont pas assez claires. Touche « Prendre ce chiffre », ou laisse-le.',
+  'rel.r4210.2': 'Objectif de calories : il peut maintenant proposer un chiffre tiré de ce que tu as noté, dès qu’il y a des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur au moins 3 semaines. Il ne dit rien tant que ton objectif convient ou que tes données ne sont pas assez claires. Touche « Prendre ce chiffre », ou laisse-le.',
   'rel.r4210.3': 'Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé avec tes séances habituelles.',
   // ---- 4.22.0 A person shows the exercises (D87) ----
   'rel.r4220.1': 'Les 112 exercices prennent vie : une personne montre chaque mouvement dans un clip fluide, au rythme de tes répétitions. Les exercices à tenir ont une image claire.',

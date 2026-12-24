@@ -2612,7 +2612,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   sum to ask), noise cards for somebody whose goal is exactly right from 18 of 100 months to almost none, and somebody who
   taps "Use it" every time is offered a new number about once in 90 days, not ten times. (3) *200 kcal, not 100,* from
   the day in use before there is a word: the sum itself is not surer than that. (4) *The words follow the step.* "About"
-  within 50 kcal of what the log asks for; "less" only for a step down from the day in use and "more" only for a step up, so
+  less than 50 kcal from what the log asks for; "less" only for a step down from the day in use and "more" only for a step up, so
   the card never names a number on the other side of the goal in use than the log points to. (5) *Today's weigh-in is not
   in it*, as today's food is not: the small line never counts 29 days in 4 weeks.
   *Else*: one mean and a limit on the days left out, which silences every log with a weekly fast day; a stored "last
@@ -2624,14 +2624,17 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   read, and the sheet takes "not known" (`records: null`, also when the read fails) and then shows no card; the day itself
   is worked out without them, as before. (2) *"Use it" asks the rule again* and takes the number only if the log still gives
   it: a sheet left open over midnight draws its card again instead. (3) *What's new* says "can offer", names the 3 weeks
-  the weigh-ins must span and what the 15 % is measured from. The rule itself gave the same answers as a reference
+  the weigh-ins must span and what the 15 % is measured from. A second check, of these repairs, found that by the link the
+  sheet could open over the next page when the person left in the last moment before the rides were read: the page now
+  also asks whether the address is still its own. The rule itself gave the same answers as a reference
   written from its description alone, in 34,000 made-up months.
   **What it is worth** (the same made-up months): with a full log and a weigh-in every morning a card shows in about 4 of
   10 months; 9 of 10 cards are within about 150 kcal of the right number, and 99 of 100 are closer than the goal in use.
-  What stays: a log that misses a fifth of the food every day reads about 360 kcal low, in the worst months 600 (and fits
-  that log as long as the person keeps logging that way), and weight that rises for weeks without being fat (water that
-  stays, muscle, a pregnancy) reads as eating too much, about 320 kcal low in 4 of 10 months while it lasts; a change of
-  scale about three weeks back does the same in about 15 of 100 months. All of them stop at the band and the floor. Nothing
+  What stays: a log that misses a fifth of the food every day reads about 360 kcal low, 1 card in 20 more than 600 (and
+  fits that log as long as the person keeps logging that way), and weight that rises for weeks without being fat (water
+  that stays, muscle, a pregnancy) reads as eating too much: a card in 7 of 10 months while it lasts, about 320 kcal low in
+  the middle, 300 or more low in 4 of 10 months; a change of scale about three weeks back gives such a card in about 15 of
+  100 months. All of them stop at the band and the floor. Nothing
   is written without the tap; no toast, no reminder, no card on another page. It stays an offer.
 - **D87 A person shows the exercises (4.22.0).** The rider compared the simple figures with drawn pictures and clips of a person and chose
   the person for the whole app. All 112 have one: 83 a moving clip, 29 held ones a picture. UX §7.95. The

@@ -7206,7 +7206,7 @@ export const STRINGS = Object.freeze({
   'rel.r4200.3': 'Eleven more exercises: easier push-ups on your knees, core moves on the mat and two flowing yoga moves.',
   // ---- 4.21.0 Food and weight in one line (D86) ----
   'rel.r4210.1': 'Food: the card “Last 7 days” now ends with one line: your average of the last 4 weeks and, beside it, how your weight moved. Tap it for your weight trend.',
-  'rel.r4210.2': 'Calorie goal: it can now offer a number from your own log, once food is logged on 20 of the last 28 days and a weigh-in on 8 days spread over 3 weeks. It says nothing while your goal fits or your log is not clear. Tap “Use it”, or leave it.',
+  'rel.r4210.2': 'Calorie goal: it can now offer a number from your own log, once food is logged on 20 of the last 28 days and a weigh-in on 8 days spread over at least 3 weeks. It says nothing while your goal fits or your log is not clear. Tap “Use it”, or leave it.',
   'rel.r4210.3': 'It is only an offer: for adults, never under 1200 or 1500 kcal, never more than 15% from the worked-out goal with your usual workouts.',
   // ---- 4.22.0 A person shows the exercises (D87) ----
   'rel.r4220.1': 'All 112 exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture.',
