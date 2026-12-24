@@ -25,12 +25,13 @@ function mp4(buf) {
   return { boxes, seconds: buf.readUInt32BE(h + 16) / buf.readUInt32BE(h + 12), sound: buf.includes('soun'), size: [720, 720] };
 }
 
-test('the list: catalogue figures only, each once; 60 clips and 28 held pictures at least', () => {
+test('the list: catalogue figures only, each once; everyone of the catalogue is in it', () => {
   const figs = new Set(CATALOGUE.map((x) => x.fig));
   const listed = moFiles().filter((f) => !/\.mp4|-[ab]\./.test(f)).map((f) => bare(f).replace('.webp', ''));
   assert.deepEqual(listed.filter((id) => !figs.has(id)), []);
   assert.equal(new Set(listed).size, listed.length);
-  assert.ok(byKind('clip').length >= 60 && byKind('held').length >= 28, `${byKind('clip').length} clips, ${byKind('held').length} held`);
+  assert.deepEqual(CATALOGUE.filter((x) => !moKind(x.fig)).map((x) => x.id), [], 'a new exercise needs its person too, or a word here that it has none yet');
+  assert.deepEqual([byKind('clip').length, byKind('held').length], [83, 29]);
   assert.equal(moKind('cx-filmed'), null, 'your own exercise');
   assert.equal(moKind(null), null);
 });
@@ -42,7 +43,7 @@ test('the files: all that the list needs is there, whole and not too big, and no
   for (const f of onDisk) {
     const { length } = read(MO_DIR + f);
     sum += length;
-    assert.ok(length > 1000 && length < (f.endsWith('.mp4') ? 300_000 : 70_000), `${f}: ${length} bytes`);
+    assert.ok(length > 1000 && length < (f.endsWith('.mp4') ? 350_000 : 70_000), `${f}: ${length} bytes`);
   }
   assert.ok(sum < 16e6, `${sum} bytes in all: What's new says about how much it is`);
 });

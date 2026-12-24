@@ -2602,26 +2602,39 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **What a sceptic's numbers changed before the release** (a made-up world of 62 kinds of people and tens of thousands
   of random months, run against the first rule; `LOG_GOAL` holds every number): (1) *Two readings of a day with little food.*
   A day under half of the middle day may be a day not logged to its end or a fast day, and leaving such days out told
-  somebody who fasts two days a week to eat 500 kcal more. Both means are kept, and the one that asks for the smaller change
+  somebody who fasts two days a week to eat about 530 kcal more. Both means are kept, and the one that asks for the smaller change
   from the goal in use counts; with the goal in use between them the card is silent. (2) *A look two weeks back.* The same
   sum on the 28 days that ended 14 days earlier, brought to today's workouts, must have asked for the same side by 100 kcal
   or more, when those days have enough food and weigh-ins; nothing is stored for it. A new scale, another weigh-in time and
   water bend the weight's line for some weeks only: cards 300 kcal or more too low after a scale that shows 1 kg more fell
-  from 44 to under 2 of 100 months, noise cards for somebody whose goal is exactly right from 18 of 100 months to none, and somebody
-  who taps "Use it" every time is offered a new number about once in 90 days, not ten times. (3) *200 kcal, not 100,* from
+  from 44 of 100 months to under 2 when the change lies in the last two weeks and there are 6 weeks of logs (about 15 of 100
+  when it lies three weeks back, in both sums; still about a third in the first 5 weeks of logging, when there is no earlier
+  sum to ask), noise cards for somebody whose goal is exactly right from 18 of 100 months to almost none, and somebody who
+  taps "Use it" every time is offered a new number about once in 90 days, not ten times. (3) *200 kcal, not 100,* from
   the day in use before there is a word: the sum itself is not surer than that. (4) *The words follow the step.* "About"
   within 50 kcal of what the log asks for; "less" only for a step down from the day in use and "more" only for a step up, so
   the card never names a number on the other side of the goal in use than the log points to. (5) *Today's weigh-in is not
   in it*, as today's food is not: the small line never counts 29 days in 4 weeks.
   *Else*: one mean and a limit on the days left out, which silences every log with a weekly fast day; a stored "last
   offer" to stop the card from returning, which is a new field that older versions drop.
-  **What it is worth** (the same made-up months): with a full log and a weigh-in every morning the card is within about
-  150 kcal of the right number in 9 of 10 months, and closer than the goal in use in 99 of 100 cards. What stays: a log
-  that misses a fifth of the food every day reads 360 kcal low (and fits that log as long as the person keeps logging that
-  way), and weight that rises for weeks without being fat reads as eating too much; both stop at the band. Nothing is
-  written without the tap; no toast, no reminder, no card on another page. It stays an offer.
+  **What the independent check changed** (three checkers on the joined release, the night before it went live): (1) *The
+  sheet knows whether it knows the workouts.* By its link (`#/food?open=settings`, the search's "Calorie goal") the page
+  opened the sheet in the same moment in which it began to read the rides; the sheet kept that empty list and worked its
+  card out without the workouts, under the words "Your workouts are in it". The page now opens the sheet once the rides are
+  read, and the sheet takes "not known" (`records: null`, also when the read fails) and then shows no card; the day itself
+  is worked out without them, as before. (2) *"Use it" asks the rule again* and takes the number only if the log still gives
+  it: a sheet left open over midnight draws its card again instead. (3) *What's new* says "can offer", names the 3 weeks
+  the weigh-ins must span and what the 15 % is measured from. The rule itself gave the same answers as a reference
+  written from its description alone, in 34,000 made-up months.
+  **What it is worth** (the same made-up months): with a full log and a weigh-in every morning a card shows in about 4 of
+  10 months; 9 of 10 cards are within about 150 kcal of the right number, and 99 of 100 are closer than the goal in use.
+  What stays: a log that misses a fifth of the food every day reads about 360 kcal low, in the worst months 600 (and fits
+  that log as long as the person keeps logging that way), and weight that rises for weeks without being fat (water that
+  stays, muscle, a pregnancy) reads as eating too much, about 320 kcal low in 4 of 10 months while it lasts; a change of
+  scale about three weeks back does the same in about 15 of 100 months. All of them stop at the band and the floor. Nothing
+  is written without the tap; no toast, no reminder, no card on another page. It stays an offer.
 - **D87 A person shows the exercises (4.22.0).** The rider compared the simple figures with drawn pictures and clips of a person and chose
-  the person for the whole app. 60 exercises have a moving clip, 28 held ones a picture; those of 4.20 follow. UX §7.95. The
+  the person for the whole app. All 112 have one: 83 a moving clip, 29 held ones a picture. UX §7.95. The
   app stays 1.8.1, the server as it is.
   **Where they come from.** The first and the last picture of each movement were made in Google's Gemini from guides drawn by our own
   rig, so the pose is the figure's; the clip between them too. Each was looked at by eye against the figure. The way back is
@@ -2631,9 +2644,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   screen, both sides. For the person it draws nothing but tells the clip where it should be (`steer()`, js/ui/mo-clip.js):
   the clip plays a little faster or slower to stay with it, jumps when it is more than 0.3 s off, and stands when
   the clock stands. *Else*: the clip's own pace, which drifts from the beeps and the count within one set.
-  **Played from memory.** A clip is fetched whole (100 KB on average, 216 KB at most) and played as a blob. *Else*: a video element
+  **Played from memory.** A clip is fetched whole (110 KB on average, 320 KB at most) and played as a blob. *Else*: a video element
   that asks the worker for parts of a file (Range), which a cache does not answer by itself, and a loop that stutters.
-  **A cache of its own** (`momentum-mo-1`, sw.js `kept()`): 10 MB would make every update slow and a first start fail on a weak
+  **A cache of its own** (`momentum-mo-1`, sw.js `kept()`): 12 MB would make every update slow and a first start fail on a weak
   connection, and none of it changes from release to release. So no file of `assets/mo/` is in PRECACHE; each is kept from
   its first use on, and the cache stays when a new version comes. The price: **a file made anew needs a new address**, `REV`
   in js/figure/mo.js. And because a file stays for good, only a whole one is kept: a webp says its length, an mp4's boxes add
@@ -2650,7 +2663,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   with transparency, which Safari plays only in another format, or a filter that also eats the white socks.
   **The setting is an attribute** (`<html data-figures>`), as the accent and the zone colours are: `stillFigure()` is called from
   twelve places that have no settings at hand.
-  **In the repository** 10 MB of files that never change are cheaper than a second host. `tools/mo/pack.py` makes them from the
+  **In the repository** 14 MB of files that never change are cheaper than a second host. `tools/mo/pack.py` makes them from the
   masters and writes the list in js/figure/mo.js.
 
 ## 11. The Android app (3.8.0, 3.9.0)

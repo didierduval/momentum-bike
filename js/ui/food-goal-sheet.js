@@ -26,9 +26,16 @@ const signed = (v) => `${v < 0 ? MINUS : '+'}${kcalText(Math.abs(v))}`;
 /** The card's sentence when the log asked for less or for more than the number it gives. */
 const LOG_HELD = Object.freeze({ less: 'food.goal.log.less', more: 'food.goal.log.more' });
 
-/** @param {object} ctx @param {{ records?: object[] }} [o] the rides and workouts, for the day's workouts */
-export function openFoodGoalSheet(ctx, { records = [] } = {}) {
+/**
+ * @param {object} ctx
+ * @param {{ records?: object[]|null }} [o] the rides and workouts, for the day's workouts. Not a list (not read yet, or
+ *   the read failed): the day is worked out without them and no number from the log is offered, since that number
+ *   counts them
+ */
+export function openFoodGoalSheet(ctx, { records = null } = {}) {
   const body = h('div', { class: 'food-form fam-food' });
+  const known = Array.isArray(records);
+  const list = known ? records : [];
   let how = ctx.settings.health.food.goalOff ? 'off' : isNum(ctx.settings.health.food.goalKcal) ? 'own' : 'worked';
   const again = () => openFoodGoalSheet(ctx, { records });
   const save = (patch) => ctx.saveSettings({ health: { food: { ...ctx.settings.health.food, ...patch } } });
@@ -36,7 +43,7 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     await save(patch);
     draw();
   };
-  const goalNow = () => dayGoal({ settings: ctx.settings, weights: ctx.weights?.get?.(), records, now: Date.now() });
+  const goalNow = () => dayGoal({ settings: ctx.settings, weights: ctx.weights?.get?.(), records: list, now: Date.now() });
   const seg = segControl({ label: t('food.goal.how'), value: how,
     options: [{ value: 'worked', label: t('food.goal.worked') }, { value: 'own', label: t('food.goal.own') }, { value: 'off', label: t('food.goal.off') }],
     onPick: async (v) => {
@@ -105,14 +112,24 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   let used = null;
   const logButton = (fk, label, textId, onClick) => h('button', { class: 'btn btn--ghost food-log__btn', type: 'button', dataset: { fk },
     'aria-describedby': textId, onClick }, label);
+  /** What the log suggests now, or null. Never while the rides and workouts are not known: the number counts them. */
+  const fromLog = () => (known ? logGoal({ settings: ctx.settings, weights: ctx.weights?.get?.(), entries: ctx.health.food.entries(), records: list,
+    now: Date.now() }) : null);
   const useLog = async (kcal) => {
     if (used) return;
+    // a card can be old (a sheet left open over midnight): the number is taken only if the log still gives it
+    if (fromLog()?.kcal !== kcal) {
+      draw();
+      if (!body.contains(document.activeElement)) seg.el.querySelector('[aria-pressed="true"]')?.focus();
+      return;
+    }
     const { goalKcal, goalOff } = ctx.settings.health.food;
     used = { kcal, before: { goalKcal, goalOff }, how };
     how = 'own';
     seg.set(how);
     await change({ goalOff: false, goalKcal: kcal });
     body.querySelector('[data-fk="goal-log-undo"]')?.focus();
+    logBox.scrollIntoView?.({ block: 'nearest' });   // in a short window the sentence stays in view, not Undo alone
   };
   const undoLog = async () => {
     if (!used) return;
@@ -128,8 +145,7 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     // "just set" ends as soon as the stored number is another one: typed over, or another way picked
     if (used && (food.goalOff === true || food.goalKcal !== used.kcal)) used = null;
     const id = uid('log');
-    const sug = used ? null : logGoal({ settings: ctx.settings, weights: ctx.weights?.get?.(), entries: ctx.health.food.entries(), records,
-      now: Date.now() });
+    const sug = used ? null : fromLog();
     if (used) {
       logBox.replaceChildren(h('p', { class: 'food-log__text', id }, t('food.goal.log.used', { kcal: kcalText(used.kcal) })),
         logButton('goal-log-undo', t('common.undo'), id, undoLog));

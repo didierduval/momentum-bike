@@ -7593,8 +7593,11 @@ setup, a goal that is on, the 4 weeks that ended two weeks earlier saying the sa
 "Use it" makes the number the person's own: the segment turns to "My number", the field shows it, and the card reads
 `food.goal.log.used`, "Set from your log: 2300 kcal a day.", with Undo (`goal-log-undo`), which takes the focus. Undo puts back
 what was there, the mode and the number. The card's "used" state ends when the number is typed over, another mode is picked or
-the sheet closes. No card in "No goal", under 18, or while the sheet still asks for a date of birth or a height. Nothing changes
-without the tap.
+the sheet closes. No card in "No goal", under 18, or while the sheet still asks for a date of birth or a height. No card either
+while the sheet does not know the rides and workouts, which the number counts: opened by its link (`#/food?open=settings`, the
+search's "Calorie goal") the sheet waits until the page has read them, and if they cannot be read it opens without a card.
+"Use it" takes the number only if the log still gives it at the tap (a sheet left open over midnight draws the card again
+instead). Nothing changes without the tap.
 
 **In the Android app** both come with the pages; the app stays 1.8.1.
 
@@ -12271,8 +12274,8 @@ The words of §7.94. `tests/f-back-4-21-0.test.mjs` and `tests/f-log-goal-sheet-
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r4210.1` | Food: the card “Last 7 days” now ends with one line: your average of the last 4 weeks and, beside it, how your weight moved. Tap it for your weight trend. | Repas : la carte « 7 derniers jours » se termine maintenant par une ligne : ta moyenne des 4 dernières semaines et, à côté, l’évolution de ton poids. Touche-la pour voir la tendance de ton poids. | Essen: Die Karte „Letzte 7 Tage“ endet jetzt mit einer Zeile: dein Schnitt der letzten 4 Wochen und daneben, wie sich dein Gewicht bewegt hat. Tippe darauf für deinen Gewichtsverlauf. |
-| `rel.r4210.2` | Calorie goal: with food logged on 20 of the last 28 days and a weigh-in on 8, it offers a number from your own log. Tap “Use it”, or leave it. | Objectif de calories : avec des repas notés 20 jours sur les 28 derniers et une pesée sur 8 jours, il propose un chiffre tiré de ce que tu as noté. Touche « Prendre ce chiffre », ou laisse-le. | Kalorienziel: Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen schlägt es eine Zahl aus deinen Einträgen vor. Tippe auf „Übernehmen“ oder lass es. |
-| `rel.r4210.3` | It is only an offer: for adults, never under 1200 or 1500 kcal, never more than 15% from the worked-out goal. | Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé. | Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel. |
+| `rel.r4210.2` | Calorie goal: it can now offer a number from your own log, once food is logged on 20 of the last 28 days and a weigh-in on 8 days spread over 3 weeks. It says nothing while your goal fits or your log is not clear. Tap “Use it”, or leave it. | Objectif de calories : il peut maintenant proposer un chiffre tiré de ce que tu as noté, dès qu’il y a des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur 3 semaines. Il ne dit rien tant que ton objectif convient ou que tes données ne sont pas assez claires. Touche « Prendre ce chiffre », ou laisse-le. | Kalorienziel: Es kann jetzt eine Zahl aus deinen Einträgen vorschlagen, sobald du an 20 der letzten 28 Tage Essen eingetragen und dich an 8 Tagen gewogen hast, verteilt über 3 Wochen. Es sagt nichts, solange dein Ziel passt oder deine Einträge kein klares Bild geben. Tippe auf „Übernehmen“ oder lass es. |
+| `rel.r4210.3` | It is only an offer: for adults, never under 1200 or 1500 kcal, never more than 15% from the worked-out goal with your usual workouts. | Ce n’est qu’une proposition : pour les adultes, jamais sous 1200 ou 1500 kcal, jamais à plus de 15 % de l’objectif calculé avec tes séances habituelles. | Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel mit deinen üblichen Workouts. |
 | `food.back.both` | {kcal} a day on average, weight {pace} | {kcal} par jour en moyenne, poids {pace} | Im Schnitt {kcal} am Tag, Gewicht {pace} |
 | `food.back.avg` | {kcal} a day on average | {kcal} par jour en moyenne | Im Schnitt {kcal} am Tag |
 | `food.back.base` | Over {n} days logged in the last 4 weeks. | Sur {n} jours notés ces 4 dernières semaines. | An {n} eingetragenen Tagen der letzten 4 Wochen. |
@@ -12291,8 +12294,8 @@ The words of §7.95. `tests/release-log.test.mjs` checks the lines of What's new
 
 | Key | English | French | German |
 |---|---|---|---|
-| `rel.r4220.1` | All 112 exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture. | Les exercices prennent vie : une personne montre chaque mouvement dans un clip fluide, au rythme de tes répétitions. Les exercices à tenir ont une image claire. | Die Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild. |
-| `rel.r4220.2` | Also without internet: a workout loads its clips when it starts, and the rest comes by itself on Wi-Fi, about 12 MB once. | Même sans internet : une séance charge ses clips au démarrage, et le reste arrive tout seul en Wi-Fi, environ 10 Mo une seule fois. | Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 10 MB. |
+| `rel.r4220.1` | All 112 exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture. | Les 112 exercices prennent vie : une personne montre chaque mouvement dans un clip fluide, au rythme de tes répétitions. Les exercices à tenir ont une image claire. | Alle 112 Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild. |
+| `rel.r4220.2` | Also without internet: a workout loads its clips when it starts, and the rest comes by itself on Wi-Fi, about 12 MB once. | Même sans internet : une séance charge ses clips au démarrage, et le reste arrive tout seul en Wi-Fi, environ 12 Mo une seule fois. | Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 12 MB. |
 | `rel.r4220.3` | You prefer the simple figure with the working muscles in colour? Settings › Strength › Shown by. | Tu préfères la figure simple, avec les muscles qui travaillent en couleur ? Réglages › Renfo › Montré par. | Lieber die einfache Figur mit den arbeitenden Muskeln in Farbe? Einstellungen › Kraft › Gezeigt von. |
 | `wopt.figureLook` | Shown by | Montré par | Gezeigt von |
 | `wopt.figureLook.person` | Person | Une personne | Person |

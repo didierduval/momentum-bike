@@ -7202,11 +7202,11 @@ export const STRINGS = Object.freeze({
   'rel.r4200.3': 'Elf weitere Übungen: leichtere Liegestütze auf den Knien, Bewegungen für die Körpermitte auf der Matte und zwei fließende Yoga-Folgen.',
   // ---- 4.21.0 Food and weight in one line (D86) ----
   'rel.r4210.1': 'Essen: Die Karte „Letzte 7 Tage“ endet jetzt mit einer Zeile: dein Schnitt der letzten 4 Wochen und daneben, wie sich dein Gewicht bewegt hat. Tippe darauf für deinen Gewichtsverlauf.',
-  'rel.r4210.2': 'Kalorienziel: Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen schlägt es eine Zahl aus deinen Einträgen vor. Tippe auf „Übernehmen“ oder lass es.',
-  'rel.r4210.3': 'Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel.',
+  'rel.r4210.2': 'Kalorienziel: Es kann jetzt eine Zahl aus deinen Einträgen vorschlagen, sobald du an 20 der letzten 28 Tage Essen eingetragen und dich an 8 Tagen gewogen hast, verteilt über 3 Wochen. Es sagt nichts, solange dein Ziel passt oder deine Einträge kein klares Bild geben. Tippe auf „Übernehmen“ oder lass es.',
+  'rel.r4210.3': 'Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel mit deinen üblichen Workouts.',
   // ---- 4.22.0 A person shows the exercises (D87) ----
-  'rel.r4220.1': 'Die Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild.',
-  'rel.r4220.2': 'Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 10 MB.',
+  'rel.r4220.1': 'Alle 112 Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild.',
+  'rel.r4220.2': 'Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 12 MB.',
   'rel.r4220.3': 'Lieber die einfache Figur mit den arbeitenden Muskeln in Farbe? Einstellungen › Kraft › Gezeigt von.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',

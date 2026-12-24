@@ -36,7 +36,8 @@ async function loadRecords(view) {
 }
 
 const goalOf = (view, day, now) => dayGoal({ settings: view.ctx.settings, weights: view.ctx.weights?.get?.(), records: view.state.records ?? [], now, day });
-const openGoal = (view) => openFoodGoalSheet(view.ctx, { records: view.state.records ?? [] });
+/** The goal sheet. While the rides and workouts are not read it gets none: its number from the log counts them. */
+const openGoal = (view) => openFoodGoalSheet(view.ctx, { records: view.state.records ?? null });
 
 /** The day's card: the ring, what is left, the three macros, and Add. */
 function hero(view, { day, list, goal, now }) {
@@ -161,8 +162,9 @@ export default trackerView({
   },
   opened(view) {
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) view.offs.push(view.ctx.events.on(type, () => loadRecords(view)));
-    loadRecords(view);
+    const read = loadRecords(view);
     if (view.query.add) openAddSheet(view.ctx, { meal: MEALS.includes(view.query.meal) ? view.query.meal : null, scanNow: view.query.scan === '1' });
-    else if (view.query.open === 'settings') openGoal(view);
+    // the goal by its link (the search): once the rides and workouts are read, which its number from the log counts
+    else if (view.query.open === 'settings') read.then(() => { if (view.alive) openGoal(view); });
   },
 });
