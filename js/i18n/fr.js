@@ -7212,6 +7212,8 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Deux clips refaits : dans « Rebonds souples », la personne rebondit vraiment, jusque sur la pointe des pieds, et dans « Rotations bras relâchés », elle tourne des deux côtés.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux.',
+  // ---- 4.22.3 31 exercises shown more exactly ----
+  'rel.r4223.1': '31 exercices sont montrés plus exactement : de nouveaux clips, entre autres pour le crunch, les fentes et le squat sauté, et de nouvelles images pour 13 étirements et postures.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

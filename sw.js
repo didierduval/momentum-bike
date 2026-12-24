@@ -14,7 +14,7 @@
 // copied from there, and one that came empty, cut or from the old version is known by it and asked for again (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.22.2';
+const VERSION = '4.22.3';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 /** 4.17.1: good downloads of an update that is not complete yet, for the next try. Goes with the older caches. */
@@ -475,7 +475,7 @@ const HASHES = `
 aXBC9bPzklwp aXBC9bPzklwp +WUN9XoJI3A2 Z7yqOB4TfUCc rOQDPnALJWeN J+6HF0JFHmPm rVeD4J19wkzS bTQQTB8ysm7K
 1Q4c/E9zotie YU8AdD9jr9EF 1xhyfIwDPV5P eeU6aPolPotU G6JPdxedeFCo lxYGVrpYfvPZ q2LzR+k+Pv6n 6E1KocUrYq05
 5jljjhoMENlZ gl3reK37a9uZ krKw/fZdofA5 UKAqYP1uoCUy FxnHtgUCTznw qq42aSVTX5C6 cWgGNdBG6sMJ 6GoAvG9Tcu/7
-XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO 0l2sC+sC9l8f 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
+XQ8OlkxRyBmR gLu1We5xjmVa 5vpTaoL+zroO tfvIUIvdd+Jg 0GnjyN5eoiip KPYa6g3gDfiT i5gojte0CGaa 3/FBvKqaGjHR
 hdIQPavSSMd9 GD5FqV7bVU3x FssrQWjuqW+b dLZLhTLWT/xS xwCuJy9kHCkS tJ4lty1lvbeZ kqjsbYCkEIKS pM8v9TQwB4Rc
 rG7qg109VTjm AmmmqobEMmIL +iIhte5z2MUJ sHJQIghMTyjL VJ3BPDU1+8j8 YGIFGay+HQ9W QE2Oy+jJ73kq mVWSyWitO+Bd
 lTr8j9UqnfAn 0eFKhg5hcHT2 ZIdebsC36nrv l7SQEmp7bX+D 52c4JCMS2sVB WvNJc5SYJncr nbTCGMdIBtK/ EAXHOEvZms3z
@@ -490,15 +490,15 @@ ELemLHXSzdVN Tu9+LWQtRi66 fQvZYMo89y27 1mlE7V0mmABJ oyWi5W9ej4b0 SB2h1LyPtsTo ir
 PP+ENgJISeAe hE8p1gAFq5yE GPZeU6ImIcwF cond932F0ntw 0fge5dU33ttp 6rFmMyxq2xi2 olQAGEbnR9Vr E7KN8JsJfPqR
 NHck8m+iCdSL a7/y8o8DEDs/ wFksPFk3cybV 88CSLSC+ML8M SYyhCsk8Lvez q2aoqXEyPBGO dkK8MvvjEtuc qmAyvC+zH9Lx
 7gjOIo9SgoHe rW6ghcv5xdgy H22JTiKwUJ+K St/KpD5wJVHU KUd1jaMqX9Ho gTHLCYPoQa18 3PzGsWLnE8L7 lTacrBpuiQoo
-JK409n5qiVgX GRN8vxIjHVUp 6i5Z7wD43N8W +vMd/ujJWrzl NK1sBqjX2h9N Gy/jt7EAZ5yI f3d02BcOchnB IO8D0WZurgXs
+JK409n5qiVgX zV7RbYZGLkV2 PXsIyv/iOS36 GtGmZxKQjpHV NK1sBqjX2h9N Gy/jt7EAZ5yI f3d02BcOchnB IO8D0WZurgXs
 chNNS+ekNajw xEn3vUKFxsuM V5B/g9jPOVPs ftxHGTzHfM4M v40Zc5t8i/7K XcuAIJ9pIzM0 Ex24dzOtn4L9 eTklGUidX3Hk
-D7NV8IasWmnb 9b1qkQUry4hp dbVxXJp+bbDG NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod
+QcXxngPW7K2M 9b1qkQUry4hp dbVxXJp+bbDG NZh/wlGoU5Ti D8KWY8LTL7hI 6qRCgiZC1l45 aTXtykkgx/ho PpNVnzmrGrod
 2pTctIMjMv7H GZkWtutY/v/A 3NEN+mdA1A5W RD0CrJALBc4S +0Xk/0LZPrU7 HAA/xtKz6eqA hKVPwXlhjX+S bfky+iOJo550
 bTyZ/ONFg22h l95AWwATYnx4 xAjMwENCz8oG ozAU5nDCiF6o fmUxpc22xgz5 BoCn+pDRdoxx XH84Q7gpyZdh Gbe5/ObKld0c
 aWmsky4vEUBx GEn1Mnq7KLxD jjp1YqRVKXfY 7eIPgNmq26Ob mJrV1HcA6OTb eKQ1ZdHQqkKS 7CY/dGL9OdbP VpM0DIV04cwD
 //6fi53HJZk7 ZquYOjuhwe4Y IG8oOIggesAz E9ztLC1uDPjP jMN25/Q9+KaQ pVn06HnheYuZ YZZTXytH/YLC /uo4L1VQi3Dm
 1v94Bu2CyCTi /8QVOI4D3hm4 oPrvr+H2FlZ4 Y3bMcV3A2Qj4 FFB64n+880xs Jc+JTtZ1KPzW jbPwaLKSXWPZ kZXjT8dGtffF
-bUWfhhkUSqS9 7Mr1SjNqjLea 7ozGilJfYVC8 Iy4FNc5nFFML 4yODt5P7p5Lw cCn5qJM4HHrz t3dfQt4RDdnN 8itAiRuxX38a
+bUWfhhkUSqS9 7Mr1SjNqjLea 7ozGilJfYVC8 Iy4FNc5nFFML 4yODt5P7p5Lw cCn5qJM4HHrz deEVCsN8EZjW 8itAiRuxX38a
 n2Qv2pGTL5k4 94yZA1agPuMl Uluy3bt1J05u fZEeHVJR3FHr ry+3F1zNuG6P A1Hnl3s9Jhp9 LYYdHLztUnXk 7ZFM2bjd22S4
 w/L1nHthr6G8 vQIsZUVbxoqd oNIXusVcFxnu tAYuqXADvZVi aaqjco3hbVWg 23Qf/Y/2S758 Gc7emSZfciXY iEVfwK42+sAN
 rIWmtg8H+2fG ZqTYlQgNDRjV pvMY7/LCJfrS tWL8zOCIrIdU 5Psjwsq3+PeO vKYkwQ030cYH JEv6PzXd4fA2 DLC4skkpZJH3

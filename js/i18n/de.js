@@ -7212,6 +7212,8 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Zwei Clips neu gemacht: Bei „Lockeres Wippen“ federt die Person jetzt wirklich bis auf die Zehenspitzen, bei „Drehen mit lockeren Armen“ dreht sie sich zu beiden Seiten.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien.',
+  // ---- 4.22.3 31 exercises shown more exactly ----
+  'rel.r4223.1': '31 Übungen sind genauer gezeigt: neue Clips, unter anderem für Crunch, Ausfallschritte und Sprungkniebeugen, und neue Bilder für 13 Dehnungen und Haltungen.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

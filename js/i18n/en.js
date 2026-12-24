@@ -7216,6 +7216,8 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Two clips made anew: in “Body bounce” the person really bounces now, up onto the toes, and in “Loose-arm twists” they turn to both sides.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees.',
+  // ---- 4.22.3 31 exercises shown more exactly ----
+  'rel.r4223.1': '31 exercises are shown more exactly: new clips, among them for the crunch, the lunges and the jump squat, and new pictures for 13 stretches and poses.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

@@ -12319,6 +12319,17 @@ their cues corrected (§9.87). `tests/release-log.test.mjs` checks the line.
 |---|---|---|---|
 | `rel.r4222.1` | Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees. | Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux. | Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien. |
 
+### 9.92 4.22.3: 31 exercises shown more exactly
+
+The person of D87 held against each exercise's own cues. Ten clips are made anew (`crunch`, `jump-squat`, `reverse-lunge`, `split-squat`,
+`lateral-lunge`, `kettlebell-deadlift`, `banded-pallof-press`, `band-triceps-extension`, `dumbbell-overhead-tricep-extension`,
+`banded-lateral-walk`), six repaired (`banded-row`, `banded-squat`, `bodyweight-squat`, `goblet-squat`, `pike-push-up`, `the-hundred`), and fifteen
+held pictures drawn anew or repaired. The cues stay as they were. `tests/release-log.test.mjs` checks the line.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4223.1` | 31 exercises are shown more exactly: new clips, among them for the crunch, the lunges and the jump squat, and new pictures for 13 stretches and poses. | 31 exercices sont montrés plus exactement : de nouveaux clips, entre autres pour le crunch, les fentes et le squat sauté, et de nouvelles images pour 13 étirements et postures. | 31 Übungen sind genauer gezeigt: neue Clips, unter anderem für Crunch, Ausfallschritte und Sprungkniebeugen, und neue Bilder für 13 Dehnungen und Haltungen. |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
