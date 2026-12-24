@@ -11,7 +11,7 @@ SRC, only = sys.argv[1], sys.argv[2:]; ROOT = os.path.dirname(os.path.dirname(os
 # see-through masters: gaps the ground shows through (between the legs, under a band), a point in each; the socks are as white, so by hand
 GAPS = {'banded-lat-pulldown-b': [(438, 197), (316, 213)], 'band-chest-press-b': [(348, 614)], 'band-bicep-curl-a': [(356, 612), (420, 585), (442, 426)],
         'band-overhead-press-a': [(425, 377), (404, 600), (428, 261)], 'goblet-squat-a': [(373, 629)]}
-FIRST = {"trunk-twist", "deep-squat-reach"}   # the clip starts in another pose than the drawing: its own first frame is the start
+FIRST = {"trunk-twist", "deep-squat-reach", "body-wave"}   # the clip starts in another pose than the drawing: its own first frame is the start
 TILE = {"burpee": "c"}   # the picture of the tile where it is not the end (-b)
 clips = {f[:-4] for f in os.listdir(SRC + '/clip') if f.endswith('.mp4')}
 arts = {}
