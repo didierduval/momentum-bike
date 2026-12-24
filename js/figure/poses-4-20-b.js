@@ -5,7 +5,8 @@
 // is a direction in the picture (`abs`) and a tilt out of it (`fwd`).
 //   loose-arm-twist    feet apart, the trunk turns from side to side and the loose arms fly round the body after it.
 //   trunk-twist        elbows out and the fists before the chest, the trunk turns from side to side over quiet hips.
-//   golf-swing         both long arms swing together from high on one side, low past the knees, to high on the other.
+//   golf-swing         both arms swing low past the knees and up to one side, apart: one flies long and high, the other bends
+//                      across the belly; the trunk turns and leans along, the back heel lifts. Then to the other side.
 //   march-and-clap     a knee comes up to hip height and the hands clap over it, the arms open wide between two knees.
 //   squat-arm-circle   feet wide, knees out: down with the arms crossed low, up with the arms opening wide and overhead.
 //   side-lunge-sweep   feet wide: tall with the arms overhead, then into one knee while the arms sweep to the other foot.
@@ -34,8 +35,10 @@ const mirrored = ({ abs: a, fwd: f }) => arms(flip(a.uarmF), flip(a.farmF), flip
 const LT = arms(-122, -108, -128, -132, -20, 10, 12, 3), LT_MID = arms(-128, -95, -52, -85, 8, 2, 8, 2);
 // trunk twists: turned to its right; facing the viewer
 const TT = arms(-169.5, 0.3, -149.3, 179.7, 17, 27, 70, -116), TT_L = arms(-30.7, 0.3, -10.5, 179.7, 70, -116, 17, 27), TT_MID = arms(-159, 0.2, -21, 179.8, 60.7, -61.7, 60.7, -61.7);
-// golf swings: the hands high on its left (the image's right), and low
-const GS = arms(0.5, 40.2, -8.2, 81.5, 18, -18.5, 33.8, -5), GS_LOW = arms(-87.4, -56.4, -92.6, -123.6, 25.6, -11.9, 25.6, -11.9);
+// golf swings: up on its left (the image's right), its left arm long and high, its right one across the belly; and low
+const GS = arms(-97, 2, 40, 48, 14, -4, 12, 0), GS_LOW = arms(-94, -88, -86, -92, 14, 6, 14, 6);
+const GS_L = { x: 6, trunk: 85, spine: 8, twist: 45, ankleN: -24, ik: { legN: [-15, 7.3] }, ...GS };
+const GS_R = { x: -6, trunk: 95, spine: -8, twist: -45, ankleF: -24, ik: { legF: [15, 7.3] }, ...mirrored(GS) };
 // march and clap: arms wide; the right knee up, the hands over it
 const MC_OPEN = arms(-182, -202, 2, 22, 10, 4, 10, 4);
 const MC_CLAP = arms(-100, -43, -123, -128, 43, 7, 44, 0);
@@ -69,8 +72,9 @@ export const POSES = freeze([
   },
   {
     id: 'golf-swing', view: 'front', dur: 2000, reps: 2, focus: ['uarm', 'chest'], props: FLOOR(20),
-    base: { y: 48.9, ik: feet(15) },
-    keys: [[0, { x: 3, twist: 45, ...GS }], [0.25, GS_LOW], [0.5, { x: -3, twist: -45, ...mirrored(GS) }], [0.75, GS_LOW]],
+    base: { y: 50, ik: feet(15), fwd: { neck: 0 } },
+    keys: [[0, GS_L], [0.25, { y: 47, ...GS_LOW, fwd: { ...GS_LOW.fwd, neck: 38 } }], [0.5, GS_R],
+      [0.75, { y: 47, ...GS_LOW, fwd: { ...GS_LOW.fwd, neck: 38 } }]],
   },
   {
     id: 'march-and-clap', view: 'front', dur: 1000, reps: 2, focus: ['thigh', 'pelvis'], props: FLOOR(14),

@@ -24,7 +24,10 @@ const HELD = `
 // </list>
 
 /** A file made anew: exercise → 2, 3 …; the new address passes the copy a phone keeps for good. */
-const REV = Object.freeze({ 'body-bounce': 2, 'loose-arm-twist': 2 });
+const REV = Object.freeze({
+  'body-bounce': 3, 'childs-pose-to-cobra': 2, 'close-knee-push-up': 2, 'golf-swing': 2, 'knee-pike-push-up': 2,
+  'kneeling-sit-back': 2, 'kneeling-triceps-press': 2, 'loose-arm-twist': 2, 'march-and-clap': 2,
+});
 
 /** The folder, under the app's address (sw.js MO_DIR keeps it in a cache of its own). */
 export const MO_DIR = 'assets/mo/';

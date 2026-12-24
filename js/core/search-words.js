@@ -491,7 +491,7 @@ export const EXERCISE_WORDS = Object.freeze({
   'side-lying-leg-lift': ['side leg raise, abductors', 'abducteurs, levée de jambe de côté', 'Abduktoren, Bein seitlich heben'],
   'spine-stretch-forward': ['sitting stretch, round your back', 'arrondir le dos', 'Rücken rund machen, Wirbelsäule dehnen'],
   // 4.20
-  'body-bounce': ['bouncing, shake out, shaking, heel bounce', 'sautiller, secouer, se secouer', 'Ausschütteln, Schütteln, Federn'],
+  'body-bounce': ['bouncing, small hops, shake out, shaking', 'sautiller, petits sauts, secouer, se secouer', 'Hüpfen, Ausschütteln, Schütteln, Federn'],
   'body-wave': ['spine wave, wave, roll up standing', 'ondulation, vague, dérouler le dos', 'Welle, Wirbelsäule aufrollen'],
   'arm-swing': ['swinging arms, shoulder mobility', 'balancer les bras, mobilité des épaules', 'Arme schwingen, Schultern lockern'],
   'loose-arm-twist': ['standing twist, swinging twist, qigong', 'torsion debout, qi gong', 'Drehung im Stehen, Qigong'],
@@ -507,7 +507,7 @@ export const EXERCISE_WORDS = Object.freeze({
   'childs-pose-to-cobra': ['balasana, bhujangasana, back wave', 'balasana, bhujangasana', 'balasana, bhujangasana, Kindhaltung'],
   'down-dog-to-up-dog': ['upward facing dog, updog, urdhva mukha svanasana', 'chien tête en haut, urdhva mukha svanasana', 'heraufschauender Hund, urdhva mukha svanasana'],
   'close-knee-push-up': ['triceps push-up, narrow push-up, diamond', 'pompe triceps, pompe diamant', 'Trizeps-Liegestütz, Diamant-Liegestütz'],
-  'kneeling-triceps-press': ['triceps extension, sphinx push-up', 'pompe sphinx, triceps', 'Sphinx-Liegestütz, Trizeps'],
+  'kneeling-triceps-press': ['triceps extension, floor triceps extension', 'triceps, extension au sol', 'Trizeps, Trizepsstrecken am Boden'],
   'knee-pike-push-up': ['shoulder push-up, easy pike push-up', 'pompe pour les épaules', 'Schulter-Liegestütz'],
   'knee-dive-push-up': ['dive bomber, hindu push-up, wave push-up', 'pompe hindoue, dive bomber', 'Hindu-Liegestütz, Dive Bomber'],
   'crab-hip-lift': ['reverse tabletop, table top, reverse plank', 'planche inversée, crabe', 'umgekehrter Tisch, Krabbe, Reverse Plank'],

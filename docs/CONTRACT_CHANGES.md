@@ -1274,8 +1274,8 @@ strengthWorkoutById(id) → the frozen workout | null
 | knee-opener | none · mat | mobility, hips · stretch | time · 1 × 30 s (30–60), 15 s | 1.5-1.5-0 | 2.3 · 02101 | — · — | front |
 | childs-pose-to-cobra | none · mat | mobility, back, hips · stretch | reps · 1 × 6 (5–8), 15 s | 3-3-0 | 2.5 · 02150 | — · down-dog-to-up-dog | side |
 | down-dog-to-up-dog | none · mat | mobility, back, legs, shoulders · stretch | reps · 1 × 6 (5–8), 15 s | 3-3-0 | 2.5 · 02150 | childs-pose-to-cobra · — | side |
-| close-knee-push-up | none · mat | arms, chest · push | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | knee-push-up · kneeling-triceps-press | side |
-| kneeling-triceps-press | none · mat | arms · push | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | close-knee-push-up · — | side |
+| close-knee-push-up | none · mat | arms, chest · push | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | knee-push-up · push-up | side |
+| kneeling-triceps-press | none · mat | arms · push | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | — · close-knee-push-up | side |
 | knee-pike-push-up | none · mat | shoulders, arms · press | reps · 3 × 8 (6–12), 60 s | 2-1-0 | 3.5 · 02030 | — · pike-push-up | side |
 | knee-dive-push-up | none · mat | chest, shoulders, arms · push | reps · 3 × 6 (5–10), 60 s | 2-2-0 | 3.5 · 02030 | knee-push-up · — | side |
 | crab-hip-lift | none · mat | glutes, shoulders, core · hinge | reps · 3 × 10 (8–15), 45 s | 1-1-1 | 3.5 · 02030 | glute-bridge · — | side |

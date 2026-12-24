@@ -581,12 +581,12 @@ export const CATALOGUE = frozen([
     pattern: 'push', mode: 'reps', perSide: false, load: 'body',
     dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 12] },
     tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
-    easier: 'knee-push-up', harder: 'kneeling-triceps-press', fig: 'close-knee-push-up', view: 'side', since: '4.20' },
+    easier: 'knee-push-up', harder: 'push-up', fig: 'close-knee-push-up', view: 'side', since: '4.20' },
   { id: 'kneeling-triceps-press', equip: 'none', equipAlt: [], props: ['mat'], area: ['arms'],
     pattern: 'push', mode: 'reps', perSide: false, load: 'body',
     dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 12] },
     tempo: { ...REP }, met: 3.5,   // 02030 calisthenics, light or moderate
-    easier: 'close-knee-push-up', harder: null, fig: 'kneeling-triceps-press', view: 'side', since: '4.20' },
+    easier: null, harder: 'close-knee-push-up', fig: 'kneeling-triceps-press', view: 'side', since: '4.20' },
   { id: 'knee-pike-push-up', equip: 'none', equipAlt: [], props: ['mat'], area: ['shoulders', 'arms'],
     pattern: 'press', mode: 'reps', perSide: false, load: 'body',
     dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 12] },

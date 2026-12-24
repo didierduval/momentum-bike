@@ -12147,8 +12147,8 @@ the lines of What's new.
 |---|---|---|---|
 | `ex.body-bounce.name` | Body bounce | Rebonds souples | Lockeres Wippen |
 | `ex.body-bounce.cue.1` | Stand tall, feet hip-width, knees soft. | Tiens-toi droit, pieds largeur de hanches, genoux souples. | Steh aufrecht, Füße hüftbreit, Knie locker. |
-| `ex.body-bounce.cue.2` | Bounce softly up onto the balls of your feet. | Rebondis doucement sur l’avant des pieds. | Wipp sanft auf die Fußballen hoch. |
-| `ex.body-bounce.cue.3` | Shake out your arms and shoulders as you go. | Relâche et secoue les bras et les épaules. | Schüttle dabei Arme und Schultern aus. |
+| `ex.body-bounce.cue.2` | Make small, quick bounces, your feet barely leaving the floor. | Fais de petits rebonds rapides, les pieds quittent à peine le sol. | Wipp klein und schnell, die Füße heben nur ganz kurz ab. |
+| `ex.body-bounce.cue.3` | Let both arms swing along loosely. | Laisse les deux bras se balancer, bien relâchés. | Lass beide Arme locker mitschwingen. |
 | `ex.body-bounce.voice` | body bounces | rebonds souples | lockeres Wippen |
 | `ex.body-wave.name` | Body wave | Vague du corps | Körperwelle |
 | `ex.body-wave.cue.1` | Reach up, then push your hips back and swing the arms behind. | Bras en haut, puis recule les hanches et balance les bras derrière. | Arme hoch, dann Hüfte nach hinten und Arme zurückschwingen. |
@@ -12171,13 +12171,13 @@ the lines of What's new.
 | `ex.trunk-twist.cue.3` | Keep your hips facing forward. | Garde les hanches face à l’avant. | Die Hüfte zeigt weiter nach vorn. |
 | `ex.trunk-twist.voice` | trunk twists | rotations du buste | Rumpfdrehen |
 | `ex.golf-swing.name` | Golf swings | Swings de golf | Golfschwünge |
-| `ex.golf-swing.cue.1` | Stand wide, knees soft, hands together. | Pieds écartés, genoux souples, mains jointes. | Steh breit, Knie locker, Hände zusammen. |
-| `ex.golf-swing.cue.2` | Swing the arms low past your knees and up to one side. | Balance les bras en bas devant les genoux, puis en haut d’un côté. | Schwing die Arme tief an den Knien vorbei und seitlich hoch. |
-| `ex.golf-swing.cue.3` | Swing back to the other side, chest turning along. | Repars de l’autre côté, la poitrine suit. | Schwing zur anderen Seite, die Brust dreht mit. |
+| `ex.golf-swing.cue.1` | Stand wide, knees soft, arms loose and apart. | Pieds écartés, genoux souples, bras relâchés, mains séparées. | Steh breit, Knie und Arme locker, die Hände getrennt. |
+| `ex.golf-swing.cue.2` | Swing both arms low past your knees and up to one side. | Balance les bras en bas devant les genoux, puis en haut d’un côté. | Schwing beide Arme tief an den Knien vorbei und seitlich hoch. |
+| `ex.golf-swing.cue.3` | Turn along, let the back heel lift, then swing to the other side. | Tourne avec les bras, le talon arrière se lève, puis change de côté. | Dreh dich mit, die hintere Ferse hebt ab, dann zur anderen Seite. |
 | `ex.golf-swing.voice` | golf swings | swings de golf | Golfschwünge |
 | `ex.march-and-clap.name` | March and clap | Marche en tapant des mains | Marschieren mit Klatschen |
 | `ex.march-and-clap.cue.1` | March on the spot, knees up to hip height. | Marche sur place, genoux à hauteur de hanches. | Marschier auf der Stelle, Knie bis auf Hüfthöhe. |
-| `ex.march-and-clap.cue.2` | Clap your hands over each raised knee. | Tape des mains au-dessus du genou levé. | Klatsch über dem gehobenen Knie in die Hände. |
+| `ex.march-and-clap.cue.2` | Clap your hands at each raised knee. | Tape des mains au niveau du genou levé. | Klatsch am gehobenen Knie in die Hände. |
 | `ex.march-and-clap.cue.3` | Open the arms wide in between, chest tall. | Ouvre grand les bras entre deux, buste droit. | Dazwischen die Arme weit öffnen, Brust aufrecht. |
 | `ex.march-and-clap.voice` | marching claps | marche en tapant des mains | Marschieren mit Klatschen |
 | `ex.squat-arm-circle.name` | Wide squat with arm circles | Squat large, cercles de bras | Weite Kniebeuge mit Armkreisen |
@@ -12211,9 +12211,9 @@ the lines of What's new.
 | `ex.knee-opener.cue.3` | Draw them up together again, without bouncing. | Remonte-les ensemble, sans à-coups. | Führ sie wieder zusammen, ohne zu wippen. |
 | `ex.knee-opener.voice` | seated knee openers | ouvertures des genoux | Knie öffnen im Sitzen |
 | `ex.childs-pose-to-cobra.name` | Child's pose to cobra | De l’enfant au cobra | Vom Kind zur Kobra |
-| `ex.childs-pose-to-cobra.cue.1` | Sit back on your heels, arms long in front. | Assieds-toi sur les talons, bras allongés devant. | Setz dich auf die Fersen, die Arme lang nach vorn. |
-| `ex.childs-pose-to-cobra.cue.2` | Glide forward low over the mat into the cobra. | Glisse vers l’avant près du tapis jusqu’au cobra. | Gleite flach über die Matte nach vorn in die Kobra. |
-| `ex.childs-pose-to-cobra.cue.3` | Lift your chest, then push back to your heels. | Lève la poitrine, puis repousse-toi sur les talons. | Heb die Brust, dann schieb dich auf die Fersen zurück. |
+| `ex.childs-pose-to-cobra.cue.1` | Sit back to your heels, chest low, arms long in front. | Assieds-toi sur les talons, poitrine basse, bras allongés devant. | Setz dich auf die Fersen, Brust tief, die Arme lang nach vorn. |
+| `ex.childs-pose-to-cobra.cue.2` | Come up over your hands and knees, arms straight, hands in place. | Passe à quatre pattes, bras tendus, sans déplacer les mains. | Komm in den Vierfüßlerstand, Arme gestreckt, Hände fest am Boden. |
+| `ex.childs-pose-to-cobra.cue.3` | Sink your hips, lift chest and feet, then push back to your heels. | Baisse les hanches, lève poitrine et pieds, puis reviens en arrière. | Senk die Hüfte, heb Brust und Füße, dann zurück auf die Fersen. |
 | `ex.childs-pose-to-cobra.voice` | cobra flows | de l’enfant au cobra | vom Kind zur Kobra |
 | `ex.down-dog-to-up-dog.name` | Downward to upward dog | Chien tête en bas, puis en haut | Vom herab- zum heraufschauenden Hund |
 | `ex.down-dog-to-up-dog.cue.1` | Start in downward dog, hips high. | Pars du chien tête en bas, hanches hautes. | Start im herabschauenden Hund, die Hüfte hoch. |
@@ -12221,19 +12221,19 @@ the lines of What's new.
 | `ex.down-dog-to-up-dog.cue.3` | Lift your chest, arms straight, then push back up. | Ouvre la poitrine, bras tendus, puis repousse en haut. | Heb die Brust, Arme gestreckt, dann wieder zurück. |
 | `ex.down-dog-to-up-dog.voice` | upward dog flows | chien tête en bas, puis en haut | vom herabschauenden zum heraufschauenden Hund |
 | `ex.close-knee-push-up.name` | Close knee push-up | Pompe serrée sur les genoux | Enger Knie-Liegestütz |
-| `ex.close-knee-push-up.cue.1` | On your knees, hands close under your chest. | Sur les genoux, mains rapprochées sous la poitrine. | Auf den Knien, die Hände eng unter der Brust. |
+| `ex.close-knee-push-up.cue.1` | On your knees, feet up, hands under your chest, thumbs touching. | Sur les genoux, pieds en l’air, mains sous la poitrine, pouces joints. | Auf den Knien, Füße hoch, Hände unter der Brust, Daumen an Daumen. |
 | `ex.close-knee-push-up.cue.2` | Lower your chest, elbows along your ribs. | Descends la poitrine, coudes le long des côtes. | Senk die Brust, die Ellbogen eng an den Rippen. |
-| `ex.close-knee-push-up.cue.3` | Push up in one line from knees to shoulders. | Repousse, aligné des genoux aux épaules. | Drück dich hoch, eine Linie von Knie bis Schulter. |
+| `ex.close-knee-push-up.cue.3` | Push up in one line from knees to head. | Repousse, aligné des genoux à la tête. | Drück dich hoch, eine Linie von den Knien bis zum Kopf. |
 | `ex.close-knee-push-up.voice` | close knee push-ups | pompes serrées sur les genoux | enge Knie-Liegestütze |
 | `ex.kneeling-triceps-press.name` | Kneeling triceps press | Extension des triceps à genoux | Trizepsdrücken im Knien |
-| `ex.kneeling-triceps-press.cue.1` | On your knees, hands on the floor in front of your face. | Sur les genoux, mains au sol devant le visage. | Auf den Knien, die Hände vor dem Gesicht am Boden. |
-| `ex.kneeling-triceps-press.cue.2` | Lower your elbows to the floor. | Descends les coudes jusqu’au sol. | Senk die Ellbogen bis zum Boden. |
-| `ex.kneeling-triceps-press.cue.3` | Press up by straightening your arms, hips in line. | Remonte en tendant les bras, hanches alignées. | Streck die Arme und drück dich hoch, Hüfte in einer Linie. |
+| `ex.kneeling-triceps-press.cue.1` | On all fours, hands clasped on the floor below your face. | À quatre pattes, doigts entrelacés, mains au sol sous le visage. | Vierfüßlerstand, Hände gefaltet am Boden unter dem Gesicht. |
+| `ex.kneeling-triceps-press.cue.2` | Lower only your elbows to the floor, forearms in a V. | Descends seulement les coudes au sol, avant-bras en V. | Senk nur die Ellbogen zum Boden, die Unterarme bilden ein V. |
+| `ex.kneeling-triceps-press.cue.3` | Press up until your arms are straight, hips still over your knees. | Repousse jusqu’à tendre les bras, hanches au-dessus des genoux. | Drück dich hoch, bis die Arme gestreckt sind, Hüfte über den Knien. |
 | `ex.kneeling-triceps-press.voice` | kneeling triceps presses | extensions des triceps à genoux | Trizepsdrücken im Knien |
 | `ex.knee-pike-push-up.name` | Knee pike push-up | Pompe en V sur les genoux | Pike-Liegestütz auf den Knien |
-| `ex.knee-pike-push-up.cue.1` | On all fours, hips high, hands a little further forward. | À quatre pattes, hanches hautes, mains un peu plus loin devant. | Vierfüßlerstand, Hüfte hoch, Hände etwas weiter vorn. |
-| `ex.knee-pike-push-up.cue.2` | Lower the top of your head towards your hands. | Descends le sommet de la tête vers les mains. | Senk den Scheitel zu den Händen. |
-| `ex.knee-pike-push-up.cue.3` | Push back up, hips still over your knees. | Repousse, les hanches toujours au-dessus des genoux. | Drück dich zurück, die Hüfte bleibt über den Knien. |
+| `ex.knee-pike-push-up.cue.1` | On all fours, hips high, hands wide and a little further forward. | À quatre pattes, hanches hautes, mains écartées et un peu en avant. | Vierfüßlerstand, Hüfte hoch, Hände breit und etwas weiter vorn. |
+| `ex.knee-pike-push-up.cue.2` | Bend your elbows out and lower your head between your hands. | Plie les coudes vers l’extérieur, la tête descend entre les mains. | Beug die Ellbogen nach außen, senk den Kopf zwischen die Hände. |
+| `ex.knee-pike-push-up.cue.3` | Push back up, elbows off the floor, hips over your knees. | Repousse sans poser les coudes, hanches au-dessus des genoux. | Drück dich hoch, ohne die Ellbogen abzulegen, Hüfte über den Knien. |
 | `ex.knee-pike-push-up.voice` | knee pike push-ups | pompes en V sur les genoux | Pike-Liegestütze auf den Knien |
 | `ex.knee-dive-push-up.name` | Knee dive push-up | Pompe plongée sur les genoux | Tauch-Liegestütz auf den Knien |
 | `ex.knee-dive-push-up.cue.1` | On your knees, sit back with your arms long. | Sur les genoux, assieds-toi en arrière, bras allongés. | Auf den Knien, setz dich zurück, die Arme lang. |
@@ -12246,9 +12246,9 @@ the lines of What's new.
 | `ex.crab-hip-lift.cue.3` | Squeeze your glutes, hold briefly, lower slowly. | Serre les fessiers, tiens un instant, descends lentement. | Gesäß anspannen, kurz halten, langsam senken. |
 | `ex.crab-hip-lift.voice` | crab hip lifts | levées de hanches en table inversée | Hüftheben im Krabbenstand |
 | `ex.kneeling-sit-back.name` | Kneeling sit-back | Descente sur les talons | Fersensitz und hoch |
-| `ex.kneeling-sit-back.cue.1` | Kneel tall, arms forward at shoulder height. | À genoux bien droit, bras devant à hauteur d’épaules. | Knie aufrecht, die Arme auf Schulterhöhe nach vorn. |
-| `ex.kneeling-sit-back.cue.2` | Sit back towards your heels, back long. | Assieds-toi vers les talons, dos long. | Setz dich Richtung Fersen, der Rücken bleibt lang. |
-| `ex.kneeling-sit-back.cue.3` | Squeeze your glutes and come up tall. | Serre les fessiers et remonte bien droit. | Gesäß anspannen und wieder ganz aufrichten. |
+| `ex.kneeling-sit-back.cue.1` | Kneel tall, arms hanging a little behind your hips. | À genoux bien droit, bras un peu en arrière des hanches. | Knie aufrecht, die Arme hängen leicht hinter der Hüfte. |
+| `ex.kneeling-sit-back.cue.2` | Sit down on your heels, arms swinging forward to shoulder height. | Assieds-toi sur les talons, bras vers l’avant à hauteur d’épaules. | Setz dich auf die Fersen, die Arme schwingen vor auf Schulterhöhe. |
+| `ex.kneeling-sit-back.cue.3` | Come up tall, hips forward, arms swinging back. | Remonte bien droit, hanches vers l’avant, bras en arrière. | Richte dich ganz auf, Hüfte nach vorn, Arme zurück. |
 | `ex.kneeling-sit-back.voice` | kneeling sit-backs | descentes sur les talons | Fersensitz und hoch |
 | `ex.seated-knee-tuck.name` | Seated knee tuck | Genoux-poitrine assis | Knie anziehen im Sitzen |
 | `ex.seated-knee-tuck.cue.1` | Lean back on your hands, feet off the floor. | Penche-toi en arrière sur les mains, pieds décollés. | Lehn dich auf die Hände zurück, die Füße in der Luft. |
@@ -12309,6 +12309,15 @@ The rider saw that in the body bounce only one arm moved (its two pictures stood
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r4221.1` | Two clips made anew: in “Body bounce” the person really bounces now, up onto the toes, and in “Loose-arm twists” they turn to both sides. | Deux clips refaits : dans « Rebonds souples », la personne rebondit vraiment, jusque sur la pointe des pieds, et dans « Rotations bras relâchés », elle tourne des deux côtés. | Zwei Clips neu gemacht: Bei „Lockeres Wippen“ federt die Person jetzt wirklich bis auf die Zehenspitzen, bei „Drehen mit lockeren Armen“ dreht sie sich zu beiden Seiten. |
+
+### 9.91 4.22.2: Eight exercises shown more exactly
+
+Every move of 4.20 was held against the video it comes from. Eight did not show the same move: their clips are made anew, their drawn figures and
+their cues corrected (§9.87). `tests/release-log.test.mjs` checks the line.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4222.1` | Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees. | Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux. | Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

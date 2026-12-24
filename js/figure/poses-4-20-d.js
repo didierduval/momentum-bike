@@ -6,7 +6,8 @@
 //   seated-knee-tuck     leaning back on the hands, both feet off the mat: the legs go out long, the knees come in.
 //   plank-hip-dip        a plank on straight arms: the hips sink a little below the line and lift a little above it.
 //   lying-toe-taps       on the back, both knees over the hips: one foot goes down until the toes tap the mat.
-//   kneeling-sit-back    tall on the knees, arms forward: sit back to the heels, the back long, and squeeze up again.
+//   kneeling-sit-back    tall on the knees, the hips forward and the arms a little behind them: sit right down on the heels while
+//                        the arms swing forward to shoulder height, and come up again.
 
 import { ankleFromHeel } from './rig.js';
 
@@ -49,7 +50,7 @@ export const POSES = freeze([
   },
   {
     id: 'kneeling-sit-back', dur: 3000, focus: ['thigh', 'pelvis'], props: MATTED(-40, 44),
-    base: { pin: ['kneeN', 0, MAT + 4.2], abs: { shin: 183, foot: 198, uarm: 4, farm: 4 } },
-    keys: rep({ trunk: 90, neck: 0, abs: { thigh: -90 } }, { trunk: 74, neck: -6, abs: { thigh: -13 } }),
+    base: { pin: ['kneeN', 0, MAT + 4.2], abs: { shin: 183, foot: 198 } },
+    keys: rep({ trunk: 91, neck: 0, abs: { thigh: -93, uarm: -112, farm: -102 } }, { trunk: 76, neck: -6, abs: { thigh: -20, uarm: 2, farm: 6 } }),
   },
 ]);

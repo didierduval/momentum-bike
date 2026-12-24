@@ -1,7 +1,8 @@
 // Pose definitions (4.20, group A; ARCHITECTURE §10 D37, D85): the standing mobility moves drawn from the side — body
 // bounce, body wave, arm swings, deep squat reach. PoseDefs of js/figure/rig.js (figure id = exercise id), registered by
 // js/figure/poses.js, checked in tests/figure-checks-4-20.mjs (LOOP pins each moving figure to its tempo).
-//   body-bounce        soft knees, small bounces up onto the balls of the feet, the loose arms shaking along.
+//   body-bounce        two small, quick bounces with soft knees, the feet off the floor for a moment; both loose arms swing
+//                      forward in the first and back in the second. It starts on the balls of the feet, about to leave the floor.
 //   body-wave          from tall with the arms overhead down into a hinge, hips back and the arms swung behind; then up
 //                      again as a wave: hips forward first, the back still round, the chest and the arms last.
 //   arm-swing          one straight arm swings up beside the ear while the other swings back, in turn, the knees giving.
@@ -15,9 +16,9 @@ const freeze = (o) => {
   return Object.freeze(o);
 };
 
-// body bounce: heels down and knees soft; up on the balls of the feet
-const BB_LOW = { hip: 15, knee: 30, abs: { foot: 0 }, shN: 24, elN: 26, shF: -10, elF: 12 };
-const BB_UP = { hip: 5, knee: 9, abs: { foot: -24 }, shN: -8, elN: 12, shF: 22, elF: 26 };
+// body bounce, each with its arms: on the balls of the feet; in the air; landing, heels down and knees soft
+const bb = (y, knee, foot, sh, el) => ({ pin: ['toeCN', 11, y], hip: knee / 2, knee, abs: { foot }, sh, el });
+const BB_OFF = [1.7, 10, -20], BB_AIR = [4.6, 7, -26], BB_LAND = [1.7, 22, 0];
 // body wave: tall; hips back, arms behind; hips forward with a round back
 const BW_TALL = { x: 1.4, y: 51.4, trunk: 91, spine: -4, neck: -6, abs: { uarm: 84, farm: 88 } };
 const BW_LOW = { x: -13, y: 43.5, trunk: 28, spine: 12, neck: -4, abs: { uarm: -168, farm: -164 } };
@@ -35,8 +36,9 @@ export const POSES = freeze([
   {
     id: 'body-bounce', dur: 1000, focus: ['shin'],
     props: [{ type: 'floor' }, { type: 'shadow', at: 6, rx: 13 }],
-    base: { pin: ['toeCN', 11, 1.7], trunk: 88 },
-    keys: [[0, BB_LOW], [0.5, BB_UP]],
+    base: { trunk: 89 },
+    keys: [[0, bb(...BB_OFF, -26, 10)], [0.1, bb(...BB_AIR, -18, 12)], [0.2, bb(...BB_OFF, 0, 16)], [0.35, bb(...BB_LAND, 24, 24)],
+      [0.5, bb(...BB_OFF, 34, 26)], [0.6, bb(...BB_AIR, 28, 24)], [0.7, bb(...BB_OFF, 10, 18)], [0.85, bb(...BB_LAND, -16, 10)]],
   },
   {
     id: 'body-wave', dur: 4000, focus: ['chest', 'waist', 'pelvis'], farArm: [2.5, 1],

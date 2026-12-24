@@ -25,15 +25,21 @@ const heelGap = (s, k, floor) => s.P[`heelC${k}`][1] - 2.6 - floor;
 const feetPut = (w) => (s) => Math.max(dist(s.P.ankleN, [-w, 3.6]), dist(s.P.ankleF, [w, 3.6]));
 /** An arm that comes toward the viewer: the picture's angles tell nothing about the joint, its tilt does. */
 const FREE = Object.freeze({ sh: [-185, 185], el: [-185, 185], elFwd: [-120, 150] });
+/** How far the near hand is out to the side of its shoulder (side view): what the tilts of the two arm bones add up to. */
+const handOut = (s) => B.uarm * util.sn(s.T.uarmN) + B.farm * util.sn(s.T.farmN);
 /** On the knees with the tops of the feet down. */
 const KNEEL = Object.freeze({ ankle: [-90, 45] });
 
 /** The figures of 4.20 and their checks (figure id = exercise id). */
 export const CHECKS = Object.freeze({
   // ── group A: mobility from the side ──
-  'body-bounce': { floorY: 0,
-    measures: { heel: (s) => heelGap(s, 'N', 0) },
-    low: { at: 0, kneeN: [20, 40], heel: [-0.4, 0.4] }, up: { at: 0.5, kneeN: [0, 15], heel: [2, 8] } },
+  // two bounces, the feet off the floor in each; the arms forward in one, back in the other
+  'body-bounce': { floorY: 0, ground: 'once',
+    measures: { heel: (s) => heelGap(s, 'N', 0), toes: (s) => s.P.toeCN[1] - B.rToe }, all: { kneeN: [0, 25] },
+    off: { at: 0, toes: [-0.1, 0.1], heel: [2, 8], shN: [-40, -15] }, air: { at: 0.1, toes: [1.5, 4], kneeN: [0, 12] },
+    land: { at: 0.35, toes: [-0.1, 0.1], heel: [-0.4, 0.4], kneeN: [15, 25] },
+    off2: { at: 0.5, toes: [-0.1, 0.1], heel: [2, 8], shN: [20, 45] }, air2: { at: 0.6, toes: [1.5, 4] },
+    land2: { at: 0.85, toes: [-0.1, 0.1], heel: [-0.4, 0.4] } },
   'body-wave': { floorY: 0, fixed: ['ankleN', 'ankleF'],
     tall: { at: 0.03, spine: [-10, 0], shN: [165, 185], kneeN: [0, 12] },
     low: { at: 0.45, trunk: [15, 40], hipN: [60, 115], kneeN: [30, 80] },
@@ -54,11 +60,16 @@ export const CHECKS = Object.freeze({
     measures: { fistsHigh: (s) => Math.max(...['N', 'F'].map((k) => Math.abs(s.P[`fist${k}`][1] - s.P.sho[1]))),
       hipsStill: (s) => Math.abs(s.P.hip[0]) },
     all: { fistsHigh: [0, 12], hipsStill: [0, 0.3], spine: [-1, 1] }, a: { at: 0, twist: [-50, -40] }, b: { at: 0.5, twist: [40, 50] } },
+  // the hands never together: one arm long and high, the other across the belly; the back heel up
   'golf-swing': { floorY: 0, ranges: FREE,
-    measures: { hands: (s) => dist(s.P.fistN, s.P.fistF), handsX: (s) => (s.P.fistN[0] + s.P.fistF[0]) / 2,
-      handsY: (s) => (s.P.fistN[1] + s.P.fistF[1]) / 2 },
-    a: { at: 0, hands: [0, 6], handsX: [15, 40], handsY: [80, 100] }, low: { at: 0.25, hands: [0, 6], handsX: [-1, 1], handsY: [42, 56] },
-    b: { at: 0.5, hands: [0, 6], handsX: [-40, -15], handsY: [80, 100] } },
+    measures: { hands: (s) => dist(s.P.fistN, s.P.fistF), handsY: (s) => Math.max(s.P.fistN[1], s.P.fistF[1]),
+      heelN: (s) => heelGap(s, 'N', 0), heelF: (s) => heelGap(s, 'F', 0) },
+    all: { hands: [14, 60] },
+    a: { at: 0, twist: [40, 50], trunk: [80, 88], 'x.fistF': [30, 50], 'y.fistF': [95, 115], elF: [-1, 15], 'x.fistN': [10, 30], 'y.fistN': [55, 72],
+      heelN: [3, 8], heelF: [-0.4, 0.4] },
+    low: { at: 0.25, handsY: [35, 46], heelN: [-0.4, 0.4], heelF: [-0.4, 0.4] },
+    b: { at: 0.5, twist: [-50, -40], trunk: [92, 100], 'x.fistN': [-50, -30], 'y.fistN': [95, 115], elN: [-1, 15], 'x.fistF': [-30, -10],
+      'y.fistF': [55, 72], heelF: [3, 8], heelN: [-0.4, 0.4] } },
   'march-and-clap': { floorY: 0, ranges: FREE,
     measures: { hands: (s) => dist(s.P.fistN, s.P.fistF), kneeUp: (s) => Math.max(s.P.kneeN[1], s.P.kneeF[1]) - s.P.hip[1] },
     open: { at: 0, hands: [70, 100] }, a: { at: 0.25, hands: [0, 6], hipFwdN: [75, 95], hipFwdF: [-1, 1], kneeUp: [-6, 4] },
@@ -87,20 +98,30 @@ export const CHECKS = Object.freeze({
     open: { at: 0.5, kneesApart: [40, 54], kneeLow: [0, 8] } },
   // ── group C: on the knees, and the yoga flows ──
   'close-knee-push-up': { floorY: MAT, fixed: ['kneeN', 'wristN'], ranges: { wr: [-90, 105] },
-    measures: { elbowAtRibs: (s) => s.P.elbowN[0] - s.P.wristN[0] }, all: { hipOffLine: [0, 1.5] },
+    measures: { elbowAtRibs: (s) => s.P.elbowN[0] - s.P.wristN[0], feetUp: (s) => heelGap(s, 'N', MAT) },
+    all: { hipOffLine: [0, 1.5], neck: [-1, 1], feetUp: [10, 30] },
     top: { at: 0.03, elN: [0, 20] }, low: { at: 0.46, elN: [90, 130], elbowAtRibs: [-20, -4], chestGap: [1, 12] } },
-  'kneeling-triceps-press': { floorY: MAT, fixed: ['kneeN', 'wristN'],
-    measures: { elbowUp: (s) => s.P.elbowN[1] - MAT }, all: { hipOffLine: [0, 1.5] },
-    top: { at: 0.03, elbowUp: [8, 22] }, low: { at: 0.46, elbowUp: [2.5, 6] } },
-  'knee-pike-push-up': { floorY: MAT, fixed: ['kneeN', 'wristN'], ranges: KNEEL,
-    measures: { headLow: (s) => s.P.crown[1] - MAT, hipsOverKnees: (s) => Math.abs(s.P.hip[0] - s.P.kneeN[0]) },
-    all: { hipsOverKnees: [0, 6] }, top: { at: 0.03, elN: [0, 20] }, low: { at: 0.46, elN: [70, 130], headLow: [0, 14] } },
+  // the hips stay over the knees and only the elbows go down to the mat, the hands below the face
+  'kneeling-triceps-press': { floorY: MAT, fixed: ['kneeN', 'wristN', 'hip', 'heelN'], ranges: KNEEL,
+    measures: { elbowUp: (s) => s.P.elbowN[1] - B.rUarm[1] - MAT, hipsOverKnees: (s) => Math.abs(s.P.hip[0] - s.P.kneeN[0]),
+      handsBelowFace: (s) => s.P.head[0] - s.P.fistN[0] },
+    all: { hipsOverKnees: [0, 1], handsBelowFace: [-9, 3] },
+    top: { at: 0.03, elN: [0, 15], elbowUp: [8, 22] }, low: { at: 0.46, elbowUp: [-0.4, 1] } },
+  // the arms go out to the sides, so the picture's angles are not the joints': the elbow bends over an upright forearm, in the air
+  'knee-pike-push-up': { floorY: MAT, fixed: ['kneeN', 'wristN', 'hip'], ranges: { ...KNEEL, ...FREE },
+    measures: { headLow: (s) => s.P.head[1] - B.headR - MAT, hipsOverKnees: (s) => Math.abs(s.P.hip[0] - s.P.kneeN[0]),
+      elbowUp: (s) => s.P.elbowN[1] - MAT, forearm: (s) => Math.abs(s.A.farmN + 90), wide: (s) => handOut(s),
+      handsAhead: (s) => s.P.wristN[0] - s.P.sho[0] },
+    all: { hipsOverKnees: [0, 1], elbowUp: [12, 20], forearm: [0, 15], wide: [11, 13] },
+    top: { at: 0.03, handsAhead: [5, 15] }, low: { at: 0.46, forearm: [0, 1], headLow: [0, 4] } },
   'knee-dive-push-up': { floorY: MAT, fixed: ['kneeN', 'wristN'], ranges: { ...KNEEL, hip: [-30, 150], sh: [-185, 185] },
     back: { at: 0.03, elN: [0, 20], hipN: [120, 150] }, low: { at: 0.475, elN: [80, 140], chestGap: [1, 12] }, up: { at: 0.7, elN: [0, 30] } },
-  'childs-pose-to-cobra': { floorY: MAT, fixed: ['kneeN', 'wristN'], ranges: { ...KNEEL, hip: [-30, 150], sh: [-185, 185] },
-    measures: { chestUp: (s) => s.P.sho[1] - MAT, pelvisDown: (s) => s.P.pelvisC[1] - 7.3 - MAT },
-    child: { at: 0.03, elN: [0, 20], hipN: [130, 150], kneeN: [130, 160] },
-    cobra: { at: 0.48, spine: [-30, -25], chestUp: [18, 32], pelvisDown: [-0.4, 3] } },
+  'childs-pose-to-cobra': { floorY: MAT, fixed: ['kneeN', 'wristN'], ranges: { ...KNEEL, hip: [-35, 155], spine: [-46, 70], sh: [-185, 185] },
+    // on straight arms all the way: over the hands and knees, the hips down, the chest high, the feet in the air
+    measures: { chestUp: (s) => s.P.sho[1] - MAT, pelvisDown: (s) => s.P.pelvisC[1] - 7.3 - MAT, feetUp: (s) => heelGap(s, 'N', MAT) },
+    all: { elN: [0, 20] }, child: { at: 0.03, hipN: [130, 155], kneeN: [130, 160], chestUp: [8, 16] },
+    fours: { at: 0.2, thighAbs: [-100, -85], chestUp: [28, 36] },
+    cobra: { at: 0.48, spine: [-46, -35], chestUp: [30, 38], pelvisDown: [-0.4, 3.5], feetUp: [15, 35] } },
   'down-dog-to-up-dog': { floorY: MAT, fixed: ['toeCN', 'wristN'], ranges: { spine: [-46, 70], sh: [-185, 185], ankle: [-50, 45] },
     measures: { hipsHigh: (s) => s.P.hip[1] - s.P.sho[1], chestUp: (s) => s.P.sho[1] - MAT },
     all: { kneeN: [-1, 1] }, down: { at: 0.03, hipsHigh: [15, 25], elN: [0, 15], spine: [-1, 1] },
@@ -119,8 +140,11 @@ export const CHECKS = Object.freeze({
     measures: { toe: (s) => s.P.toeCN[1] - 1.7 - MAT },
     up: { at: 0.03, hipN: [85, 95], kneeN: [85, 95] }, tap: { at: 0.46, toe: [-0.4, 0.6], kneeN: [80, 95], hipF: [85, 95] } },
   'kneeling-sit-back': { floorY: MAT, fixed: ['kneeN'], ranges: { ...KNEEL, knee: [-2, 170] },
-    measures: { onHeels: (s) => s.P.butt[1] - s.P.heelN[1] },
-    tall: { at: 0.03, trunk: [88, 92], hipN: [-2, 2] }, sit: { at: 0.46, kneeN: [150, 170], onHeels: [-2, 6], trunk: [65, 85] } },
+    // the seat on the heels: how far the pelvis stays above the heel's circle
+    measures: { onHeels: (s) => s.P.pelvisC[1] - B.rPelvis - s.P.heelCN[1] - B.rHeel, handBehind: (s) => s.P.hip[0] - s.P.fistN[0],
+      handLevel: (s) => Math.abs(s.P.fistN[1] - s.P.sho[1]) },
+    tall: { at: 0.03, trunk: [88, 93], hipN: [-8, 0], handBehind: [4, 14] },
+    sit: { at: 0.46, kneeN: [150, 170], onHeels: [-3, 1], trunk: [70, 85], handLevel: [0, 4] } },
 });
 
 /** Seconds each moving figure shows: [start → end, held at the end, end → start]. */
