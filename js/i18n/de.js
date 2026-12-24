@@ -7212,6 +7212,10 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Zwei Clips neu gemacht: Bei „Lockeres Wippen“ federt die Person jetzt wirklich bis auf die Zehenspitzen, bei „Drehen mit lockeren Armen“ dreht sie sich zu beiden Seiten.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien.',
+  // ---- 4.22.3 31 exercises shown more exactly ----
+  'rel.r4223.1': '31 Übungen sind genauer gezeigt: neue Clips, unter anderem für Crunch, Ausfallschritte und Sprungkniebeugen, und neue Bilder für 13 Dehnungen und Haltungen.',
+  // ---- 4.22.4 Four clearer pictures ----
+  'rel.r4224.1': 'Klarere Bilder für „Baum“, „Krieger II“, „Vorbeuge im Sitzen“ und „Dehnung des oberen Rückens“.',
   // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
   'rel.r4230.1': 'Kalorienziel: Vom ersten Tag an sagt es, dass ein berechnetes Ziel eine Schätzung ist, und zählt mit, was deine Einträge schon hergeben. Nach etwa 4 Wochen (Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen, verteilt über mindestens 3 Wochen) können deine Einträge dein Ziel prüfen.',
   'rel.r4230.2': 'Danach ist eine Antwort möglich: eine Zahl zum Übernehmen, eine Zahl nahe an deinem Ziel oder im Moment keine Zahl. Wie bisher: für Erwachsene, und nicht, solange dein Plan sanft ist.',
@@ -7310,7 +7314,7 @@ export const STRINGS = Object.freeze({
   'food.goal.log.use': 'Übernehmen',
   'food.goal.log.used': 'Aus deinen Einträgen gesetzt: {kcal} am Tag.',
   // ---- end 4.21.0 a number from the log ----
-  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.93) ----
+  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.94) ----
   'food.goal.line.est': 'eine Schätzung',
   'food.goal.est.worked': 'Dein Ziel ist eine Schätzung.',
   'food.goal.est.own': 'Deine Einträge können dein Ziel prüfen.',

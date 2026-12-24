@@ -12362,7 +12362,28 @@ their cues corrected (§9.87). `tests/release-log.test.mjs` checks the line.
 |---|---|---|---|
 | `rel.r4222.1` | Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees. | Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux. | Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien. |
 
-### 9.93 4.23.0: The calorie goal is named an estimate
+### 9.92 4.22.3: 31 exercises shown more exactly
+
+The person of D87 held against each exercise's own cues. Ten clips are made anew (`crunch`, `jump-squat`, `reverse-lunge`, `split-squat`,
+`lateral-lunge`, `kettlebell-deadlift`, `banded-pallof-press`, `band-triceps-extension`, `dumbbell-overhead-tricep-extension`,
+`banded-lateral-walk`), six repaired (`banded-row`, `banded-squat`, `bodyweight-squat`, `goblet-squat`, `pike-push-up`, `the-hundred`), and fifteen
+held pictures drawn anew or repaired. The cues stay as they were. `tests/release-log.test.mjs` checks the line.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4223.1` | 31 exercises are shown more exactly: new clips, among them for the crunch, the lunges and the jump squat, and new pictures for 13 stretches and poses. | 31 exercices sont montrés plus exactement : de nouveaux clips, entre autres pour le crunch, les fentes et le squat sauté, et de nouvelles images pour 13 étirements et postures. | 31 Übungen sind genauer gezeigt: neue Clips, unter anderem für Crunch, Ausfallschritte und Sprungkniebeugen, und neue Bilder für 13 Dehnungen und Haltungen. |
+
+### 9.93 4.22.4: Four clearer pictures
+
+Held pictures drawn anew: `tree-pose` (the whole sole on the inner thigh, clear of the knee), `warrior-two` (the back foot turned in),
+`seated-forward-fold` (folded from the hips, the face over the shins) and `upper-back-stretch` (the style of the others). The cues stay as they were.
+`tests/release-log.test.mjs` checks the line.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4224.1` | Clearer pictures for “Tree pose”, “Warrior II”, “Seated forward fold” and “Upper-back stretch”. | Des images plus claires pour « Posture de l’arbre », « Guerrier II », « Pince assise » et « Étirement du haut du dos ». | Klarere Bilder für „Baum“, „Krieger II“, „Vorbeuge im Sitzen“ und „Dehnung des oberen Rückens“. |
+
+### 9.94 4.23.0: The calorie goal is named an estimate
 
 The words of §7.96. `tests/g-early-sheet-4-23-0.test.mjs` checks them in the pages, `tests/release-log.test.mjs` the lines of
 What's new.

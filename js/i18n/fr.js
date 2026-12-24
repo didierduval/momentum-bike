@@ -7212,6 +7212,10 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Deux clips refaits : dans « Rebonds souples », la personne rebondit vraiment, jusque sur la pointe des pieds, et dans « Rotations bras relâchés », elle tourne des deux côtés.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux.',
+  // ---- 4.22.3 31 exercises shown more exactly ----
+  'rel.r4223.1': '31 exercices sont montrés plus exactement : de nouveaux clips, entre autres pour le crunch, les fentes et le squat sauté, et de nouvelles images pour 13 étirements et postures.',
+  // ---- 4.22.4 Four clearer pictures ----
+  'rel.r4224.1': 'Des images plus claires pour « Posture de l’arbre », « Guerrier II », « Pince assise » et « Étirement du haut du dos ».',
   // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
   'rel.r4230.1': 'Objectif de calories : dès le premier jour, il dit qu’un objectif calculé est une estimation et compte ce que tu as déjà noté. Après environ 4 semaines (des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur au moins 3 semaines), ce que tu notes peut servir à vérifier ton objectif.',
   'rel.r4230.2': 'Ensuite, une réponse est possible : un chiffre à prendre, un chiffre proche de ton objectif, ou pas de chiffre à proposer pour l’instant. Comme avant : pour les adultes, et pas tant que ton plan est doux.',
@@ -7310,7 +7314,7 @@ export const STRINGS = Object.freeze({
   'food.goal.log.use': 'Prendre ce chiffre',
   'food.goal.log.used': 'Fixé d’après ce que tu as noté : {kcal} par jour.',
   // ---- end 4.21.0 a number from the log ----
-  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.93) ----
+  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.94) ----
   'food.goal.line.est': 'une estimation',
   'food.goal.est.worked': 'Ton objectif est une estimation.',
   'food.goal.est.own': 'Ce que tu notes peut servir à vérifier ton objectif.',

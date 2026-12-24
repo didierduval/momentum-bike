@@ -25,8 +25,15 @@ const HELD = `
 
 /** A file made anew: exercise → 2, 3 …; the new address passes the copy a phone keeps for good. */
 const REV = Object.freeze({
-  'body-bounce': 3, 'childs-pose-to-cobra': 2, 'close-knee-push-up': 2, 'golf-swing': 2, 'knee-pike-push-up': 2,
-  'kneeling-sit-back': 2, 'kneeling-triceps-press': 2, 'loose-arm-twist': 2, 'march-and-clap': 2,
+  'band-triceps-extension': 2, 'banded-lateral-walk': 2, 'banded-pallof-press': 2, 'banded-row': 2, 'banded-squat': 2,
+  'bent-knee-calf-stretch': 2, 'body-bounce': 3, 'bodyweight-squat': 2, 'childs-pose-to-cobra': 2, 'close-knee-push-up': 2,
+  'crunch': 2, 'dumbbell-overhead-tricep-extension': 2, 'figure-four-stretch': 2, 'goblet-squat': 2, 'golf-swing': 2,
+  'it-band-stretch': 2, 'jump-squat': 2, 'kettlebell-deadlift': 2, 'knee-pike-push-up': 2, 'kneeling-hip-flexor-stretch': 2,
+  'kneeling-shin-stretch': 2, 'kneeling-sit-back': 2, 'kneeling-triceps-press': 2, 'knees-to-chest': 2, 'lateral-lunge': 2,
+  'loose-arm-twist': 2, 'march-and-clap': 2, 'neck-side-stretch': 2, 'pike-push-up': 2, 'reverse-lunge': 2,
+  'seated-forward-fold': 2, 'seated-hamstring-stretch': 2, 'side-lunge-stretch': 2, 'spine-stretch-forward': 2,
+  'split-squat': 2, 'the-hundred': 2, 'tree-pose': 3, 'triangle-pose': 2, 'upper-back-stretch': 2, 'wall-chest-stretch': 2,
+  'wall-sit': 2, 'warrior-two': 3,
 });
 
 /** The folder, under the app's address (sw.js MO_DIR keeps it in a cache of its own). */
