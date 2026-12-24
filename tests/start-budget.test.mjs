@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 /** Files of JavaScript and of CSS, and their size as the server sends it (gzip, in KB of 1000 bytes; a little room for texts). */
 const BUDGET = { modules: 250, styles: 24, kb: 1595 };   // 4.20: four files of figures (24 moves), after Today; 4.22: the person's two modules (D87)
 /** The same for what comes before Today is on the screen: without the search, the walkthrough and the live sheets (4.17.1). */
-const FIRST = { modules: 210, kb: 1440 };
+const FIRST = { modules: 210, kb: 1445 };   // 4.23: 16 texts more in each dictionary (the goal is named an estimate), about 1.1 KB; no new module
 /** Who may read every ride while the app starts, or in a module it starts with: file → places. */
 const READERS = { 'js/app.js': 3, 'js/data/strength-repair.js': 1, 'js/ride/metrics.js': 1, 'js/ui/combo-run.js': 2, 'js/ui/exercise-sheet.js': 1,
   'js/ui/phone-extras.js': 1, 'js/ui/search.js': 1, 'js/ui/social-share.js': 3, 'js/ui/training-plan.js': 1, 'js/ui/up-next.js': 1,

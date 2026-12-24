@@ -7212,6 +7212,9 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Zwei Clips neu gemacht: Bei „Lockeres Wippen“ federt die Person jetzt wirklich bis auf die Zehenspitzen, bei „Drehen mit lockeren Armen“ dreht sie sich zu beiden Seiten.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien.',
+  // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
+  'rel.r4230.1': 'Kalorienziel: Vom ersten Tag an sagt es, dass ein berechnetes Ziel eine Schätzung ist, und zählt mit, was deine Einträge schon hergeben. Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen, verteilt über mindestens 3 Wochen, also nach etwa 4 Wochen, können deine Einträge dein Ziel prüfen.',
+  'rel.r4230.2': 'Danach kann es antworten: eine Zahl zum Übernehmen, eine Zahl nahe an deinem Ziel oder im Moment keine Zahl. Wie bisher: für Erwachsene, und nicht, solange dein Plan sanft ist.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',
@@ -7307,6 +7310,22 @@ export const STRINGS = Object.freeze({
   'food.goal.log.use': 'Übernehmen',
   'food.goal.log.used': 'Aus deinen Einträgen gesetzt: {kcal} am Tag.',
   // ---- end 4.21.0 a number from the log ----
+  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.93) ----
+  'food.goal.line.est': 'eine Schätzung',
+  'food.goal.est.worked': 'Dein Ziel ist eine Schätzung.',
+  'food.goal.est.own': 'Deine Einträge können dein Ziel prüfen.',
+  'food.goal.est.wait': 'Wenn die letzten 4 Wochen {of} Tage Essen und {wof} Tage mit Wiegen enthalten, können deine Einträge zeigen, ob es passt oder welche Zahl besser passt.',
+  'food.goal.est.count': 'Bis gestern: Essen an {n} Tagen, Wiegen an {w}. Heute zählt ab morgen.',
+  'food.goal.est.count.one': 'Bis gestern: Essen an {n} Tag, Wiegen an {w}. Heute zählt ab morgen.',
+  'food.goal.est.span': 'Erstes bis letztes Wiegen: {n} von {of} Tagen.',
+  'food.goal.est.short': '{n} Tage mit weniger als der Hälfte der sonst eingetragenen Menge zählen nicht mit.',
+  'food.goal.est.short.one': 'Ein Tag mit weniger als der Hälfte der sonst eingetragenen Menge zählt nicht mit.',
+  'food.goal.est.fits': 'Deine Einträge sprechen für eine Zahl nahe an deinem Ziel.',
+  'food.goal.est.fits.from': 'Weniger als {kcal} am Tag Unterschied, aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen.',
+  'food.goal.est.none': 'Momentum hat sich deine letzten 4 Wochen angesehen und schlägt im Moment keine Zahl vor.',
+  'food.goal.est.none.why': 'Eine Zahl gibt es nur, wenn dein Essen und dein Gewicht ein klares Bild geben, mindestens {kcal} von deinem Ziel entfernt, und nie weit vom berechneten Ziel.',
+  'food.goal.line.wait': '4 Wochen Einträge können sie prüfen',
+  // ---- end 4.23.0 the goal is named an estimate ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Aktivität hinzufügen',
   'hand.sub': 'Für das, was du ohne die App gemacht hast.',

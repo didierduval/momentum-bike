@@ -85,7 +85,8 @@ js/core/{water,food,fasting,supplements,height}*.js  4.0: each tracker's rules a
 js/core/food-{goal,list,search,off}.js  4.0: the day's calorie goal; the foods in the app (made by tools/make-food-list.mjs);
                         the search; what Open Food Facts answers (pure, docs/health/food.md)
 js/core/food-back.js, js/core/food-log-goal.js  4.21.0: the Food card's last row, the average beside the weight's pace; the
-                        number the food log and the weigh-ins suggest for the calorie goal (pure, §10 D86)
+                        number the food log and the weigh-ins suggest for the calorie goal (pure, §10 D86); 4.23.0: `logStatus()`,
+                        what the goal sheet says of the log from the first day, `logAsked()`, whom the log can answer (§10 D88)
 js/core/growth-tables.js  4.0: the CDC growth curves, 2 to 20 years (data, docs/health/height.md)
 js/core/measures.js, body-fat.js  4.7: body measurements, the waists of two logs read as one; body fat worked out from the
                         waist, the weight, the height and the age (pure, §10 D70, docs/health/measures.md)
@@ -2668,6 +2669,41 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   twelve places that have no settings at hand.
   **In the repository** 14 MB of files that never change are cheaper than a second host. `tools/mo/pack.py` makes them from the
   masters and writes the list in js/figure/mo.js.
+- **D88 The calorie goal is named an estimate (4.23.0).** The number from the log (D86) needs about 4 weeks of logging, and until
+  then the sheet said nothing about it. The rider: 4 weeks are long, so the app must show an estimate from the first day and let
+  people know that the log can say more after 4 weeks. The estimate was on the screen already: it is the worked-out goal. It
+  now has its name, and the goal sheet says what the log must hold and counts what it holds. No new setting, no new number, the
+  app stays 1.8.1. UX §7.96, docs/health/food.md decision 9b.
+  **One pure function beside the rule** (`logStatus()`, js/core/food-log-goal.js). `logGoal()` and `LOG_GOAL` answer as in 4.21.0. Its
+  first steps moved into three private helpers that both functions call: whom the rule speaks to at all (`asked()`), what the 28 days
+  before today hold (`read()`), and whether that is enough (`enough()`). So the counts on the screen are the rule's own and can never
+  differ from it. *Else*: a plain count of days with food, which reads "enough" while the rule says no: a day with less than half of
+  the usual food is not one of its 20.
+  **Five answers.** `null`: nobody to speak to (under 18, no goal, a condition noted in the setup, no age or height, under a healthy
+  weight), or the 4 weeks hold enough and the rides and workouts are not known. `count`: they hold too little; the days of food,
+  the days with a weigh-in and the days between the first and the last, as they are, with no "of 20" and no cap. `offer`: `logGoal()`
+  has a number, and D86's card shows alone. `fits`: no offer, and both readings of the days with little food are believed and less than
+  200 kcal from the goal in use. `none`: every other case, in one neutral sentence. *Else*: an answer for each reason; but "never under
+  1200" tells somebody that their log asks for less, and nobody is told what the app thinks of them.
+  **No number and no direction from the log before the rule's own thresholds.** A log with gaps reads low, more days do not average
+  that away, and the app cannot see the gaps. In made-up people who leave out a fifth of their food, a blend of formula and
+  log is 300 kcal or more too low for 33 of 100 on day 14, 54 on day 21 and 61 on day 28; the formula alone for 12. A word about the
+  direction on day 21 names the wrong side for 21 of 100 of those who would read it. The decision rests on this. That a blend is
+  no closer with a full log is *not* shown: how far real needs lie from the formula was assumed (a spread of 10 %), not found, and
+  the comparison turns with it. So no figure of accuracy stands on the screen; the sheet's own note, "real needs differ by 10% or
+  more", stays.
+  **What it holds, not how long it took.** The first answer comes on day 22 at the earliest, on day 23 with a weigh-in every
+  morning, and for many on no fixed day: with food on 5 days of 7 and 2 weigh-ins a week half have it by day 34, with exactly one weigh-in
+  a week nobody ever has. So the box names what the last 4 weeks must hold, names no day, and says "can". The words "accurate",
+  "exact" and "measured" are not used: the log's number is closer than the formula only for a full log.
+  **On the Food page** two things stand under the goal: the word "an estimate" at every worked-out goal, and, for those the log can
+  ever answer (`logAsked()`), "4 weeks of logging can check it". Neither reads the food log, so the page opened at every meal shows
+  the same each day. *Else*: the counts there too, which would flip on that page and press people to log.
+  **Not stored and not shown elsewhere, on purpose.** The state is worked out each time the sheet draws; it can change from one day to the
+  next, and back. Nothing of it is saved, synced, shown to friends or given to the coach, and there is nothing on Today, in a widget,
+  a reminder or a toast. The box has no button and writes nothing; only D86's "Use it" and Undo write. A log that could not be
+  read (its store's `loaded()` is false) gives no box: "food on 0 days" would be false.
+  **What stays open**: nobody real has logged 4 weeks with it yet, and on about 8 of 100 days the answer is another one than the day before.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

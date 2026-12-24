@@ -2,7 +2,7 @@
 // and fat — its four meals with their foods and a "+" each, the last 7 days, and one row with the average of the last
 // 4 weeks, the weight's pace beside it, that leads to the weight page (4.21.0). `?add=1` (with `&meal=lunch`) opens the
 // add sheet, `?open=settings` the goal. Maths: js/core/food.js, food-goal.js, food-back.js; sheets: js/ui/food-sheets.js,
-// food-goal-sheet.js.
+// food-goal-sheet.js. Under a worked-out goal: that it is an estimate, and that 4 weeks of logging can check it (4.23.0).
 
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
@@ -11,6 +11,7 @@ import { dayKey, lastDays, ofDay } from '../../core/day.js';
 import { MEALS, foodDays, sumFood } from '../../core/food.js';
 import { lookBack } from '../../core/food-back.js';
 import { dayGoal, macroTargets } from '../../core/food-goal.js';
+import { logAsked } from '../../core/food-log-goal.js';
 import { ateDuringFast } from '../../core/fasting.js';
 import { headButton } from '../page-head.js';
 import { bigRing, dayBars, dayName, dayNav, logRow, note, section } from '../tracker-parts.js';
@@ -61,6 +62,9 @@ function hero(view, { day, list, goal, now }) {
           h('b', null, leftText),
           h('span', null, goal.kcal !== null ? t('food.goal.line', { kcal: kcalText(goal.kcal) })
             : t(goal.minor ? 'food.goal.young.why' : goal.off ? 'food.goal.off.tap' : goal.missing.includes('born') ? 'food.goal.why' : 'food.goal.why.height'), icon('chevron-right')),
+          goal.kind === 'worked' && h('span', { class: 'food-hero__est' }, t('food.goal.line.est')),
+          goal.kind === 'worked' && ctx.weights?.loaded?.() !== false && logAsked({ settings: ctx.settings, weights: ctx.weights?.get?.(), now })
+            && h('span', { class: 'food-hero__wait' }, t('food.goal.line.wait')),
           goal.workouts > 0 && h('span', { class: 'food-hero__work' }, t('food.goal.with', { n: fmtInt(goal.workouts) }))),
         h('button', { class: 'food-hero__macros', type: 'button', dataset: { fk: 'food-day' }, 'aria-label': t('food.day.open'),
           onClick: () => openDaySheet(ctx, { day, goal, macros }) },

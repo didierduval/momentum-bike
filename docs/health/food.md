@@ -126,6 +126,85 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    further than the band and the floor, and nothing is written without the tap, so it stays an offer.
    *Also possible:* a new setting "everyday need from the log" with each day's workouts on top; a device still on an
    older version would drop it without a word, and the stored number would go stale as the weight changes.
+9b. **The calorie goal is named an estimate, from the first day** (4.23.0, `logStatus()` and `logAsked()` in
+   `js/core/food-log-goal.js`). The rider had two wishes: an estimate from the start, so that nobody loses interest, and
+   a word that the better answer comes after some 4 weeks of logging. The estimate is the worked-out goal that the app
+   has always shown (decision 1, unchanged); new is that it is called one, and that the goal sheet says what the log
+   still needs before it can check the goal. The rule of 9a and its numbers stay as they are. Until that rule answers
+   there is no number from the log, and no word about its direction. What a person sees (the man of the example is 40,
+   180 cm, 80 kg, "some walking", and his worked-out goal is 2380 kcal; "box" is a box of its own in the goal sheet,
+   directly under "Worked out / My number / No goal"):
+
+   | Who and when | Food page, under the goal | Goal sheet |
+   | --- | --- | --- |
+   | "Worked out", while the 28 days before today hold too little | "an estimate" and "4 weeks of logging can check it" | Box: "Your goal is an estimate.", what the last 4 weeks must hold (food on 20 days, the weight on 8), and "Up to yesterday: food on 9 days, weight on 3. Today counts from tomorrow." |
+   | The same with "My number" | nothing new | Box: "Your log can check your goal.", then the same two lines |
+   | One of these two, with 8 or more days with a weigh-in, but under 21 days from the first to the last | as above | One more line: "First to last weigh-in: 8 of 21 days." |
+   | One of the first two, with under 20 days that count, and days that do not | as above | One more line: "8 days with less than half your usual food logged are not counted." |
+   | The 4 weeks hold enough and the rule gives a number | as above | The card of 9a alone, word for word; no box, also after "Use it" and after Undo |
+   | They hold enough, no number, and both readings of the log are believed and under 200 kcal from the goal in use | as above | Box: "Your log suggests a number close to your goal.", with the 200 kcal and the days it stands on |
+   | They hold enough, every other case | as above | Box: "Momentum looked at your last 4 weeks and has no number to suggest for now.", and when it suggests one |
+   | Under 18; "No goal"; no date of birth or no height | nothing new | nothing new |
+   | A gentle plan (the setup noted a condition); a latest weight under a healthy weight | "an estimate" at a worked-out goal, without the line about the 4 weeks | no box, and no text says why |
+   | The sheet does not know the rides and workouts | as above | the counts while one is short; else nothing |
+   | The food log or the weight log could not be read | as above; without the weight log, no line about the 4 weeks | no box |
+
+   *The Food page's line* "4 weeks of logging can check it" stands under the word "an estimate" at a worked-out goal. It is
+   the same every day: it reads the settings and the latest weight, never the food log, so it has no count and no date.
+   It is not shown to those whom the log can never answer (steps 1 to 3 of 9a): under 18, "No goal", a gentle plan, no
+   formula, under a healthy weight. It is not shown with a number of one's own either, nor when the weight log could not
+   be read.
+   *When the answer comes.* On **day 22** at the earliest: with food every day, the first weigh-in in the morning of
+   day 1 and the latest in the evening of day 21; with a weigh-in every morning it is day 23. For many there is no fixed
+   day. Of made-up people with food on 5 days of 7 and 2 weigh-ins a week, half had an answer by day 34, and 74 of 100
+   still read the counts on day 84; exactly one weigh-in a week never makes 8 days in 28. So the box says what the last
+   4 weeks must hold and never "after 4 weeks", and all the texts say "can".
+   *Why no number from the log earlier.* The reason is that a young log leans to one side, and more days do not average
+   a lean away: food left out, the water of a diet's first week, a new scale. With a fifth of the food not logged, a mix
+   of formula and log reads 300 kcal or more under the right number for 33 of 100 made-up people on day 14, for 54 on
+   day 21 and for 61 on day 28 (the formula alone: 12). With 1.5 kg of water that comes in the first week it does so for
+   57 on day 14. The app cannot tell such a log from a full one. A word about the direction alone, on day 21, names the
+   wrong side for 21 of 100 of those it would be said to (48 when water comes back, 34 with a new scale).
+   *What is assumed, and what is no reason.* How close the formula is, is **assumed, not found**: real needs were given a
+   spread of 10 % around it. Half of the people are then within 129 kcal of it and 9 of 10 within 346. The best of 18
+   mixes tried reaches 326 on day 21: closer for 32 of 100, further away for 27. A careful mix is closer for 25 and
+   further away for 21; at an assumed spread of 15 % closer for 28 and further for 18; at 7 % closer for 22 and further
+   for 24. So it is not shown that a mix is no closer. Nor is calm a reason: a mix moves on 29 of 100 days (in steps of
+   100 to 200 kcal), the formula's own day on 22 (in steps of 50). And the log's bare number, without the rule's checks:
+   9 of 10 people are within 3147 kcal of what their body uses on day 7, 1238 on day 14, 790 on day 21, 606 on day 28.
+   No figure of accuracy goes on the screen, because each holds only at the assumed spread; the sheet's foot keeps its
+   sentence "An estimate: real needs differ by 10% or more."
+   *The guards, each with its reason:*
+   1. `logGoal()` answers exactly as in 4.21.0: the rule was measured, and it stays.
+   2. Whom steps 1 to 3 of 9a leave out reads no promise, no count and no answer, and no text says why: the promise would
+      never be kept, and nobody is told what the app thinks of them.
+   3. No number and no direction from the log before the rule answers (see above).
+   4. The counts are the rule's own, made by the same code and shown as they are: only days logged to their end, one
+      weigh-in a day, never today, 20 days and a half are 21. No "of 20" and no cap (28 days of food read 28). A plain
+      count of days would read "enough" while the rule says no, and a capped one hides which part is short.
+   5. "Close" only when the rule believes the log (step 10) in both of its readings (step 8) and both lie under 200 kcal
+      from the goal in use; its small line names the 200. The look two weeks back (step 9) has no say in it: a veto on a
+      card is no proof of a fit. With the goal between two readings that lie far apart nobody can tell. The sentence
+      speaks of the log's number, not of "your goal is right". Three edges are known: at the floor, a log that asks for
+      150 kcal less reads "close"; a log 200 to 225 kcal away, which the rule rounds to under 200, gets the neutral
+      answer; so does a log with two days of 500 kcal a week (its readings lie some 630 kcal apart).
+   6. One neutral answer for every other case, with no reason of its own, no "less" and no "more": a reason gives the
+      side away.
+   7. Rides and workouts not known: the counts at most, for the answer counts the workouts. A log that could not be read:
+      nothing, for "food on 0 days" would be false.
+   8. The box stands only in the goal sheet; the Food page has its word and its line. Nothing on Today, in a widget, a
+      toast, a reminder or a notification; no bar, ring, percent, colour, countdown, date, streak or badge; nothing is
+      stored, synced, shown to friends or given to the AI coach. No pressure to log, and nothing that flips on a page
+      opened at every meal.
+   9. A number of one's own is never called an estimate by the new texts: it may come from a doctor or a dietitian.
+   10. Nothing changes by itself. The box has no button; only "Use it" and Undo write, as in 9a.
+   11. The promise in the box goes by what the last 4 weeks hold, never by time. The words are never "accurate", "exact",
+       "precise", "measured" or "will": they must not promise what the rule then refuses.
+   12. Nothing under the floor: there is no new number, and the offer keeps the rule's floor (step 13).
+
+   *Also possible:* a running number that mixes the formula and the log from day 1; it would be too low for many people
+   with gaps in their log, and the app cannot see the gaps. A row with the counts on the Food page; people for whom
+   counting calories is harmful answer most strongly to counts.
 
 **Logging**
 
@@ -236,6 +315,17 @@ of 40 % is above EFSA's range; it is there for people who eat that way on purpos
 - Tests: `tests/food-4-0.test.mjs`; Health Connect's in `tests/app-release-4-3-0.test.mjs`.
 - 4.21.0, a number from the log (decision 9a): pure `js/core/food-log-goal.js`, its card in `food-goal-sheet.js`; tests
   `tests/f-log-goal-4-21-0.test.mjs` (the rule, step by step) and `tests/f-log-goal-sheet-4-21-0.test.mjs` (the card).
+- 4.23.0, the estimate (decision 9b), in the same file. `logStatus({ settings, weights, entries, records, now })` gives
+  `null` (nobody to speak to, or enough logged and `records` is not a list), or one of
+  `{ kind: 'count', own, food: { days, short }, weigh: { days, span } }`, `{ kind: 'offer', own, goal }` (`goal` is
+  `logGoal()`'s answer), `{ kind: 'fits', own, food: { days }, weigh: { days } }` and `{ kind: 'none', own }`; `own` says
+  whether the goal is a number of one's own, `short` how many days with food do not count.
+  `logAsked({ settings, weights, now })` says whether the log can ever answer this person (steps 1 to 3 of 9a); the Food
+  page asks it for its line and never reads the food log for it. Three private helpers are shared with `logGoal()`:
+  `asked()` (steps 1 to 3), `read()` (what the 28 days hold, steps 4 and 5) and `enough()` (whether that is enough). A
+  change of the rule changes the counts with it. The box is drawn by `food-goal-sheet.js`, the word and the line by
+  `views/food.js`. Tests: `tests/g-early-4-23-0.test.mjs` (the pure part) and `tests/g-early-sheet-4-23-0.test.mjs` (the
+  sheet, the page, the words).
 
 ## 6. Checked, and not checked
 
@@ -254,6 +344,14 @@ of decision 9a with each of its three sentences, "Use it" and Undo from "Worked 
 over, and no card in "No goal", under 18, without a height, with a condition noted by the setup and with 19 days of food.
 Not on a phone.
 
+Checked for 4.23.0 in a prototype in the browser at 320×648 with made-up logs, in English, French and German, dark and
+light: the word and the line on the Food page, and the box of decision 9b in each of its states; nothing is cut or leaves
+the screen. The new `logGoal()` was compared with that of 4.21.0 on 12,000 random made-up months: the same answer in
+every one, a number in 2,622 of them. When the answers come (decision 9b) was counted on made-up people.
+
+**Not checked for 4.23.0:** a real person over 4 weeks, and a phone. The answer follows the last 4 weeks each time the
+sheet is drawn, so it can change between two looks: on about 8 of 100 days for the made-up people.
+
 **Not checked:** a barcode in front of the live camera or Google's scanner, a real photo, real AI answers, and the
 sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then 1.4.0, on 13 December: good.)
 
@@ -262,3 +360,9 @@ sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then
 - Keeping each day's goal, so that earlier days do not change with your settings.
 - More foods: add a line to `tools/food-picks.txt` and run the tool.
 - Other nutrients (iron, calcium, alcohol).
+- A weigh-in dated in the future becomes the formula's weight: with a made-up 45 kg dated 3 days ahead, 2380 becomes
+  1900 kcal.
+- The workouts of a young log are divided by 28 days, also when it is only 3 weeks old (step 6 of decision 9a).
+- The look two weeks back (step 9 of decision 9a) cannot act before about day 36 of logging.
+- The foot note of the goal sheet, "An estimate: real needs differ by 10% or more …", also stands under a number of one's
+  own.

@@ -112,6 +112,7 @@ html[data-keyboard] .food-sheet--tall :is(.sheet__actions, .sheet__head) { displ
 .food-log__text { margin: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; }
 .food-log__from { margin: 0; font-size: 13px; line-height: 1.4; color: var(--c-text-2); overflow-wrap: anywhere; }
 .food-log__btn { max-width: 100%; margin-top: 4px; }
+.food-est { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; border-radius: var(--r-3); background: var(--fam-bg); }
 .food-split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
 .food-split > span { display: flex; flex-direction: column; gap: 2px; padding: 10px 4px; border-radius: var(--r-3); background: var(--c-surface-2); font-size: 13px;
               line-height: 1.25; color: var(--c-text-2); }

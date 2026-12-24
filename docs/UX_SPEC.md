@@ -7628,6 +7628,48 @@ rows, the search, a shared result), a person shows it: a drawn man in an orange 
 - An exercise without a clip or picture of the person, and your own filmed exercises, keep the simple figure.
 - The help line says that the clips are made with AI. The words "How to" on the exercise page stay the rule.
 
+### 7.96 The calorie goal is named an estimate (4.23.0, ARCHITECTURE §10 D88)
+
+**The Food page, top card.** Under "Goal 2380 kcal ›", inside the same button (`.food-hero__goal`) and above the line about today's workouts:
+
+| Line | Text | For whom |
+|---|---|---|
+| `.food-hero__est` | `food.goal.line.est`: "an estimate" | Every goal the app works out, also with a gentle plan and under a healthy weight |
+| `.food-hero__wait` | `food.goal.line.wait`: "4 weeks of logging can check it" | The same, but only those the log can ever answer: not with a condition noted in the setup, not under a healthy weight, not when the weight log could not be read |
+
+Neither is there with a number of one's own, "No goal", under 18, or without a date of birth or a height. Both look like the goal
+line (12.5 px, `--c-text-2`) and are the same every day: they do not read the food log. At 320 px the word takes one line and the card
+grows by 17 to 18 px; the second text takes two lines, 34 to 35 px more. The first meal's card then begins at 508 to 529 px,
+with a workout line at 527 to 547, above the tab bar at 584.
+
+**The calorie goal sheet.** While the card of §7.94 has nothing to offer, a box (`.food-est`) stands in its place, directly under the
+segment, in "Worked out" and in "My number". Its first line has the card's text class (`.food-log__text`), each further line the
+card's small one (`.food-log__from`).
+
+| When | First line | Then |
+|---|---|---|
+| The 28 days before today hold too little (food on 20 days, a weigh-in on 8, 21 days from the first to the last) | `food.goal.est.worked`: "Your goal is an estimate."; with a number of one's own `food.goal.est.own`: "Your log can check your goal." | `.wait`: "When the last 4 weeks hold food on 20 days and your weight on 8, your log can tell whether it fits, or which number fits better."; `.count`: "Up to yesterday: food on 9 days, weight on 3. Today counts from tomorrow." |
+| The same, 8 days with a weigh-in or more, but too close together | the same | one more line, `.span`: "First to last weigh-in: 8 of 21 days." |
+| The same, food on under 20 days, and some days not counted | the same | one more line, `.short`: "8 days with less than half your usual food logged are not counted." |
+| They hold enough, and the log gives a number | no box: the card of §7.94 alone, also after "Use it" and after Undo | |
+| They hold enough, no number, and both ways to read the days with little food (D86) are believed and less than 200 kcal from the goal in use | `food.goal.est.fits`: "Your log suggests a number close to your goal." | `.fits.from`: "Less than 200 kcal a day apart, from 28 days of food and 8 days with a weigh-in in the last 4 weeks." |
+| They hold enough: every other case | `food.goal.est.none`: "Momentum looked at your last 4 weeks and has no number to suggest for now." | `.none.why`: "A number is suggested only when your food and your weight give a clear picture, at least 200 kcal from your goal, and never far from the worked-out goal." |
+
+- **The counts** are the rule's own and stand as they are: 28 days of food read 28. One weigh-in a day counts, today never does.
+- **It follows the sheet**: another mode, a typed number and Undo draw it again.
+- **No box** in "No goal", under 18, without a date of birth or a height, with a condition noted in the setup, under a healthy
+  weight, or when the food or the weight log could not be read. No text says why. When the rides and workouts are not known, the counts
+  can show, an answer cannot.
+- **Sizes** at 320 x 648: the box is 12 px and 14 px inside, 6 px between its lines, radius `--r-3`, on `--fam-bg`. With the counts it is
+  147 px tall in English and 165 in French and German, 186 there with a number of one's own, 208 at most with one line more; "close to
+  your goal" 125, "no number" 164. The sheet's own first words start at 349 to 432 px, above "Done" at 568.
+- **What it never does.** It has no button and writes nothing. No bar, ring, percent, colour, countdown, date, streak or badge.
+  Nothing on Today, in a widget, a toast, a reminder or a notification; nothing stored, synced, shown to friends or given to the
+  AI coach. No number and no "less" or "more" from the log before §7.94's own thresholds, and never the word "accurate". A number of
+  one's own is never called an estimate: it may come from a doctor or a dietitian.
+
+**In the Android app** both come with the pages; the app stays 1.8.1.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -12318,6 +12360,30 @@ their cues corrected (§9.87). `tests/release-log.test.mjs` checks the line.
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r4222.1` | Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees. | Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux. | Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien. |
+
+### 9.93 4.23.0: The calorie goal is named an estimate
+
+The words of §7.96. `tests/g-early-sheet-4-23-0.test.mjs` checks them in the pages, `tests/release-log.test.mjs` the lines of
+What's new.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4230.1` | Calorie goal: from the first day it says that a worked-out goal is an estimate, and it counts what your log has so far. With food on 20 of the last 28 days and a weigh-in on 8 days spread over at least 3 weeks, about 4 weeks of logging, your log can check your goal. | Objectif de calories : dès le premier jour, il dit qu’un objectif calculé est une estimation et compte ce que tu as déjà noté. Avec des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur au moins 3 semaines, soit environ 4 semaines, ce que tu notes peut vérifier ton objectif. | Kalorienziel: Vom ersten Tag an sagt es, dass ein berechnetes Ziel eine Schätzung ist, und zählt mit, was deine Einträge schon hergeben. Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen, verteilt über mindestens 3 Wochen, also nach etwa 4 Wochen, können deine Einträge dein Ziel prüfen. |
+| `rel.r4230.2` | Then it can answer: a number to use, a number close to your goal, or no number to suggest for now. As before: for adults, and not while your plan is gentle. | Ensuite, il peut répondre : un chiffre à prendre, un chiffre proche de ton objectif, ou pas de chiffre à proposer pour l’instant. Comme avant : pour les adultes, et pas tant que ton plan est doux. | Danach kann es antworten: eine Zahl zum Übernehmen, eine Zahl nahe an deinem Ziel oder im Moment keine Zahl. Wie bisher: für Erwachsene, und nicht, solange dein Plan sanft ist. |
+| `food.goal.line.est` | an estimate | une estimation | eine Schätzung |
+| `food.goal.est.worked` | Your goal is an estimate. | Ton objectif est une estimation. | Dein Ziel ist eine Schätzung. |
+| `food.goal.est.own` | Your log can check your goal. | Ce que tu notes peut vérifier ton objectif. | Deine Einträge können dein Ziel prüfen. |
+| `food.goal.est.wait` | When the last 4 weeks hold food on {of} days and your weight on {wof}, your log can tell whether it fits, or which number fits better. | Quand les 4 dernières semaines comptent {of} jours de repas et {wof} jours avec pesée, ce que tu as noté peut dire s’il convient, ou quel chiffre irait mieux. | Wenn die letzten 4 Wochen {of} Tage Essen und {wof} Tage mit Wiegen enthalten, können deine Einträge zeigen, ob es passt oder welche Zahl besser passt. |
+| `food.goal.est.count` | Up to yesterday: food on {n} days, weight on {w}. Today counts from tomorrow. | Jusqu’à hier : {n} jours de repas, {w} avec pesée. Aujourd’hui compte à partir de demain. | Bis gestern: Essen an {n} Tagen, Wiegen an {w}. Heute zählt ab morgen. |
+| `food.goal.est.count.one` | Up to yesterday: food on {n} day, weight on {w}. Today counts from tomorrow. | Jusqu’à hier : {n} jour de repas, {w} avec pesée. Aujourd’hui compte à partir de demain. | Bis gestern: Essen an {n} Tag, Wiegen an {w}. Heute zählt ab morgen. |
+| `food.goal.est.span` | First to last weigh-in: {n} of {of} days. | De la première à la dernière pesée : {n} jours sur {of}. | Erstes bis letztes Wiegen: {n} von {of} Tagen. |
+| `food.goal.est.short` | {n} days with less than half your usual food logged are not counted. | {n} jours avec moins de la moitié de ce que tu notes d’habitude ne sont pas comptés. | {n} Tage mit weniger als der Hälfte der sonst eingetragenen Menge zählen nicht mit. |
+| `food.goal.est.short.one` | 1 day with less than half your usual food logged is not counted. | Un jour avec moins de la moitié de ce que tu notes d’habitude n’est pas compté. | Ein Tag mit weniger als der Hälfte der sonst eingetragenen Menge zählt nicht mit. |
+| `food.goal.est.fits` | Your log suggests a number close to your goal. | Ce que tu as noté suggère un chiffre proche de ton objectif. | Deine Einträge sprechen für eine Zahl nahe an deinem Ziel. |
+| `food.goal.est.fits.from` | Less than {kcal} a day apart, from {n} days of food and {w} days with a weigh-in in the last 4 weeks. | Moins de {kcal} par jour d’écart, d’après {n} jours de repas et {w} jours avec pesée ces 4 dernières semaines. | Weniger als {kcal} am Tag Unterschied, aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen. |
+| `food.goal.est.none` | Momentum looked at your last 4 weeks and has no number to suggest for now. | Momentum a regardé tes 4 dernières semaines et n’a pas de chiffre à proposer pour l’instant. | Momentum hat sich deine letzten 4 Wochen angesehen und schlägt im Moment keine Zahl vor. |
+| `food.goal.est.none.why` | A number is suggested only when your food and your weight give a clear picture, at least {kcal} from your goal, and never far from the worked-out goal. | Un chiffre n’est proposé que si tes repas et ton poids donnent une image claire, à au moins {kcal} de ton objectif, et jamais loin de l’objectif calculé. | Eine Zahl gibt es nur, wenn dein Essen und dein Gewicht ein klares Bild geben, mindestens {kcal} von deinem Ziel entfernt, und nie weit vom berechneten Ziel. |
+| `food.goal.line.wait` | 4 weeks of logging can check it | 4 semaines notées peuvent la vérifier | 4 Wochen Einträge können sie prüfen |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

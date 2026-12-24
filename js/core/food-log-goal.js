@@ -8,8 +8,11 @@
 // weeks that ended two weeks earlier said something else, never more than 15 % from the formula's own number, never
 // under the floor with an average day's workouts on top, and silent when the log and the formula are too far apart to
 // believe the log. Pure: `now` is given, nothing given is changed.
+//
+// 4.23.0 (decision 9b): logStatus() says what the sheet may tell from the first day, and counts with the rule's own
+// reader, so that the counts and the rule can never differ. logGoal() answers exactly as it did.
 
-import { dayKey, keyStart, shiftDay } from './day.js';
+import { DAY_MS, dayKey, keyStart, shiftDay } from './day.js';
 import { foodDays } from './food.js';
 import { dayGoal, workoutKcalOn } from './food-goal.js';
 import { knownHeight } from './settings.js';
@@ -38,21 +41,16 @@ function median(list) {
 }
 
 /**
- * What the 28 days before the day `end` say (steps 4 to 6), or null when they say too little. `end` itself is not in
- * it: neither its food nor its weigh-ins.
- * @param {{ weights?: unknown, entries?: object[], records?: object[] }} log
- * @param {string} end a day key
- * @returns {null | { whole: { kcal: number, days: number }, all: { kcal: number, days: number },
- *   pace: NonNullable<ReturnType<typeof weightPace>>, went: number, workouts: number }}
+ * What the 28 days before the day `end` hold (steps 4 and 5), whether or not it is enough. 4.23.0: the same reading
+ * for the rule and for the counts that the goal sheet shows, so that the two can never differ.
+ * @returns {{ days: string[], eaten: number[], whole: number[], first: object[], pace: ReturnType<typeof weightPace> }}
  */
-function monthBefore({ weights, entries, records }, end) {
-  // 4. the food: the mean of the days logged to their end, and the mean of every day with food as it stands
+function read({ weights, entries }, end) {
+  // 4. the food: every day with food, and the days logged to their end
   const days = Array.from({ length: LOG_GOAL.days }, (_, i) => shiftDay(end, i - LOG_GOAL.days));
   const eaten = foodDays(entries, days).filter((d) => d.sum).map((d) => d.sum.kcal);
-  if (!eaten.length) return null;
-  const mid = median(eaten);
+  const mid = eaten.length ? median(eaten) : 0;
   const whole = eaten.filter((kcal) => kcal >= LOG_GOAL.half * mid);
-  if (whole.length < LOG_GOAL.foodDays) return null;
 
   // 5. the weigh-ins of the same days, one a day: the first of that day
   const from = keyStart(days[0]);
@@ -62,8 +60,25 @@ function monthBefore({ weights, entries, records }, end) {
     const day = dayKey(e.at);
     return seen.has(day) ? false : !!seen.add(day);
   });
-  const pace = weightPace({ entries: first });
-  if (!pace || pace.n < LOG_GOAL.weighDays || pace.days < LOG_GOAL.spanDays) return null;
+  return { days, eaten, whole, first, pace: weightPace({ entries: first }) };
+}
+
+/** Whether that is enough for the rule: 20 days of food, 8 days with a weigh-in, 21 days from the first to the last. */
+const enough = ({ whole, pace }) => whole.length >= LOG_GOAL.foodDays && !!pace && pace.n >= LOG_GOAL.weighDays && pace.days >= LOG_GOAL.spanDays;
+
+/**
+ * What the 28 days before the day `end` say (steps 4 to 6), or null when they say too little. `end` itself is not in
+ * it: neither its food nor its weigh-ins.
+ * @param {{ weights?: unknown, entries?: object[], records?: object[] }} log
+ * @param {string} end a day key
+ * @returns {null | { whole: { kcal: number, days: number }, all: { kcal: number, days: number },
+ *   pace: NonNullable<ReturnType<typeof weightPace>>, went: number, workouts: number }}
+ */
+function monthBefore(log, end) {
+  const got = read(log, end);
+  if (!enough(got)) return null;
+  const { days, eaten, whole, pace } = got;
+  const { records } = log;
 
   // 6. what went into the weight a day, and an average day's workouts of the same days
   const workouts = days.reduce((sum, day) => sum + workoutKcalOn(records, day), 0) / LOG_GOAL.days;
@@ -72,15 +87,10 @@ function monthBefore({ weights, entries, records }, end) {
 }
 
 /**
- * The calorie number the log suggests for a day, workouts in it, or null: no number to give.
- * `held`: null when the number is what the log asks for, to the 50; 'less' or 'more' when the log asks for less or for
- * more than the number, which then is the furthest the rule goes: a step down ('less') or up ('more') from the goal in use.
- * @param {{ settings: object, weights?: unknown, entries?: object[], records?: object[], now: number }} o the settings,
- *   the weight log, the food log's entries, every activity record, and the moment
- * @returns {null | { kcal: number, held: null|'less'|'more', need: number, food: { kcal: number, days: number },
- *   weigh: { days: number, span: number }, perWeek: number, formula: number, inUse: number, floor: number }}
+ * Steps 1 to 3: the person as the rule takes them, or null: nobody to give a number, a count or a word to.
+ * @returns {null | { food: object, goal: ReturnType<typeof dayGoal>, base: number, floor: number, gap: number }}
  */
-export function logGoal({ settings, weights, entries, records = [], now }) {
+function asked({ settings, weights, now }) {
   if (!isNum(now)) return null;
   const food = settings?.health?.food ?? {};
 
@@ -98,6 +108,23 @@ export function logGoal({ settings, weights, entries, records = [], now }) {
   // 3. under a healthy weight: no number from the app
   const low = healthyRange(knownHeight(settings?.profile))?.minKg;
   if (!isNum(kg) || !isNum(low) || kg < low) return null;
+  return { food, goal, base, floor, gap };
+}
+
+/**
+ * The calorie number the log suggests for a day, workouts in it, or null: no number to give.
+ * `held`: null when the number is what the log asks for, to the 50; 'less' or 'more' when the log asks for less or for
+ * more than the number, which then is the furthest the rule goes: a step down ('less') or up ('more') from the goal in use.
+ * @param {{ settings: object, weights?: unknown, entries?: object[], records?: object[], now: number }} o the settings,
+ *   the weight log, the food log's entries, every activity record, and the moment
+ * @returns {null | { kcal: number, held: null|'less'|'more', need: number, food: { kcal: number, days: number },
+ *   weigh: { days: number, span: number }, perWeek: number, formula: number, inUse: number, floor: number }}
+ */
+export function logGoal({ settings, weights, entries, records = [], now }) {
+  // 1 to 3. who is spoken to at all
+  const who = asked({ settings, weights, now });
+  if (!who) return null;
+  const { food, goal, base, floor, gap } = who;
 
   // 4 to 6. the 28 days before today (today is not over)
   const today = dayKey(now);
@@ -159,4 +186,55 @@ export function logGoal({ settings, weights, entries, records = [], now }) {
   return { kcal, held, need: Math.round(wanted - gap), food: { kcal: Math.round(month[part].kcal), days: month[part].days },
     weigh: { days: month.pace.n, span: month.pace.days }, perWeek: month.pace.perWeek, formula: Math.round(formula),
     inUse: Math.round(inUse), floor };
+}
+
+/**
+ * Whether the log can ever answer this person: steps 1 to 3 of the rule, and nothing of the food log (4.23.0, decision
+ * 9b). The Food page asks it for its one line about the 4 weeks.
+ * @param {{ settings: object, weights?: unknown, now: number }} o
+ * @returns {boolean}
+ */
+export const logAsked = ({ settings, weights, now }) => asked({ settings, weights, now }) !== null;
+
+/**
+ * What the calorie goal sheet says about the log from the first day (4.23.0, decision 9b). Null: nobody to speak to
+ * (steps 1 to 3 of the rule), or the 4 weeks hold enough and the rides and workouts are not known (`records` is not a
+ * list): then nothing can be said.
+ *   'count'  the 28 days before today hold too little: the rule's own counts, as they are
+ *   'offer'  logGoal()'s answer, and only then
+ *   'fits'   no offer, and the goal in use is less than LOG_GOAL.apart from what the log asks for in both of its
+ *            readings (step 8), both of which the rule believes (step 10). With the goal between two readings that lie
+ *            further apart, nobody can tell: 'none'
+ *   'none'   the 4 weeks hold enough and there is nothing to say about the goal
+ * @param {{ settings: object, weights?: unknown, entries?: object[], records?: object[]|null, now: number }} o
+ * @returns {null | { kind: 'count', own: boolean, food: { days: number, short: number }, weigh: { days: number, span: number } }
+ *   | { kind: 'offer', own: boolean, goal: NonNullable<ReturnType<typeof logGoal>> }
+ *   | { kind: 'fits', own: boolean, food: { days: number }, weigh: { days: number } } | { kind: 'none', own: boolean }}
+ */
+export function logStatus({ settings, weights, entries, records, now }) {
+  const who = asked({ settings, weights, now });
+  if (!who) return null;
+  const own = who.goal.kind === 'own';
+  const today = dayKey(now);
+  const got = read({ weights, entries }, today);
+  if (!enough(got)) {
+    // the rule's own numbers where it has them (weightPace()), else what there is
+    const { first, pace } = got;
+    const span = first.length > 1 ? Math.round((first[first.length - 1].at - first[0].at) / DAY_MS) : 0;
+    return { kind: 'count', own, food: { days: got.whole.length, short: got.eaten.length - got.whole.length },
+      weigh: { days: pace ? pace.n : first.length, span: pace ? pace.days : span } };
+  }
+  if (!Array.isArray(records)) return null;
+  const log = { settings, weights, entries, records, now };
+  const goal = logGoal(log);
+  if (goal) return { kind: 'offer', own, goal };
+  const month = monthBefore(log, today);
+  const formula = who.base + month.workouts;
+  const inUse = own ? who.goal.kcal : who.base + (who.food.addWorkouts === false ? 0 : month.workouts);
+  const low = month.all.kcal - month.went + who.gap;
+  const high = month.whole.kcal - month.went + who.gap;
+  const believed = low >= formula * (1 - LOG_GOAL.far) && high <= formula * (1 + LOG_GOAL.far);
+  const near = Math.abs(inUse - low) < LOG_GOAL.apart && Math.abs(inUse - high) < LOG_GOAL.apart;
+  if (believed && near) return { kind: 'fits', own, food: { days: month.whole.days }, weigh: { days: month.pace.n } };
+  return { kind: 'none', own };
 }

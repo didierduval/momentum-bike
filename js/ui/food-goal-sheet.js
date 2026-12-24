@@ -5,6 +5,9 @@
 // 4.21.0 (docs/health/food.md decision 9a): under the segment a small card offers the number the food and weight logs
 // suggest (js/core/food-log-goal.js), when there is one. "Use it" makes it the person's own number, Undo takes it back;
 // nothing is written without that tap.
+// 4.23.0 (decision 9b): while the card has nothing to offer, a box in its place names the worked-out goal an estimate,
+// says what the last 4 weeks of the logs must hold and counts what they hold; once they hold enough, it says what the
+// log found.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -12,7 +15,7 @@ import { MINUS, fmtInt, isNum } from '../core/format.js';
 import { ageOn } from '../core/settings.js';
 import { FAT_CHOICES, FOOD_DEFAULTS, PROTEIN_CHOICES } from '../core/food-settings.js';
 import { dayGoal, kcalFloor, macroTargets, proteinPerKg } from '../core/food-goal.js';
-import { logGoal } from '../core/food-log-goal.js';
+import { LOG_GOAL, logGoal, logStatus } from '../core/food-log-goal.js';
 import { ME } from '../core/height.js';
 import { numberField, segControl, switchControl, uid } from './controls.js';
 import { andBack, logRow, note, of18 } from './tracker-parts.js';
@@ -157,6 +160,36 @@ export function openFoodGoalSheet(ctx, { records = null } = {}) {
       logBox.replaceChildren();
     }
     logBox.hidden = !used && !sug;
+    drawEst(!used && !sug);
+  }
+
+  // ---- 4.23.0: what the log has so far (decision 9b). A box of its own under the card, in the sheet only while it
+  //      has something to say and never beside an offer; it reads, it writes nothing ------------------------------------
+  const estBox = h('div', { class: 'food-est' });
+  const estLine = (key, params, cls = 'food-log__from') => h('p', { class: cls }, t(key, params));
+  /** What the log has so far, or null. Never from a log that could not be read; the rides not known: the counts at most. */
+  const logState = () => (ctx.health.food.loaded?.() === false || ctx.weights?.loaded?.() === false ? null
+    : logStatus({ settings: ctx.settings, weights: ctx.weights?.get?.(), entries: ctx.health.food.entries(), records: known ? list : null,
+      now: Date.now() }));
+  function drawEst(show) {
+    estBox.remove();
+    const st = show ? logState() : null;
+    if (!st || st.kind === 'offer') return;
+    const head = (key) => estLine(key, {}, 'food-log__text');
+    if (st.kind === 'count') {
+      const { foodDays, weighDays, spanDays } = LOG_GOAL;
+      estBox.replaceChildren(...[head(st.own ? 'food.goal.est.own' : 'food.goal.est.worked'),
+        estLine('food.goal.est.wait', { of: fmtInt(foodDays), wof: fmtInt(weighDays) }),
+        estLine('food.goal.est.count', { n: fmtInt(st.food.days), w: fmtInt(st.weigh.days) }),
+        st.weigh.days >= weighDays && st.weigh.span < spanDays && estLine('food.goal.est.span', { n: fmtInt(st.weigh.span), of: fmtInt(spanDays) }),
+        st.food.days < foodDays && st.food.short > 0 && estLine('food.goal.est.short', { n: st.food.short })].filter(Boolean));
+    } else if (st.kind === 'fits') {
+      estBox.replaceChildren(head('food.goal.est.fits'),
+        estLine('food.goal.est.fits.from', { kcal: kcalText(LOG_GOAL.apart), n: fmtInt(st.food.days), w: fmtInt(st.weigh.days) }));
+    } else {
+      estBox.replaceChildren(head('food.goal.est.none'), estLine('food.goal.est.none.why', { kcal: kcalText(LOG_GOAL.apart) }));
+    }
+    logBox.after(estBox);
   }
 
   const split = h('div', { class: 'food-form' });

@@ -171,7 +171,7 @@ const EVERYDAY = {
   en: { 'dark mode': 'set:theme', BMI: 'feature:weight', calories: 'feature:food', barcode: 'feature:food', drink: 'feature:water', run: 'feature:outdoor',
     treadmill: 'machine:treadmill', language: 'set:language', backup: 'set:backup', miles: 'set:units', birthday: 'set:age', password: 'feature:account',
     friend: 'feature:challenges', stats: 'feature:history', records: 'stats:records', mute: 'set:sounds', 'press-up': 'ex:push-up', gobelt: 'ex:goblet-squat',
-    'turn off the sounds': 'set:sounds', 'my exercises': 'place:ownExercises', 'all exercises': 'place:exercises', 'calorie goal': 'set:foodGoal', 'water reminder': 'set:waterRemind', water: 'feature:water',
+    'turn off the sounds': 'set:sounds', 'my exercises': 'place:ownExercises', 'all exercises': 'place:exercises', 'calorie goal': 'set:foodGoal', estimate: 'set:foodGoal', 'water reminder': 'set:waterRemind', water: 'feature:water',
     sync: 'feature:account', 'sign out': 'feature:account', streak: 'feature:history', strava: 'feature:history', steps: 'feature:outdoor', 'run 5 km': 'feature:outdoor',
     youtube: 'place:video', 'race myself': 'place:race', session: 'place:readySessions', kettlebell: 'ex:kettlebell-swing', 'zone 2': 'set:hrZones', 'warm up': 'feature:stretch',
     trophy: 'feature:badges', gemini: 'feature:coach', 'report a problem': 'set:diagnostics', sugar: 'feature:food',
@@ -182,7 +182,7 @@ const EVERYDAY = {
     ami: 'feature:challenges', stats: 'feature:history', pompe: 'ex:push-up', 'mes exercices': 'place:ownExercises', epaule: 'ex:band-overhead-press', 'changer la langue': 'set:language', treadmill: 'machine:treadmill',
     eau: 'feature:water', rapels: 'set:reminders', synchroniser: 'feature:account', 'jours d’affilée': 'feature:history', pas: 'feature:outdoor', 'courir 5 km': 'feature:outdoor',
     youtube: 'place:video', 'contre moi-même': 'place:race', enchaînement: 'place:readySessions', kettlebell: 'ex:kettlebell-swing', gainage: 'ex:plank', 'échauffement': 'feature:stretch',
-    'trophée': 'feature:badges', 'signaler un problème': 'set:diagnostics', sucre: 'feature:food',
+    'trophée': 'feature:badges', 'signaler un problème': 'set:diagnostics', sucre: 'feature:food', estimation: 'set:foodGoal',
     'quoi de neuf': 'set:releases', 'créer un entraînement': 'make:workout', 'nouveau entraînement': 'make:workout',
     'tour de taille': 'feature:measures', mesurer: 'feature:measures', 'masse grasse': 'feature:measures', taille: 'feature:height' },
   de: { Dunkelmodus: 'set:theme', BMI: 'feature:weight', Kalorien: 'feature:food', Strichcode: 'feature:food', trinken: 'feature:water', laufen: 'feature:outdoor',
@@ -190,7 +190,7 @@ const EVERYDAY = {
     Freund: 'feature:challenges', Statistik: 'feature:history', Kniebeugge: 'ex:bodyweight-squat', 'Liegestütz': 'ex:push-up', 'meine Übungen': 'place:ownExercises', treadmill: 'machine:treadmill',
     Wasser: 'feature:water', synchronisieren: 'feature:account', abmelden: 'feature:account', 'Tage in Folge': 'feature:history', Schritte: 'feature:outdoor', 'laufen 5 km': 'feature:outdoor',
     YouTube: 'place:video', 'gegen mich selbst': 'place:race', Kombi: 'place:readySessions', Kettlebell: 'ex:kettlebell-swing', 'Aufwärmen': 'feature:stretch', Pokal: 'feature:badges',
-    'Problem melden': 'set:diagnostics', Zucker: 'feature:food', 'was ist neu': 'set:releases', 'Workout erstellen': 'make:workout',
+    'Problem melden': 'set:diagnostics', Zucker: 'feature:food', 'Schätzung': 'set:foodGoal', 'was ist neu': 'set:releases', 'Workout erstellen': 'make:workout',
     Taille: 'feature:measures', Bauchumfang: 'feature:measures', messen: 'feature:measures', 'Körperfett': 'feature:measures', 'Größe': 'feature:height' },
 };
 

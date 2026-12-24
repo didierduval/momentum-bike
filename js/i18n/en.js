@@ -7216,6 +7216,9 @@ export const STRINGS = Object.freeze({
   'rel.r4221.1': 'Two clips made anew: in “Body bounce” the person really bounces now, up onto the toes, and in “Loose-arm twists” they turn to both sides.',
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees.',
+  // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
+  'rel.r4230.1': 'Calorie goal: from the first day it says that a worked-out goal is an estimate, and it counts what your log has so far. With food on 20 of the last 28 days and a weigh-in on 8 days spread over at least 3 weeks, about 4 weeks of logging, your log can check your goal.',
+  'rel.r4230.2': 'Then it can answer: a number to use, a number close to your goal, or no number to suggest for now. As before: for adults, and not while your plan is gentle.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',
@@ -7311,6 +7314,22 @@ export const STRINGS = Object.freeze({
   'food.goal.log.use': 'Use it',
   'food.goal.log.used': 'Set from your log: {kcal} a day.',
   // ---- end 4.21.0 a number from the log ----
+  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.93) ----
+  'food.goal.line.est': 'an estimate',
+  'food.goal.est.worked': 'Your goal is an estimate.',
+  'food.goal.est.own': 'Your log can check your goal.',
+  'food.goal.est.wait': 'When the last 4 weeks hold food on {of} days and your weight on {wof}, your log can tell whether it fits, or which number fits better.',
+  'food.goal.est.count': 'Up to yesterday: food on {n} days, weight on {w}. Today counts from tomorrow.',
+  'food.goal.est.count.one': 'Up to yesterday: food on {n} day, weight on {w}. Today counts from tomorrow.',
+  'food.goal.est.span': 'First to last weigh-in: {n} of {of} days.',
+  'food.goal.est.short': '{n} days with less than half your usual food logged are not counted.',
+  'food.goal.est.short.one': '1 day with less than half your usual food logged is not counted.',
+  'food.goal.est.fits': 'Your log suggests a number close to your goal.',
+  'food.goal.est.fits.from': 'Less than {kcal} a day apart, from {n} days of food and {w} days with a weigh-in in the last 4 weeks.',
+  'food.goal.est.none': 'Momentum looked at your last 4 weeks and has no number to suggest for now.',
+  'food.goal.est.none.why': 'A number is suggested only when your food and your weight give a clear picture, at least {kcal} from your goal, and never far from the worked-out goal.',
+  'food.goal.line.wait': '4 weeks of logging can check it',
+  // ---- end 4.23.0 the goal is named an estimate ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Add an activity',
   'hand.sub': 'For what you did without the app.',
