@@ -4471,8 +4471,8 @@ export const STRINGS = Object.freeze({
   'ex.neck-roll.cue.3': 'Go slowly from side to side, never back.',
   'ex.neck-roll.voice': 'neck rolls',
   'ex.knee-opener.name': 'Seated knee openers',
-  'ex.knee-opener.cue.1': 'Sit tall, soles of your feet together, hands on your ankles.',
-  'ex.knee-opener.cue.2': 'Let your knees sink open, as far as feels good.',
+  'ex.knee-opener.cue.1': 'Sit tall, feet together, hands on your ankles.',
+  'ex.knee-opener.cue.2': 'Let your knees sink open, soles together, as far as feels good.',
   'ex.knee-opener.cue.3': 'Draw them up together again, without bouncing.',
   'ex.knee-opener.voice': 'seated knee openers',
   'sw.st-morning-mobility.name': 'Morning mobility',
@@ -7220,6 +7220,8 @@ export const STRINGS = Object.freeze({
   'rel.r4223.1': '31 exercises are shown more exactly: new clips, among them for the crunch, the lunges and the jump squat, and new pictures for 13 stretches and poses.',
   // ---- 4.22.4 Four clearer pictures ----
   'rel.r4224.1': 'Clearer pictures for “Tree pose”, “Warrior II”, “Seated forward fold” and “Upper-back stretch”.',
+  // ---- 4.22.5 Five clearer pictures, tips checked in French and German ----
+  'rel.r4225.1': 'Five stretches have clearer pictures, and the exercise tips were checked line by line in French and German.',
   // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
   'rel.r4230.1': 'Calorie goal: from the first day it says that a worked-out goal is an estimate, and it counts what your log has so far. After about 4 weeks of logging (food on 20 of the last 28 days, and a weigh-in on 8 days spread over at least 3 weeks), your log can check your goal.',
   'rel.r4230.2': 'Then it can answer: a number to use, a number close to your goal, or no number to suggest for now. As before: for adults, and not while your plan is gentle.',
@@ -7318,7 +7320,7 @@ export const STRINGS = Object.freeze({
   'food.goal.log.use': 'Use it',
   'food.goal.log.used': 'Set from your log: {kcal} a day.',
   // ---- end 4.21.0 a number from the log ----
-  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.94) ----
+  // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.95) ----
   'food.goal.line.est': 'an estimate',
   'food.goal.est.worked': 'Your goal is an estimate.',
   'food.goal.est.own': 'Your log can check your goal.',

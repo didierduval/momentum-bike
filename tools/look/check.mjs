@@ -67,6 +67,8 @@ async function sheets(app, see, wrong) {
     if (!wanted(name)) continue;
     await app.show(hash);
     for (const x of taps) await app.tap(x);
+    // a sheet that reads its data or its code first comes a moment after the page is still
+    await app.until('!!window.__look.top()', 4000).then(() => app.settle(), () => {});
     if (!await app.run('!!window.__look.top()')) { wrong(name, 'stopped', `no sheet opens after a tap on ${taps.at(-1)}`); continue; }
     await see(name);
     if (!await closeSheets(app)) throw new Error(`${name} did not close`);
@@ -164,6 +166,7 @@ async function open(app, see) {
     ({ ...e, what: { type: 'strength', id: 'st-legs' }, rule: { ...e.rule, days: [i ? 'SA' : 'TU'] } })) })) }))`);
   for (const [name, hash] of [['open-today', '#/today'], ['open-train', '#/workouts']]) {
     await app.show(hash);
+    await app.until(`!!document.querySelector('.upnext-slot [data-kind="open"]')`, 4000).then(() => app.settle(), () => {});
     if (!await app.run(`!!document.querySelector('.upnext-slot [data-kind="open"]')`)) throw new Error('nothing is offered once more');
     await see(name);
   }
