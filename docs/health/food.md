@@ -99,8 +99,9 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    11. *The band*: the number is held to **15 %** around the formula's day.
    12. *Rounded to 50 kcal*, towards the inside when the rounding would leave the band.
    13. *Never under the floor* (decision 4) *with the average day's workouts on top* (rounded up to 50), as the
-       formula's own day never is, *and never over 6,000 kcal*, the most a number of one's own can be (the one case
-       in which the band can be left: a formula's day above 7,059 kcal, which nobody has).
+       formula's own day never is, *and never over 6,000 kcal*, the most a number of one's own can be (the two cases
+       in which the band or this floor can be left: a formula's day above 7,059 kcal, or more than 4,500 kcal of
+       workouts a day on average; nobody has either).
    14. *The words.* Less than 50 kcal from what the log asks for: "Your log suggests about 2100 kcal a day." Else the log
        asks for less, or for more, than the rule gives: "Your log suggests less. A careful step: 1900 kcal a day." (or
        "more"). "Less" is only said for a step down from the goal in use, "more" only for a step up: a number on the
@@ -119,8 +120,9 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    the first 5 weeks of logging, when there is no earlier sum to ask, it is still about a third. What stays: somebody
    who logs only a part of their food, the same way every day, is offered a number in their own way of logging (it
    fits the log it is compared with, and is too low once they log everything): with a fifth missing about 360 kcal a
-   day low, in the worst months 600. And a body that gains weight for weeks without it being fat (water that stays,
-   muscle, a pregnancy) reads as eating too much: about 320 kcal low in 4 of 10 months while it lasts. Neither goes
+   day low, 1 card in 20 more than 600. And a body that gains weight for weeks without it being fat (water that stays,
+   muscle, a pregnancy) reads as eating too much: a card in 7 of 10 months while it lasts, about 320 kcal low in the
+   middle, 300 or more low in 4 of 10 months. Neither goes
    further than the band and the floor, and nothing is written without the tap, so it stays an offer.
    *Also possible:* a new setting "everyday need from the log" with each day's workouts on top; a device still on an
    older version would drop it without a word, and the stored number would go stale as the weight changes.

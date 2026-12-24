@@ -163,8 +163,10 @@ export default trackerView({
   opened(view) {
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) view.offs.push(view.ctx.events.on(type, () => loadRecords(view)));
     const read = loadRecords(view);
+    const here = view.ctx.router.current?.route;
     if (view.query.add) openAddSheet(view.ctx, { meal: MEALS.includes(view.query.meal) ? view.query.meal : null, scanNow: view.query.scan === '1' });
-    // the goal by its link (the search): once the rides and workouts are read, which its number from the log counts
-    else if (view.query.open === 'settings') read.then(() => { if (view.alive) openGoal(view); });
+    // the goal by its link (the search): once the rides and workouts are read, which its number from the log counts, and
+    // only while the address is still this page's (the page itself is taken away a moment after the person has left)
+    else if (view.query.open === 'settings') read.then(() => { if (view.alive && view.ctx.router.current?.route === here) openGoal(view); });
   },
 });

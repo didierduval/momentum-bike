@@ -7198,7 +7198,7 @@ export const STRINGS = Object.freeze({
   'rel.r4200.3': 'Elf weitere Übungen: leichtere Liegestütze auf den Knien, Bewegungen für die Körpermitte auf der Matte und zwei fließende Yoga-Folgen.',
   // ---- 4.21.0 Food and weight in one line (D86) ----
   'rel.r4210.1': 'Essen: Die Karte „Letzte 7 Tage“ endet jetzt mit einer Zeile: dein Schnitt der letzten 4 Wochen und daneben, wie sich dein Gewicht bewegt hat. Tippe darauf für deinen Gewichtsverlauf.',
-  'rel.r4210.2': 'Kalorienziel: Es kann jetzt eine Zahl aus deinen Einträgen vorschlagen, sobald du an 20 der letzten 28 Tage Essen eingetragen und dich an 8 Tagen gewogen hast, verteilt über 3 Wochen. Es sagt nichts, solange dein Ziel passt oder deine Einträge kein klares Bild geben. Tippe auf „Übernehmen“ oder lass es.',
+  'rel.r4210.2': 'Kalorienziel: Es kann jetzt eine Zahl aus deinen Einträgen vorschlagen, sobald du an 20 der letzten 28 Tage Essen eingetragen und dich an 8 Tagen gewogen hast, verteilt über mindestens 3 Wochen. Es sagt nichts, solange dein Ziel passt oder deine Einträge kein klares Bild geben. Tippe auf „Übernehmen“ oder lass es.',
   'rel.r4210.3': 'Es ist nur ein Vorschlag: für Erwachsene, nie unter 1200 oder 1500 kcal, nie mehr als 15 % neben dem berechneten Ziel mit deinen üblichen Workouts.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',

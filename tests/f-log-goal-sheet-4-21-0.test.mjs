@@ -53,7 +53,7 @@ async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, se
     },
     weights: { get: () => weights },
     health: { food: { entries: () => entries }, fasts: { entries: () => [] }, myfoods: { entries: () => [] } },
-    router: { go: (hash) => app.went.push(hash), current: 'food' },
+    router: { go: (hash) => app.went.push(hash), current: { route: 'food', id: null, query: {} } },
     events: { on: () => () => {} },
     db: { rides: { list: async () => {
       app.busy += 1;
@@ -89,7 +89,8 @@ async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, se
    */
   app.settle = async () => {
     let calm = 0;
-    while (calm < 3) {
+    for (let looks = 0; calm < 3; looks += 1) {
+      assert.ok(looks < 500, 'the page did not come to rest');
       await tick(2);
       calm = app.busy === 0 ? calm + 1 : 0;
     }
@@ -360,6 +361,12 @@ test('opened by the search\'s link the sheet waits for the rides and workouts: i
     await app.settle();
     assert.equal(app.sheets.length, 0);
   });
+  // the same a moment earlier: the address is already another page's while the Food page still stands
+  await byLink(c, { rides: daily }, async (app) => {
+    app.ctx.router.current = { route: 'today', id: null, query: {} };
+    await app.settle();
+    assert.equal(app.sheets.length, 0, 'the person has left: nothing opens over the next page');
+  });
 });
 
 test('the card offers what the rule answers, from the sheet\'s own logs', async (c) => {
@@ -420,8 +427,9 @@ test('the sheet: the rule is asked with the food log, the weight log and the day
   const src = read('js/ui/food-goal-sheet.js');
   assert.match(src, /known \? logGoal\(\{ settings: ctx\.settings, weights: ctx\.weights\?\.get\?\.\(\), entries: ctx\.health\.food\.entries\(\), records: list,\n\s*now: Date\.now\(\) \}\) : null/,
     'only with the rides and workouts known');
-  assert.match(read('js/ui/views/food.js'), /else if \(view\.query\.open === 'settings'\) read\.then\(\(\) => \{ if \(view\.alive\) openGoal\(view\); \}\);/,
-    'by its link the sheet opens once the rides are read');
+  assert.match(read('js/ui/views/food.js'), /else if \(view\.query\.open === 'settings'\) read\.then\(\(\) => \{ if \(view\.alive && view\.ctx\.router\.current\?\.route === here\) openGoal\(view\); \}\);/,
+    'by its link the sheet opens once the rides are read, if the person is still there');
+  assert.match(src, /const again = \(\) => openFoodGoalSheet\(ctx, \{ records \}\);/, 'opened again after another sheet, it is told the same about the rides');
   assert.match(src, /await change\(\{ goalOff: false, goalKcal: kcal \}\);/);
   assert.match(src, /await change\(before\);/);
   assert.match(src, /save\(\{ goalKcal: v \}\)\.then\(\(\) => \{ drawSplit\(\); drawLog\(\); \}\)/, 'after a change in the number field the card is drawn again');
