@@ -21,7 +21,10 @@ const expect = (ok, what) => { if (!ok) throw new Error(what); };
 const profile = newProfile();
 let app;
 try {
-  const from = await liveVersion();
+  // one lost request must not become a version called 'no answer'
+  let from = await liveVersion();
+  for (let i = 0; i < 12 && !/^\d/.test(from); i += 1) { await sleep(5000); from = await liveVersion(); }
+  expect(/^\d/.test(from), 'the site does not say its version for a minute');
   expect(from !== to, `${to} is live already: this test starts before the push`);
   app = await openSite(profile.dir);
   await app.open();

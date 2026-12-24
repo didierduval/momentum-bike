@@ -371,10 +371,10 @@ test('the fourteen keys stand in a block of their own after the 4.21.0 block, in
   }
 });
 
-test('What\'s new: two lines after those of 4.22.5, with the house\'s characters', () => {
+test('What\'s new: two lines after those of 4.22.6, with the house\'s characters', () => {
   for (const [lang, dict] of [['en', EN], ['fr', FR], ['de', DE]]) {
     const lines = read(`js/i18n/${lang}.js`).split('\n');
-    const at = lines.findIndex((l) => l.startsWith("  'rel.r4225.1'"));
+    const at = lines.findIndex((l) => l.startsWith("  'rel.r4226.1'"));
     assert.equal(lines[at + 1], '  // ---- 4.23.0 The calorie goal is named an estimate (D88) ----', lang);
     assert.deepEqual(lines.slice(at + 2, at + 4).map((l) => /^ {2}'([^']+)': /.exec(l)?.[1]), ['rel.r4230.1', 'rel.r4230.2'], lang);
     for (const k of ['rel.r4230.1', 'rel.r4230.2']) assert.doesNotMatch(dict[k], /'/, `${lang} ${k}`);

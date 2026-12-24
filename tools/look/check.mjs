@@ -22,12 +22,13 @@ let places = 0;
 
 /** One part of the tour in one language: its own tab, so that a ride does not change the pages. */
 async function tour(look, lang, [part, run, query = '']) {
-  let app, place = part;
-  const fault = (f) => found.push({ lang, place, ...f });
+  let app, place = part, seen = 0;
+  const mine = [];      // what this part finds; it counts when the caller takes it
+  const fault = (f) => mine.push({ lang, place, ...f });
   const see = async (name, must = [], first = '') => {
     place = name;
     if (!wanted(name)) return;
-    places += 1;
+    seen += 1;
     const { faults, used: u } = await app.measure({ must, allow: EXCEPTIONS }, first);
     for (const i of u) used.add(i);
     for (const e of await app.errors()) if (!/^warn: /.test(e)) faults.push({ kind: 'error', at: 'the page', text: '', by: e.split('\n').slice(0, 2).join(' ') });
@@ -44,6 +45,7 @@ async function tour(look, lang, [part, run, query = '']) {
     await app?.close().catch(() => {});
     console.error(`${String(Math.round((Date.now() - began) / 1000)).padStart(4)} s  ${lang} ${part}`);
   }
+  return { mine, seen };
 }
 
 async function pages(app, see, wrong) {
@@ -212,7 +214,17 @@ for (const sign of ['SIGINT', 'SIGTERM']) process.once(sign, () => look.stop().f
 try {
   // a few tabs at once: the waiting is for the page's clock, not for the processor
   const todo = PARTS.flatMap((part) => ask.lang.split(',').map((lang) => [lang, part]));
-  await Promise.all(Array.from({ length: 5 }, async () => { for (let x; (x = todo.shift());) await tour(look, ...x); }));
+  const count = ({ mine, seen }) => { found.push(...mine); places += seen; };
+  const again = [];
+  await Promise.all(Array.from({ length: 5 }, async () => {
+    for (let x; (x = todo.shift());) { const got = await tour(look, ...x); if (got.mine.some((y) => y.kind === 'stopped')) again.push([x, got]); else count(got); }
+  }));
+  // on a busy computer a tap can get lost between the tabs: a part that stopped goes once more, alone. What is broken stops again
+  for (const [x, first] of again) {
+    const got = await tour(look, ...x);
+    if (!got.mine.length) console.log(`(${x[0]} ${x[1][0]} stopped once with the others and is good alone: ${first.mine.find((y) => y.kind === 'stopped').by})`);
+    count(got);
+  }
 } finally { await look.stop(); }
 
 // the same fault in three languages or on ten pages is one line
