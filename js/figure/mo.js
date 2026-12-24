@@ -29,10 +29,10 @@ const REV = Object.freeze({
   'bent-knee-calf-stretch': 2, 'body-bounce': 3, 'bodyweight-squat': 2, 'childs-pose-to-cobra': 2, 'close-knee-push-up': 2,
   'crunch': 2, 'dumbbell-overhead-tricep-extension': 2, 'figure-four-stretch': 2, 'goblet-squat': 2, 'golf-swing': 2,
   'it-band-stretch': 2, 'jump-squat': 2, 'kettlebell-deadlift': 2, 'knee-pike-push-up': 2, 'kneeling-hip-flexor-stretch': 2,
-  'kneeling-shin-stretch': 2, 'kneeling-sit-back': 2, 'kneeling-triceps-press': 2, 'knees-to-chest': 2, 'lateral-lunge': 2,
-  'loose-arm-twist': 2, 'march-and-clap': 2, 'neck-side-stretch': 2, 'pike-push-up': 2, 'reverse-lunge': 2,
-  'seated-forward-fold': 2, 'seated-hamstring-stretch': 2, 'side-lunge-stretch': 2, 'spine-stretch-forward': 2,
-  'split-squat': 2, 'the-hundred': 2, 'tree-pose': 3, 'triangle-pose': 2, 'upper-back-stretch': 2, 'wall-chest-stretch': 2,
+  'kneeling-shin-stretch': 3, 'kneeling-sit-back': 2, 'kneeling-triceps-press': 2, 'knees-to-chest': 3, 'lateral-lunge': 2,
+  'loose-arm-twist': 2, 'march-and-clap': 2, 'neck-side-stretch': 3, 'pike-push-up': 2, 'reverse-lunge': 2,
+  'seated-forward-fold': 2, 'seated-hamstring-stretch': 3, 'side-lunge-stretch': 2, 'spine-stretch-forward': 2,
+  'split-squat': 2, 'the-hundred': 2, 'tree-pose': 3, 'triangle-pose': 2, 'upper-back-stretch': 3, 'wall-chest-stretch': 2,
   'wall-sit': 2, 'warrior-two': 3,
 });
 

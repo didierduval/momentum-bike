@@ -4471,8 +4471,8 @@ export const STRINGS = Object.freeze({
   'ex.neck-roll.cue.3': 'Go slowly from side to side, never back.',
   'ex.neck-roll.voice': 'neck rolls',
   'ex.knee-opener.name': 'Seated knee openers',
-  'ex.knee-opener.cue.1': 'Sit tall, soles of your feet together, hands on your ankles.',
-  'ex.knee-opener.cue.2': 'Let your knees sink open, as far as feels good.',
+  'ex.knee-opener.cue.1': 'Sit tall, feet together, hands on your ankles.',
+  'ex.knee-opener.cue.2': 'Let your knees sink open, soles together, as far as feels good.',
   'ex.knee-opener.cue.3': 'Draw them up together again, without bouncing.',
   'ex.knee-opener.voice': 'seated knee openers',
   'sw.st-morning-mobility.name': 'Morning mobility',
@@ -7220,6 +7220,8 @@ export const STRINGS = Object.freeze({
   'rel.r4223.1': '31 exercises are shown more exactly: new clips, among them for the crunch, the lunges and the jump squat, and new pictures for 13 stretches and poses.',
   // ---- 4.22.4 Four clearer pictures ----
   'rel.r4224.1': 'Clearer pictures for “Tree pose”, “Warrior II”, “Seated forward fold” and “Upper-back stretch”.',
+  // ---- 4.22.5 Five clearer pictures, tips checked in French and German ----
+  'rel.r4225.1': 'Five stretches have clearer pictures, and the exercise tips were checked line by line in French and German.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',
