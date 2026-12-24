@@ -7212,6 +7212,8 @@ export const STRINGS = Object.freeze({
   'rel.r4220.1': 'All 112 exercises come alive: a person shows each movement in a smooth clip, in step with your reps. Exercises you hold are shown in a clear picture.',
   'rel.r4220.2': 'Also without internet: a workout loads its clips when it starts, and the rest comes by itself on Wi-Fi, about 12 MB once.',
   'rel.r4220.3': 'You prefer the simple figure with the working muscles in colour? Settings › Strength › Shown by.',
+  // ---- 4.22.1 Two clips made anew ----
+  'rel.r4221.1': 'Two clips made anew: in “Body bounce” the person really bounces now, up onto the toes, and in “Loose-arm twists” they turn to both sides.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

@@ -7208,6 +7208,8 @@ export const STRINGS = Object.freeze({
   'rel.r4220.1': 'Alle 112 Übungen werden lebendig: Eine Person zeigt jede Bewegung in einem flüssigen Clip, im Takt deiner Wiederholungen. Gehaltene Übungen zeigt ein klares Bild.',
   'rel.r4220.2': 'Auch ohne Internet: Ein Workout lädt seine Clips beim Start, der Rest kommt im WLAN von selbst, einmal etwa 12 MB.',
   'rel.r4220.3': 'Lieber die einfache Figur mit den arbeitenden Muskeln in Farbe? Einstellungen › Kraft › Gezeigt von.',
+  // ---- 4.22.1 Two clips made anew ----
+  'rel.r4221.1': 'Zwei Clips neu gemacht: Bei „Lockeres Wippen“ federt die Person jetzt wirklich bis auf die Zehenspitzen, bei „Drehen mit lockeren Armen“ dreht sie sich zu beiden Seiten.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',

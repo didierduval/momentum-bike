@@ -12302,6 +12302,14 @@ The words of §7.95. `tests/release-log.test.mjs` checks the lines of What's new
 | `wopt.figureLook.simple` | Simple figure | Figure simple | Einfache Figur |
 | `wopt.figureLook.help` | Person: a clip of the exercise, made with AI (Google Gemini), about 0.1 MB, loaded once. Simple figure: drawn, with the working muscles in colour. | Une personne : un clip de l’exercice, fait avec l’IA (Google Gemini), environ 0,1 Mo, chargé une fois. Figure simple : dessinée, avec les muscles qui travaillent en couleur. | Person: ein Clip der Übung, mit KI gemacht (Google Gemini), etwa 0,1 MB, einmal geladen. Einfache Figur: gezeichnet, mit den arbeitenden Muskeln in Farbe. |
 
+### 9.90 4.22.1: Two clips made anew
+
+The rider saw that in the body bounce only one arm moved (its two pictures stood equally high). `tests/release-log.test.mjs` checks the line.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4221.1` | Two clips made anew: in “Body bounce” the person really bounces now, up onto the toes, and in “Loose-arm twists” they turn to both sides. | Deux clips refaits : dans « Rebonds souples », la personne rebondit vraiment, jusque sur la pointe des pieds, et dans « Rotations bras relâchés », elle tourne des deux côtés. | Zwei Clips neu gemacht: Bei „Lockeres Wippen“ federt die Person jetzt wirklich bis auf die Zehenspitzen, bei „Drehen mit lockeren Armen“ dreht sie sich zu beiden Seiten. |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with

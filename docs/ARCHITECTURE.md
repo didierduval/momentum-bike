@@ -2652,7 +2652,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A cache of its own** (`momentum-mo-1`, sw.js `kept()`): 12 MB would make every update slow and a first start fail on a weak
   connection, and none of it changes from release to release. So no file of `assets/mo/` is in PRECACHE; each is kept from
   its first use on, and the cache stays when a new version comes. The price: **a file made anew needs a new address**, `REV`
-  in js/figure/mo.js. And because a file stays for good, only a whole one is kept: a webp says its length, an mp4's boxes add
+  in js/figure/mo.js (first used in 4.22.1: two clips made anew). And because a file stays for good, only a whole one is kept: a webp says its length, an mp4's boxes add
   up to theirs (GitHub Pages has sent cut files). A cut one is asked for again past the browser's own copy.
   `saveMo()` fills it ahead: a workout's files when it starts, all of them 15 s after the start, the start and end pictures
   instead of the clips when the rider sees still ones. A lost file comes last, four misses in a row end it, and so does the first

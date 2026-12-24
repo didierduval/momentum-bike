@@ -7208,6 +7208,8 @@ export const STRINGS = Object.freeze({
   'rel.r4220.1': 'Les 112 exercices prennent vie : une personne montre chaque mouvement dans un clip fluide, au rythme de tes répétitions. Les exercices à tenir ont une image claire.',
   'rel.r4220.2': 'Même sans internet : une séance charge ses clips au démarrage, et le reste arrive tout seul en Wi-Fi, environ 12 Mo une seule fois.',
   'rel.r4220.3': 'Tu préfères la figure simple, avec les muscles qui travaillent en couleur ? Réglages › Renfo › Montré par.',
+  // ---- 4.22.1 Two clips made anew ----
+  'rel.r4221.1': 'Deux clips refaits : dans « Rebonds souples », la personne rebondit vraiment, jusque sur la pointe des pieds, et dans « Rotations bras relâchés », elle tourne des deux côtés.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',

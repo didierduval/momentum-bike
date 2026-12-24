@@ -24,7 +24,7 @@ const HELD = `
 // </list>
 
 /** A file made anew: exercise → 2, 3 …; the new address passes the copy a phone keeps for good. */
-const REV = Object.freeze({});
+const REV = Object.freeze({ 'body-bounce': 2, 'loose-arm-twist': 2 });
 
 /** The folder, under the app's address (sw.js MO_DIR keeps it in a cache of its own). */
 export const MO_DIR = 'assets/mo/';
