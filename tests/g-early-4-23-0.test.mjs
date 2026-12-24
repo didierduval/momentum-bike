@@ -98,6 +98,31 @@ test('the counts are not capped, and the days between are there also when the ru
   assert.deepEqual(logStatus(month({ entries: meals([...range(-40, -29), ...YOUNG], 2100), weights: weighed([-40, -35, -29, -5, -1]) })), count(9, 0, 2, 4));
 });
 
+test('the 4 weeks go from midnight to midnight: the first one is in them, today\'s is not', () => {
+  const first = { entries: [{ id: 'w0', at: day(-28, 0, 0), kg: 80 }, ...weighed(EIGHT.slice(1, 7)).entries] };
+  assert.deepEqual(logStatus(month({ weights: first })), count(28, 0, 7, 24), '00:00 of the first day to 07:00 of day -4: 24.3 days');
+  const last = { entries: [...weighed(EIGHT.slice(0, 7)).entries, { id: 'w0', at: day(0, 0, 0), kg: 80 }] };
+  assert.deepEqual(logStatus(month({ weights: last })), count(28, 0, 7, 24), '00:00 today is today\'s');
+});
+
+test('one weigh-in a day goes by the local day, not the UTC day', () => {
+  // 23:30 and 00:30 are two days in Paris and one in UTC
+  const nights = { entries: [{ id: 'n1', at: day(-10, 23, 30), kg: 80 }, { id: 'n2', at: day(-9, 0, 30), kg: 80 }] };
+  assert.deepEqual(logStatus(month({ weights: nights })), count(28, 0, 2, 0));
+});
+
+test('the weigh-ins given newest first: the same counts, the first of a day by its time', () => {
+  const late = [...weighed([-21, -18, -15, -12, -9, -6, -3, -1]).entries, { id: 'wl', at: day(-1, 21), kg: 80 }];
+  assert.deepEqual(logStatus(month({ weights: { entries: late.reverse() } })), count(28, 0, 8, 20));
+});
+
+test('a day whose food adds up to 0 kcal is a day with food, and not one logged to its end', () => {
+  assert.deepEqual(logStatus(month({ entries: meals(YOUNG, (d) => (d === -5 ? 0 : 2100)) })), count(8, 1, 8, 27));
+  // the rule reads it the same way: 27 days of 2380 and one of 0 are 2295 a day over every day with food
+  const zero = month({ entries: meals(ALL, (d) => (d === -5 ? 0 : 2380)), food: { goalKcal: 2100 } });
+  assert.equal(logGoal(zero).kcal, 2300, 'what every day with food asks for, not 2380');
+});
+
 test('exactly half of the middle day counts, a little less does not; the middle day is the median', () => {
   const low = (kcal) => meals(YOUNG, (d) => (d === -5 ? kcal : 2400));
   assert.deepEqual(logStatus(month({ entries: low(1200) })), count(9, 0, 8, 27));
@@ -105,8 +130,8 @@ test('exactly half of the middle day counts, a little less does not; the middle 
   // 1000, 1000, 1000, 1000, 5000: the median 1000 (no day is short), the mean 1800
   assert.deepEqual(logStatus(month({ entries: meals(range(-5, -1), (d) => (d === -1 ? 5000 : 1000)) })), count(5, 0, 8, 27));
   assert.deepEqual(logStatus(month({ entries: meals(range(-5, -1), (d) => (d === -1 ? 850 : 1800)) })), count(4, 1, 8, 27), 'the mean 1610 would let 850 count');
-  // 900, 1000, 2000, 2000: of an even count, the mean of the two middle ones, 1500, so 900 is over its half
-  assert.deepEqual(logStatus(month({ entries: meals(range(-4, -1), (d) => ({ '-4': 900, '-3': 1000 })[d] ?? 2000) })), count(4, 0, 8, 27));
+  // 700, 1000, 2000, 2000: of an even count, the mean of the two middle ones, 1500, so 700 is under its half; with 1000 it would count
+  assert.deepEqual(logStatus(month({ entries: meals(range(-4, -1), (d) => ({ '-4': 700, '-3': 1000 })[d] ?? 2000) })), count(3, 1, 8, 27));
 });
 
 test('a day with less than half of the middle day is not counted, and the count says how many there are', () => {
@@ -132,6 +157,12 @@ test('the 4 weeks hold enough: an offer exactly when logGoal() answers, and with
   }
 });
 
+test('the offer comes before "fits": 190 from the goal in use, and the rule\'s own number 200 away', () => {
+  const o = { kcal: 2210, food: { goalKcal: 2400 } };
+  assert.equal(logGoal(month(o)).kcal, 2200);
+  assert.deepEqual(logStatus(month(o)), { kind: 'offer', own: true, goal: logGoal(month(o)) });
+});
+
 test('the 4 weeks hold enough, no offer: "fits" when the goal in use is less than 200 from what the log asks for', () => {
   for (const kcal of [2380, 2300, 2190, 2181, 2570]) {
     assert.equal(logGoal(month({ kcal })), null, `${kcal}`);
@@ -141,6 +172,15 @@ test('the 4 weeks hold enough, no offer: "fits" when the goal in use is less tha
   assert.deepEqual(logStatus(month({ kcal: 2950, food: { goalKcal: 2900 } })), { ...FITS, own: true });
   // judged without the look two weeks back: 6 weeks at 2380 fit, whatever the earlier weeks said
   assert.deepEqual(logStatus(month({ entries: meals(LONG, 2380), weights: weighed(LONG) })), { ...FITS, weigh: { days: 28 } });
+});
+
+test('"fits" names the weigh-in days of the rule\'s own line, also in the 4 weeks with the night the clocks go back', () => {
+  // 9 days with a weigh-in, the first more than 28 times 24 hours before the last: the rule's line holds 8
+  const on = (d, h, m = 0) => new Date(2026, 10, 10 + d, h, m).getTime();
+  const at = [on(-28, 0, 10), ...[-25, -22, -19, -16, -13, -10, -7].map((d) => on(d, 7)), on(-1, 23, 50)];
+  const nine = { entries: at.map((x, i) => ({ id: `c${i}`, at: x, kg: 80 })) };
+  const food = meals(ALL, 2380).map((e, i) => ({ ...e, at: on(ALL[i], 12) }));
+  assert.deepEqual(logStatus(month({ entries: food, weights: nine, now: on(0, 18, 42) })), FITS);
 });
 
 test('"fits" only when both ways to read the days with little food give a day less than 200 from the goal in use', () => {
@@ -233,6 +273,7 @@ test('the rides and workouts not known: the counts at most, never an answer', ()
   assert.equal(logStatus(month({ records: undefined })), null);
   assert.equal(logStatus(month({ records: null, kcal: 2380 })), null, 'not even "fits"');
   assert.deepEqual(logStatus(month({ records: null, entries: meals(YOUNG, 2100), weights: weighed([-9, -5, -1]) })), count(9, 0, 3, 8));
+  for (const records of [{}, 'none', 0, { length: 3 }]) assert.equal(logStatus(month({ records })), null, `no list: ${JSON.stringify(records)}`);
 });
 
 test('logAsked(): whether the log can ever answer this person, whatever the log holds', () => {

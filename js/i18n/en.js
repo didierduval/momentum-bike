@@ -7217,7 +7217,7 @@ export const STRINGS = Object.freeze({
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Eight exercises are shown and explained more exactly, among them “Golf swings”, “March and clap”, “Body bounce”, “Child’s pose to cobra” and the push-ups on your knees.',
   // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
-  'rel.r4230.1': 'Calorie goal: from the first day it says that a worked-out goal is an estimate, and it counts what your log has so far. With food on 20 of the last 28 days and a weigh-in on 8 days spread over at least 3 weeks, about 4 weeks of logging, your log can check your goal.',
+  'rel.r4230.1': 'Calorie goal: from the first day it says that a worked-out goal is an estimate, and it counts what your log has so far. After about 4 weeks of logging (food on 20 of the last 28 days, and a weigh-in on 8 days spread over at least 3 weeks), your log can check your goal.',
   'rel.r4230.2': 'Then it can answer: a number to use, a number close to your goal, or no number to suggest for now. As before: for adults, and not while your plan is gentle.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',

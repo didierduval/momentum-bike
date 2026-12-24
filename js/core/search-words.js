@@ -189,9 +189,9 @@ export const MAKE_WORDS = Object.freeze({
 
 /** The trackers' own settings (js/ui/search-index.js TRACKER_SETTINGS). @type {WordTable} */
 export const TRACKER_WORDS = Object.freeze({
-  foodGoal: ['calorie target, kcal goal, daily calories, calories a day, estimate, calorie estimate',
-    'objectif kcal, calories par jour, besoin calorique, estimation, estimation des calories',
-    'Kalorienbedarf, Kalorien am Tag, kcal Ziel, Tagesziel, Schätzung, geschätzte Kalorien'],
+  foodGoal: ['calorie target, kcal goal, daily calories, calories a day, estimate',
+    'objectif kcal, calories par jour, besoin calorique, estimation',
+    'Kalorienbedarf, Kalorien am Tag, kcal Ziel, Tagesziel, Schätzung'],
   waterGoal: ['water goal, drinking goal, glass size, litres a day', 'objectif d’eau, taille du verre, litres par jour',
     'Trinkziel, Wasserziel, Glasgröße, Liter am Tag'],
   waterRemind: ['water reminder, drink reminder, remind me to drink, alarm', 'rappel eau, rappel de boire, me rappeler de boire, alarme',

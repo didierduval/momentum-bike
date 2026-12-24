@@ -140,7 +140,7 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    | "Worked out", while the 28 days before today hold too little | "an estimate" and "4 weeks of logging can check it" | Box: "Your goal is an estimate.", what the last 4 weeks must hold (food on 20 days, the weight on 8), and "Up to yesterday: food on 9 days, weight on 3. Today counts from tomorrow." |
    | The same with "My number" | nothing new | Box: "Your log can check your goal.", then the same two lines |
    | One of these two, with 8 or more days with a weigh-in, but under 21 days from the first to the last | as above | One more line: "First to last weigh-in: 8 of 21 days." |
-   | One of the first two, with under 20 days that count, and days that do not | as above | One more line: "8 days with less than half your usual food logged are not counted." |
+   | One of the first two, with days that do not count | as above | One more line: "8 days with less than half your usual food logged are not counted." |
    | The 4 weeks hold enough and the rule gives a number | as above | The card of 9a alone, word for word; no box, also after "Use it" and after Undo |
    | They hold enough, no number, and both readings of the log are believed and under 200 kcal from the goal in use | as above | Box: "Your log suggests a number close to your goal.", with the 200 kcal and the days it stands on |
    | They hold enough, every other case | as above | Box: "Momentum looked at your last 4 weeks and has no number to suggest for now.", and when it suggests one |
@@ -349,8 +349,16 @@ light: the word and the line on the Food page, and the box of decision 9b in eac
 the screen. The new `logGoal()` was compared with that of 4.21.0 on 12,000 random made-up months: the same answer in
 every one, a number in 2,622 of them. When the answers come (decision 9b) was counted on made-up people.
 
-**Not checked for 4.23.0:** a real person over 4 weeks, and a phone. The answer follows the last 4 weeks each time the
-sheet is drawn, so it can change between two looks: on about 8 of 100 days for the made-up people.
+Checked on the built app 4.23.0, with made-up people and logs only:
+
+- The rule against a second version of it, written on its own from the description: 91,000 random months in 9 time zones, and
+  a fine grid at the edges of "close". 0 differences.
+- The new `logGoal()` against that of 4.21.0 on 290,000 random months: 0 differences.
+- The pages in a real browser: at 320×648 in English, French and German, dark and light, and at 360×800 and 768×1024.
+
+**Not checked for 4.23.0:** a phone, the Android app, a real screen reader, and a real person over 4 weeks. The answer
+follows the last 4 weeks each time the sheet is drawn, so it can change between two looks: on about 8 of 100 days for the
+made-up people.
 
 **Not checked:** a barcode in front of the live camera or Google's scanner, a real photo, real AI answers, and the
 sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then 1.4.0, on 13 December: good.)
@@ -366,3 +374,7 @@ sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then
 - The look two weeks back (step 9 of decision 9a) cannot act before about day 36 of logging.
 - The foot note of the goal sheet, "An estimate: real needs differ by 10% or more …", also stands under a number of one's
   own.
+- In the 4 weeks with the night the clocks go back, a weigh-in more than 28 times 24 hours before the last one is not in the
+  weight's line, so the count and "close" read one day less.
+- A goal sheet left open keeps its counts over midnight, or when a sync brings entries, until the next tap.
+- With thousands of rides, a draw of the goal sheet whose answer is "close" or "no number" asks the rule twice.

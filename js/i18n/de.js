@@ -7213,8 +7213,8 @@ export const STRINGS = Object.freeze({
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Acht Übungen sind genauer gezeigt und erklärt, darunter „Golfschwünge“, „Marschieren mit Klatschen“, „Lockeres Wippen“, „Vom Kind zur Kobra“ und die Liegestütze auf den Knien.',
   // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
-  'rel.r4230.1': 'Kalorienziel: Vom ersten Tag an sagt es, dass ein berechnetes Ziel eine Schätzung ist, und zählt mit, was deine Einträge schon hergeben. Mit Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen, verteilt über mindestens 3 Wochen, also nach etwa 4 Wochen, können deine Einträge dein Ziel prüfen.',
-  'rel.r4230.2': 'Danach kann es antworten: eine Zahl zum Übernehmen, eine Zahl nahe an deinem Ziel oder im Moment keine Zahl. Wie bisher: für Erwachsene, und nicht, solange dein Plan sanft ist.',
+  'rel.r4230.1': 'Kalorienziel: Vom ersten Tag an sagt es, dass ein berechnetes Ziel eine Schätzung ist, und zählt mit, was deine Einträge schon hergeben. Nach etwa 4 Wochen (Essen an 20 der letzten 28 Tage und Wiegen an 8 Tagen, verteilt über mindestens 3 Wochen) können deine Einträge dein Ziel prüfen.',
+  'rel.r4230.2': 'Danach ist eine Antwort möglich: eine Zahl zum Übernehmen, eine Zahl nahe an deinem Ziel oder im Moment keine Zahl. Wie bisher: für Erwachsene, und nicht, solange dein Plan sanft ist.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Erinnerungen',
   'rem.title.help': 'Alle Erinnerungen an einem Ort, für deinen Kalender',
@@ -7324,7 +7324,7 @@ export const STRINGS = Object.freeze({
   'food.goal.est.fits.from': 'Weniger als {kcal} am Tag Unterschied, aus {n} Tagen Essen und {w} Tagen mit Wiegen in den letzten 4 Wochen.',
   'food.goal.est.none': 'Momentum hat sich deine letzten 4 Wochen angesehen und schlägt im Moment keine Zahl vor.',
   'food.goal.est.none.why': 'Eine Zahl gibt es nur, wenn dein Essen und dein Gewicht ein klares Bild geben, mindestens {kcal} von deinem Ziel entfernt, und nie weit vom berechneten Ziel.',
-  'food.goal.line.wait': '4 Wochen Einträge können sie prüfen',
+  'food.goal.line.wait': 'mit Einträgen aus 4 Wochen prüfbar',
   // ---- end 4.23.0 the goal is named an estimate ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Aktivität hinzufügen',

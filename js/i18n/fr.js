@@ -7213,8 +7213,8 @@ export const STRINGS = Object.freeze({
   // ---- 4.22.2 Eight exercises shown more exactly ----
   'rel.r4222.1': 'Huit exercices sont montrés et expliqués plus exactement, dont « Swings de golf », « Marche en tapant des mains », « Rebonds souples », « De l’enfant au cobra » et les pompes sur les genoux.',
   // ---- 4.23.0 The calorie goal is named an estimate (D88) ----
-  'rel.r4230.1': 'Objectif de calories : dès le premier jour, il dit qu’un objectif calculé est une estimation et compte ce que tu as déjà noté. Avec des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur au moins 3 semaines, soit environ 4 semaines, ce que tu notes peut vérifier ton objectif.',
-  'rel.r4230.2': 'Ensuite, il peut répondre : un chiffre à prendre, un chiffre proche de ton objectif, ou pas de chiffre à proposer pour l’instant. Comme avant : pour les adultes, et pas tant que ton plan est doux.',
+  'rel.r4230.1': 'Objectif de calories : dès le premier jour, il dit qu’un objectif calculé est une estimation et compte ce que tu as déjà noté. Après environ 4 semaines (des repas notés 20 jours sur les 28 derniers et 8 jours avec pesée, répartis sur au moins 3 semaines), ce que tu notes peut servir à vérifier ton objectif.',
+  'rel.r4230.2': 'Ensuite, une réponse est possible : un chiffre à prendre, un chiffre proche de ton objectif, ou pas de chiffre à proposer pour l’instant. Comme avant : pour les adultes, et pas tant que ton plan est doux.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Rappels',
   'rem.title.help': 'Tous les rappels au même endroit, pour ton agenda',
@@ -7313,7 +7313,7 @@ export const STRINGS = Object.freeze({
   // ---- 4.23.0 the goal is named an estimate, and the goal sheet says what the log has so far (UX §7.96, §9.93) ----
   'food.goal.line.est': 'une estimation',
   'food.goal.est.worked': 'Ton objectif est une estimation.',
-  'food.goal.est.own': 'Ce que tu notes peut vérifier ton objectif.',
+  'food.goal.est.own': 'Ce que tu notes peut servir à vérifier ton objectif.',
   'food.goal.est.wait': 'Quand les 4 dernières semaines comptent {of} jours de repas et {wof} jours avec pesée, ce que tu as noté peut dire s’il convient, ou quel chiffre irait mieux.',
   'food.goal.est.count': 'Jusqu’à hier : {n} jours de repas, {w} avec pesée. Aujourd’hui compte à partir de demain.',
   'food.goal.est.count.one': 'Jusqu’à hier : {n} jour de repas, {w} avec pesée. Aujourd’hui compte à partir de demain.',
@@ -7324,7 +7324,7 @@ export const STRINGS = Object.freeze({
   'food.goal.est.fits.from': 'Moins de {kcal} par jour d’écart, d’après {n} jours de repas et {w} jours avec pesée ces 4 dernières semaines.',
   'food.goal.est.none': 'Momentum a regardé tes 4 dernières semaines et n’a pas de chiffre à proposer pour l’instant.',
   'food.goal.est.none.why': 'Un chiffre n’est proposé que si tes repas et ton poids donnent une image claire, à au moins {kcal} de ton objectif, et jamais loin de l’objectif calculé.',
-  'food.goal.line.wait': '4 semaines notées peuvent la vérifier',
+  'food.goal.line.wait': 'vérifiable avec 4 semaines de suivi',
   // ---- end 4.23.0 the goal is named an estimate ----
   // ---- 4.19.0 an activity added by hand (js/core/hand.js, js/ui/hand-sheet.js, js/ui/hand-words.js; UX §7.92) ----
   'hand.add': 'Ajouter une activité',

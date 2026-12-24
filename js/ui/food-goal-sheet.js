@@ -182,7 +182,7 @@ export function openFoodGoalSheet(ctx, { records = null } = {}) {
         estLine('food.goal.est.wait', { of: fmtInt(foodDays), wof: fmtInt(weighDays) }),
         estLine('food.goal.est.count', { n: fmtInt(st.food.days), w: fmtInt(st.weigh.days) }),
         st.weigh.days >= weighDays && st.weigh.span < spanDays && estLine('food.goal.est.span', { n: fmtInt(st.weigh.span), of: fmtInt(spanDays) }),
-        st.food.days < foodDays && st.food.short > 0 && estLine('food.goal.est.short', { n: st.food.short })].filter(Boolean));
+        st.food.short > 0 && estLine('food.goal.est.short', { n: st.food.short })].filter(Boolean));
     } else if (st.kind === 'fits') {
       estBox.replaceChildren(head('food.goal.est.fits'),
         estLine('food.goal.est.fits.from', { kcal: kcalText(LOG_GOAL.apart), n: fmtInt(st.food.days), w: fmtInt(st.weigh.days) }));

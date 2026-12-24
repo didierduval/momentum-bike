@@ -34,14 +34,9 @@ const ride = (d, kcal) => ({ id: `r${d}`, startedAt: day(d, 9), endedAt: day(d, 
  * `records`: the rides and workouts the sheet is told (null: not known). `open`: another way to open it; the Food page
  * then reads `rides` from the store (null: the read fails).
  */
-async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, setup = {}, weights = weighed(), records = [], rides = [], open = null, hash = null,
+async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, setup = {}, weights = weighed(), records = [], rides = [], open = null,
   entries = null, unread = {}, kv = null }, run) {
-  const keep = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), CSS: Object.getOwnPropertyDescriptor(globalThis, 'CSS'),
-    location: Object.getOwnPropertyDescriptor(globalThis, 'location') };
-  globalThis.document = fakeDocument();
-  if (hash) globalThis.location = { hash };   // the address, where a test moves it
-  globalThis.CSS = { escape: (s) => String(s) };
-  c.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const keep = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), CSS: Object.getOwnPropertyDescriptor(globalThis, 'CSS') };
   entries ??= meals(days, kcal);
   const app = { saved: [], said: [], sheets: [], went: [], busy: 0 };
   app.ctx = {
@@ -117,16 +112,19 @@ async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, se
     input.fire('change');
     await app.settle();
   };
-  if (kv) {
-    const warn = console.warn;
-    console.warn = () => {};   // a store says aloud that it could not read
-    app.ctx.health = createHealthStores({ kv });
-    app.ctx.weights = createWeightStore({ kv });
-    await app.ctx.health.load();
-    await app.ctx.weights.load();
-    console.warn = warn;
-  }
   try {
+    globalThis.document = fakeDocument();
+    globalThis.CSS = { escape: (s) => String(s) };
+    c.mock.timers.enable({ apis: ['Date'], now: NOW });
+    if (kv) {
+      const warn = console.warn;
+      console.warn = () => {};   // a store says aloud that it could not read
+      app.ctx.health = createHealthStores({ kv });
+      app.ctx.weights = createWeightStore({ kv });
+      await app.ctx.health.load();
+      await app.ctx.weights.load();
+      console.warn = warn;
+    }
     if (open) open(app);
     else openFoodGoalSheet(app.ctx, { records });
     await run(app);
@@ -177,6 +175,8 @@ test('while the 4 weeks hold too little: the rule\'s own counts, as they are', a
     'both counts are there: the line that says what is still missing'));
   await onSheet(c, { days: range(-9, -1), weights: weighed(range(-9, -1)) }, async (app) => assert.deepEqual(app.est(), [WORKED, WAIT, counted(9, 9), 'First to last weigh-in: 8 of 21 days.']));
   await onSheet(c, { days: range(-9, -1), weights: weighed(range(-7, -1)) }, async (app) => assert.deepEqual(app.est(), [WORKED, WAIT, counted(9, 7)], 'under 8 weigh-in days: no line about the days between'));
+  await onSheet(c, { weights: weighed(range(-8, -1)) }, async (app) => assert.deepEqual(app.est(), [WORKED, WAIT, counted(28, 8), 'First to last weigh-in: 7 of 21 days.'],
+    'exactly 8 weigh-in days: the days between are what is still missing'));
 });
 
 test('days with less than half of the usual food: the line that says why the count is lower', async (c) => {
@@ -186,6 +186,12 @@ test('days with less than half of the usual food: the line that says why the cou
     [WORKED, WAIT, counted(19, 8), '8 days with less than half your usual food logged are not counted.']));
   const one = ALL.slice(9).map((d) => ({ id: `f${d}`, at: day(d), meal: 'lunch', name: 'Made-up meal', n: { kcal: d === -3 ? 600 : 2100 } }));
   await onSheet(c, { entries: one }, async (app) => assert.deepEqual(app.est(), [WORKED, WAIT, counted(18, 8), '1 day with less than half your usual food logged is not counted.']));
+  // also when enough days count: the Food page says 28 days for the same log
+  const low = (days) => ALL.map((d) => ({ id: `f${d}`, at: day(d), meal: 'lunch', name: 'Made-up meal', n: { kcal: days.includes(d) ? 700 : 2100 } }));
+  await onSheet(c, { entries: low([-25, -20, -15, -10, -5]), weights: weighed([-9, -5, -1]) }, async (app) => assert.deepEqual(app.est(),
+    [WORKED, WAIT, counted(23, 3), '5 days with less than half your usual food logged are not counted.']));
+  await onSheet(c, { entries: eat(ALL), weights: weighed([-28, -24, -20, -16, -12, -8, -4]) }, async (app) => assert.deepEqual(app.est(),
+    [WORKED, WAIT, counted(20, 7), '8 days with less than half your usual food logged are not counted.'], '20 days count, the weight is short'));
   await onSheet(c, { entries: eat(ALL) }, async (app) => assert.deepEqual([app.est(), app.lines()], [NONE, null], 'enough days count: an answer, and the goal between two readings 629 apart is not called close'));
   const some = ALL.map((d) => ({ id: `f${d}`, at: day(d), meal: 'lunch', name: 'Made-up meal', n: { kcal: d >= -16 && d % 4 === 0 ? 1000 : 2380 } }));
   await onSheet(c, { entries: some }, async (app) => assert.deepEqual(app.est(),
@@ -217,6 +223,13 @@ test('the 4 weeks hold enough and there is no number: one neutral answer, with n
     assert.deepEqual(app.est(), NONE, JSON.stringify(o));
     assert.doesNotMatch(app.est().join(' '), /\bless\b|\bmore\b|missing|water|scale/i);
     assert.equal(app.lines(), null);
+  });
+});
+
+test('the box is plain text in each of its three states: no aria-live, no role', async (c) => {
+  for (const [first, o] of [[WORKED, { days: range(-9, -1), weights: weighed([-9, -5, -1]) }], [FITS[0], { kcal: 2380 }], [NONE[0], { kcal: 1200 }]]) await onSheet(c, o, async (app) => {
+    assert.equal(app.est()[0], first);
+    for (const el of [app.box(), ...app.box().children]) assert.deepEqual([el.getAttribute('aria-live'), el.getAttribute('role')], [null, null], first);
   });
 });
 
@@ -344,7 +357,7 @@ test('the fourteen texts in three languages: no unit in a text, the house\'s apo
     assert.doesNotMatch(dict['food.goal.est.wait'], /^(After|Après|Nach) /, 'the promise goes by what the 4 weeks hold, not by time');
     assert.doesNotMatch(dict['food.goal.line.wait'], /\{/, 'the line of the Food page holds no count');
   }
-  assert.deepEqual([EN, FR, DE].map((dict) => dict['food.goal.line.wait']), ['4 weeks of logging can check it', '4 semaines notées peuvent la vérifier', '4 Wochen Einträge können sie prüfen']);
+  assert.deepEqual([EN, FR, DE].map((dict) => dict['food.goal.line.wait']), ['4 weeks of logging can check it', 'vérifiable avec 4 semaines de suivi', 'mit Einträgen aus 4 Wochen prüfbar']);
 });
 
 test('the fourteen keys stand in a block of their own after the 4.21.0 block, in the same order in the three files', () => {
