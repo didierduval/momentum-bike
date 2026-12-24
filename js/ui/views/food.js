@@ -38,6 +38,11 @@ async function loadRecords(view) {
 const goalOf = (view, day, now) => dayGoal({ settings: view.ctx.settings, weights: view.ctx.weights?.get?.(), records: view.state.records ?? [], now, day });
 /** The goal sheet. While the rides and workouts are not read it gets none: its number from the log counts them. */
 const openGoal = (view) => openFoodGoalSheet(view.ctx, { records: view.state.records ?? null });
+/**
+ * Where the person is: the router's page and the page the address names. When they leave, the address changes first, the
+ * router a moment later, and the page is taken away last.
+ */
+const place = (view) => `${view.ctx.router.current?.route ?? ''} ${String(globalThis.location?.hash ?? '').replace(/^#\/?/, '').split(/[/?]/)[0]}`;
 
 /** The day's card: the ring, what is left, the three macros, and Add. */
 function hero(view, { day, list, goal, now }) {
@@ -163,10 +168,10 @@ export default trackerView({
   opened(view) {
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) view.offs.push(view.ctx.events.on(type, () => loadRecords(view)));
     const read = loadRecords(view);
-    const here = view.ctx.router.current?.route;
+    const here = place(view);
     if (view.query.add) openAddSheet(view.ctx, { meal: MEALS.includes(view.query.meal) ? view.query.meal : null, scanNow: view.query.scan === '1' });
     // the goal by its link (the search): once the rides and workouts are read, which its number from the log counts, and
-    // only while the address is still this page's (the page itself is taken away a moment after the person has left)
-    else if (view.query.open === 'settings') read.then(() => { if (view.alive && view.ctx.router.current?.route === here) openGoal(view); });
+    // only while the person is still here (the page itself is taken away a moment after they have left)
+    else if (view.query.open === 'settings') read.then(() => { if (view.alive && place(view) === here) openGoal(view); });
   },
 });

@@ -33,9 +33,11 @@ const ride = (d, kcal) => ({ id: `r${d}`, startedAt: day(d, 9), endedAt: day(d, 
  * `records`: the rides and workouts the sheet is told (null: not known). `open`: another way to open it; the Food page
  * then reads `rides` from the store (null: the read fails).
  */
-async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, setup = {}, weights = weighed(), records = [], rides = [], open = null }, run) {
-  const keep = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), CSS: Object.getOwnPropertyDescriptor(globalThis, 'CSS') };
+async function onSheet(c, { kcal = 2100, days = ALL, profile = {}, food = {}, setup = {}, weights = weighed(), records = [], rides = [], open = null, hash = null }, run) {
+  const keep = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), CSS: Object.getOwnPropertyDescriptor(globalThis, 'CSS'),
+    location: Object.getOwnPropertyDescriptor(globalThis, 'location') };
   globalThis.document = fakeDocument();
+  if (hash) globalThis.location = { hash };   // the address, where a test moves it
   globalThis.CSS = { escape: (s) => String(s) };
   c.mock.timers.enable({ apis: ['Date'], now: NOW });
   const entries = meals(days, kcal);
@@ -367,6 +369,18 @@ test('opened by the search\'s link the sheet waits for the rides and workouts: i
     await app.settle();
     assert.equal(app.sheets.length, 0, 'the person has left: nothing opens over the next page');
   });
+  // a moment earlier still: the address already names another page and the router has not taken it up yet
+  await byLink(c, { rides: daily, hash: '#/food?open=settings' }, async (app) => {
+    globalThis.location.hash = '#/weight';
+    await app.settle();
+    assert.equal(app.sheets.length, 0, 'the address is another page\'s');
+  });
+  // the app itself takes "?open=settings" out of the address once the page stands: that is still the Food page
+  await byLink(c, { rides: daily, hash: '#/food?open=settings' }, async (app) => {
+    globalThis.location.hash = '#/food';
+    await app.settle();
+    assert.equal(app.sheets.length, 1);
+  });
 });
 
 test('the card offers what the rule answers, from the sheet\'s own logs', async (c) => {
@@ -427,7 +441,7 @@ test('the sheet: the rule is asked with the food log, the weight log and the day
   const src = read('js/ui/food-goal-sheet.js');
   assert.match(src, /known \? logGoal\(\{ settings: ctx\.settings, weights: ctx\.weights\?\.get\?\.\(\), entries: ctx\.health\.food\.entries\(\), records: list,\n\s*now: Date\.now\(\) \}\) : null/,
     'only with the rides and workouts known');
-  assert.match(read('js/ui/views/food.js'), /else if \(view\.query\.open === 'settings'\) read\.then\(\(\) => \{ if \(view\.alive && view\.ctx\.router\.current\?\.route === here\) openGoal\(view\); \}\);/,
+  assert.match(read('js/ui/views/food.js'), /else if \(view\.query\.open === 'settings'\) read\.then\(\(\) => \{ if \(view\.alive && place\(view\) === here\) openGoal\(view\); \}\);/,
     'by its link the sheet opens once the rides are read, if the person is still there');
   assert.match(src, /const again = \(\) => openFoodGoalSheet\(ctx, \{ records \}\);/, 'opened again after another sheet, it is told the same about the rides');
   assert.match(src, /await change\(\{ goalOff: false, goalKcal: kcal \}\);/);
