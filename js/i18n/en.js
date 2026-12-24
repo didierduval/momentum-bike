@@ -3690,7 +3690,7 @@ export const STRINGS = Object.freeze({
   'ex.lateral-lunge.name': 'Lateral lunge',
   'ex.lateral-lunge.cue.1': 'Stand with your feet wide, toes forward.',
   'ex.lateral-lunge.cue.2': 'Sit back into one hip, the other leg straight.',
-  'ex.lateral-lunge.cue.3': 'Push through that heel back to the middle.',
+  'ex.lateral-lunge.cue.3': 'Push through the heel of the bent leg, back to the middle.',
   'ex.lateral-lunge.voice': 'lateral lunges',
   'ex.single-leg-glute-bridge.name': 'Single-leg glute bridge',
   'ex.single-leg-glute-bridge.cue.1': 'One foot flat near your glutes, the other leg straight.',
@@ -7222,6 +7222,8 @@ export const STRINGS = Object.freeze({
   'rel.r4224.1': 'Clearer pictures for “Tree pose”, “Warrior II”, “Seated forward fold” and “Upper-back stretch”.',
   // ---- 4.22.5 Five clearer pictures, tips checked in French and German ----
   'rel.r4225.1': 'Five stretches have clearer pictures, and the exercise tips were checked line by line in French and German.',
+  // ---- 4.22.6 Clearer tips after a second reading ----
+  'rel.r4226.1': 'Some exercise tips are shorter and clearer, mostly in French and German.',
   // ---- reminders: fasting, streak, week, one place, buttons, Later, quiet hours (docs/reminders.md) ----
   'rem.title': 'Reminders',
   'rem.title.help': 'Every reminder in one place, for your calendar',

@@ -12192,7 +12192,7 @@ the lines of What's new.
 | `ex.side-lunge-sweep.voice` | side lunge sweeps | fentes latérales avec balayage | seitliche Ausfallschritte mit Armschwung |
 | `ex.horse-stance.name` | Horse stance | Posture du cavalier | Reiterstand |
 | `ex.horse-stance.cue.1` | Stand wide, toes turned out a little. | Pieds écartés, pointes un peu ouvertes. | Breiter Stand, die Zehen leicht nach außen. |
-| `ex.horse-stance.cue.2` | Sit as low as feels good, knees out over the toes. | Descends à ton aise, genoux ouverts, au-dessus des orteils. | Geh so tief, wie es guttut, Knie über den Zehen. |
+| `ex.horse-stance.cue.2` | Sit as low as feels good, knees out over the toes. | Descends sans forcer, genoux ouverts au-dessus des orteils. | Geh so tief, wie es guttut, Knie über den Zehen. |
 | `ex.horse-stance.cue.3` | Back upright, palms together, breathe calmly. | Dos droit, paumes jointes, respire calmement. | Rücken aufrecht, Handflächen zusammen, ruhig atmen. |
 | `ex.horse-stance.voice` | horse stance | posture du cavalier | Reiterstand |
 | `ex.deep-squat-reach.name` | Deep squat reach | Squat profond, bras levé | Tiefe Hocke mit Armheben |
@@ -12207,13 +12207,13 @@ the lines of What's new.
 | `ex.neck-roll.voice` | neck rolls | demi-cercles de la tête | Halbkreise mit dem Kopf |
 | `ex.knee-opener.name` | Seated knee openers | Ouverture des genoux, assis | Knie öffnen im Sitzen |
 | `ex.knee-opener.cue.1` | Sit tall, feet together, hands on your ankles. | Assis bien droit, pieds joints, mains sur les chevilles. | Sitz aufrecht, Füße zusammen, Hände an den Knöcheln. |
-| `ex.knee-opener.cue.2` | Let your knees sink open, soles together, as far as feels good. | Laisse les genoux s’ouvrir, plantes jointes, tant que c’est agréable. | Lass die Knie nach außen sinken, Sohlen zusammen, so weit es guttut. |
+| `ex.knee-opener.cue.2` | Let your knees sink open, soles together, as far as feels good. | Laisse les genoux s’ouvrir, plantes de pied jointes, sans forcer. | Lass die Knie nach außen sinken, so weit es guttut, Sohlen zusammen. |
 | `ex.knee-opener.cue.3` | Draw them up together again, without bouncing. | Remonte-les ensemble, sans à-coups. | Führ sie wieder zusammen, ohne zu wippen. |
 | `ex.knee-opener.voice` | seated knee openers | ouvertures des genoux | Knie öffnen im Sitzen |
 | `ex.childs-pose-to-cobra.name` | Child's pose to cobra | De l’enfant au cobra | Von der Kindhaltung zur Kobra |
 | `ex.childs-pose-to-cobra.cue.1` | Sit back to your heels, chest low, arms long in front. | Assieds-toi sur les talons, poitrine basse, bras allongés devant. | Setz dich auf die Fersen, Brust tief, die Arme lang nach vorn. |
 | `ex.childs-pose-to-cobra.cue.2` | Come up over your hands and knees, arms straight, hands in place. | Passe à quatre pattes, bras tendus, sans déplacer les mains. | Komm in den Vierfüßlerstand, Arme gestreckt, Hände fest am Boden. |
-| `ex.childs-pose-to-cobra.cue.3` | Sink your hips, lift chest and feet, then push back to your heels. | Hanches basses, lève poitrine et pieds, puis reviens sur les talons. | Senk die Hüfte, heb Brust und Füße, dann zurück auf die Fersen. |
+| `ex.childs-pose-to-cobra.cue.3` | Sink your hips, lift chest and feet, then push back to your heels. | Baisse les hanches, lève poitrine et pieds, reviens sur les talons. | Senk die Hüfte, heb Brust und Füße, dann zurück auf die Fersen. |
 | `ex.childs-pose-to-cobra.voice` | cobra flows | de l’enfant au cobra | von der Kindhaltung zur Kobra |
 | `ex.down-dog-to-up-dog.name` | Downward to upward dog | Chien tête en bas, puis en haut | Vom herab- zum heraufschauenden Hund |
 | `ex.down-dog-to-up-dog.cue.1` | Start in downward dog, hips high. | Pars du chien tête en bas, hanches hautes. | Start im herabschauenden Hund, die Hüfte hoch. |
@@ -12260,11 +12260,11 @@ the lines of What's new.
 | `ex.plank-hip-dip.cue.2` | Lower your hips a little, with control. | Baisse un peu les hanches, avec contrôle. | Senk die Hüfte ein wenig, mit Kontrolle. |
 | `ex.plank-hip-dip.cue.3` | Lift them just above the line, belly tight. | Remonte-les juste au-dessus de la ligne, ventre serré. | Heb sie knapp über die Linie, Bauch fest. |
 | `ex.plank-hip-dip.voice` | plank hip dips | planche, hanches bas-haut | Hüftsenken im hohen Stütz |
-| `ex.lying-toe-taps.name` | Lying toe taps | Toe taps allongé | Zehentippen in Rückenlage |
+| `ex.lying-toe-taps.name` | Lying toe taps | Toe taps sur le dos | Zehentippen in Rückenlage |
 | `ex.lying-toe-taps.cue.1` | On your back, knees above your hips. | Sur le dos, genoux au-dessus des hanches. | Rückenlage, die Knie über der Hüfte. |
 | `ex.lying-toe-taps.cue.2` | Lower one foot until the toes tap the floor. | Descends un pied jusqu’à toucher le sol des orteils. | Senk einen Fuß, bis die Zehen den Boden antippen. |
 | `ex.lying-toe-taps.cue.3` | Bring it back up, lower back flat on the floor. | Remonte-le, le bas du dos bien au sol. | Heb ihn wieder an, der untere Rücken bleibt am Boden. |
-| `ex.lying-toe-taps.voice` | lying toe taps | toe taps allongé | Zehentippen in Rückenlage |
+| `ex.lying-toe-taps.voice` | lying toe taps | toe taps sur le dos | Zehentippen in Rückenlage |
 
 ### 9.88 4.21.0: Food and weight in one line
 
@@ -12346,7 +12346,7 @@ Held pictures drawn anew: `neck-side-stretch` (the hand of the side the head til
 in), `upper-back-stretch` (the head hangs between the arms), `seated-hamstring-stretch` (a long back) and `kneeling-shin-stretch` (hands on the
 thighs). All 560 exercise texts were read against the English ones: lost parts are back (knees bent, side-on, wider than the shoulders, to the
 sides), literal translations are gone, and some names are the usual ones now (French: Écarté arrière à l’élastique, Développé pectoraux à
-l’élastique, Ondulation du corps, Toe taps allongé, Pompe plongeante sur les genoux; German: Reiterstand, Brustdrücken mit Band, Breite Kniebeuge mit
+l’élastique, Ondulation du corps, Toe taps sur le dos, Pompe plongeante sur les genoux; German: Reiterstand, Brustdrücken mit Band, Breite Kniebeuge mit
 Armkreisen, Von der Kindhaltung zur Kobra, Hüftsenken im hohen Stütz, Vom Kniestand in den Fersensitz). `knee-opener` says in every language that
 the soles meet as the knees open, as the clip shows it. The sentences after a workout that put an exercise's name behind an article
 (`ssum.insight.*`) carry the name at the end now, so that no gender can be wrong. Tips stay at 70 characters at most.
@@ -12355,6 +12355,17 @@ the soles meet as the knees open, as the clip shows it. The sentences after a wo
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r4225.1` | Five stretches have clearer pictures, and the exercise tips were checked line by line in French and German. | Cinq étirements ont une image plus claire, et les consignes des exercices ont été relues ligne par ligne. | Fünf Dehnungen haben klarere Bilder, und die Übungstexte sind Zeile für Zeile durchgesehen. |
+
+### 9.96 4.22.6: The tips after a second reading
+
+Two fresh readers read the French and German lines that 4.22.5 changed. Repaired: 9 French and 3 German lines that were unclear or said a little
+less than the English one (`warrior-two` cue 1 could be read as "the front right foot"), and `lateral-lunge` cue 3 names the heel of the bent leg
+in every language. Seven older French and German lines were over the limit; every cue of every exercise has 70 characters at most now.
+(§9.95 belongs to 4.23.0.)
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r4226.1` | Some exercise tips are shorter and clearer, mostly in French and German. | Certaines consignes d’exercices sont plus courtes et plus claires. | Einige Übungstexte sind kürzer und klarer. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
@@ -12379,7 +12390,7 @@ ways and in order.
 | `ex.lateral-lunge.name` | Lateral lunge |
 | `ex.lateral-lunge.cue.1` | Stand with your feet wide, toes forward. |
 | `ex.lateral-lunge.cue.2` | Sit back into one hip, the other leg straight. |
-| `ex.lateral-lunge.cue.3` | Push through that heel back to the middle. |
+| `ex.lateral-lunge.cue.3` | Push through the heel of the bent leg, back to the middle. |
 | `ex.lateral-lunge.voice` | lateral lunges |
 | `ex.single-leg-glute-bridge.name` | Single-leg glute bridge |
 | `ex.single-leg-glute-bridge.cue.1` | One foot flat near your glutes, the other leg straight. |
